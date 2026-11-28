@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using BonakMarket.Collections;
 using BonakMarket.Core;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Catalog.Categories;
@@ -23,7 +24,7 @@ namespace BonakMarket.StorefrontApi.Services;
 public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService prices,
     IMediaService media, IPermissionService permissions, StorefrontRequestContext request,
     IProductAttributeMaterializer attributes, IShoppingCartValidator validator,
-    ProductCatalogQueries queries, ProductCatalogMapper mapper)
+    ProductCatalogQueries queries, ProductCatalogMapper mapper, CatalogQueries catalogQueries)
 {
 
     public Task<bool> CanDisplayPriceAsync() => mapper.CanDisplayPriceAsync();
@@ -31,6 +32,9 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
     public async Task<PageDto<ProductDto>> SearchAsync(ProductSearchRequest filter, CancellationToken ct, SearchSettings settings = null)
     {
         var source = await queries.SearchSourceAsync(filter, ct, settings);
+        if (filter.Sort is CatalogSort.DiscountDesc or CatalogSort.ProfitMarginDesc)
+            return await RankByNativePriceAsync(source, filter, ct);
+
         if (filter.Sort == CatalogSort.BestSellers)
         {
             var orders = CatalogPurchaseRanking.EligibleOrders(db.Set<Order>().AsNoTracking(), request.StoreId,
@@ -39,6 +43,41 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
         }
         return await source.PageAsync(filter, items => mapper.MapAsync(items, filter.IncludePrice, ct: ct), ct);
     }
+
+    // Native price calculations can depend on the customer, discounts, tiers, currency and tax.
+    // Rank the entire bounded result set before paging, never a single database page.
+    private async Task<PageDto<ProductDto>> RankByNativePriceAsync(IQueryable<Product> source, ProductSearchRequest filter, CancellationToken ct)
+    {
+        var candidates = await source.OrderBy(x => x.Id).Take(StorefrontLimits.MaxPriceRankCandidates + 1).ToListAsync(ct);
+        if (candidates.Count > StorefrontLimits.MaxPriceRankCandidates)
+            return null;
+
+        var ranked = new List<ProductDto>(candidates.Count);
+        foreach (var batch in candidates.Chunk(StorefrontLimits.MaxPageSize))
+        {
+            ct.ThrowIfCancellationRequested();
+            ranked.AddRange(await mapper.MapAsync(batch, true, includeImages: false, ct: ct));
+        }
+
+        var page = RankByPrice(ranked, filter.Sort).ToPagedList(filter.Page - 1, filter.PageSize);
+        var items = page.ToList();
+        await mapper.SetImagesAsync(items, 400, ct);
+        if (!filter.IncludePrice)
+        {
+            foreach (var item in items)
+            {
+                item.Price = null;
+                item.ConsumerPrice = null;
+                item.ConsumerPriceCurrencyCode = null;
+                item.ProfitMarginPercentage = null;
+            }
+        }
+        return NativePaging.Map(page, items);
+    }
+
+    internal static IOrderedEnumerable<ProductDto> RankByPrice(IEnumerable<ProductDto> items, CatalogSort sort) =>
+        items.OrderByDescending(x => sort == CatalogSort.DiscountDesc ? x.Price?.DiscountPercentage : x.ProfitMarginPercentage)
+            .ThenBy(x => x.Id);
 
     public async Task<PageDto<ProductDto>> FrequentlyPurchasedAsync(ProductFilterRequest filter, CancellationToken ct, SearchSettings settings = null)
     {
@@ -70,14 +109,21 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
         var hasMore = products.Count > limit;
         if (hasMore) products.RemoveAt(limit);
 
-        if (products.Count == 0)
-            return new(term, enabled, minimum, limit, false, Array.Empty<InstantSearchProductDto>());
-
         var mapped = await mapper.MapAsync(products, false, includeImages: settings.ShowProductImagesInInstantSearch,
             imageSize: 120, ct: ct, includePurchaseInfo: false);
         var items = mapped.Select(x => new InstantSearchProductDto(x.Id, x.Name,
             x.Sku, x.MediaFileId, x.ImageUrl)).ToArray();
-        return new(term, enabled, minimum, limit, hasMore, items);
+
+        // The existing localized, scoped catalog queries remain the source of truth for both collections.
+        var categories = await catalogQueries.CategoriesAsync(new CategorySearchRequest { Search = term, PageSize = limit }, ct);
+        var brands = await catalogQueries.BrandsAsync(new BrandSearchRequest { Search = term, PageSize = limit }, ct);
+        return new(term, enabled, minimum, limit, hasMore, items)
+        {
+            Categories = categories.Items,
+            Brands = brands.Items,
+            HasMoreCategories = categories.HasNextPage,
+            HasMoreBrands = brands.HasNextPage
+        };
     }
 
     public Task<CatalogFacetsDto> FacetsAsync(ProductFacetsRequest filter, CancellationToken ct,
@@ -133,6 +179,7 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
             UnitsPerPackage = summary.UnitsPerPackage, ConsumerPrice = summary.ConsumerPrice,
             ConsumerPriceCurrencyCode = summary.ConsumerPriceCurrencyCode,
             RequiresConfiguration = summary.RequiresConfiguration, CanAddToCart = summary.CanAddToCart, HasDiscount = summary.HasDiscount,
+            HasTierPrice = summary.HasTierPrice, IsFeatured = summary.IsFeatured, ProfitMarginPercentage = summary.ProfitMarginPercentage,
             FullDescriptionHtml = product.FullDescription, ProductTypeId = product.ProductTypeId,
             Images = images, Specifications = specifications,
             Variants = product.ProductVariantAttributes.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id)

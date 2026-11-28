@@ -56,7 +56,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         {
             case "products":
                 operation.Summary = "List and search products";
-                operation.Description = "Optional search text (max 200 characters), 1-based page (1–10000), pageSize (1–100). Filters: categoryId, brandId, minPrice, maxPrice, inStock, hasDiscount and showOnHomePage. For nonblank searches, omitted inStock follows admin availability settings; true selects sellable products, false selects unavailable products. Price filters and sorting use catalog base-currency prices before customer-specific pricing/tax. Price/discount filtering and price sorting require price-display permission. List prices are indicative unit prices at pricingQuantity (the minimum supported order quantity). Use quote for the selected configuration. BestSellers sorts by purchased quantity during the last 90 days in the current store; only products with qualifying sales are returned. showOnHomePage=true uses native homepage display order unless an explicit sort is supplied. Retail price and saving use native pricing; per-item consumer price is nullable.";
+                operation.Description = "Optional search text (max 200 characters), 1-based page (1–10000), pageSize (1–100). Filters: categoryId/categoryIds, brandId/brandIds (repeat query parameter, OR within a dimension), minPrice, maxPrice, inStock, hasDiscount, hasTierPrice and showOnHomePage. For nonblank searches, omitted inStock follows admin availability settings; true selects sellable products, false selects unavailable products. PriceAsc/PriceDesc and bounds use catalog base-currency prices before customer-specific pricing/tax. DiscountDesc and ProfitMarginDesc use native indicative calculated prices; unavailable values sort last. These two sorts require at most 1000 matching products or return 422; narrow the filters. Price/discount/tier filtering and price sorting require price-display permission. List prices are indicative unit prices at pricingQuantity (the minimum supported order quantity). Use quote for the selected configuration. BestSellers sorts by purchased quantity during the last 90 days in the current store; only products with qualifying sales are returned. showOnHomePage=true uses native homepage display order unless an explicit sort is supplied. Retail price and saving use native pricing; per-item consumer price is nullable. hasTierPrice indicates a configured eligible quantity tier greater than one, not a guaranteed discount. isFeatured uses visible native category/brand mappings. profitMarginPercentage is the gross resale margin using the same sale-unit native retail and final prices; nullable.";
                 break;
             case "me/frequently-purchased":
                 operation.Summary = "Frequently purchased products";
@@ -64,11 +64,11 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                 break;
             case "products/suggestions":
                 operation.Summary = "Instant search suggestions";
-                operation.Description = "Optional search text (max 200 characters), optional limit (1–16, capped by admin settings). Disabled, empty, or too-short searches return 200 with empty items. No price or total count; hasMore indicates additional matches. Images may be null or relative to the API origin.";
+                operation.Description = "Optional search text (max 200 characters), optional limit (1–16, capped by admin settings). Disabled, empty, or too-short searches return 200 with empty items. No price or total count; items, categories and brands are independently limited. hasMore, hasMoreCategories and hasMoreBrands describe additional matches in each group. Images may be null or relative to the API origin.";
                 break;
             case "products/facets":
                 operation.Summary = "Available product filters";
-                operation.Description = "Returns total matching products and category/brand counts for the same filters as the product list. Counts are conjunctive and use direct category mappings; lists may be truncated. Send search, categoryId, brandId, minPrice, maxPrice, inStock, hasDiscount and showOnHomePage as needed. No paging, sorting or price projection. Price/discount filters require price-display permission. Includes availability counts and nullable priceRange (base currency, only when permitted). Counts and bounds respect all supplied filters; clear a filter to see its alternatives.";
+                operation.Description = "Returns total matching products and category/brand counts for the same filters as the product list. Counts are conjunctive and use direct category mappings; lists may be truncated. Send search, categoryId/categoryIds, brandId/brandIds, minPrice, maxPrice, inStock, hasDiscount, hasTierPrice and showOnHomePage as needed. No paging, sorting or price projection. Price/discount/tier filters require price-display permission. Includes availability counts and nullable priceRange (base currency, only when permitted). Counts and bounds respect all supplied filters; clear a filter to see its alternatives.";
                 break;
             case "products/{id}":
                 operation.Summary = "Product details and purchase options";
@@ -137,6 +137,8 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             section == "orders" && route != "orders" ||
             section == "cart" && route.StartsWith("cart/items/"))
             AddResponse(operation, "404", "Requested resource not found.");
+        if (route == "products" && method == "GET")
+            AddResponse(operation, "422", "Native price ranking candidate limit exceeded; narrow the filters.");
         if (section == "cart" && (method == "POST" || method == "PUT"))
             AddResponse(operation, "422", "Cart or coupon validation failed.");
         if (section is "cart" or "wishlist")

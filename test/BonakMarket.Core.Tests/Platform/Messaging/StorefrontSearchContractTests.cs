@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
 using BonakMarket.Core.Catalog.Search;
 using BonakMarket.Core.Catalog.Products;
+using BonakMarket.Core.Catalog.Categories;
+using BonakMarket.Core.Catalog.Pricing;
 using BonakMarket.Core.Catalog.Attributes;
 using BonakMarket.Core.Localization;
 using BonakMarket.Core.Search;
@@ -74,13 +76,18 @@ public class StorefrontSearchContractTests
     public void FacetsRequestContainsOnlySharedFilters()
     {
         Assert.That(typeof(ProductFacetsRequest).GetProperties().Select(x => x.Name), Is.EquivalentTo(
-            new[] { "Search", "CategoryId", "BrandId", "MinPrice", "MaxPrice", "InStock", "HasDiscount", "ShowOnHomePage" }));
+            new[] { "Search", "CategoryId", "BrandId", "CategoryIds", "BrandIds", "HasTierPrice", "MinPrice", "MaxPrice", "InStock", "HasDiscount", "ShowOnHomePage" }));
         var filter = new ProductFacetsRequest { Search = "rice", CategoryId = 2, BrandId = 3,
+            CategoryIds = new[] { 4, 2 }, BrandIds = new[] { 8, 3 }, HasTierPrice = true,
             MinPrice = 10, MaxPrice = 20, InStock = false, HasDiscount = true, ShowOnHomePage = true };
         var mapped = filter.ToSearchRequest();
         Assert.That(mapped.Search, Is.EqualTo(filter.Search));
         Assert.That(mapped.CategoryId, Is.EqualTo(filter.CategoryId));
         Assert.That(mapped.BrandId, Is.EqualTo(filter.BrandId));
+        Assert.That(mapped.SelectedCategoryIds, Is.EqualTo(new[] { 2, 4 }));
+        Assert.That(mapped.SelectedBrandIds, Is.EqualTo(new[] { 3, 8 }));
+        Assert.That(mapped.HasTierPrice, Is.True);
+        Assert.That(mapped.RequiresPriceAccess, Is.True);
         Assert.That(mapped.MinPrice, Is.EqualTo(filter.MinPrice));
         Assert.That(mapped.MaxPrice, Is.EqualTo(filter.MaxPrice));
         Assert.That(mapped.InStock, Is.EqualTo(filter.InStock));
@@ -88,6 +95,54 @@ public class StorefrontSearchContractTests
         Assert.That(mapped.ShowOnHomePage, Is.EqualTo(filter.ShowOnHomePage));
         Assert.That(mapped.IncludePrice, Is.False);
         Assert.That(mapped.Sort, Is.EqualTo(CatalogSort.Initial));
+    }
+
+    [Test]
+    public void MultiSelectValidatesPositiveIdsAndBoundedLists()
+    {
+        var request = new ProductSearchRequest { CategoryId = 2, CategoryIds = new[] { 2, 1 },
+            BrandIds = new[] { 3, 3, 4 } };
+        Assert.That(request.SelectedCategoryIds, Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(request.SelectedBrandIds, Is.EqualTo(new[] { 3, 4 }));
+        Assert.That(Validator.TryValidateObject(request, new ValidationContext(request), new List<ValidationResult>(), true), Is.True);
+
+        foreach (var invalid in new[] {
+            new ProductSearchRequest { CategoryIds = new[] { 0, 1 } },
+            new ProductSearchRequest { BrandIds = Enumerable.Range(1, 51).ToArray() },
+            new ProductSearchRequest { CategoryId = 51, CategoryIds = Enumerable.Range(1, 50).ToArray() } })
+        {
+            Assert.That(Validator.TryValidateObject(invalid, new ValidationContext(invalid), new List<ValidationResult>(), true), Is.False);
+        }
+        var invalidFacet = new ProductFacetsRequest { BrandIds = new[] { -1 } };
+        Assert.That(Validator.TryValidateObject(invalidFacet, new ValidationContext(invalidFacet), new List<ValidationResult>(), true), Is.False);
+    }
+
+    [Test]
+    public void SelectedCategoriesUnionVisibleDescendantsOnly()
+    {
+        var categories = new[] { new Category { Id = 1, TreePath = "/1/" },
+            new Category { Id = 2, TreePath = "/1/2/" }, new Category { Id = 3, TreePath = "/3/" },
+            new Category { Id = 4, TreePath = "/3/4/" }, new Category { Id = 5, TreePath = "/5/" },
+            new Category { Id = 6, TreePath = "" }, new Category { Id = 10, TreePath = "/10/" } }.AsQueryable();
+        var visible = categories.Where(x => x.Id != 4);
+        Assert.That(ProductCatalogQueries.SelectedCategoryScope(visible, new[] { 1, 3 }, true), Is.EquivalentTo(new[] { 1, 2, 3 }));
+        Assert.That(ProductCatalogQueries.SelectedCategoryScope(visible, new[] { 1, 3 }, false), Is.EquivalentTo(new[] { 1, 3 }));
+        Assert.That(ProductCatalogQueries.SelectedCategoryScope(visible, new[] { 6 }, true), Is.EqualTo(new[] { 6 }));
+    }
+
+    [Test]
+    public void TierOffersRequireQuantityAndCurrentStoreOrRole()
+    {
+        var tiers = new[] { new TierPrice { Id = 1, Quantity = 5 },
+            new TierPrice { Id = 2, Quantity = 2, StoreId = 1, CustomerRoleId = 7 },
+            new TierPrice { Id = 3, Quantity = 5, StoreId = 2 },
+            new TierPrice { Id = 4, Quantity = 2, CustomerRoleId = 8 },
+            new TierPrice { Id = 5, Quantity = 1, StoreId = 1 } }.AsQueryable();
+        Assert.That(ProductCatalogQueries.EligibleTierPrices(tiers, 1, new[] { 7 }).Select(x => x.Id), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(ProductCatalogQueries.EligibleTierPrices(tiers, 1, Array.Empty<int>()).Select(x => x.Id), Is.EqualTo(new[] { 1 }));
+        Assert.That(new ProductSearchRequest { HasTierPrice = false }.RequiresPriceSortAccess, Is.True);
+        Assert.That(new ProductSearchRequest { Sort = CatalogSort.DiscountDesc }.RequiresPriceSortAccess, Is.True);
+        Assert.That(new ProductSearchRequest { Sort = CatalogSort.ProfitMarginDesc }.RequiresPriceSortAccess, Is.True);
     }
 
     [TestCase(-1, 20, false)]
@@ -107,11 +162,13 @@ public class StorefrontSearchContractTests
     public async Task ShortOrDisabledSearchReturnsEmptyWithoutQueryingDatabase(string term, bool enabled)
     {
         // All dependencies are deliberately null: a rejected/disabled search must not touch them.
-        var facade = new CatalogFacade(null, null, null, null, null, null, null, null, null);
+        var facade = new CatalogFacade(null, null, null, null, null, null, null, null, null, null);
         var result = await facade.InstantSearchAsync(new InstantSearchRequest { Search = term },
             new SearchSettings { InstantSearchEnabled = enabled, InstantSearchTermMinLength = 2 },
             CancellationToken.None);
         Assert.That(result.Items, Is.Empty);
+        Assert.That(result.Categories, Is.Empty);
+        Assert.That(result.Brands, Is.Empty);
         Assert.That(result.HasMore, Is.False);
         Assert.That(result.Enabled, Is.EqualTo(enabled));
         Assert.That(result.Search, Is.EqualTo(term?.Trim() ?? string.Empty));

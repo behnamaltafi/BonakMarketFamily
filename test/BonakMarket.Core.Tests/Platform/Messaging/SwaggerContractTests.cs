@@ -214,7 +214,9 @@ public class SwaggerContractTests
             Assert.That(operation.Tags.Select(x => x.Name), Is.EqualTo(new[] { "Products" }));
         Assert.That(suggestions.Parameters.Select(x => x.Name), Is.EquivalentTo(new[] { "search", "limit" }).IgnoreCase);
         Assert.That(facets.Parameters.Select(x => x.Name), Is.EquivalentTo(
-            new[] { "search", "categoryId", "brandId", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage" }).IgnoreCase);
+            new[] { "search", "categoryId", "brandId", "categoryIds", "brandIds", "hasTierPrice", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage" }).IgnoreCase);
+        Assert.That(products.Responses.ContainsKey("422"), Is.True);
+        Assert.That(storefront.Components.Schemas["InstantSearchDto"].Properties.Keys, Does.Contain("categories").And.Contain("brands"));
         Assert.That(facets.Responses.ContainsKey("404"), Is.False);
         Assert.That(suggestions.Responses.ContainsKey("404"), Is.False);
         var quote = storefront.Paths["/api/storefront/v1/products/{id}/quote"].Operations[OperationType.Post];

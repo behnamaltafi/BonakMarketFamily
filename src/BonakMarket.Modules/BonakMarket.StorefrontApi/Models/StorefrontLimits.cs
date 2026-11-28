@@ -9,4 +9,7 @@ internal static class StorefrontLimits
     internal const int MaxSuggestions = 16;
     internal const int MaxPage = 10000;
     internal const int MaxPageSize = 100;
+    internal const int MaxCatalogFilterIds = 50;
+    // Native price ranking is request-specific; never silently rank an arbitrary subset.
+    internal const int MaxPriceRankCandidates = 1000;
 }

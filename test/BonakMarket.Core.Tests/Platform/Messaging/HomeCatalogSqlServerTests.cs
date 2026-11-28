@@ -6,6 +6,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using NUnit.Framework;
 using BonakMarket.Core.Catalog.Products;
+using BonakMarket.Core.Catalog.Categories;
+using BonakMarket.Core.Catalog.Brands;
+using BonakMarket.Core.Catalog.Pricing;
+using BonakMarket.StorefrontApi.Services;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.StorefrontApi.Queries;
 
@@ -48,6 +52,31 @@ public sealed class HomeCatalogSqlServerTests
     }
 
     [Test]
+    public void CatalogMultiSelectTierAndFeaturedTranslateBeforePaging()
+    {
+        using var db = CreateContext(TranslationOnlyConnection);
+        var visible = db.Set<Category>().Where(x => x.Published);
+        var categoryIds = ProductCatalogQueries.SelectedCategoryScope(visible, new[] { 1, 2 }, true);
+        var categoryProducts = db.Set<ProductCategory>().Where(x => categoryIds.Contains(x.CategoryId) && !x.IsSystemMapping)
+            .Select(x => x.ProductId);
+        var tierProducts = ProductCatalogQueries.EligibleTierPrices(db.Set<TierPrice>(), 1, new[] { 7 })
+            .Select(x => x.ProductId);
+        var products = db.Set<Product>().Where(x => x.Published && x.HasTierPrices &&
+            categoryProducts.Contains(x.Id) && tierProducts.Contains(x.Id));
+        var sql = products.OrderBy(x => x.Id).Skip(1).Take(5).Select(x => x.Id).ToQueryString();
+        Assert.That(sql, Does.Contain("TreePath").IgnoreCase);
+        Assert.That(sql, Does.Contain("TierPrice").IgnoreCase);
+        Assert.That(sql, Does.Contain("CustomerRoleId").IgnoreCase);
+        Assert.That(sql, Does.Contain("OFFSET").IgnoreCase);
+
+        var featured = ProductCatalogData.FeaturedProductIds(db.Set<ProductCategory>(), db.Set<ProductManufacturer>(),
+            visible.Select(x => x.Id), db.Set<Manufacturer>().Where(x => x.Published).Select(x => x.Id),
+            new[] { 1, 2 }).ToQueryString();
+        Assert.That(featured, Does.Contain("UNION").IgnoreCase);
+        Assert.That(featured, Does.Contain("IsFeaturedProduct").IgnoreCase);
+    }
+
+    [Test]
     public async Task ReadOnlyRankingSmokeAgainstExplicitTestDatabase()
     {
         // Never connects to a server by default and never writes or migrates a database.
@@ -82,7 +111,12 @@ public sealed class HomeCatalogSqlServerTests
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             Map<Product>(modelBuilder, "Product", nameof(Product.Id), nameof(Product.Published),
-                nameof(Product.Deleted), nameof(Product.ShowOnHomePage));
+                nameof(Product.Deleted), nameof(Product.ShowOnHomePage), nameof(Product.HasTierPrices));
+            Map<Category>(modelBuilder, "Category", "Id", "TreePath", "Published");
+            Map<Manufacturer>(modelBuilder, "Manufacturer", "Id", "Published");
+            Map<ProductCategory>(modelBuilder, "Product_Category_Mapping", "Id", "ProductId", "CategoryId", "IsFeaturedProduct", "IsSystemMapping");
+            Map<ProductManufacturer>(modelBuilder, "Product_Manufacturer_Mapping", "Id", "ProductId", "ManufacturerId", "IsFeaturedProduct");
+            Map<TierPrice>(modelBuilder, "TierPrice", "Id", "ProductId", "StoreId", "CustomerRoleId", "Quantity");
             Map<Order>(modelBuilder, "Order", nameof(Order.Id), nameof(Order.Deleted), nameof(Order.StoreId),
                 nameof(Order.CustomerId), nameof(Order.CreatedOnUtc), nameof(Order.OrderStatusId), nameof(Order.PaymentStatusId));
             Map<OrderItem>(modelBuilder, "OrderItem", nameof(OrderItem.Id), nameof(OrderItem.OrderId),

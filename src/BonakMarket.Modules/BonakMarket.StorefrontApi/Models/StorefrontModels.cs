@@ -28,6 +28,12 @@ public class ProductDto
     public bool CanAddToCart { get; set; }
     public bool? HasDiscount { get; set; }
     public bool IsPreOrder { get; set; }
+    /// <summary>Whether a quantity-based tier (quantity greater than one) is configured for the current store and customer; null without price permission.</summary>
+    public bool? HasTierPrice { get; set; }
+    /// <summary>Featured in at least one visible native category or brand mapping.</summary>
+    public bool IsFeatured { get; set; }
+    /// <summary>Indicative gross resale margin relative to the native retail price for the same sale unit.</summary>
+    public decimal? ProfitMarginPercentage { get; set; }
 }
 public sealed record QuantityUnitDto(int Id, string Name, string? NamePlural);
 /// <summary>Search-as-you-type inputs. Empty or too-short terms return no suggestions.</summary>
@@ -40,7 +46,15 @@ public sealed class InstantSearchRequest
 public sealed record InstantSearchProductDto(int Id, string Name, string? Sku, int? MediaFileId, string? ImageUrl);
 
 public sealed record InstantSearchDto(string Search, bool Enabled, int MinimumTermLength, int Limit,
-    bool HasMore, IReadOnlyList<InstantSearchProductDto> Items);
+    bool HasMore, IReadOnlyList<InstantSearchProductDto> Items)
+{
+    /// <summary>Matching visible categories, limited independently from products.</summary>
+    public IReadOnlyList<CategoryDto> Categories { get; init; } = [];
+    /// <summary>Matching visible brands, limited independently from products.</summary>
+    public IReadOnlyList<BrandDto> Brands { get; init; } = [];
+    public bool HasMoreCategories { get; init; }
+    public bool HasMoreBrands { get; init; }
+}
 public sealed class CategoryDto
 {
     public int Id { get; set; }
@@ -152,21 +166,38 @@ public class PageRequest
     [Range(1, StorefrontLimits.MaxPage)] public int Page { get; set; } = 1;
     [Range(1, StorefrontLimits.MaxPageSize)] public int PageSize { get; set; } = 20;
 }
-public enum CatalogSort { Initial, NameAsc, NameDesc, PriceAsc, PriceDesc, Newest, BestSellers }
+public enum CatalogSort { Initial, NameAsc, NameDesc, PriceAsc, PriceDesc, Newest, BestSellers, DiscountDesc, ProfitMarginDesc }
 #nullable enable
 public class ProductFilterRequest : SearchPageRequest, IValidatableObject
 {
     [Range(1, int.MaxValue)] public int? CategoryId { get; set; }
     [Range(1, int.MaxValue)] public int? BrandId { get; set; }
+    /// <summary>Additional category IDs, combined with CategoryId using OR.</summary>
+    [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? CategoryIds { get; set; }
+    /// <summary>Additional brand IDs, combined with BrandId using OR.</summary>
+    [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? BrandIds { get; set; }
+    /// <summary>Filter on configured quantity-based tiers available to the current store and customer.</summary>
+    public bool? HasTierPrice { get; set; }
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
     public bool IncludePrice { get; set; } = true;
-    internal bool RequiresPriceAccess => MinPrice.HasValue || MaxPrice.HasValue || HasDiscount.HasValue;
+    internal bool RequiresPriceAccess => MinPrice.HasValue || MaxPrice.HasValue || HasDiscount.HasValue || HasTierPrice.HasValue;
+    internal int[] SelectedCategoryIds => CombineIds(CategoryId, CategoryIds);
+    internal int[] SelectedBrandIds => CombineIds(BrandId, BrandIds);
+
+    private static int[] CombineIds(int? single, int[]? multiple) =>
+        (multiple ?? []).Concat(single.HasValue ? new[] { single.Value } : Array.Empty<int>()).Distinct().OrderBy(x => x).ToArray();
     public virtual IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
+        if (SelectedCategoryIds.Length > StorefrontLimits.MaxCatalogFilterIds || SelectedCategoryIds.Any(x => x <= 0) ||
+            (CategoryIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds)
+            yield return new ValidationResult("Invalid category IDs.", new[] { nameof(CategoryId), nameof(CategoryIds) });
+        if (SelectedBrandIds.Length > StorefrontLimits.MaxCatalogFilterIds || SelectedBrandIds.Any(x => x <= 0) ||
+            (BrandIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds)
+            yield return new ValidationResult("Invalid brand IDs.", new[] { nameof(BrandId), nameof(BrandIds) });
         if (MinPrice < 0 || MaxPrice < 0 || MinPrice > MaxPrice)
             yield return new ValidationResult("Invalid price range.", new[] { nameof(MinPrice), nameof(MaxPrice) });
     }
@@ -174,7 +205,7 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
 public sealed class ProductSearchRequest : ProductFilterRequest
 {
     public CatalogSort Sort { get; set; }
-    internal bool RequiresPriceSortAccess => RequiresPriceAccess || Sort is CatalogSort.PriceAsc or CatalogSort.PriceDesc;
+    internal bool RequiresPriceSortAccess => RequiresPriceAccess || Sort is CatalogSort.PriceAsc or CatalogSort.PriceDesc or CatalogSort.DiscountDesc or CatalogSort.ProfitMarginDesc;
     public override IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
         foreach (var error in base.Validate(context)) yield return error;
@@ -187,6 +218,12 @@ public sealed class ProductFacetsRequest : IValidatableObject
     [StringLength(StorefrontLimits.MaxSearchLength)] public string? Search { get; set; }
     [Range(1, int.MaxValue)] public int? CategoryId { get; set; }
     [Range(1, int.MaxValue)] public int? BrandId { get; set; }
+    /// <summary>Additional category IDs, combined with CategoryId using OR.</summary>
+    [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? CategoryIds { get; set; }
+    /// <summary>Additional brand IDs, combined with BrandId using OR.</summary>
+    [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? BrandIds { get; set; }
+    /// <summary>Filter on configured quantity-based tiers available to the current store and customer.</summary>
+    public bool? HasTierPrice { get; set; }
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
     public bool? InStock { get; set; }
@@ -198,8 +235,8 @@ public sealed class ProductFacetsRequest : IValidatableObject
 
     internal ProductSearchRequest ToSearchRequest() => new()
     {
-        Search = Search, CategoryId = CategoryId, BrandId = BrandId,
-        MinPrice = MinPrice, MaxPrice = MaxPrice, InStock = InStock,
+        Search = Search, CategoryId = CategoryId, BrandId = BrandId, CategoryIds = CategoryIds, BrandIds = BrandIds,
+        HasTierPrice = HasTierPrice, MinPrice = MinPrice, MaxPrice = MaxPrice, InStock = InStock,
         HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IncludePrice = false
     };
 }

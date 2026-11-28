@@ -52,6 +52,26 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
             ) == inStock.Value);
     }
 
+    // For multiple roots, the native path filter cannot express OR across paths. Preserve the strict
+    // visible category scope and use the same path prefix semantics before server-side paging.
+    internal static IQueryable<int> SelectedCategoryScope(IQueryable<Category> visible, int[] ids, bool includeDescendants)
+    {
+        var selected = visible.Where(x => ids.Contains(x.Id));
+        return includeDescendants
+            ? visible.Where(c => ids.Contains(c.Id) || (c.TreePath != null && selected.Any(s =>
+                s.TreePath != null && s.TreePath != "" && c.TreePath.StartsWith(s.TreePath)))).Select(c => c.Id)
+            : selected.Select(c => c.Id);
+    }
+
+    // SQL projection of the native TierPriceExtensions.FilterByStore / FilterForCustomer rules.
+    // These native helpers operate on IEnumerable; use equivalent predicates before SQL paging.
+    internal static IQueryable<TierPrice> EligibleTierPrices(IQueryable<TierPrice> tiers, int storeId, int[] roleIds) =>
+        tiers.Where(x => x.Quantity > 1 && (x.StoreId == 0 || x.StoreId == storeId) &&
+            (!x.CustomerRoleId.HasValue || roleIds.Contains(x.CustomerRoleId.Value)));
+
+    internal static int[] ActiveRoleIds(Customer customer) => customer.CustomerRoleMappings
+        .Where(x => x.CustomerRole != null && x.CustomerRole.Active).Select(x => x.CustomerRoleId).ToArray();
+
     internal async Task<IQueryable<Product>> SearchSourceAsync(ProductFilterRequest filter, CancellationToken ct, SearchSettings settings)
     {
         settings ??= new SearchSettings();
@@ -68,24 +88,43 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
         if (normalized)
             scoped = CatalogText.ApplyNormalizedSearch(scoped, db.LocalizedProperties.AsNoTracking(), term,
                 SearchFields(settings), settings.SearchMode, work.WorkingLanguage.Id);
-        if (filter.CategoryId.HasValue)
+        var categoryIds = filter.SelectedCategoryIds;
+        if (categoryIds.Length > 0)
         {
             var visible = StorefrontScope.Categories(db, request.Customer, request.StoreId).AsNoTracking();
-            var category = await visible.FirstOrDefaultAsync(x => x.Id == filter.CategoryId.Value, ct);
-            if (category == null) return db.Set<Product>().AsNoTracking().Where(x => false);
-            var ids = catalogSettings.ShowProductsFromSubcategories && !string.IsNullOrEmpty(category.TreePath)
-                ? visible.Where(x => x.TreePath.StartsWith(category.TreePath)).Select(x => x.Id)
-                : visible.Where(x => x.Id == category.Id).Select(x => x.Id);
-            scoped = scoped.Where(p => p.ProductCategories.Any(c => !c.IsSystemMapping && ids.Contains(c.CategoryId)));
-            if (catalogSettings.ShowProductsFromSubcategories && !string.IsNullOrEmpty(category.TreePath))
-                query.WithCategoryTreePath(category.TreePath, null);
-            else query.WithCategoryIds(null, category.Id);
-        }
-        if (filter.BrandId.HasValue)
-        {
-            if (!await StorefrontScope.Brands(db, request.Customer, request.StoreId).AnyAsync(x => x.Id == filter.BrandId.Value, ct))
+            var selected = await visible.Where(x => categoryIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.TreePath }).ToListAsync(ct);
+            if (selected.Count != categoryIds.Length)
                 return db.Set<Product>().AsNoTracking().Where(x => false);
-            query.WithManufacturerIds(null, filter.BrandId.Value);
+
+            // Keep the native single-root filter (including its relevance ordering) and direct multi-ID filter.
+            var includeDescendants = catalogSettings.ShowProductsFromSubcategories;
+            var ids = SelectedCategoryScope(visible, categoryIds, includeDescendants);
+            scoped = scoped.Where(p => p.ProductCategories.Any(c => !c.IsSystemMapping && ids.Contains(c.CategoryId)));
+            if (!includeDescendants)
+                query.WithCategoryIds(null, categoryIds);
+            else if (selected.Count == 1)
+            {
+                var category = selected[0];
+                if (!string.IsNullOrEmpty(category.TreePath))
+                    query.WithCategoryTreePath(category.TreePath, null);
+                else
+                    query.WithCategoryIds(null, category.Id);
+            }
+        }
+        var brandIds = filter.SelectedBrandIds;
+        if (brandIds.Length > 0)
+        {
+            if (await StorefrontScope.Brands(db, request.Customer, request.StoreId)
+                .CountAsync(x => brandIds.Contains(x.Id), ct) != brandIds.Length)
+                return db.Set<Product>().AsNoTracking().Where(x => false);
+            query.WithManufacturerIds(null, brandIds);
+        }
+        if (filter.HasTierPrice.HasValue)
+        {
+            var eligible = EligibleTierPrices(db.Set<TierPrice>().AsNoTracking(), request.StoreId, ActiveRoleIds(request.Customer))
+                .Select(x => x.ProductId);
+            scoped = scoped.Where(x => (x.HasTierPrices && eligible.Contains(x.Id)) == filter.HasTierPrice.Value);
         }
         if (filter.HasDiscount.HasValue) query.HasDiscount(filter.HasDiscount.Value);
         if (filter.ShowOnHomePage.HasValue) query.HomePageProductsOnly(filter.ShowOnHomePage.Value);

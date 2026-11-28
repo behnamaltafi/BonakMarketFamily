@@ -76,14 +76,14 @@ public class StorefrontSearchContractTests
     public void FacetsRequestContainsOnlySharedFilters()
     {
         Assert.That(typeof(ProductFacetsRequest).GetProperties().Select(x => x.Name), Is.EquivalentTo(
-            new[] { "Search", "CategoryId", "BrandId", "CategoryIds", "BrandIds", "HasTierPrice", "MinPrice", "MaxPrice", "InStock", "HasDiscount", "ShowOnHomePage" }));
-        var filter = new ProductFacetsRequest { Search = "rice", CategoryId = 2, BrandId = 3,
+            new[] { "Search", "CategoryIds", "BrandIds", "HasTierPrice", "MinPrice", "MaxPrice", "InStock", "HasDiscount", "ShowOnHomePage" }));
+        var filter = new ProductFacetsRequest { Search = "rice",
             CategoryIds = new[] { 4, 2 }, BrandIds = new[] { 8, 3 }, HasTierPrice = true,
             MinPrice = 10, MaxPrice = 20, InStock = false, HasDiscount = true, ShowOnHomePage = true };
         var mapped = filter.ToSearchRequest();
         Assert.That(mapped.Search, Is.EqualTo(filter.Search));
-        Assert.That(mapped.CategoryId, Is.EqualTo(filter.CategoryId));
-        Assert.That(mapped.BrandId, Is.EqualTo(filter.BrandId));
+        Assert.That(mapped.CategoryIds, Is.EqualTo(filter.CategoryIds));
+        Assert.That(mapped.BrandIds, Is.EqualTo(filter.BrandIds));
         Assert.That(mapped.SelectedCategoryIds, Is.EqualTo(new[] { 2, 4 }));
         Assert.That(mapped.SelectedBrandIds, Is.EqualTo(new[] { 3, 8 }));
         Assert.That(mapped.HasTierPrice, Is.True);
@@ -100,7 +100,7 @@ public class StorefrontSearchContractTests
     [Test]
     public void MultiSelectValidatesPositiveIdsAndBoundedLists()
     {
-        var request = new ProductSearchRequest { CategoryId = 2, CategoryIds = new[] { 2, 1 },
+        var request = new ProductSearchRequest { CategoryIds = new[] { 2, 1, 2 },
             BrandIds = new[] { 3, 3, 4 } };
         Assert.That(request.SelectedCategoryIds, Is.EqualTo(new[] { 1, 2 }));
         Assert.That(request.SelectedBrandIds, Is.EqualTo(new[] { 3, 4 }));
@@ -109,12 +109,31 @@ public class StorefrontSearchContractTests
         foreach (var invalid in new[] {
             new ProductSearchRequest { CategoryIds = new[] { 0, 1 } },
             new ProductSearchRequest { BrandIds = Enumerable.Range(1, 51).ToArray() },
-            new ProductSearchRequest { CategoryId = 51, CategoryIds = Enumerable.Range(1, 50).ToArray() } })
+            new ProductSearchRequest { CategoryIds = Enumerable.Repeat(1, 51).ToArray() } })
         {
             Assert.That(Validator.TryValidateObject(invalid, new ValidationContext(invalid), new List<ValidationResult>(), true), Is.False);
         }
         var invalidFacet = new ProductFacetsRequest { BrandIds = new[] { -1 } };
         Assert.That(Validator.TryValidateObject(invalidFacet, new ValidationContext(invalidFacet), new List<ValidationResult>(), true), Is.False);
+    }
+
+    [Test]
+    public void CatalogFilterContractsUseOnlyArrayIds()
+    {
+        foreach (var type in new[] { typeof(ProductFilterRequest), typeof(ProductSearchRequest), typeof(ProductFacetsRequest) })
+        {
+            Assert.That(type.GetProperty("CategoryId"), Is.Null);
+            Assert.That(type.GetProperty("BrandId"), Is.Null);
+            Assert.That(type.GetProperty("CategoryIds").PropertyType, Is.EqualTo(typeof(int[])));
+            Assert.That(type.GetProperty("BrandIds").PropertyType, Is.EqualTo(typeof(int[])));
+        }
+        var empty = new ProductSearchRequest { CategoryIds = Array.Empty<int>() };
+        Assert.That(empty.SelectedCategoryIds, Is.Empty);
+        Assert.That(empty.SelectedBrandIds, Is.Empty);
+        var single = new ProductSearchRequest { CategoryIds = new[] { 2 }, BrandIds = new[] { 5 } };
+        Assert.That(single.SelectedCategoryIds, Is.EqualTo(new[] { 2 }));
+        Assert.That(single.SelectedBrandIds, Is.EqualTo(new[] { 5 }));
+        Assert.That(Validator.TryValidateObject(single, new ValidationContext(single), new List<ValidationResult>(), true), Is.True);
     }
 
     [Test]

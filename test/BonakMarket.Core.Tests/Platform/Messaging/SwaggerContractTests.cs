@@ -201,7 +201,7 @@ public class SwaggerContractTests
         foreach (var property in new[] { "pricingQuantity", "retailPrice", "savingPercentage", "savingAmount", "savingReference", "taxInclusive" })
             Assert.That(storefront.Components.Schemas["PriceDto"].Properties.Keys, Does.Contain(property));
         var frequent = storefront.Paths["/api/storefront/v1/me/frequently-purchased"].Operations[OperationType.Get];
-        Assert.That(frequent.Parameters.Select(x => x.Name), Is.EquivalentTo(new[] { "page", "pageSize", "search", "categoryId", "brandId", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage", "includePrice" }).IgnoreCase);
+        Assert.That(frequent.Parameters.Select(x => x.Name), Is.EquivalentTo(new[] { "page", "pageSize", "search", "categoryIds", "brandIds", "hasTierPrice", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage", "includePrice" }).IgnoreCase);
         Assert.That(storefront.Components.Schemas["CatalogFacetsDto"].Properties.Keys, Does.Contain("priceRange"));
         Assert.That(storefront.Components.Schemas["CatalogFacetsDto"].Properties.Keys, Does.Contain("availability"));
         var products = storefront.Paths["/api/storefront/v1/products"].Operations[OperationType.Get];
@@ -214,7 +214,15 @@ public class SwaggerContractTests
             Assert.That(operation.Tags.Select(x => x.Name), Is.EqualTo(new[] { "Products" }));
         Assert.That(suggestions.Parameters.Select(x => x.Name), Is.EquivalentTo(new[] { "search", "limit" }).IgnoreCase);
         Assert.That(facets.Parameters.Select(x => x.Name), Is.EquivalentTo(
-            new[] { "search", "categoryId", "brandId", "categoryIds", "brandIds", "hasTierPrice", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage" }).IgnoreCase);
+            new[] { "search", "categoryIds", "brandIds", "hasTierPrice", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage" }).IgnoreCase);
+        foreach (var operation in new[] { products, facets, frequent })
+        {
+            var parameters = operation.Parameters.Select(x => x.Name).ToArray();
+            Assert.That(parameters, Does.Contain("categoryIds").IgnoreCase);
+            Assert.That(parameters, Does.Contain("brandIds").IgnoreCase);
+            Assert.That(parameters, Does.Not.Contain("categoryId").IgnoreCase);
+            Assert.That(parameters, Does.Not.Contain("brandId").IgnoreCase);
+        }
         Assert.That(products.Responses.ContainsKey("422"), Is.True);
         Assert.That(storefront.Components.Schemas["InstantSearchDto"].Properties.Keys, Does.Contain("categories").And.Contain("brands"));
         Assert.That(facets.Responses.ContainsKey("404"), Is.False);

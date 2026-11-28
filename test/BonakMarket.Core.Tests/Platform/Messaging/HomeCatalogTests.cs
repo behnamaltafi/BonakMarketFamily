@@ -3,6 +3,9 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using BonakMarket.Core.Catalog.Products;
+using BonakMarket.Core.Catalog.Categories;
+using BonakMarket.Core.Catalog.Brands;
+using BonakMarket;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.StorefrontApi.Controllers;
@@ -77,6 +80,50 @@ public class HomeCatalogTests
         Assert.That(WholesaleCardMetadata.ConsumerPricePerItem(1200000m, 12, 4, 0), Is.Null);
         Assert.That(new PriceDto(1, "IRR", 80m, 100m, 20m) { SavingPercentage = 20m, SavingReference = "regular_price" }.DiscountPercentage, Is.EqualTo(20m));
         Assert.That(new PriceDto(1, "IRR", 80m, null, 0m) { RetailPrice = 100m, SavingPercentage = 20m, SavingReference = "retail_price" }.DiscountPercentage, Is.Null);
+    }
+
+    [Test]
+    public void MarginUsesSameSaleUnitAndUnknownRetailRemainsNull()
+    {
+        Assert.That(WholesaleCardMetadata.ProfitMarginPercentage(100m, 80m), Is.EqualTo(20m));
+        Assert.That(WholesaleCardMetadata.ProfitMarginPercentage(100m, 120m), Is.EqualTo(-20m));
+        Assert.That(WholesaleCardMetadata.ProfitMarginPercentage(null, 80m), Is.Null);
+        Assert.That(WholesaleCardMetadata.ProfitMarginPercentage(0m, 80m), Is.Null);
+        Assert.That(WholesaleCardMetadata.ProfitMarginPercentage(100m, -1m), Is.Null);
+    }
+
+    [Test]
+    public void NativePriceRankingSortsWholeResultBeforePagingWithStableTies()
+    {
+        var products = new[] {
+            new ProductDto { Id = 4, ProfitMarginPercentage = 20m, Price = new PriceDto(4, "IRR", 80m, 100m, 20m)
+                { SavingPercentage = 20m, SavingReference = "regular_price" } },
+            new ProductDto { Id = 2, ProfitMarginPercentage = 20m, Price = new PriceDto(2, "IRR", 60m, 100m, 40m)
+                { SavingPercentage = 40m, SavingReference = "regular_price" } },
+            new ProductDto { Id = 3, ProfitMarginPercentage = 30m, Price = new PriceDto(3, "IRR", 70m, null, 0m)
+                { SavingPercentage = 30m, SavingReference = "retail_price" } },
+            new ProductDto { Id = 1 } };
+        Assert.That(CatalogFacade.RankByPrice(products, CatalogSort.DiscountDesc).Select(x => x.Id), Is.EqualTo(new[] { 2, 4, 1, 3 }));
+        var ranked = CatalogFacade.RankByPrice(products, CatalogSort.ProfitMarginDesc);
+        Assert.That(ranked.Select(x => x.Id), Is.EqualTo(new[] { 3, 2, 4, 1 }));
+        var page = ranked.ToPagedList(1, 2).Load();
+        Assert.That(page.Select(x => x.Id), Is.EqualTo(new[] { 4, 1 }));
+        Assert.That(page.TotalCount, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void FeaturedUsesOnlyVisibleNonSystemMappings()
+    {
+        var categories = new[] { new ProductCategory { ProductId = 1, CategoryId = 10, IsFeaturedProduct = true },
+            new ProductCategory { ProductId = 2, CategoryId = 11, IsFeaturedProduct = true },
+            new ProductCategory { ProductId = 3, CategoryId = 10, IsSystemMapping = true, IsFeaturedProduct = true },
+            new ProductCategory { ProductId = 4, CategoryId = 10, IsFeaturedProduct = false } }.AsQueryable();
+        var brands = new[] { new ProductManufacturer { ProductId = 1, ManufacturerId = 20, IsFeaturedProduct = true },
+            new ProductManufacturer { ProductId = 5, ManufacturerId = 20, IsFeaturedProduct = true },
+            new ProductManufacturer { ProductId = 6, ManufacturerId = 21, IsFeaturedProduct = true },
+            new ProductManufacturer { ProductId = 7, ManufacturerId = 20, IsFeaturedProduct = true } }.AsQueryable();
+        Assert.That(ProductCatalogData.FeaturedProductIds(categories, brands, new[] { 10 }.AsQueryable(),
+            new[] { 20 }.AsQueryable(), new[] { 1, 2, 3, 4, 5, 6 }), Is.EquivalentTo(new[] { 1, 5 }));
     }
 
     [Test]

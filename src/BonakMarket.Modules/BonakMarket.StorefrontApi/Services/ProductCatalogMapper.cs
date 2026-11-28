@@ -52,21 +52,16 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
         var translated = await CatalogLocalization.LoadAsync(db, ids, languageId, nameof(Product),
             [nameof(Product.Name), nameof(Product.ShortDescription)], ct);
         string Localized(int id, string key, string fallback) => CatalogLocalization.ValueOrFallback(translated, id, key, fallback);
-        var lookup = includeImages && ids.Length > 0
-            ? await CatalogMedia.MainPictureIdsAsync(db, ids, ct) : new Dictionary<int, int>();
-        var imageUrls = await CatalogMedia.UrlsAsync(media, lookup.Values.Select(x => (int?)x), imageSize, ct);
         var purchase = includePurchaseInfo ? await data.LoadPurchaseDataAsync(products, ids, languageId, ct) : null;
+        var featured = includePurchaseInfo ? await data.FeaturedProductsAsync(ids, ct) : new HashSet<int>();
+        var tierProducts = includePurchaseInfo && priceAllowed
+            ? await data.TierPriceProductsAsync(ids, ct) : new HashSet<int>();
         var items = new List<ProductDto>(products.Count);
         foreach (var product in products)
         {
             ct.ThrowIfCancellationRequested();
             var item = new ProductDto { Id = product.Id, Name = Localized(product.Id, nameof(Product.Name), product.Name),
                 ShortDescription = Localized(product.Id, nameof(Product.ShortDescription), product.ShortDescription), Sku = product.Sku };
-            if (lookup.TryGetValue(product.Id, out var picture))
-            {
-                item.MediaFileId = picture;
-                item.ImageUrl = imageUrls.TryGetValue(picture, out var url) ? url : null;
-            }
             if (includePurchaseInfo)
             {
                 var quantities = QuantityRules(product);
@@ -92,6 +87,8 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
                 };
                 item.CanAddToCart = purchase.CanCart && supported && purchase.Sellable.Contains(product.Id) && minimumAvailable;
                 item.HasDiscount = priceAllowed ? product.HasDiscountsApplied : null;
+                item.HasTierPrice = priceAllowed ? product.HasTierPrices && tierProducts.Contains(product.Id) : null;
+                item.IsFeatured = featured.Contains(product.Id);
                 item.IsPreOrder = product.AvailableForPreOrder;
             }
             if (allowed && !product.CallForPrice && !product.CustomerEntersPrice &&
@@ -106,9 +103,30 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
                 item.ConsumerPrice = consumerPrice;
                 item.ConsumerPriceCurrencyCode = item.Price.CurrencyCode;
             }
+            if (!item.RequiresConfiguration && product.ProductType == ProductType.SimpleProduct && item.Price != null)
+                item.ProfitMarginPercentage = WholesaleCardMetadata.ProfitMarginPercentage(item.Price.RetailPrice, item.Price.FinalPrice);
             items.Add(item);
         }
+        if (includeImages)
+            await SetImagesAsync(items, imageSize, ct);
         return items;
+    }
+
+    // Used by ordinary pages and the native-price-ranked page; no media work for off-page candidates.
+    internal async Task SetImagesAsync(IReadOnlyList<ProductDto> items, int imageSize, CancellationToken ct)
+    {
+        if (items.Count == 0) return;
+        var ids = items.Select(x => x.Id).ToArray();
+        var lookup = await CatalogMedia.MainPictureIdsAsync(db, ids, ct);
+        var urls = await CatalogMedia.UrlsAsync(media, lookup.Values.Select(x => (int?)x), imageSize, ct);
+        foreach (var item in items)
+        {
+            if (lookup.TryGetValue(item.Id, out var picture))
+            {
+                item.MediaFileId = picture;
+                item.ImageUrl = urls.TryGetValue(picture, out var url) ? url : null;
+            }
+        }
     }
 
     internal static (int Min, int Max, int[] Allowed) QuantityRules(Product product)

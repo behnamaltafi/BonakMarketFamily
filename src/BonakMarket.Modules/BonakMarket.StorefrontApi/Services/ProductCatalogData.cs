@@ -44,6 +44,35 @@ public sealed class ProductCatalogData(SmartDbContext db, StorefrontRequestConte
         return metadata;
     }
 
+    internal async Task<HashSet<int>> FeaturedProductsAsync(int[] ids, CancellationToken ct)
+    {
+        var visibleCategories = StorefrontScope.Categories(db, request.Customer, request.StoreId).Select(x => x.Id);
+        var visibleBrands = StorefrontScope.Brands(db, request.Customer, request.StoreId).Select(x => x.Id);
+        var featured = FeaturedProductIds(db.Set<ProductCategory>().AsNoTracking(),
+            db.Set<ProductManufacturer>().AsNoTracking(), visibleCategories, visibleBrands, ids);
+        return (await featured.ToListAsync(ct)).ToHashSet();
+    }
+
+    internal static IQueryable<int> FeaturedProductIds(IQueryable<ProductCategory> categories,
+        IQueryable<ProductManufacturer> brands, IQueryable<int> visibleCategories, IQueryable<int> visibleBrands, int[] ids)
+    {
+        var categoryProducts = categories
+            .Where(x => ids.Contains(x.ProductId) && x.IsFeaturedProduct && !x.IsSystemMapping && visibleCategories.Contains(x.CategoryId))
+            .Select(x => x.ProductId);
+        var brandProducts = brands
+            .Where(x => ids.Contains(x.ProductId) && x.IsFeaturedProduct && visibleBrands.Contains(x.ManufacturerId))
+            .Select(x => x.ProductId);
+        return categoryProducts.Union(brandProducts);
+    }
+
+    internal async Task<HashSet<int>> TierPriceProductsAsync(int[] ids, CancellationToken ct)
+    {
+        var eligible = ProductCatalogQueries.EligibleTierPrices(db.Set<TierPrice>().AsNoTracking(),
+            request.StoreId, ProductCatalogQueries.ActiveRoleIds(request.Customer));
+        return (await eligible.Where(x => ids.Contains(x.ProductId)).Select(x => x.ProductId)
+            .Distinct().ToListAsync(ct)).ToHashSet();
+    }
+
     internal async Task<PurchaseData> LoadPurchaseDataAsync(IList<Product> products, int[] ids, int languageId, CancellationToken ct)
     {
         var sellable = (await ProductCatalogQueries.ApplyStockFilter(db.Set<Product>().AsNoTracking().Where(x => ids.Contains(x.Id)), true)

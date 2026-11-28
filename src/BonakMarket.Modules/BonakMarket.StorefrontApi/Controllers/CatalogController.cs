@@ -17,7 +17,8 @@ public sealed class CatalogController(CatalogFacade catalog) : StorefrontControl
     {
         if (filter.RequiresPriceSortAccess && !await catalog.CanDisplayPriceAsync())
             return Error(403, "price_access_denied");
-        return Ok(await catalog.SearchAsync(filter, ct, settings));
+        var result = await catalog.SearchAsync(filter, ct, settings);
+        return result == null ? Error(422, "price_rank_candidate_limit_exceeded") : Ok(result);
     }
 
     /// <summary>Lightweight suggestions for the current search term. No price calculation or full result count.</summary>
@@ -32,7 +33,7 @@ public sealed class CatalogController(CatalogFacade catalog) : StorefrontControl
         [FromServices] ICurrencyService currencies, CancellationToken ct)
     {
         var canFilterPrice = await catalog.CanDisplayPriceAsync();
-        if ((filter.MinPrice.HasValue || filter.MaxPrice.HasValue || filter.HasDiscount.HasValue) && !canFilterPrice)
+        if (filter.ToSearchRequest().RequiresPriceAccess && !canFilterPrice)
             return Error(403, "price_access_denied");
         var currencyCode = currencies.PrimaryCurrency.CurrencyCode;
         var result = await catalog.FacetsAsync(filter, ct, settings, canFilterPrice ? currencyCode : null);

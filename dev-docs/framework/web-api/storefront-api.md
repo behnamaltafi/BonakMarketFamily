@@ -30,7 +30,7 @@ Native permission provider registers storefront.catalog (guest/registered), stor
 
 ## REST endpoints
 All paths below use /api/storefront/v1. Catalog is available to guests with native permissions.
-- GET /products?search=milk&categoryId=12&brandId=4&minPrice=10&maxPrice=100&inStock=true&hasDiscount=true&sort=PriceAsc&page=1&pageSize=20&includePrice=true
+- GET /products?search=milk&categoryIds=12&brandIds=4&minPrice=10&maxPrice=100&inStock=true&hasDiscount=true&sort=PriceAsc&page=1&pageSize=20&includePrice=true
 - GET /products/{id}
 - GET /products/{id}/price?quantity=1
 - GET /products/{id}/variants

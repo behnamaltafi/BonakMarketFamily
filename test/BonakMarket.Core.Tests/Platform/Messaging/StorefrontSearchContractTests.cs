@@ -7,6 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
+using Moq;
+using BonakMarket.Core.Catalog;
+using BonakMarket.Core.Content.Media;
+using BonakMarket.Core.Content.Media.Imaging;
 using BonakMarket.Core.Catalog.Search;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Catalog.Categories;
@@ -25,6 +29,51 @@ namespace BonakMarket.Core.Tests.Platform.Messaging;
 [TestFixture]
 public class StorefrontSearchContractTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ProductImagesHonorNativeFallbackSetting(bool hideDefaultPictures)
+    {
+        const string realUrl = "/media/42/product.png";
+        const string fallbackUrl = "/media/0/default-image.png";
+        const int size = 400;
+        var media = new Mock<IMediaService>(MockBehavior.Strict);
+        media.Setup(x => x.GetUrl(null, It.Is<ProcessImageQuery>(q => q.MaxSize == size), null, true))
+            .Returns(fallbackUrl);
+        var products = new[] { new ProductDto { Id = 1 }, new ProductDto { Id = 2 },
+            new ProductDto { Id = 3 }, new ProductDto { Id = 4 } };
+        var pictures = new Dictionary<int, int> { [1] = 42, [3] = 43, [4] = 44 };
+        var urls = new Dictionary<int, string> { [42] = realUrl, [44] = null };
+
+        ProductCatalogMapper.ApplyProductImages(products, pictures, urls,
+            new CatalogSettings { HideProductDefaultPictures = hideDefaultPictures }, media.Object, size);
+
+        Assert.That(products[0].MediaFileId, Is.EqualTo(42));
+        Assert.That(products[0].ImageUrl, Is.EqualTo(realUrl));
+        foreach (var product in products.Skip(1))
+        {
+            Assert.That(product.MediaFileId, Is.Null);
+            Assert.That(product.ImageUrl, Is.EqualTo(hideDefaultPictures ? null : fallbackUrl));
+        }
+
+        media.Verify(x => x.GetUrl(null, It.IsAny<ProcessImageQuery>(), null, true),
+            hideDefaultPictures ? Times.Never() : Times.Once());
+    }
+
+    [Test]
+    public void ProductImagesDoNotGenerateFallbackWhenAllPicturesExist()
+    {
+        var media = new Mock<IMediaService>(MockBehavior.Strict);
+        var product = new ProductDto { Id = 1 };
+
+        ProductCatalogMapper.ApplyProductImages(new[] { product }, new Dictionary<int, int> { [1] = 42 },
+            new Dictionary<int, string> { [42] = "/media/42/product.png" },
+            new CatalogSettings(), media.Object, 400);
+
+        Assert.That(product.MediaFileId, Is.EqualTo(42));
+        Assert.That(product.ImageUrl, Is.EqualTo("/media/42/product.png"));
+        media.VerifyNoOtherCalls();
+    }
+
     [TestCase(null, null, true)]
     [TestCase("rice", 1, true)]
     [TestCase("rice", 16, true)]

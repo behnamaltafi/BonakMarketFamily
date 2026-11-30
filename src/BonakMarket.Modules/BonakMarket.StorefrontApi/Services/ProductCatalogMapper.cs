@@ -26,7 +26,8 @@ namespace BonakMarket.StorefrontApi.Services;
 
 public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationService prices,
     IMediaService media, IPermissionService permissions, IWorkContext work, IStoreContext stores,
-    IComponentContext components, StorefrontRequestContext request, ProductCatalogData data, ISettingFactory settingFactory = null)
+    IComponentContext components, StorefrontRequestContext request, ProductCatalogData data, CatalogSettings catalogSettings,
+    ISettingFactory settingFactory = null)
 {
 
     internal Task<WholesaleCardSettings> LoadWholesaleSettingsAsync() => settingFactory == null
@@ -119,12 +120,27 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
         var ids = items.Select(x => x.Id).ToArray();
         var lookup = await CatalogMedia.MainPictureIdsAsync(db, ids, ct);
         var urls = await CatalogMedia.UrlsAsync(media, lookup.Values.Select(x => (int?)x), imageSize, ct);
+        ApplyProductImages(items, lookup, urls, catalogSettings, media, imageSize);
+    }
+
+    internal static void ApplyProductImages(IReadOnlyList<ProductDto> items, IReadOnlyDictionary<int, int> lookup,
+        IReadOnlyDictionary<int, string> urls, CatalogSettings settings, IMediaService media, int imageSize)
+    {
+        string fallbackUrl = null;
         foreach (var item in items)
         {
-            if (lookup.TryGetValue(item.Id, out var picture))
+            if (lookup.TryGetValue(item.Id, out var picture) &&
+                urls.TryGetValue(picture, out var url) && !string.IsNullOrEmpty(url))
             {
                 item.MediaFileId = picture;
-                item.ImageUrl = urls.TryGetValue(picture, out var url) ? url : null;
+                item.ImageUrl = url;
+            }
+            else
+            {
+                item.MediaFileId = null;
+                item.ImageUrl = settings.HideProductDefaultPictures
+                    ? null
+                    : (fallbackUrl ??= media.GetFallbackUrl(imageSize));
             }
         }
     }

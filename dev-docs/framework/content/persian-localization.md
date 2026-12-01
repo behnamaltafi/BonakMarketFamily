@@ -120,3 +120,5 @@ The server reports the actual `DateTimeFormat.Calendar` through RequestCultureMi
 | Date grid | Existing globalization formatter and datagrid renderCellValue | Format/parse tests; admin grid smoke test pending |
 
 Browsers without Intl Persian calendar support do not initialize a Gregorian picker over Persian values. Calendar editing must be verified with actual persisted values before production deployment.
+
+The native picker now reads its 26 tooltip labels from the existing client resource dictionary (English and Persian entries in the active seeder). The JavaScript regression suite covers Gregorian/Persian conversion, invalid dates, Persian digits, rendered month/day identity, date limits, navigation and English behavior. Run `node --test test/BonakMarket.Web.Tests/Admin/Localization/persian-calendar.tests.cjs`. The test bodies were exercised against the actual repository scripts and bundled Moment in a JavaScript isolate; .NET round-trip tests are included but not run here.

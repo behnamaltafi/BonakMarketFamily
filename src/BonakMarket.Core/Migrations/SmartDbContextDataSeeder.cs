@@ -1334,6 +1334,85 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
 
     private static void MigrateCommonResources(LocaleResourcesBuilder builder)
     {
+        builder.AddOrUpdate("Common.DatePicker.Today")
+            .Value("Go to today")
+            .Value("fa", "رفتن به امروز");
+        builder.AddOrUpdate("Common.DatePicker.Clear")
+            .Value("Clear selection")
+            .Value("fa", "پاک کردن انتخاب");
+        builder.AddOrUpdate("Common.DatePicker.Close")
+            .Value("Close the picker")
+            .Value("fa", "بستن انتخاب‌گر");
+        builder.AddOrUpdate("Common.DatePicker.SelectMonth")
+            .Value("Select Month")
+            .Value("fa", "انتخاب ماه");
+        builder.AddOrUpdate("Common.DatePicker.PrevMonth")
+            .Value("Previous Month")
+            .Value("fa", "ماه قبل");
+        builder.AddOrUpdate("Common.DatePicker.NextMonth")
+            .Value("Next Month")
+            .Value("fa", "ماه بعد");
+        builder.AddOrUpdate("Common.DatePicker.SelectYear")
+            .Value("Select Year")
+            .Value("fa", "انتخاب سال");
+        builder.AddOrUpdate("Common.DatePicker.PrevYear")
+            .Value("Previous Year")
+            .Value("fa", "سال قبل");
+        builder.AddOrUpdate("Common.DatePicker.NextYear")
+            .Value("Next Year")
+            .Value("fa", "سال بعد");
+        builder.AddOrUpdate("Common.DatePicker.SelectDecade")
+            .Value("Select Decade")
+            .Value("fa", "انتخاب دهه");
+        builder.AddOrUpdate("Common.DatePicker.PrevDecade")
+            .Value("Previous Decade")
+            .Value("fa", "دهه قبل");
+        builder.AddOrUpdate("Common.DatePicker.NextDecade")
+            .Value("Next Decade")
+            .Value("fa", "دهه بعد");
+        builder.AddOrUpdate("Common.DatePicker.PrevCentury")
+            .Value("Previous Century")
+            .Value("fa", "قرن قبل");
+        builder.AddOrUpdate("Common.DatePicker.NextCentury")
+            .Value("Next Century")
+            .Value("fa", "قرن بعد");
+        builder.AddOrUpdate("Common.DatePicker.PickHour")
+            .Value("Pick Hour")
+            .Value("fa", "انتخاب ساعت");
+        builder.AddOrUpdate("Common.DatePicker.IncrementHour")
+            .Value("Increment Hour")
+            .Value("fa", "افزایش ساعت");
+        builder.AddOrUpdate("Common.DatePicker.DecrementHour")
+            .Value("Decrement Hour")
+            .Value("fa", "کاهش ساعت");
+        builder.AddOrUpdate("Common.DatePicker.PickMinute")
+            .Value("Pick Minute")
+            .Value("fa", "انتخاب دقیقه");
+        builder.AddOrUpdate("Common.DatePicker.IncrementMinute")
+            .Value("Increment Minute")
+            .Value("fa", "افزایش دقیقه");
+        builder.AddOrUpdate("Common.DatePicker.DecrementMinute")
+            .Value("Decrement Minute")
+            .Value("fa", "کاهش دقیقه");
+        builder.AddOrUpdate("Common.DatePicker.PickSecond")
+            .Value("Pick Second")
+            .Value("fa", "انتخاب ثانیه");
+        builder.AddOrUpdate("Common.DatePicker.IncrementSecond")
+            .Value("Increment Second")
+            .Value("fa", "افزایش ثانیه");
+        builder.AddOrUpdate("Common.DatePicker.DecrementSecond")
+            .Value("Decrement Second")
+            .Value("fa", "کاهش ثانیه");
+        builder.AddOrUpdate("Common.DatePicker.TogglePeriod")
+            .Value("Toggle Period")
+            .Value("fa", "تغییر قبل یا بعد از ظهر");
+        builder.AddOrUpdate("Common.DatePicker.SelectTime")
+            .Value("Select Time")
+            .Value("fa", "انتخاب زمان");
+        builder.AddOrUpdate("Common.DatePicker.SelectDate")
+            .Value("Select Date")
+            .Value("fa", "انتخاب تاریخ");
+
         builder.AddOrUpdate("Admin.Header.Account")
             .Value("Account")
             .Value("fa", "حساب کاربری");

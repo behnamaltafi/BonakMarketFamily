@@ -69,6 +69,10 @@
                 },
                 date: function (value, element) {
                     if (this.optional(element)) return true;
+                    if (element.type === 'date') return moment(value, 'YYYY-MM-DD', true).isValid();
+                    if (element.type === 'datetime-local') {
+                        return moment(value, ['YYYY-MM-DDTHH:mm', 'YYYY-MM-DDTHH:mm:ss'], true).isValid();
+                    }
                     var validPatterns = ['L LTS', 'L LT', 'L', 'LTS', 'LT'];
                     return g.parseDate(value, $(element).data('format') || validPatterns, true /* exact */).isValid();
                 },

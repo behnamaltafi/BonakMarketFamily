@@ -46,6 +46,16 @@
         return element;
     }
 
+    function localizedTooltips() {
+        const tooltips = { ...defaults.tooltips };
+        for (const name of Object.keys(tooltips)) {
+            const key = 'Common.DatePicker.' + name[0].toUpperCase() + name.slice(1);
+            const value = window.Res?.[key];
+            if (value && value !== key) tooltips[name] = value;
+        }
+        return tooltips;
+    }
+
     function merge(options, base = defaults) {
         const result = { ...base, ...options };
         for (const key of ['buttons', 'icons', 'tooltips', 'widgetPositioning']) {
@@ -70,11 +80,11 @@
             this.widget = null;
             this._dates = [];
             this.destroyed = false;
-            this._options = merge(options);
+            this._options = merge(options, { ...defaults, tooltips: localizedTooltips() });
             this._options.locale ||= moment.locale();
-            this.calendar = namespace.globalization?.culture?.dateTimeFormat?.persianCalendar
-                ? namespace.persianCalendar : null;
-            if (this.calendar && !this.calendar.available) throw new Error('Persian calendar is unavailable.');
+            const isPersian = namespace.globalization?.culture?.dateTimeFormat?.persianCalendar;
+            this.calendar = isPersian ? namespace.persianCalendar : null;
+            if (isPersian && !this.calendar?.available) throw new Error('Persian calendar is unavailable.');
             this._configure();
             this._viewDate = this.getMoment();
             this._emptyDate = this._viewDate.clone();
@@ -191,6 +201,7 @@
         _isValid(value, unit) {
             const options = this._options;
             if (!value?.isValid()) return false;
+            if (this.calendar && (value.year() < 622 || value.year() > 9999 || this._parts(value).year < 1)) return false;
             if (options.minDate && this._compare(value, options.minDate, unit) < 0) return false;
             if (options.maxDate && this._compare(value, options.maxDate, unit) > 0) return false;
             if (unit === 'd') {

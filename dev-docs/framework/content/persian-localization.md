@@ -92,3 +92,18 @@ coverage, absence of German entries, and numeric format-item parity.
 | ERP contract | Existing controllers, posted form values and error codes | Static comparison; integration tests pending |
 
 Build, SQL Server migration and UI smoke tests have not been executed in this environment.
+
+## Persian typography and RTL
+
+- Vazirmatn v33.003 is self-hosted under `wwwroot/fonts/vazirmatn` with its SIL OFL 1.1 license and pinned upstream source. The unmodified font blobs are verified against upstream Git object IDs. The variable WOFF2 is used for modern browsers and regular/bold TTF faces are available for legacy PDF rendering. No external font CDN is required.
+- The existing CommonBundles pipeline exposes one language-scoped style bundle shared by admin, installer, public document and print layouts. It is registered before installation. The existing CSS URL rewriter resolves relative font paths and application path bases.
+- The installer now emits both lang and dir and uses the existing admin RTL bundle. English is unchanged; technical input values keep LTR ordering. Existing RTL locale-editor controls are retained. The native left admin sidebar placement is deliberate and remains unchanged because its JavaScript and layout use physical positioning; labels align naturally and the settings navigation uses logical leading-edge radii.
+
+| Requirement | Native reuse | Verification |
+|---|---|---|
+| Persian font | CommonBundles, CssRewriteUrlProcessor, existing Razor layouts | Source asset/blob parity verified; browser network and PDF rendering checks pending |
+| RTL installer | InstallationLanguage.IsRightToLeft and admin-theme-rtl.css | Static markup check; installer smoke test pending |
+| RTL admin | Existing admin _rtl.scss, settings navigation, language attributes | RTL/LTR responsive visual check pending |
+| Technical values | Existing native input types and explicit dir attributes | OTP, SKU, email and ERP JSON input smoke tests pending |
+
+Do not infer that the native Moment calendar is Persian simply because fa-IR is set. Date editing and display need separate calendar verification; this typography change does not change timestamps or API contracts.

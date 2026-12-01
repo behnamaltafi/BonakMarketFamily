@@ -5,21 +5,21 @@
     <div asp-validation-summary="All"></div>
     <input asp-for="Id" type="hidden" />
     <input asp-for="ConfigurationVersion" type="hidden" />
-    <div class="mb-3"><label asp-for="CompanyCode">@T("Plugins.ERP.Fields.CompanyCode")</label><input asp-for="CompanyCode" class="form-control" /></div>
-    <div class="mb-3"><label asp-for="SourceCode">@T("Plugins.ERP.Fields.SourceCode")</label><input asp-for="SourceCode" class="form-control" /><small>@T("Plugins.ERP.Fields.SourceCode.Hint")</small></div>
-    <div class="mb-3"><label asp-for="Code">@T("Plugins.ERP.Fields.Code")</label><input asp-for="Code" class="form-control" /></div>
+    <div class="mb-3"><label asp-for="CompanyCode">@T("Plugins.ERP.Fields.CompanyCode")</label><input asp-for="CompanyCode" dir="ltr" class="form-control" /></div>
+    <div class="mb-3"><label asp-for="SourceCode">@T("Plugins.ERP.Fields.SourceCode")</label><input asp-for="SourceCode" dir="ltr" class="form-control" /><small>@T("Plugins.ERP.Fields.SourceCode.Hint")</small></div>
+    <div class="mb-3"><label asp-for="Code">@T("Plugins.ERP.Fields.Code")</label><input asp-for="Code" dir="ltr" class="form-control" /></div>
     <div class="mb-3"><label asp-for="Name">@T("Plugins.ERP.Fields.Name")</label><input asp-for="Name" class="form-control" /></div>
     <div class="mb-3"><label asp-for="Provider">@T("Plugins.ERP.Fields.Provider")</label><select asp-for="Provider" class="form-control">
     @foreach (var p in Model.Providers) { <option value="@p">@p</option> }
     </select></div>
-    <div class="mb-3"><label asp-for="BaseUrl">@T("Plugins.ERP.Fields.BaseUrl")</label><input asp-for="BaseUrl" class="form-control" /></div>
-    <div class="mb-3"><label asp-for="ProviderSettingsJson">@T("Plugins.ERP.Fields.ProviderSettingsJson")</label><textarea asp-for="ProviderSettingsJson" rows="9" class="form-control"></textarea></div>
+    <div class="mb-3"><label asp-for="BaseUrl">@T("Plugins.ERP.Fields.BaseUrl")</label><input asp-for="BaseUrl" dir="ltr" class="form-control" /></div>
+    <div class="mb-3"><label asp-for="ProviderSettingsJson">@T("Plugins.ERP.Fields.ProviderSettingsJson")</label><textarea asp-for="ProviderSettingsJson" dir="ltr" rows="9" class="form-control"></textarea></div>
     <div class="mb-3"><label asp-for="AuthenticationType">@T("Plugins.ERP.Fields.AuthenticationType")</label><select asp-for="AuthenticationType" class="form-control">
     @foreach (var a in Model.AuthenticationTypes) { <option value="@a">@a</option> }
     </select></div>
-    <div class="mb-3"><label asp-for="AuthenticationSettingsJson">@T("Plugins.ERP.Fields.AuthenticationSettingsJson")</label><textarea asp-for="AuthenticationSettingsJson" rows="8" class="form-control"></textarea></div>
-    <div class="mb-3"><label for="NewUsername">@T("Plugins.ERP.Fields.NewUsername")</label><input id="NewUsername" name="NewUsername" class="form-control" autocomplete="off" /></div>
-    <div class="mb-3"><label for="NewPassword">@T("Plugins.ERP.Fields.NewPassword")</label><input id="NewPassword" name="NewPassword" type="password" class="form-control" autocomplete="new-password" /></div>
+    <div class="mb-3"><label asp-for="AuthenticationSettingsJson">@T("Plugins.ERP.Fields.AuthenticationSettingsJson")</label><textarea asp-for="AuthenticationSettingsJson" dir="ltr" rows="8" class="form-control"></textarea></div>
+    <div class="mb-3"><label for="NewUsername">@T("Plugins.ERP.Fields.NewUsername")</label><input dir="ltr" id="NewUsername" name="NewUsername" class="form-control" autocomplete="off" /></div>
+    <div class="mb-3"><label for="NewPassword">@T("Plugins.ERP.Fields.NewPassword")</label><input dir="ltr" id="NewPassword" name="NewPassword" type="password" class="form-control" autocomplete="new-password" /></div>
     <small>@T("Plugins.ERP.CredentialsInfo") @T("Plugins.ERP.Configured"): @T(Model.HasCredentials ? "Plugins.ERP.Yes" : "Plugins.ERP.No"). @T("Plugins.ERP.LegacyPayload"): @T(Model.LegacyLoginPayload ? "Plugins.ERP.Yes" : "Plugins.ERP.No").</small>
     <div class="mb-3"><input asp-for="ClearCredentials" /><label asp-for="ClearCredentials">@T("Plugins.ERP.Fields.ClearCredentials")</label></div>
     <div class="mb-3"><label asp-for="TimeoutSeconds">@T("Plugins.ERP.Fields.TimeoutSeconds")</label><input asp-for="TimeoutSeconds" class="form-control" /></div>

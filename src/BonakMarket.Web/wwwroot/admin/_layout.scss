@@ -792,10 +792,10 @@ body.sticky-header #content .section-header::after {
             --settings-pill-radius: calc(0.5lh + var(--nav-link-padding-y));
         }
 
-        // Selected link: pill-shaped on the left, standard rounded corners on the right.
+        // Selected link: pill-shaped at the leading edge, standard trailing corners.
         .nav-link.active {
-            border-top-left-radius: var(--settings-pill-radius);
-            border-bottom-left-radius: var(--settings-pill-radius);
+            border-start-start-radius: var(--settings-pill-radius);
+            border-end-start-radius: var(--settings-pill-radius);
 
             // Center the selected link's icon in its pill-shaped leading edge.
             > .settings-menu-icon {

@@ -68,3 +68,27 @@ keys, format placeholders, and historical migrations are preserved. The legacy
 EN/DE builder overload remains for compatibility with historical callers.
 `CoreSeederLocalizationTests` checks the actual builder entries for Persian
 coverage, absence of German entries, and numeric format-item parity.
+
+## Core catalog and ERP completion progress
+
+- 117 additional user-facing values were translated in the Persian Core XML catalog.
+  All 7,101 keys still match English and numeric format items match for every key.
+  The remaining 164 review candidates (162 identical values and two other non-Persian
+  values) include AI prompt fragments, UI labels and technical strings. Review
+  executable AI prompt fragments separately from display labels before changing them.
+- ERP now has 146 resource keys in each of its English and Persian XML catalogs.
+  Its four existing administration views use the native Razor T helper, and existing
+  model fields use LocalizedDisplay. The menu uses the native resource key, as does
+  StorefrontApi. Existing posted operation values, provider IDs, database schema,
+  JSON preview/error contracts and technical error codes are preserved. User-facing
+  ERP save and staging errors use localized messages with a fallback containing the
+  original code. The provider identifiers and scheduled-task display still need
+  runtime review alongside UI/date formatting.
+
+| Requirement | Native reuse | Verification |
+|---|---|---|
+| Core catalog | Existing all.smres.xml and native XML importer | CoreCatalogLocalizationTests; static key/format-item comparison passed |
+| ERP UI | Existing module XML importer, Razor T, LocalizedDisplay and MenuItemBuilder.ResKey | ModuleLocalizationTests; static resource-key and format-item comparison passed; Razor build and UI smoke tests pending |
+| ERP contract | Existing controllers, posted form values and error codes | Static comparison; integration tests pending |
+
+Build, SQL Server migration and UI smoke tests have not been executed in this environment.

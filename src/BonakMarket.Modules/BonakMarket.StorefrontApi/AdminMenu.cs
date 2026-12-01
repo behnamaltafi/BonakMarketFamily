@@ -12,7 +12,7 @@ public sealed class AdminMenu : IMenuProvider
     public void BuildMenu(TreeNode<MenuItem> rootNode)
     {
         rootNode.SelectNodeById("settings")?.Append(new MenuItem().ToBuilder()
-            .Text("Storefront API").Icon("list").PermissionNames("configuration.setting")
+            .Text("Storefront API").ResKey("Plugins.FriendlyName.BonakMarket.StorefrontApi").Icon("list").PermissionNames("configuration.setting")
             .Action("Configure", "StorefrontApiAdmin", new { area = "Admin" }).AsItem());
     }
 }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MessageTemplate>
+	<To>{{ NewsletterSubscription.Email }}</To>
+	<Subject>{{ Store.Name }}. عضویت در خبرنامه</Subject>
+	<ModelTypes>NewsletterSubscription</ModelTypes>
+	<Body><![CDATA[{% extends 'master' %}
+
+{% block 'body' %}
+<div dir="rtl" lang="fa" style="text-align:right">
+<h1>
+  سلام {{ Customer.FullName }},
+</h1>
+
+<p>
+  برای تأیید عضویت در خبرنامه روی پیوند زیر کلیک کنید:
+</p>
+
+<p class="text-center mt-4 mb-4">
+  <a class="btn btn-success" href="{{ NewsletterSubscription.ActivationUrl }}">تأیید عضویت</a>
+</p>
+
+<p>
+	اگر پیوند باز نمی‌شود، نشانی زیر را کپی کرده و در نوار آدرس مرورگر وارد کنید:
+</p>
+
+<p>
+	<a href="{{ NewsletterSubscription.ActivationUrl }}">{{ NewsletterSubscription.ActivationUrl }}</a> 
+</p>
+
+<p>
+	اگر این ایمیل به اشتباه برای شما ارسال شده است، آن را حذف کنید.
+</p>
+</div>
+{% endblock %}]]></Body>
+</MessageTemplate>

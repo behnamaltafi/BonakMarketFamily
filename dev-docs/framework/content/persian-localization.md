@@ -147,7 +147,7 @@ Native reuse: MeasureService, MeasureSettings, installation seed descriptors and
 
 Fresh fa-IR installations use IRR as the sole seeded currency, with rate 1, fa-IR display locale and zero decimal places. Both global currency settings and store currency references point to IRR. Automatic exchange updates are disabled; the existing foreign currency records and their USD-based rates are not seeded for Persian installations. English installations keep their original currency configuration. Other currencies may be configured explicitly by an administrator with valid rates relative to IRR. The sample catalog remains illustrative: its numeric price values are not exchange-converted and must not be used as production prices.
 
-The existing Money.TruncatedAmount calculation divided by DecimalDigits, which caused a divide-by-zero for zero-decimal currencies. It now uses a power-of-ten decimal factor and truncates toward zero. Native formatting is retained rather than using a custom currency format that would override HideCurrency. Storefront pricing already uses the native price currency code and amount; Varanegar staging reads source prices without currency conversion, so the upstream denomination must be verified before importing real prices. No API contracts or ERP mappings are changed. Toman display or conversion is not enabled by default. Existing databases are not modified.
+The existing Money.TruncatedAmount calculation divided by DecimalDigits, which caused a divide-by-zero for zero-decimal currencies. It now uses the native decimal.Round overload with MidpointRounding.ToZero. Native formatting is retained rather than using a custom currency format that would override HideCurrency. Storefront pricing already uses the native price currency code and amount; Varanegar staging reads source prices without currency conversion, so the upstream denomination must be verified before importing real prices. No API contracts or ERP mappings are changed. Toman display or conversion is not enabled by default. Existing databases are not modified.
 
 | Requirement | Native reuse | Verification |
 |---|---|---|
@@ -176,3 +176,63 @@ Native reuse: FluentMigrator/IDataSeeder, XmlResourceManager, IModuleCatalog and
 ## Migration safety audit
 
 The upgrade reuses native SeedDataSource culture metadata, XmlResourceManager, CultureHelper and DbContextScope. It checks culture and SEO code collisions, duplicate scoped admin settings and existing case-insensitive Persian resource keys before importing. A neutral fa language is reused and normalized to fa-IR without changing its ID. Ambiguous pre-existing language/resource/setting duplicates cause a clear error instead of deleting historical rows. The late data seeder wraps all database changes in a serializable transaction; run deployment with a single migrating application instance. The native late migration queue is process-local, so if a late seeder fails after the migration history is recorded, restore the pre-upgrade backup and retry the deployment after resolving the cause; do not assume restarting retries it. IranGeographySeed reuses an existing Tehran province and city even when historical duplicate Iran countries exist, without deleting or remapping them. Fresh language seeding sets RTL using the native culture. Regression tests cover neutral culture reuse, stable resource counts, retained touched resources and duplicate geography. Full build and SQL Server tests are not yet executed.
+
+### Read-only SQL Server duplicate preflight
+
+Run on a restored staging database before deployment, and again after deployment. These queries do not change any data. Existing duplicates are not silently deleted. Investigate any returned rows and their references before remediation.
+
+```sql
+SELECT LOWER(LTRIM(RTRIM(LanguageCulture))) AS Culture, COUNT(*) AS Total
+FROM [Language]
+GROUP BY LOWER(LTRIM(RTRIM(LanguageCulture)))
+HAVING COUNT(*) > 1;
+
+SELECT LOWER(UniqueSeoCode) AS SeoCode, COUNT(*) AS Total
+FROM [Language]
+WHERE NULLIF(UniqueSeoCode, '') IS NOT NULL
+GROUP BY LOWER(UniqueSeoCode)
+HAVING COUNT(*) > 1;
+
+SELECT LanguageId, LOWER(ResourceName) AS ResourceKey, COUNT(*) AS Total
+FROM LocaleStringResource
+GROUP BY LanguageId, LOWER(ResourceName)
+HAVING COUNT(*) > 1;
+
+SELECT StoreId, LOWER(Name) AS SettingName, COUNT(*) AS Total
+FROM Setting
+GROUP BY StoreId, LOWER(Name)
+HAVING COUNT(*) > 1;
+
+SELECT TwoLetterIsoCode, COUNT(*) AS Total
+FROM Country
+WHERE NULLIF(TwoLetterIsoCode, '') IS NOT NULL
+GROUP BY TwoLetterIsoCode
+HAVING COUNT(*) > 1;
+
+SELECT CountryId, LOWER(Name) AS ProvinceName, COUNT(*) AS Total
+FROM StateProvince
+GROUP BY CountryId, LOWER(Name)
+HAVING COUNT(*) > 1;
+
+SELECT StateProvinceId, LOWER(Name) AS CityName, COUNT(*) AS Total
+FROM City
+GROUP BY StateProvinceId, LOWER(Name)
+HAVING COUNT(*) > 1;
+
+SELECT CurrencyCode, COUNT(*) AS Total
+FROM Currency
+GROUP BY CurrencyCode
+HAVING COUNT(*) > 1;
+
+SELECT SystemKeyword, COUNT(*) AS Total
+FROM MeasureWeight
+GROUP BY SystemKeyword
+HAVING COUNT(*) > 1;
+
+SELECT SystemKeyword, COUNT(*) AS Total
+FROM MeasureDimension
+GROUP BY SystemKeyword
+HAVING COUNT(*) > 1;
+```
+
+Static branch audit: English/Persian core packs have 7,101 matching resource keys each, with no case-insensitive duplicates. All eleven active module Persian XML packs have no duplicate scoped keys. The 25 Persian email template files are present. Shared Liquid partials already use the native T filter for labels and Context.LanguageRtl for direction, so no additional partials are required. The old src/Smartstore.Web/Modules build tree still contains legacy German files; it was not changed by this branch. Confirm it is not deployed. The database regression tests now include absent/neutral Persian, ambiguous existing languages, repeated imports, and rollback after a simulated module catalog error. No live SQL Server data was accessed.

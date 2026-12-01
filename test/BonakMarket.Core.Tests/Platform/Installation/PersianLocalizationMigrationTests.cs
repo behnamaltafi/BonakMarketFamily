@@ -16,15 +16,20 @@ namespace BonakMarket.Core.Tests.Platform.Installation;
 [Category("Seeding")]
 public class PersianLocalizationMigrationTests
 {
-    [Test]
-    public async Task Upgrade_preserves_existing_data_and_is_repeatable()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Upgrade_preserves_existing_data_and_is_repeatable(bool hasNeutralPersian)
     {
         var culture = SeedDataSource.DiscoverCultures(new LocalFileSystem(SeedingHarness.SeedSourceDir))
             .Single(x => x.Culture == "en-US");
         using var harness = await SeedingHarness.SeedAsync(culture, seedSampleData: true);
         var db = harness.Db;
-        var existingPersian = new Language { Name = "Persian", LanguageCulture = "fa", UniqueSeoCode = "fa", Published = true };
-        db.Languages.Add(existingPersian);
+        Language existingPersian = null;
+        if (hasNeutralPersian)
+        {
+            existingPersian = new Language { Name = "Persian", LanguageCulture = "fa", UniqueSeoCode = "fa", Published = true };
+            db.Languages.Add(existingPersian);
+        }
         var german = new Language
         {
             Name = "Deutsch",
@@ -55,7 +60,10 @@ public class PersianLocalizationMigrationTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(db.Languages.Count(x => x.LanguageCulture == "fa-IR"), Is.EqualTo(1));
-            Assert.That(persian.Id, Is.EqualTo(existingPersian.Id));
+            if (existingPersian != null)
+            {
+                Assert.That(persian.Id, Is.EqualTo(existingPersian.Id));
+            }
             Assert.That(db.Languages.Count(x => x.UniqueSeoCode == "fa"), Is.EqualTo(1));
             Assert.That(persian.Published && persian.Rtl, Is.True);
             Assert.That(german.Published, Is.False);
@@ -69,6 +77,53 @@ public class PersianLocalizationMigrationTests
             Assert.That(db.Currencies.Select(x => x.Id).OrderBy(x => x).ToArray(), Is.EqualTo(currencyIds));
             Assert.That(db.Products.OrderBy(x => x.Id).Select(x => x.Price).ToArray(), Is.EqualTo(productPrices));
             Assert.That(db.Products.OrderBy(x => x.Id).Select(x => x.Weight).ToArray(), Is.EqualTo(productWeights));
+        }
+    }
+    [Test]
+    public async Task Upgrade_rejects_ambiguous_language_records_without_creating_more()
+    {
+        var culture = SeedDataSource.DiscoverCultures(new LocalFileSystem(SeedingHarness.SeedSourceDir))
+            .Single(x => x.Culture == "en-US");
+        using var harness = await SeedingHarness.SeedAsync(culture, seedSampleData: false);
+        var db = harness.Db;
+        db.Languages.AddRange(
+            new Language { Name = "Persian", LanguageCulture = "fa", UniqueSeoCode = "fa", Published = true },
+            new Language { Name = "Persian Iran", LanguageCulture = "fa-IR", UniqueSeoCode = "ir", Published = true });
+        await db.SaveChangesAsync();
+
+        var count = db.Languages.Count();
+        var catalog = new Mock<IModuleCatalog>();
+        catalog.SetupGet(x => x.Modules).Returns(Array.Empty<IModuleDescriptor>());
+        var migration = new PersianLocalizationMigration(harness.AppContext, catalog.Object);
+
+        Assert.ThrowsAsync<InvalidOperationException>(() => migration.SeedAsync(db));
+
+        db.ChangeTracker.Clear();
+        Assert.That(db.Languages.Count(), Is.EqualTo(count));
+        Assert.That(db.Languages.Count(x => x.LanguageCulture == "fa" || x.LanguageCulture == "fa-IR"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Failed_module_import_rolls_back_language_and_resources()
+    {
+        var culture = SeedDataSource.DiscoverCultures(new LocalFileSystem(SeedingHarness.SeedSourceDir))
+            .Single(x => x.Culture == "en-US");
+        using var harness = await SeedingHarness.SeedAsync(culture, seedSampleData: false);
+        var db = harness.Db;
+        var languageCount = db.Languages.Count();
+        var resourceCount = db.LocaleStringResources.Count();
+        var catalog = new Mock<IModuleCatalog>();
+        catalog.SetupGet(x => x.Modules).Throws(new InvalidOperationException("Simulated module import failure."));
+        var migration = new PersianLocalizationMigration(harness.AppContext, catalog.Object);
+
+        Assert.ThrowsAsync<InvalidOperationException>(() => migration.SeedAsync(db));
+
+        db.ChangeTracker.Clear();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(db.Languages.Count(), Is.EqualTo(languageCount));
+            Assert.That(db.LocaleStringResources.Count(), Is.EqualTo(resourceCount));
+            Assert.That(db.Languages.Any(x => x.LanguageCulture == "fa-IR"), Is.False);
         }
     }
 }

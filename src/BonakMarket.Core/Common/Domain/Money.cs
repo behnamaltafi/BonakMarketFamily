@@ -86,18 +86,7 @@ public readonly struct Money : IHtmlContent, IConvertible, IFormattable, ICompar
     /// of the associated currency.
     /// </summary>
     public decimal TruncatedAmount
-    {
-        get
-        {
-            var factor = 1m;
-            for (var i = 0; i < DecimalDigits; i++)
-            {
-                factor *= 10m;
-            }
-
-            return Math.Truncate(Amount * factor) / factor;
-        }
-    }
+        => decimal.Round(Amount, DecimalDigits, MidpointRounding.ToZero);
 
     /// <summary>
     /// The format string to apply AFTER amount has been formatted (amount + currency symbol), 

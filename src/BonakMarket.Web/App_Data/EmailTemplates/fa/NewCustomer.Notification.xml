@@ -20,7 +20,7 @@
 </p>
 <p>
   <b>ایمیل:</b><br />
-  <a href="mailto:{{ Customer.Email }}">{{ Customer.Email }}</span>
+  <a href="mailto:{{ Customer.Email }}">{{ Customer.Email }}</a>
 </p>
 
 <p class="mt-4 mb-4 text-center">

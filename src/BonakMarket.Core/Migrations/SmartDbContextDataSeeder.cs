@@ -352,363 +352,424 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
 
     private static void MigrateSettingsResources(LocaleResourcesBuilder builder)
     {
-        builder.AddOrUpdate("Admin.Configuration.Settings.StoreScope.OwnValues",
-            "Break inheritance",
-            "Vererbung aufheben",
-            "Use separate values for all settings on this page in this store.",
-            "Alle Einstellungen dieser Seite für diesen Shop separat festlegen.");
+        builder.AddOrUpdate("Admin.Configuration.Settings.StoreScope.OwnValues")
+            .Value("Break inheritance")
+            .Value("fa", "لغو ارث‌بری تنظیمات")
+            .Hint("Use separate values for all settings on this page in this store.")
+            .Hint("fa", "برای تمام تنظیمات این صفحه در این فروشگاه از مقادیر مستقل استفاده کنید.");
 
         string prefix = "Admin.Configuration.Settings.Catalog.";
 
-        builder.AddOrUpdate(prefix + "ShowManufacturersOnHomepage", "Show manufacturers on the homepage", "Hersteller auf der Startseite anzeigen");
-        builder.AddOrUpdate(prefix + "ManufacturerItemsToDisplayOnHomepage",
-            "Maximum number of manufacturers on the homepage",
-            "Maximale Herstelleranzahl auf der Startseite",
-            "Specifies the maximum number of manufacturers displayed on the homepage.",
-            "Legt fest, wie viele Hersteller höchstens auf der Startseite angezeigt werden.");
-        builder.AddOrUpdate(prefix + "ShowManufacturersInOffCanvas",
-            "Show manufacturers in the OffCanvas menu",
-            "Hersteller im OffCanvas-Menü anzeigen",
-            "Specifies whether manufacturers are displayed in the OffCanvas menu. This is the navigation menu that slides in from the side and that customers open using the menu button on mobile devices.",
-            "Legt fest, ob Hersteller im OffCanvas-Menü angezeigt werden. Das ist das seitlich eingeblendete Navigationsmenü, das Kunden über die Menü-Schaltfläche auf mobilen Endgeräten öffnen.");
-        builder.AddOrUpdate(prefix + "ManufacturerItemsToDisplayInOffcanvasMenu",
-            "Maximum number of manufacturers in the OffCanvas menu",
-            "Maximale Herstelleranzahl im OffCanvas-Menü",
-            "Specifies the maximum number of manufacturers displayed in the OffCanvas menu.",
-            "Legt fest, wie viele Hersteller höchstens im OffCanvas-Menü angezeigt werden.");
-        builder.AddOrUpdate(prefix + "ShowManufacturerPictures.Hint",
-            "Specifies whether manufacturer images are displayed in manufacturer lists on the homepage and in the OffCanvas menu.",
-            "Legt fest, ob Herstellerbilder in den Herstellerlisten auf der Startseite und im OffCanvas-Menü angezeigt werden.");
-        builder.AddOrUpdate(prefix + "HideManufacturerDefaultPictures", "Hide manufacturer placeholder images", "Hersteller-Platzhalterbilder ausblenden");
-        builder.AddOrUpdate(prefix + "SortManufacturersAlphabetically", "Sort manufacturer overview alphabetically", "Herstellerübersicht alphabetisch sortieren");
+        builder.AddOrUpdate(prefix + "ShowManufacturersOnHomepage")
+            .Value("Show manufacturers on the homepage")
+            .Value("fa", "نمایش برندها در صفحه اصلی");
+        builder.AddOrUpdate(prefix + "ManufacturerItemsToDisplayOnHomepage")
+            .Value("Maximum number of manufacturers on the homepage")
+            .Value("fa", "حداکثر تعداد برندها در صفحه اصلی")
+            .Hint("Specifies the maximum number of manufacturers displayed on the homepage.")
+            .Hint("fa", "حداکثر تعداد برندهای نمایش‌داده‌شده در صفحه اصلی را مشخص می‌کند.");
+        builder.AddOrUpdate(prefix + "ShowManufacturersInOffCanvas")
+            .Value("Show manufacturers in the OffCanvas menu")
+            .Value("fa", "نمایش برندها در منوی کشویی کناری")
+            .Hint("Specifies whether manufacturers are displayed in the OffCanvas menu. This is the navigation menu that slides in from the side and that customers open using the menu button on mobile devices.")
+            .Hint("fa", "مشخص می‌کند برندها در منوی کشویی کناری نمایش داده شوند یا خیر. این منوی ناوبری از کنار باز می‌شود و مشتریان در موبایل آن را با دکمه منو باز می‌کنند.");
+        builder.AddOrUpdate(prefix + "ManufacturerItemsToDisplayInOffcanvasMenu")
+            .Value("Maximum number of manufacturers in the OffCanvas menu")
+            .Value("fa", "حداکثر تعداد برندها در منوی کشویی کناری")
+            .Hint("Specifies the maximum number of manufacturers displayed in the OffCanvas menu.")
+            .Hint("fa", "حداکثر تعداد برندهای نمایش‌داده‌شده در منوی کشویی کناری را مشخص می‌کند.");
+        builder.AddOrUpdate(prefix + "ShowManufacturerPictures.Hint")
+            .Value("Specifies whether manufacturer images are displayed in manufacturer lists on the homepage and in the OffCanvas menu.")
+            .Value("fa", "مشخص می‌کند تصاویر برندها در فهرست برندهای صفحه اصلی و منوی کشویی کناری نمایش داده شوند یا خیر.");
+        builder.AddOrUpdate(prefix + "HideManufacturerDefaultPictures")
+            .Value("Hide manufacturer placeholder images")
+            .Value("fa", "پنهان کردن تصاویر جایگزین برندها");
+        builder.AddOrUpdate(prefix + "SortManufacturersAlphabetically")
+            .Value("Sort manufacturer overview alphabetically")
+            .Value("fa", "مرتب‌سازی الفبایی فهرست برندها");
 
-        builder.AddOrUpdate(prefix + "AllowDifferingEmailAddressForEmailAFriend",
-            "Allow a different email address",
-            "Abweichende E-Mail-Adresse erlauben",
-            "Specifies whether customers can change their own email address in the product recommendation form. Otherwise, the address from their customer account is used and cannot be edited. Enable this option also if guests are allowed to recommend products by email.",
-            "Legt fest, ob Kunden ihre eigene E-Mail-Adresse im Weiterempfehlungsformular ändern dürfen. Andernfalls wird die Adresse aus dem Kundenkonto verwendet und kann nicht bearbeitet werden. Aktivieren Sie diese Option auch, wenn Gäste Produkte per E-Mail weiterempfehlen dürfen.");
+        builder.AddOrUpdate(prefix + "AllowDifferingEmailAddressForEmailAFriend")
+            .Value("Allow a different email address")
+            .Value("fa", "اجازه استفاده از نشانی ایمیل متفاوت")
+            .Hint("Specifies whether customers can change their own email address in the product recommendation form. Otherwise, the address from their customer account is used and cannot be edited. Enable this option also if guests are allowed to recommend products by email.")
+            .Hint("fa", "مشخص می‌کند مشتریان بتوانند نشانی ایمیل خود را در فرم معرفی محصول تغییر دهند یا خیر. در غیر این صورت نشانی حساب مشتری استفاده می‌شود و قابل ویرایش نیست. اگر مهمانان مجاز به معرفی محصول با ایمیل هستند، این گزینه را نیز فعال کنید.");
 
-        builder.AddOrUpdate(prefix + "NotifyStoreOwnerAboutNewProductReviews",
-            "Notify about new reviews by email",
-            "Über neue Bewertungen per E-Mail informieren",
-            "Specifies whether the store owner is notified by email when a new product review is submitted.",
-            "Legt fest, ob der Shop-Betreiber bei einer neuen Produktbewertung per E-Mail benachrichtigt wird.");
+        builder.AddOrUpdate(prefix + "NotifyStoreOwnerAboutNewProductReviews")
+            .Value("Notify about new reviews by email")
+            .Value("fa", "اطلاع‌رسانی نظرات جدید با ایمیل")
+            .Hint("Specifies whether the store owner is notified by email when a new product review is submitted.")
+            .Hint("fa", "مشخص می‌کند هنگام ثبت نظر جدید محصول، با ایمیل به مالک فروشگاه اطلاع داده شود یا خیر.");
 
-        builder.AddOrUpdate(prefix + "ReviewsDisplay", "Show reviews…", "Bewertungen anzeigen…");
-        builder.AddOrUpdate(prefix + "ShowProductReviewsInProductLists", "In product lists", "In Produktlisten");
-        builder.AddOrUpdate(prefix + "ShowProductReviewsInProductDetail", "On the product detail page", "Auf der Produktdetailseite");
+        builder.AddOrUpdate(prefix + "ReviewsDisplay")
+            .Value("Show reviews…")
+            .Value("fa", "نمایش نظرات…");
+        builder.AddOrUpdate(prefix + "ShowProductReviewsInProductLists")
+            .Value("In product lists")
+            .Value("fa", "در فهرست محصولات");
+        builder.AddOrUpdate(prefix + "ShowProductReviewsInProductDetail")
+            .Value("On the product detail page")
+            .Value("fa", "در صفحه جزئیات محصول");
 
-        builder.AddOrUpdate(prefix + "ProductReviewsGroup", "Product reviews", "Produktbewertungen");
-        builder.AddOrUpdate(prefix + "ProductContactGroup", "Product inquiries & recommendations", "Produktanfragen & Weiterempfehlungen");
-        builder.AddOrUpdate(prefix + "EmailAFriendEnabled",
-            "Enable product recommendations by email",
-            "Weiterempfehlung per E-Mail aktivieren",
-            "Specifies whether customers can recommend a product by email.",
-            "Legt fest, ob Kunden ein Produkt per E-Mail weiterempfehlen können.");
+        builder.AddOrUpdate(prefix + "ProductReviewsGroup")
+            .Value("Product reviews")
+            .Value("fa", "نظرات محصولات");
+        builder.AddOrUpdate(prefix + "ProductContactGroup")
+            .Value("Product inquiries & recommendations")
+            .Value("fa", "پرسش‌ها و معرفی محصولات");
+        builder.AddOrUpdate(prefix + "EmailAFriendEnabled")
+            .Value("Enable product recommendations by email")
+            .Value("fa", "فعال‌سازی معرفی محصول با ایمیل")
+            .Hint("Specifies whether customers can recommend a product by email.")
+            .Hint("fa", "مشخص می‌کند مشتریان بتوانند محصول را با ایمیل معرفی کنند یا خیر.");
 
         prefix = "Admin.Configuration.Settings.Price.";
 
-        builder.AddOrUpdate(prefix + "ShowOfferCountdownRemainingHours",
-            "Show countdown before offer ends",
-            "Countdown vor Angebotsende anzeigen",
-            "Specifies how many hours before an offer ends a countdown is displayed on the product detail page and in the shopping cart. A value of 72 hours displays it during the last three days. Only applies to offers with an end date. Leave the field empty to disable the countdown. A setting on the discount takes precedence.",
-            "Legt fest, wie viele Stunden vor Angebotsende ein Countdown auf der Produktdetailseite und im Warenkorb angezeigt wird. Bei 72 Stunden erscheint er während der letzten drei Tage. Gilt nur für Angebote mit Enddatum. Lassen Sie das Feld leer, um den Countdown zu deaktivieren. Eine eigene Einstellung am Rabatt hat Vorrang.");
+        builder.AddOrUpdate(prefix + "ShowOfferCountdownRemainingHours")
+            .Value("Show countdown before offer ends")
+            .Value("fa", "نمایش شمارش معکوس پیش از پایان پیشنهاد")
+            .Hint("Specifies how many hours before an offer ends a countdown is displayed on the product detail page and in the shopping cart. A value of 72 hours displays it during the last three days. Only applies to offers with an end date. Leave the field empty to disable the countdown. A setting on the discount takes precedence.")
+            .Hint("fa", "مشخص می‌کند چند ساعت پیش از پایان پیشنهاد، شمارش معکوس در صفحه جزئیات محصول و سبد خرید نمایش داده شود. مقدار ۷۲ ساعت آن را در سه روز پایانی نمایش می‌دهد. فقط برای پیشنهادهای دارای تاریخ پایان کاربرد دارد. برای غیرفعال کردن شمارش معکوس فیلد را خالی بگذارید. تنظیم مربوط به تخفیف اولویت دارد.");
 
-        builder.AddOrUpdate(prefix + "ApplyTierPricePercentageToAttributePriceAdjustments",
-            "Apply tier discount to variant surcharges and reductions",
-            "Staffelrabatt auf Variantenauf- und -abschläge anwenden",
-            "Specifies whether percentage tier discounts also apply to price surcharges and reductions for variant options. For example, a 10% tier discount reduces a variant surcharge from €5.00 to €4.50. Applies to order quantities greater than 1 and not to variant options linked to products.",
-            "Legt fest, ob prozentuale Staffelermäßigungen auch auf Preisaufschläge und Preisabschläge von Variantenoptionen angewendet werden. Beispielsweise reduziert eine Staffelermäßigung von 10 % einen Variantenaufschlag von 5,00 € auf 4,50 €. Gilt für Bestellmengen größer als 1 und nicht für Variantenoptionen mit Produktverknüpfung.");
+        builder.AddOrUpdate(prefix + "ApplyTierPricePercentageToAttributePriceAdjustments")
+            .Value("Apply tier discount to variant surcharges and reductions")
+            .Value("fa", "اعمال تخفیف پلکانی بر افزایش و کاهش قیمت گونه‌ها")
+            .Hint("Specifies whether percentage tier discounts also apply to price surcharges and reductions for variant options. For example, a 10% tier discount reduces a variant surcharge from €5.00 to €4.50. Applies to order quantities greater than 1 and not to variant options linked to products.")
+            .Hint("fa", "مشخص می‌کند تخفیف پلکانی درصدی بر افزایش و کاهش قیمت گزینه‌های گونه نیز اعمال شود یا خیر. برای مثال، تخفیف پلکانی ۱۰٪ افزایش قیمت گونه را از €5.00 به €4.50 کاهش می‌دهد. برای تعداد سفارش بیشتر از ۱ اعمال می‌شود و شامل گزینه‌های گونه مرتبط با محصول نیست.");
 
-        builder.AddOrUpdate(prefix + "CheckListPrices", "Check when displaying list prices…", "Bei Listenpreisen prüfen…");
-        builder.AddOrUpdate(prefix + "ValidateDiscountLimitationsInLists", "Discount usage limits", "Rabatt-Nutzungsgrenzen");
-        builder.AddOrUpdate(prefix + "ValidateDiscountRulesInLists", "Cart rules for discounts", "Warenkorbregeln von Rabatten");
-        builder.AddOrUpdate(prefix + "ValidateDiscountGiftCardsInLists",
-            "Gift cards in the cart",
-            "Geschenkgutscheine im Warenkorb",
-            "Checks for gift card products in the cart. The current implementation only rejects discounts on the order total or subtotal when gift cards are present. Regular product list price calculation processes product, category and manufacturer discounts, so this check currently has no effect there. This does not refer to redeemed coupon codes.",
-            "Prüft auf Geschenkgutschein-Produkte im Warenkorb. Der vorhandene Code schließt dabei nur Rabatte auf die Bestell- oder Zwischensumme aus. Da die normale Produktlistenberechnung Produkt-, Warengruppen- und Markenrabatte verarbeitet, hat diese Prüfung dort derzeit keine Wirkung. Gemeint sind keine eingelösten Rabattcodes.");
+        builder.AddOrUpdate(prefix + "CheckListPrices")
+            .Value("Check when displaying list prices…")
+            .Value("fa", "بررسی هنگام نمایش قیمت‌های فهرست…");
+        builder.AddOrUpdate(prefix + "ValidateDiscountLimitationsInLists")
+            .Value("Discount usage limits")
+            .Value("fa", "محدودیت‌های استفاده از تخفیف");
+        builder.AddOrUpdate(prefix + "ValidateDiscountRulesInLists")
+            .Value("Cart rules for discounts")
+            .Value("fa", "قواعد سبد خرید برای تخفیف");
+        builder.AddOrUpdate(prefix + "ValidateDiscountGiftCardsInLists")
+            .Value("Gift cards in the cart")
+            .Value("fa", "کارت‌های هدیه در سبد خرید")
+            .Hint("Checks for gift card products in the cart. The current implementation only rejects discounts on the order total or subtotal when gift cards are present. Regular product list price calculation processes product, category and manufacturer discounts, so this check currently has no effect there. This does not refer to redeemed coupon codes.")
+            .Hint("fa", "وجود محصولات کارت هدیه در سبد خرید را بررسی می‌کند. پیاده‌سازی فعلی فقط در صورت وجود کارت هدیه، تخفیف مبلغ کل یا جمع جزء سفارش را رد می‌کند. محاسبه عادی قیمت فهرست محصولات، تخفیف محصول، دسته‌بندی و برند را پردازش می‌کند؛ بنابراین این بررسی فعلاً در آن اثری ندارد. منظور کدهای کوپن مصرف‌شده نیست.");
 
-        builder.AddOrUpdate(prefix + "IgnoreDiscounts",
-            "Disable discounts",
-            "Rabatte deaktivieren",
-            "Specifies whether configured discounts are disregarded during price calculation. Special prices, tier prices and discounts on bundle items are not affected.",
-            "Legt fest, ob eingerichtete Rabatte bei der Preisberechnung unberücksichtigt bleiben. Aktionspreise, Staffelpreise und Rabatte auf Bundle-Bestandteile sind davon nicht betroffen.");
+        builder.AddOrUpdate(prefix + "IgnoreDiscounts")
+            .Value("Disable discounts")
+            .Value("fa", "غیرفعال کردن تخفیف‌ها")
+            .Hint("Specifies whether configured discounts are disregarded during price calculation. Special prices, tier prices and discounts on bundle items are not affected.")
+            .Hint("fa", "مشخص می‌کند تخفیف‌های تنظیم‌شده هنگام محاسبه قیمت نادیده گرفته شوند یا خیر. قیمت‌های ویژه، قیمت‌های پلکانی و تخفیف اقلام بسته ترکیبی تحت تأثیر قرار نمی‌گیرند.");
 
-        builder.AddOrUpdate(prefix + "ShowLoginForPriceNote.Hint",
-            "Specifies whether the product detail page displays the message 'Prices are displayed after login.' when the visitor is not allowed to see prices. To display prices only to logged-in customers, revoke the price display permission for the 'Guests' customer group under 'Access control' and grant it to registered customers.",
-            "Legt fest, ob auf der Produktdetailseite der Hinweis „Preise werden nach Anmeldung angezeigt.“ erscheint, wenn der Besucher keine Preise sehen darf. Um Preise nur angemeldeten Kunden anzuzeigen, entziehen Sie der Kundengruppe „Gäste“ unter „Zugriffsrechte“ das Recht zur Preisanzeige und erlauben es für registrierte Kunden.");
+        builder.AddOrUpdate(prefix + "ShowLoginForPriceNote.Hint")
+            .Value("Specifies whether the product detail page displays the message 'Prices are displayed after login.' when the visitor is not allowed to see prices. To display prices only to logged-in customers, revoke the price display permission for the 'Guests' customer group under 'Access control' and grant it to registered customers.")
+            .Value("fa", "مشخص می‌کند اگر بازدیدکننده مجاز به مشاهده قیمت نباشد، پیام «قیمت‌ها پس از ورود نمایش داده می‌شوند» در صفحه جزئیات محصول نمایش داده شود یا خیر. برای نمایش قیمت فقط به مشتریان واردشده، مجوز نمایش قیمت گروه «مهمانان» را در بخش «کنترل دسترسی» لغو و به مشتریان ثبت‌نام‌شده اعطا کنید.");
 
-        builder.AddOrUpdate(prefix + "ShowVariantCombinationPriceAdjustment",
-            "Show surcharges and reductions for variants",
-            "Auf- und Abschläge bei Varianten anzeigen",
-            "Specifies whether price surcharges and reductions are displayed for variant options, for example 'Extra large (+ €5.00)'. This setting only affects the display; surcharges and reductions are still included in the product price.",
-            "Legt fest, ob Preisaufschläge und Preisabschläge bei Variantenoptionen angezeigt werden, beispielsweise „Extra groß (+ 5,00 €)“. Die Einstellung betrifft nur die Anzeige; die Auf- und Abschläge werden weiterhin im Produktpreis berücksichtigt.");
+        builder.AddOrUpdate(prefix + "ShowVariantCombinationPriceAdjustment")
+            .Value("Show surcharges and reductions for variants")
+            .Value("fa", "نمایش افزایش و کاهش قیمت گونه‌ها")
+            .Hint("Specifies whether price surcharges and reductions are displayed for variant options, for example 'Extra large (+ €5.00)'. This setting only affects the display; surcharges and reductions are still included in the product price.")
+            .Hint("fa", "مشخص می‌کند افزایش و کاهش قیمت گزینه‌های گونه، مانند «خیلی بزرگ (+ €5.00)» نمایش داده شود یا خیر. این تنظیم فقط بر نمایش اثر دارد؛ افزایش و کاهش قیمت همچنان در قیمت محصول لحاظ می‌شود.");
 
         prefix = "Admin.Configuration.Settings.Catalog.";
 
-        builder.AddOrUpdate(prefix + "ProductsAlsoPurchasedEnabled",
-            "Enable 'Also purchased'",
-            "„Auch gekauft“ aktivieren",
-            "Specifies whether products ordered together with this product are displayed on the product detail page.",
-            "Legt fest, ob auf der Produktdetailseite Produkte angezeigt werden, die zusammen mit diesem Produkt bestellt wurden.");
-        builder.AddOrUpdate(prefix + "ProductsAlsoPurchasedNumber",
-            "Maximum number of products",
-            "Maximale Produktanzahl",
-            "Specifies the maximum number of products displayed in the 'Also purchased' section.",
-            "Legt fest, wie viele Produkte im Bereich „Auch gekauft“ höchstens angezeigt werden.");
-        builder.AddOrUpdate(prefix + "RecentlyViewedProductsEnabled",
-            "Enable 'Recently viewed'",
-            "„Zuletzt angesehen“ aktivieren",
-            "Specifies whether customers can see their recently viewed products on a dedicated overview page and in additional product overviews throughout the store.",
-            "Legt fest, ob Kunden ihre zuletzt angesehenen Produkte auf einer eigenen Übersichtsseite und in ergänzenden Produktübersichten im Shop sehen können.");
-        builder.AddOrUpdate(prefix + "RecentlyViewedProductsNumber",
-            "Maximum number of products",
-            "Maximale Produktanzahl",
-            "Specifies the maximum number of products displayed in the 'Recently viewed' section.",
-            "Legt fest, wie viele Produkte im Bereich „Zuletzt angesehen“ höchstens angezeigt werden.");
-        builder.AddOrUpdate(prefix + "RecentlyAddedProductsEnabled",
-            "Enable 'New arrivals'",
-            "„Neu eingetroffen“ aktivieren",
-            "Specifies whether customers can view the most recently added products on the 'New arrivals' page.",
-            "Legt fest, ob Kunden die zuletzt hinzugefügten Produkte auf der Seite „Neu eingetroffen“ ansehen können.");
-        builder.AddOrUpdate(prefix + "RecentlyAddedProductsNumber",
-            "Maximum number of products",
-            "Maximale Produktanzahl",
-            "Specifies the maximum number of products displayed in the 'New arrivals' section.",
-            "Legt fest, wie viele Produkte im Bereich „Neu eingetroffen“ höchstens angezeigt werden.");
+        builder.AddOrUpdate(prefix + "ProductsAlsoPurchasedEnabled")
+            .Value("Enable 'Also purchased'")
+            .Value("fa", "فعال‌سازی «خریدهای همراه»")
+            .Hint("Specifies whether products ordered together with this product are displayed on the product detail page.")
+            .Hint("fa", "مشخص می‌کند محصولات سفارش‌داده‌شده همراه این محصول در صفحه جزئیات محصول نمایش داده شوند یا خیر.");
+        builder.AddOrUpdate(prefix + "ProductsAlsoPurchasedNumber")
+            .Value("Maximum number of products")
+            .Value("fa", "حداکثر تعداد محصولات")
+            .Hint("Specifies the maximum number of products displayed in the 'Also purchased' section.")
+            .Hint("fa", "حداکثر تعداد محصولات نمایش‌داده‌شده در بخش «خریدهای همراه» را مشخص می‌کند.");
+        builder.AddOrUpdate(prefix + "RecentlyViewedProductsEnabled")
+            .Value("Enable 'Recently viewed'")
+            .Value("fa", "فعال‌سازی «آخرین بازدیدها»")
+            .Hint("Specifies whether customers can see their recently viewed products on a dedicated overview page and in additional product overviews throughout the store.")
+            .Hint("fa", "مشخص می‌کند مشتریان بتوانند محصولات اخیراً مشاهده‌شده را در صفحه اختصاصی و فهرست‌های اضافی محصولات در سراسر فروشگاه ببینند یا خیر.");
+        builder.AddOrUpdate(prefix + "RecentlyViewedProductsNumber")
+            .Value("Maximum number of products")
+            .Value("fa", "حداکثر تعداد محصولات")
+            .Hint("Specifies the maximum number of products displayed in the 'Recently viewed' section.")
+            .Hint("fa", "حداکثر تعداد محصولات نمایش‌داده‌شده در بخش «آخرین بازدیدها» را مشخص می‌کند.");
+        builder.AddOrUpdate(prefix + "RecentlyAddedProductsEnabled")
+            .Value("Enable 'New arrivals'")
+            .Value("fa", "فعال‌سازی «محصولات جدید»")
+            .Hint("Specifies whether customers can view the most recently added products on the 'New arrivals' page.")
+            .Hint("fa", "مشخص می‌کند مشتریان بتوانند آخرین محصولات اضافه‌شده را در صفحه «محصولات جدید» ببینند یا خیر.");
+        builder.AddOrUpdate(prefix + "RecentlyAddedProductsNumber")
+            .Value("Maximum number of products")
+            .Value("fa", "حداکثر تعداد محصولات")
+            .Hint("Specifies the maximum number of products displayed in the 'New arrivals' section.")
+            .Hint("fa", "حداکثر تعداد محصولات نمایش‌داده‌شده در بخش «محصولات جدید» را مشخص می‌کند.");
 
-        builder.AddOrUpdate(prefix + "ShowLinkedAttributeValueQuantity",
-            "Show product quantity in variant selection",
-            "Produktmenge in der Variantenauswahl anzeigen",
-            "Specifies whether variant options linked to a product display the configured quantity before the name, for example '2 x spare battery'. The quantity is only displayed when it is greater than 1 and the customer is allowed to see prices.",
-            "Legt fest, ob bei Variantenoptionen mit Produktverknüpfung die hinterlegte Stückzahl vor dem Namen angezeigt wird, beispielsweise „2 x Ersatzakku“. Die Angabe erscheint nur bei Mengen größer als 1 und wenn der Kunde Preise sehen darf.");
-        builder.AddOrUpdate(prefix + "ShowLinkedAttributeValueImage",
-            "Show product image in variant selection",
-            "Produktbild in der Variantenauswahl anzeigen",
-            "Specifies whether variant options linked to a product use the linked product's first image as a thumbnail. The display depends on the variant attribute's control type.",
-            "Legt fest, ob bei Variantenoptionen mit Produktverknüpfung das erste Bild des verknüpften Produkts als Vorschaubild verwendet wird. Die Darstellung hängt vom Auswahltyp des Variantenattributs ab.");
+        builder.AddOrUpdate(prefix + "ShowLinkedAttributeValueQuantity")
+            .Value("Show product quantity in variant selection")
+            .Value("fa", "نمایش تعداد محصول در انتخاب گونه")
+            .Hint("Specifies whether variant options linked to a product display the configured quantity before the name, for example '2 x spare battery'. The quantity is only displayed when it is greater than 1 and the customer is allowed to see prices.")
+            .Hint("fa", "مشخص می‌کند گزینه‌های گونه مرتبط با یک محصول، تعداد تنظیم‌شده را قبل از نام نمایش دهند یا خیر؛ مانند «۲ × باتری یدکی». تعداد فقط زمانی نمایش داده می‌شود که بیشتر از ۱ باشد و مشتری مجاز به دیدن قیمت‌ها باشد.");
+        builder.AddOrUpdate(prefix + "ShowLinkedAttributeValueImage")
+            .Value("Show product image in variant selection")
+            .Value("fa", "نمایش تصویر محصول در انتخاب گونه")
+            .Hint("Specifies whether variant options linked to a product use the linked product's first image as a thumbnail. The display depends on the variant attribute's control type.")
+            .Hint("fa", "مشخص می‌کند گزینه‌های گونه مرتبط با یک محصول از اولین تصویر محصول مرتبط به‌عنوان تصویر بندانگشتی استفاده کنند یا خیر. نمایش به نوع کنترل ویژگی گونه بستگی دارد.");
 
-        builder.AddOrUpdate(prefix + "AdditionalProductOverviews", "Additional product overviews", "Weitere Produktübersichten");
-        builder.AddOrUpdate(prefix + "ShowProductCondition", "Item condition", "Artikelzustand");
-        builder.AddOrUpdate(prefix + "ShowProductTags", "Tags", "Tags");
-        builder.AddOrUpdate(prefix + "ShowManufacturerInProductDetail", "Manufacturer/brand", "Hersteller/Marke");
-        builder.AddOrUpdate(prefix + "ShowManufacturerPicturesInProductDetail", "Brand logo", "Markenlogo");
+        builder.AddOrUpdate(prefix + "AdditionalProductOverviews")
+            .Value("Additional product overviews")
+            .Value("fa", "فهرست‌های اضافی محصولات");
+        builder.AddOrUpdate(prefix + "ShowProductCondition")
+            .Value("Item condition")
+            .Value("fa", "وضعیت کالا");
+        builder.AddOrUpdate(prefix + "ShowProductTags")
+            .Value("Tags")
+            .Value("fa", "برچسب‌ها");
+        builder.AddOrUpdate(prefix + "ShowManufacturerInProductDetail")
+            .Value("Manufacturer/brand")
+            .Value("fa", "برند");
+        builder.AddOrUpdate(prefix + "ShowManufacturerPicturesInProductDetail")
+            .Value("Brand logo")
+            .Value("fa", "نشان برند");
 
-        builder.AddOrUpdate(prefix + "ShowShortDescriptionInGridStyleLists", "Short description", "Kurzbeschreibung");
-        builder.AddOrUpdate(prefix + "ShowManufacturerInGridStyleLists", "Manufacturer/brand", "Hersteller/Marke");
-        builder.AddOrUpdate(prefix + "ShowProductOptionsInLists", "Variant names", "Variantnamen");
-        builder.AddOrUpdate(prefix + "ShowColorSquaresInLists", "Color variants", "Farbvarianten");
-        builder.AddOrUpdate(prefix + "ShowManufacturerLogoInLists", "Brand logo instead of brand name", "Markenlogo statt Markenname");
-        builder.AddOrUpdate(prefix + "LinkManufacturerLogoInLists", "Link brand logo", "Markenlogo verlinken");
+        builder.AddOrUpdate(prefix + "ShowShortDescriptionInGridStyleLists")
+            .Value("Short description")
+            .Value("fa", "توضیح کوتاه");
+        builder.AddOrUpdate(prefix + "ShowManufacturerInGridStyleLists")
+            .Value("Manufacturer/brand")
+            .Value("fa", "برند");
+        builder.AddOrUpdate(prefix + "ShowProductOptionsInLists")
+            .Value("Variant names")
+            .Value("fa", "نام گونه‌ها");
+        builder.AddOrUpdate(prefix + "ShowColorSquaresInLists")
+            .Value("Color variants")
+            .Value("fa", "گونه‌های رنگی");
+        builder.AddOrUpdate(prefix + "ShowManufacturerLogoInLists")
+            .Value("Brand logo instead of brand name")
+            .Value("fa", "نشان برند به‌جای نام برند");
+        builder.AddOrUpdate(prefix + "LinkManufacturerLogoInLists")
+            .Value("Link brand logo")
+            .Value("fa", "پیونددار کردن نشان برند");
 
-        builder.AddOrUpdate(prefix + "IgnoreFeaturedProducts",
-            "Hide featured products block",
-            "Top-Produkte-Block ausblenden",
-            "Disables the separate featured products block on category and manufacturer pages. Whether featured products appear in the regular product list is controlled by 'Show featured products in lists'.",
-            "Deaktiviert den separaten Top-Produkte-Block auf Warengruppen- und Markenseiten. Ob Top-Produkte in der normalen Produktliste erscheinen, wird durch „Top-Produkte in Listen anzeigen“ festgelegt.");
+        builder.AddOrUpdate(prefix + "IgnoreFeaturedProducts")
+            .Value("Hide featured products block")
+            .Value("fa", "پنهان کردن بخش محصولات ویژه")
+            .Hint("Disables the separate featured products block on category and manufacturer pages. Whether featured products appear in the regular product list is controlled by 'Show featured products in lists'.")
+            .Hint("fa", "بخش مستقل محصولات ویژه را در صفحات دسته‌بندی و برند غیرفعال می‌کند. نمایش محصولات ویژه در فهرست عادی محصولات با گزینه «نمایش محصولات ویژه در فهرست‌ها» کنترل می‌شود.");
 
-        builder.AddOrUpdate(prefix + "IncludeInCompareProducts", "Include in product comparisons…", "Beim Produktvergleich einbeziehen…");
-        builder.AddOrUpdate(prefix + "IncludeShortDescriptionInCompareProducts", "Short description", "Kurzbeschreibung");
-        builder.AddOrUpdate(prefix + "IncludeFullDescriptionInCompareProducts", "Full description", "Komplette Beschreibung");
+        builder.AddOrUpdate(prefix + "IncludeInCompareProducts")
+            .Value("Include in product comparisons…")
+            .Value("fa", "موارد قابل نمایش در مقایسه محصولات…");
+        builder.AddOrUpdate(prefix + "IncludeShortDescriptionInCompareProducts")
+            .Value("Short description")
+            .Value("fa", "توضیح کوتاه");
+        builder.AddOrUpdate(prefix + "IncludeFullDescriptionInCompareProducts")
+            .Value("Full description")
+            .Value("fa", "توضیح کامل");
 
-        builder.AddOrUpdate(prefix + "ShowProductInformation", "Show product information…", "Produktinformationen anzeigen…");
-        builder.AddOrUpdate(prefix + "ShowProductSku",
-            "SKU",
-            "Artikelnummer",
-            "Specifies whether SKUs are displayed on product detail pages, in the list view of product lists, in product comparisons, in the shopping cart, on the wishlist and during checkout. Also applies to order and shipment details and printed orders and packing slips.",
-            "Legt fest, ob Artikelnummern auf Produktdetailseiten, in der Listenansicht von Produktlisten, im Produktvergleich, im Warenkorb, auf der Merkliste und im Bestellvorgang angezeigt werden. Die Einstellung gilt auch für Bestell- und Versanddetails sowie die Druckansicht von Bestellungen und Lieferscheinen.");
-        builder.AddOrUpdate(prefix + "ShowManufacturerPartNumber",
-            "Manufacturer part number",
-            "Herstellerartikelnummer",
-            "Check the box to show manufacturer part numbers in public store.",
-            "Legt fest, ob die Hersteller-Produktnummer im Shop angezeigt werden soll.");
-        builder.AddOrUpdate(prefix + "ShowGtin",
-            "GTIN",
-            "GTIN",
-            "Check the box to show GTIN in public store.",
-            "Legt fest, ob die EAN Nummer im Shop angezeigt werden soll.");
-        builder.AddOrUpdate(prefix + "ShowWeight",
-            "Weight",
-            "Gewicht",
-            "Specifies whether the product weight is displayed on the product detail page, in the list view of product lists and in product comparisons. Weight display in the shopping cart is configured separately in the shopping cart settings.",
-            "Legt fest, ob das Produktgewicht auf der Produktdetailseite, in der Listenansicht von Produktlisten und im Produktvergleich angezeigt wird. Die Gewichtsanzeige im Warenkorb wird separat in den Warenkorb-Einstellungen festgelegt.");
-        builder.AddOrUpdate(prefix + "ShowDimensions",
-            "Dimensions",
-            "Abmessungen",
-            "Specifies whether width, height and length are displayed on the product detail page, in the list view of product lists and in product comparisons.",
-            "Legt fest, ob Breite, Höhe und Länge auf der Produktdetailseite, in der Listenansicht von Produktlisten und im Produktvergleich angezeigt werden.");
-        builder.AddOrUpdate(prefix + "ShowDefaultQuantityUnit",
-            "Use default quantity unit",
-            "Standard-Verpackungseinheit verwenden",
-            "Specifies whether the default quantity unit is used when no quantity unit is assigned to the product.",
-            "Legt fest, ob die Standard-Verpackungseinheit verwendet wird, wenn dem Produkt keine Verpackungseinheit zugewiesen ist.");
-        builder.AddOrUpdate(prefix + "ShowDefaultDeliveryTime",
-            "Use default delivery time",
-            "Standard-Lieferzeit verwenden",
-            "Specifies whether the default delivery time is used when no delivery time is assigned to the product.",
-            "Legt fest, ob die Standard-Lieferzeit verwendet wird, wenn dem Produkt keine Lieferzeit zugewiesen ist.");
+        builder.AddOrUpdate(prefix + "ShowProductInformation")
+            .Value("Show product information…")
+            .Value("fa", "نمایش اطلاعات محصول…");
+        builder.AddOrUpdate(prefix + "ShowProductSku")
+            .Value("SKU")
+            .Value("fa", "شناسه کالا (SKU)")
+            .Hint("Specifies whether SKUs are displayed on product detail pages, in the list view of product lists, in product comparisons, in the shopping cart, on the wishlist and during checkout. Also applies to order and shipment details and printed orders and packing slips.")
+            .Hint("fa", "مشخص می‌کند شناسه کالا در صفحات جزئیات محصول، نمای فهرستی محصولات، مقایسه محصولات، سبد خرید، علاقه‌مندی‌ها و نهایی‌سازی سفارش نمایش داده شود یا خیر. این تنظیم شامل جزئیات سفارش و محموله و چاپ سفارش و برگه بسته‌بندی نیز می‌شود.");
+        builder.AddOrUpdate(prefix + "ShowManufacturerPartNumber")
+            .Value("Manufacturer part number")
+            .Value("fa", "شماره قطعه سازنده")
+            .Hint("Check the box to show manufacturer part numbers in public store.")
+            .Hint("fa", "برای نمایش شماره قطعه سازنده در فروشگاه عمومی این گزینه را فعال کنید.");
+        builder.AddOrUpdate(prefix + "ShowGtin")
+            .Value("GTIN")
+            .Value("fa", "GTIN")
+            .Hint("Check the box to show GTIN in public store.")
+            .Hint("fa", "برای نمایش GTIN در فروشگاه عمومی این گزینه را فعال کنید.");
+        builder.AddOrUpdate(prefix + "ShowWeight")
+            .Value("Weight")
+            .Value("fa", "وزن")
+            .Hint("Specifies whether the product weight is displayed on the product detail page, in the list view of product lists and in product comparisons. Weight display in the shopping cart is configured separately in the shopping cart settings.")
+            .Hint("fa", "مشخص می‌کند وزن محصول در صفحه جزئیات محصول، نمای فهرستی محصولات و مقایسه محصولات نمایش داده شود یا خیر. نمایش وزن در سبد خرید جداگانه در تنظیمات سبد خرید تعیین می‌شود.");
+        builder.AddOrUpdate(prefix + "ShowDimensions")
+            .Value("Dimensions")
+            .Value("fa", "ابعاد")
+            .Hint("Specifies whether width, height and length are displayed on the product detail page, in the list view of product lists and in product comparisons.")
+            .Hint("fa", "مشخص می‌کند عرض، ارتفاع و طول در صفحه جزئیات محصول، نمای فهرستی محصولات و مقایسه محصولات نمایش داده شوند یا خیر.");
+        builder.AddOrUpdate(prefix + "ShowDefaultQuantityUnit")
+            .Value("Use default quantity unit")
+            .Value("fa", "استفاده از واحد فروش پیش‌فرض")
+            .Hint("Specifies whether the default quantity unit is used when no quantity unit is assigned to the product.")
+            .Hint("fa", "مشخص می‌کند اگر واحد فروشی به محصول اختصاص نیافته باشد، از واحد فروش پیش‌فرض استفاده شود یا خیر.");
+        builder.AddOrUpdate(prefix + "ShowDefaultDeliveryTime")
+            .Value("Use default delivery time")
+            .Value("fa", "استفاده از زمان تحویل پیش‌فرض")
+            .Hint("Specifies whether the default delivery time is used when no delivery time is assigned to the product.")
+            .Hint("fa", "مشخص می‌کند اگر زمان تحویلی به محصول اختصاص نیافته باشد، از زمان تحویل پیش‌فرض استفاده شود یا خیر.");
 
-        builder.AddOrUpdate("Admin.CatalogSettings.ProductDisplay", "Shared product settings", "Übergreifende Produkteinstellungen");
-        builder.AddOrUpdate("Admin.CatalogSettings.ProductDisplay.Info",
-            "These settings are used in multiple places in the store. For example, the SKU display setting also controls its display on orders; the placeholder image setting applies to products and the shopping cart, among other places.",
-            "Diese Einstellungen werden an mehreren Stellen im Shop verwendet. Beispielsweise steuert die Artikelnummer-Anzeige auch die Darstellung bei Bestellungen; die Einstellung für Platzhalterbilder wirkt unter anderem bei Produkten und im Warenkorb.");
+        builder.AddOrUpdate("Admin.CatalogSettings.ProductDisplay")
+            .Value("Shared product settings")
+            .Value("fa", "تنظیمات مشترک محصولات");
+        builder.AddOrUpdate("Admin.CatalogSettings.ProductDisplay.Info")
+            .Value("These settings are used in multiple places in the store. For example, the SKU display setting also controls its display on orders; the placeholder image setting applies to products and the shopping cart, among other places.")
+            .Value("fa", "این تنظیمات در چند بخش فروشگاه استفاده می‌شوند. برای مثال، تنظیم نمایش SKU نمایش آن در سفارش‌ها را نیز کنترل می‌کند؛ تنظیم تصویر جایگزین نیز در محصول، سبد خرید و بخش‌های دیگر اعمال می‌شود.");
 
-        builder.AddOrUpdate(prefix + "DefaultProductListPageSize",
-            "Products per page",
-            "Produkte pro Seite",
-            "Specifies how many products are displayed on a product list page.",
-            "Legt fest, wie viele Produkte auf einer Produktlistenseite angezeigt werden.");
+        builder.AddOrUpdate(prefix + "DefaultProductListPageSize")
+            .Value("Products per page")
+            .Value("fa", "تعداد محصولات در هر صفحه")
+            .Hint("Specifies how many products are displayed on a product list page.")
+            .Hint("fa", "مشخص می‌کند چند محصول در هر صفحه فهرست محصولات نمایش داده شود.");
 
-        builder.AddOrUpdate(prefix + "ProductTileContent", "Product tile content", "Inhalt der Produktkacheln");
+        builder.AddOrUpdate(prefix + "ProductTileContent")
+            .Value("Product tile content")
+            .Value("fa", "محتوای کارت محصول");
 
-        builder.AddOrUpdate(prefix + "AllowProductViewModeChanging.Hint",
-            "Displays a switch between grid and list views in product lists for customers. The initial view is set with 'Default view mode'.",
-            "Zeigt Kunden einen Umschalter zwischen Raster- und Listenansicht in Produktlisten an. Die anfängliche Darstellung legen Sie mit „Standardansicht“ fest.");
+        builder.AddOrUpdate(prefix + "AllowProductViewModeChanging.Hint")
+            .Value("Displays a switch between grid and list views in product lists for customers. The initial view is set with 'Default view mode'.")
+            .Value("fa", "امکان تغییر بین نمای شبکه‌ای و فهرستی را برای مشتریان در فهرست محصولات فراهم می‌کند. نمای اولیه با «حالت نمایش پیش‌فرض» تعیین می‌شود.");
 
-        builder.AddOrUpdate(prefix + "KeepOnSubPages",
-            "Keep when paging and filtering…",
-            "Beim Blättern und Filtern beibehalten…",
-            "Specifies which content remains visible from page 2 of the product list onwards and when filters are active.",
-            "Legt fest, welche Inhalte ab Seite 2 der Produktliste und bei aktiven Filtern weiterhin angezeigt werden.");
-        builder.AddOrUpdate(prefix + "IncludeFeaturedProductsInSubPages", "Featured products", "Top-Produkte");
-        builder.AddOrUpdate(prefix + "ShowSubCategoriesInSubPages",
-            "Subcategories",
-            "Unterwarengruppen",
-            "Keeps subcategories visible from page 2 onwards and when filters are active. Only applies when subcategories are displayed above the product list.",
-            "Zeigt Unterwarengruppen auch ab Seite 2 der Produktliste und bei aktiven Filtern an. Gilt nur für die Anzeige oberhalb der Produktliste.");
-        builder.AddOrUpdate(prefix + "ShowDescriptionInSubPages",
-            "Page descriptions",
-            "Seitenbeschreibungen",
-            "Keeps category and manufacturer descriptions visible from page 2 onwards and when filters are active.",
-            "Zeigt Beschreibungen von Warengruppen und Marken auch ab Seite 2 der Produktliste und bei aktiven Filtern an.");
+        builder.AddOrUpdate(prefix + "KeepOnSubPages")
+            .Value("Keep when paging and filtering…")
+            .Value("fa", "حفظ محتوا هنگام صفحه‌بندی و فیلتر…")
+            .Hint("Specifies which content remains visible from page 2 of the product list onwards and when filters are active.")
+            .Hint("fa", "مشخص می‌کند از صفحه دوم فهرست محصولات به بعد و هنگام فعال بودن فیلترها کدام محتوا قابل مشاهده باقی بماند.");
+        builder.AddOrUpdate(prefix + "IncludeFeaturedProductsInSubPages")
+            .Value("Featured products")
+            .Value("fa", "محصولات ویژه");
+        builder.AddOrUpdate(prefix + "ShowSubCategoriesInSubPages")
+            .Value("Subcategories")
+            .Value("fa", "زیر‌دسته‌بندی‌ها")
+            .Hint("Keeps subcategories visible from page 2 onwards and when filters are active. Only applies when subcategories are displayed above the product list.")
+            .Hint("fa", "زیر‌دسته‌بندی‌ها را از صفحه دوم به بعد و هنگام فعال بودن فیلترها قابل مشاهده نگه می‌دارد. فقط زمانی اعمال می‌شود که زیر‌دسته‌بندی‌ها بالای فهرست محصولات نمایش داده شوند.");
+        builder.AddOrUpdate(prefix + "ShowDescriptionInSubPages")
+            .Value("Page descriptions")
+            .Value("fa", "توضیحات صفحه")
+            .Hint("Keeps category and manufacturer descriptions visible from page 2 onwards and when filters are active.")
+            .Hint("fa", "توضیحات دسته‌بندی و برند را از صفحه دوم به بعد و هنگام فعال بودن فیلترها قابل مشاهده نگه می‌دارد.");
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.Order.ReturnRequestReasons",
-            "Available return reasons",
-            "Retourengründe",
-            "Specify the reasons customers can select when submitting a return request. Add a separate entry for each reason.",
-            "Legen Sie die Gründe fest, die Kunden bei einem Retourenantrag auswählen können. Fügen Sie für jeden Grund einen eigenen Eintrag hinzu.");
+        builder.AddOrUpdate("Admin.Configuration.Settings.Order.ReturnRequestReasons")
+            .Value("Available return reasons")
+            .Value("fa", "دلایل قابل انتخاب مرجوعی")
+            .Hint("Specify the reasons customers can select when submitting a return request. Add a separate entry for each reason.")
+            .Hint("fa", "دلایلی را مشخص کنید که مشتریان هنگام ثبت درخواست مرجوعی می‌توانند انتخاب کنند. برای هر دلیل یک مورد جداگانه اضافه کنید.");
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.Order.ReturnRequestActions",
-            "Available return actions",
-            "Gewünschte Aktion für Retoure",
-            "Specify the actions customers can select when submitting a return request. Add a separate entry for each action. These actions are not used for legal withdrawal.",
-            "Legen Sie die Aktionen fest, die Kunden bei einem Retourenantrag auswählen können. Fügen Sie für jede Aktion einen eigenen Eintrag hinzu. Diese Aktionen werden nicht für den gesetzlichen Widerruf verwendet.");
+        builder.AddOrUpdate("Admin.Configuration.Settings.Order.ReturnRequestActions")
+            .Value("Available return actions")
+            .Value("fa", "اقدامات قابل انتخاب مرجوعی")
+            .Hint("Specify the actions customers can select when submitting a return request. Add a separate entry for each action. These actions are not used for legal withdrawal.")
+            .Hint("fa", "اقداماتی را مشخص کنید که مشتریان هنگام ثبت درخواست مرجوعی می‌توانند انتخاب کنند. برای هر اقدام یک مورد جداگانه اضافه کنید. این اقدامات برای انصراف قانونی از قرارداد استفاده نمی‌شوند.");
 
-        builder.AddOrUpdate(prefix + "DefaultPageSizeOptions",
-            "Page size options",
-            "Seitengrößen",
-            "Specify the page sizes customers can select in product lists.",
-            "Legt die auswählbaren Seitengrößen in Produktlisten fest.");
+        builder.AddOrUpdate(prefix + "DefaultPageSizeOptions")
+            .Value("Page size options")
+            .Value("fa", "گزینه‌های اندازه صفحه")
+            .Hint("Specify the page sizes customers can select in product lists.")
+            .Hint("fa", "اندازه‌های صفحه قابل انتخاب برای مشتریان در فهرست محصولات را مشخص کنید.");
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.Salutations",
-            "Salutations",
-            "Anreden",
-            "Specify the entries available for salutation selection when entering an address.",
-            "Bestimmen Sie hier die Einträge, die bei der Adresserfassung als Anrede ausgewählt werden können.");
+        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.Salutations")
+            .Value("Salutations")
+            .Value("fa", "عناوین خطاب")
+            .Hint("Specify the entries available for salutation selection when entering an address.")
+            .Hint("fa", "موارد قابل انتخاب برای عنوان خطاب هنگام ورود نشانی را مشخص کنید.");
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.CustomerNameAllowedCharacters",
-            "Additional username characters",
-            "Zusätzliche Zeichen für Benutzernamen",
-            "When this field contains a value, usernames may contain the default characters a-z, A-Z, 0-9, space, -, ., _, @ and +, as well as the characters entered here."
-            + " Leave empty to allow all characters.",
-            "Wenn dieses Feld einen Wert enthält, dürfen Benutzernamen die Standardzeichen a-z, A-Z, 0-9, Leerzeichen, -, ., _, @ und + sowie die hier eingegebenen Zeichen enthalten."
-            + " Leer lassen, um alle Zeichen zu erlauben.");
+        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.CustomerNameAllowedCharacters")
+            .Value("Additional username characters")
+            .Value("fa", "نویسه‌های اضافی نام کاربری")
+            .Hint("When this field contains a value, usernames may contain the default characters a-z, A-Z, 0-9, space, -, ., _, @ and +, as well as the characters entered here."
+            + " Leave empty to allow all characters.")
+            .Hint("fa", "اگر این فیلد مقدار داشته باشد، نام کاربری می‌تواند علاوه بر نویسه‌های واردشده در اینجا، شامل نویسه‌های پیش‌فرض a-z، A-Z، 0-9، فاصله، -، .، _، @ و + باشد. برای مجاز بودن همه نویسه‌ها، فیلد را خالی بگذارید.");
 
         const string defaultCharsStr = "<code>a-z</code>, <code>A-Z</code>, <code>0-9</code>, <code>-</code>, <code>.</code>, <code>_</code>, <code>@</code>, <code>+</code>";
         const string additionalCharsStr = "<code id=\"username-additional-characters\"></code>";
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.CustomerNameAllowedCharacters.AdminHint",
-            $"Allowed default characters: {defaultCharsStr}, including spaces. Additionally allowed: {additionalCharsStr}.",
-            $"Erlaubte Standardzeichen: {defaultCharsStr}, einschließlich Leerzeichen. Zusätzlich erlaubt: {additionalCharsStr}.");
+        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.CustomerNameAllowedCharacters.AdminHint")
+            .Value($"Allowed default characters: {defaultCharsStr}, including spaces. Additionally allowed: {additionalCharsStr}.")
+            .Value("fa", $"نویسه‌های پیش‌فرض مجاز: {defaultCharsStr}، شامل فاصله. نویسه‌های اضافی مجاز: {additionalCharsStr}.");
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.CustomerNameAllowedCharacters.AllCharactersHint",
-            "All characters are allowed.",
-            "Alle Zeichen sind erlaubt.");
+        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.CustomerNameAllowedCharacters.AllCharactersHint")
+            .Value("All characters are allowed.")
+            .Value("fa", "همه نویسه‌ها مجاز هستند.");
 
-        builder.AddOrUpdate("Common.Variants", "Variants", "Varianten");
+        builder.AddOrUpdate("Common.Variants")
+            .Value("Variants")
+            .Value("fa", "گونه‌ها");
 
-        builder.AddOrUpdate(prefix + "DisplayAllImagesNumber",
-            "Show all product images up to",
-            "Alle Produktbilder anzeigen bis",
-            "Specifies the total number of product images up to which all images are displayed. When there are more images, the gallery only shows images of the selected variant and images not assigned to any variant. The limit can be set individually for each product.",
-            "Legt fest, bis zu welcher Gesamtzahl alle Produktbilder angezeigt werden. Bei mehr Bildern zeigt die Galerie nur Bilder der gewählten Variante und Bilder ohne Variantenzuordnung. Die Grenze kann für jedes Produkt individuell festgelegt werden.");
+        builder.AddOrUpdate(prefix + "DisplayAllImagesNumber")
+            .Value("Show all product images up to")
+            .Value("fa", "نمایش تمام تصاویر محصول تا تعداد")
+            .Hint("Specifies the total number of product images up to which all images are displayed. When there are more images, the gallery only shows images of the selected variant and images not assigned to any variant. The limit can be set individually for each product.")
+            .Hint("fa", "حداکثر تعداد کل تصاویر محصول را که تا آن همه تصاویر نمایش داده می‌شوند مشخص می‌کند. اگر تعداد تصاویر بیشتر باشد، گالری فقط تصاویر گونه انتخاب‌شده و تصاویر فاقد گونه را نمایش می‌دهد. این محدودیت برای هر محصول قابل تنظیم است.");
 
         prefix = "Admin.Configuration.Settings.Price.";
 
-        builder.AddOrUpdate(prefix + "RulesCalculateIncludingTax",
-            "Cart rules calculate amounts including tax",
-            "Warenkorbregeln berechnen Beträge inklusive Steuer",
-            "Specifies whether shopping cart rules calculate amounts as inclusive of or exclusive of tax. If not specified (default), the tax settings for the respective shopping cart or customer apply.",
-            "Legt fest, ob Warenkorbregeln die Beträge inklusive oder exklusive Umsatzsteuer berechnen. Falls nicht festgelegt (Standard), gelten die Steuereinstellungen des jeweiligen Warenkorbs bzw. Kunden.");
+        builder.AddOrUpdate(prefix + "RulesCalculateIncludingTax")
+            .Value("Cart rules calculate amounts including tax")
+            .Value("fa", "محاسبه مبالغ قواعد سبد خرید با مالیات")
+            .Hint("Specifies whether shopping cart rules calculate amounts as inclusive of or exclusive of tax. If not specified (default), the tax settings for the respective shopping cart or customer apply.")
+            .Hint("fa", "مشخص می‌کند قواعد سبد خرید مبالغ را با مالیات یا بدون مالیات محاسبه کنند. اگر تعیین نشود (پیش‌فرض)، تنظیمات مالیاتی سبد خرید یا مشتری مربوطه اعمال می‌شود.");
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.Performance.MaxVariantPriceCalculations",
-            "Maximum number of price calculations for color and image swatches",
-            "Maximale Anzahl an Preisberechnungen bei Farb- und Bildmustern",
-            "Maximum number of full price calculations for color and image swatches, provided that attribute combinations with fixed prices exist. If this limit is exceeded, the prices for swatches are hidden.",
-            "Maximale Anzahl vollständiger Preisberechnungen bei Farb- und Bildmustern, sofern Attributkombinationen mit festen Preisen existieren. Bei Überschreitung dieser Grenze werden die Preise für Farb- und Bildmuster ausgeblendet.");
+        builder.AddOrUpdate("Admin.Configuration.Settings.Performance.MaxVariantPriceCalculations")
+            .Value("Maximum number of price calculations for color and image swatches")
+            .Value("fa", "حداکثر تعداد محاسبات قیمت نمونه‌های رنگ و تصویر")
+            .Hint("Maximum number of full price calculations for color and image swatches, provided that attribute combinations with fixed prices exist. If this limit is exceeded, the prices for swatches are hidden.")
+            .Hint("fa", "حداکثر تعداد محاسبات کامل قیمت برای نمونه‌های رنگ و تصویر، به شرط وجود ترکیب ویژگی با قیمت ثابت. اگر از این حد عبور شود، قیمت نمونه‌ها پنهان خواهد شد.");
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.CustomerFormFields.Description",
-            "Manage form fields that are displayed during registration. In order to ensure the address transfer from the registration form, it is necessary that the following fields are activated and filled in by the customer:<ul class=\"mb-0\"><li>First name</li><li>Last name</li><li>Email</li><li>and all fields that are selected as required in the tab <b>Addresses</b></li></ul>",
-            "Sie können Formularfelder verwalten, die während der Registrierung angezeigt werden. Um die Adressübergabe aus dem Registrierungsformular zu gewährleisten, müssen folgende Felder aktiviert und vom Kunden ausgefüllt sein:<ul class=\"mb-0\"><li>Vorname</li><li>Nachname</li><li>E-Mail</li><li>und alle Felder die im Tab <b>Adressen</b> als erforderlich ausgewählt sind</li></ul>");
+        builder.AddOrUpdate("Admin.Configuration.Settings.CustomerUser.CustomerFormFields.Description")
+            .Value("Manage form fields that are displayed during registration. In order to ensure the address transfer from the registration form, it is necessary that the following fields are activated and filled in by the customer:<ul class=\"mb-0\"><li>First name</li><li>Last name</li><li>Email</li><li>and all fields that are selected as required in the tab <b>Addresses</b></li></ul>")
+            .Value("fa", "فیلدهای فرم نمایش‌داده‌شده هنگام ثبت‌نام را مدیریت کنید. برای انتقال صحیح نشانی از فرم ثبت‌نام، لازم است فیلدهای زیر فعال باشند و مشتری آن‌ها را تکمیل کند:<ul class=\"mb-0\"><li>نام</li><li>نام خانوادگی</li><li>ایمیل</li><li>و همه فیلدهایی که در زبانه <b>نشانی‌ها</b> الزامی تعیین شده‌اند</li></ul>");
 
-        builder.AddOrUpdate("Admin.Configuration.Settings.Icons", "Icons", "Icons");
+        builder.AddOrUpdate("Admin.Configuration.Settings.Icons")
+            .Value("Icons")
+            .Value("fa", "آیکون‌ها");
 
         prefix = "Admin.Configuration.Settings.Icons.";
 
-        builder.AddOrUpdate(prefix + "Description",
-            "Choose which menu areas display icons and set their size and optional fallback icon. In My Account, icons are always displayed and only their size can be changed.",
-            "Legen Sie fest, in welchen Menübereichen Icons angezeigt werden, und bestimmen Sie Größe und optionales Ersatzicon. Im Bereich Mein Konto werden Icons immer angezeigt; dort lässt sich nur ihre Größe ändern.");
+        builder.AddOrUpdate(prefix + "Description")
+            .Value("Choose which menu areas display icons and set their size and optional fallback icon. In My Account, icons are always displayed and only their size can be changed.")
+            .Value("fa", "مشخص کنید در کدام بخش‌های منو آیکون نمایش داده شود و اندازه و آیکون جایگزین اختیاری آن را تنظیم کنید. در «حساب کاربری من»، آیکون‌ها همیشه نمایش داده می‌شوند و فقط اندازه آن‌ها قابل تغییر است.");
 
         prefix += "Fields.";
 
-        builder.AddOrUpdate(prefix + "MainMenu",
-            "Main menu",
-            "Hauptmenü",
-            "Icon defaults for the top navigation. A store override applies to all options in this menu area.",
-            "Icon-Vorgaben für die obere Hauptnavigation. Eine Shop-Überschreibung gilt für alle Optionen dieses Menübereichs.");
+        builder.AddOrUpdate(prefix + "MainMenu")
+            .Value("Main menu")
+            .Value("fa", "منوی اصلی")
+            .Hint("Icon defaults for the top navigation. A store override applies to all options in this menu area.")
+            .Hint("fa", "پیش‌فرض‌های آیکون ناوبری بالای صفحه. تنظیم اختصاصی فروشگاه بر تمام گزینه‌های این بخش منو اعمال می‌شود.");
 
-        builder.AddOrUpdate(prefix + "MainMenuDropdown",
-            "Main menu dropdowns",
-            "Hauptmenü-Dropdowns",
-            "Icon defaults for the standard main menu dropdowns. A store override applies to all options in this menu area.",
-            "Icon-Vorgaben für die normalen Hauptmenü-Dropdowns. Eine Shop-Überschreibung gilt für alle Optionen dieses Menübereichs.");
+        builder.AddOrUpdate(prefix + "MainMenuDropdown")
+            .Value("Main menu dropdowns")
+            .Value("fa", "زیرمنوهای منوی اصلی")
+            .Hint("Icon defaults for the standard main menu dropdowns. A store override applies to all options in this menu area.")
+            .Hint("fa", "پیش‌فرض‌های آیکون زیرمنوهای استاندارد منوی اصلی. تنظیم اختصاصی فروشگاه بر تمام گزینه‌های این بخش منو اعمال می‌شود.");
 
-        builder.AddOrUpdate(prefix + "OffCanvasMenu",
-            "Off-canvas menu",
-            "Offcanvas-Menü",
-            "Icon defaults for the off-canvas menu and all its submenu levels. A store override applies to this entire menu area.",
-            "Icon-Vorgaben für das Offcanvas-Menü und alle nachgeladenen Untermenüebenen. Eine Shop-Überschreibung gilt für diesen gesamten Menübereich.");
+        builder.AddOrUpdate(prefix + "OffCanvasMenu")
+            .Value("Off-canvas menu")
+            .Value("fa", "منوی کشویی کناری")
+            .Hint("Icon defaults for the off-canvas menu and all its submenu levels. A store override applies to this entire menu area.")
+            .Hint("fa", "پیش‌فرض‌های آیکون منوی کشویی کناری و همه سطوح زیرمنوی آن. تنظیم اختصاصی فروشگاه بر کل این بخش منو اعمال می‌شود.");
 
-        builder.AddOrUpdate(prefix + "CategoryMenu",
-            "Category menu",
-            "Kategoriemenü",
-            "Icon defaults for the category navigation in the sidebar. A store override applies to all options in this menu area.",
-            "Icon-Vorgaben für die Kategorienavigation in der Seitenleiste. Eine Shop-Überschreibung gilt für alle Optionen dieses Menübereichs.");
+        builder.AddOrUpdate(prefix + "CategoryMenu")
+            .Value("Category menu")
+            .Value("fa", "منوی دسته‌بندی")
+            .Hint("Icon defaults for the category navigation in the sidebar. A store override applies to all options in this menu area.")
+            .Hint("fa", "پیش‌فرض‌های آیکون ناوبری دسته‌بندی در نوار کناری. تنظیم اختصاصی فروشگاه بر تمام گزینه‌های این بخش منو اعمال می‌شود.");
 
-        builder.AddOrUpdate(prefix + "MyAccountIconSize",
-            "My Account icon size",
-            "Icon-Größe für Mein Konto",
-            "Sets the icon size in My Account. This menu always displays its own icons.",
-            "Legt die Icon-Größe im Bereich Mein Konto fest. Dieses Menü zeigt seine eigenen Icons immer an.");
+        builder.AddOrUpdate(prefix + "MyAccountIconSize")
+            .Value("My Account icon size")
+            .Value("fa", "اندازه آیکون حساب کاربری من")
+            .Hint("Sets the icon size in My Account. This menu always displays its own icons.")
+            .Hint("fa", "اندازه آیکون حساب کاربری من را مشخص می‌کند. این منو همیشه آیکون‌های خود را نمایش می‌دهد.");
 
-        builder.AddOrUpdate(prefix + "DisplayIcons",
-            "Display icons",
-            "Icons anzeigen",
-            "Shows entry icons in this menu area. Navigation controls remain visible.",
-            "Zeigt Eintragsicons in diesem Menübereich an. Navigationssymbole bleiben sichtbar.");
+        builder.AddOrUpdate(prefix + "DisplayIcons")
+            .Value("Display icons")
+            .Value("fa", "نمایش آیکون‌ها")
+            .Hint("Shows entry icons in this menu area. Navigation controls remain visible.")
+            .Hint("fa", "آیکون موارد را در این بخش منو نمایش می‌دهد. کنترل‌های ناوبری همچنان قابل مشاهده هستند.");
 
-        builder.AddOrUpdate(prefix + "Size",
-            "Icon size",
-            "Icon-Größe",
-            "Default size for menu icons: 16px, 20px or 24px. A size configured on an individual icon takes precedence.",
-            "Standardgröße für Menüicons: 16px, 20px oder 24px. Eine individuell am Icon konfigurierte Größe hat Vorrang.");
+        builder.AddOrUpdate(prefix + "Size")
+            .Value("Icon size")
+            .Value("fa", "اندازه آیکون")
+            .Hint("Default size for menu icons: 16px, 20px or 24px. A size configured on an individual icon takes precedence.")
+            .Hint("fa", "اندازه پیش‌فرض آیکون‌های منو: 16px، 20px یا 24px. اندازه تنظیم‌شده برای هر آیکون اولویت دارد.");
 
-        builder.AddOrUpdate(prefix + "FallbackIcon",
-            "Fallback icon",
-            "Ersatzicon",
-            "Fills missing icons only in menu blocks that already contain at least one entry icon.",
-            "Füllt fehlende Icons nur in Menüblöcken auf, die bereits mindestens ein Eintragsicon enthalten.");
+        builder.AddOrUpdate(prefix + "FallbackIcon")
+            .Value("Fallback icon")
+            .Value("fa", "آیکون جایگزین")
+            .Hint("Fills missing icons only in menu blocks that already contain at least one entry icon.")
+            .Hint("fa", "فقط در بخش‌هایی از منو که حداقل یک مورد دارای آیکون دارند، آیکون‌های ناموجود را با آیکون جایگزین پر می‌کند.");
     }
 
     private static void MigrateCatalogResources(LocaleResourcesBuilder builder)

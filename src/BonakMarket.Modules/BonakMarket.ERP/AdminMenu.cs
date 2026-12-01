@@ -10,7 +10,7 @@ public sealed class AdminMenu : IMenuProvider
     public void BuildMenu(TreeNode<MenuItem> rootNode)
     {
         rootNode.SelectNodeById("settings")?.Append(new MenuItem().ToBuilder()
-            .Text("ERP Integration").Icon("list").PermissionNames("configuration.setting")
+            .Text("ERP Integration").ResKey("Plugins.FriendlyName.BonakMarket.ERP").Icon("list").PermissionNames("configuration.setting")
             .Action("Index", "Erp", new { area = "Admin" }).AsItem());
     }
 }

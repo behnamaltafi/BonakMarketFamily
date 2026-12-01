@@ -1,0 +1,148 @@
+<Language Name="English" IsDefault="false" IsRightToLeft="false">
+    <LocaleResource Name="Plugins.Description.BonakMarket.ERP" AppendRootKey="false"><Value>ERP connections and catalog synchronization.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Active" AppendRootKey="false"><Value>Active</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Catalog" AppendRootKey="false"><Value>Catalog</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.CatalogInfo" AppendRootKey="false"><Value>Read-only previews and staged products do not modify live prices or inventory. Staging requires an enabled Products route for this company and connection.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.CatalogTitle" AppendRootKey="false"><Value>ERP catalog staging</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Company" AppendRootKey="false"><Value>Company</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Configure" AppendRootKey="false"><Value>Configure</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Configured" AppendRootKey="false"><Value>Configured</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Connection" AppendRootKey="false"><Value>Connection</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ConnectionTitle" AppendRootKey="false"><Value>ERP connection</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.CreateDraft" AppendRootKey="false"><Value>Create unpublished draft</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.CredentialsInfo" AppendRootKey="false"><Value>Enter both fields to replace credentials.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.DraftCreated" AppendRootKey="false"><Value>Unpublished draft created; price, tax, inventory and unit require review.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Error" AppendRootKey="false"><Value>Error</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.cancelled" AppendRootKey="false"><Value>The operation was cancelled.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.catalog_sync_failed" AppendRootKey="false"><Value>Product synchronization failed.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.connection_company_mismatch" AppendRootKey="false"><Value>The connection belongs to another company.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.connection_disabled" AppendRootKey="false"><Value>The connection is disabled.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.connection_identity_is_immutable" AppendRootKey="false"><Value>The company, source and provider cannot be changed after creation.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.credential_decryption_failed" AppendRootKey="false"><Value>Stored credentials could not be decrypted.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.credentials_not_needed" AppendRootKey="false"><Value>This authentication method does not require credentials.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.duplicate_connection_code" AppendRootKey="false"><Value>The connection code already exists for this company.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.duplicate_external_id" AppendRootKey="false"><Value>The ERP returned duplicate external identifiers.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.enter_both_username_and_password" AppendRootKey="false"><Value>Enter both username and password.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.erp_destination_not_allowed" AppendRootKey="false"><Value>The ERP destination is not allowed.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.Generic" AppendRootKey="false"><Value>The ERP operation failed. Error code: {0}</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_activity_flag" AppendRootKey="false"><Value>The activity flag is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_authorization" AppendRootKey="false"><Value>Authorization is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_authorization_scheme" AppendRootKey="false"><Value>The authorization scheme is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_connection_identity" AppendRootKey="false"><Value>Enter a valid company, source, connection code and name.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_credentials" AppendRootKey="false"><Value>Invalid credentials.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_external_id" AppendRootKey="false"><Value>The external identifier is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_https_base_url" AppendRootKey="false"><Value>Enter a valid HTTPS base URL.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_json" AppendRootKey="false"><Value>The ERP returned invalid JSON.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_login_field" AppendRootKey="false"><Value>The login field configuration is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_login_response" AppendRootKey="false"><Value>The ERP returned an invalid login response.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_next_link" AppendRootKey="false"><Value>The next-page link is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_operation_schedule" AppendRootKey="false"><Value>The operation schedule is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_page_or_timeout" AppendRootKey="false"><Value>The page parameters or timeout are invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_relative_path" AppendRootKey="false"><Value>The relative endpoint path is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_required_text" AppendRootKey="false"><Value>A required text value is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_response_format" AppendRootKey="false"><Value>The response format is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_row" AppendRootKey="false"><Value>The ERP returned an invalid record.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_settings" AppendRootKey="false"><Value>The settings are invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_timeout" AppendRootKey="false"><Value>The timeout is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_warehouse" AppendRootKey="false"><Value>The warehouse is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.login_not_configured" AppendRootKey="false"><Value>Login is not configured.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.missing_batch_flag" AppendRootKey="false"><Value>The batch flag is missing.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.missing_quantity" AppendRootKey="false"><Value>The quantity is missing.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.operation_already_running" AppendRootKey="false"><Value>The operation is already running.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.operation_connection_mismatch" AppendRootKey="false"><Value>The operation is assigned to another connection.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.operation_not_configured" AppendRootKey="false"><Value>The operation is not configured or enabled.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.operation_schedule_not_supported" AppendRootKey="false"><Value>This operation cannot be scheduled.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.page_limit_exceeded" AppendRootKey="false"><Value>The page limit was exceeded.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.pagination_loop" AppendRootKey="false"><Value>The ERP returned a repeated pagination link.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.replace_credentials_when_changing_authentication" AppendRootKey="false"><Value>Replace or clear saved credentials when changing authentication settings.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.response_too_large" AppendRootKey="false"><Value>The ERP response is too large.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.timeout" AppendRootKey="false"><Value>The ERP request timed out.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.transport_error" AppendRootKey="false"><Value>Communication with the ERP failed.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unexpected_destination" AppendRootKey="false"><Value>The destination does not match the configured ERP.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unexpected_odata_envelope" AppendRootKey="false"><Value>The OData response structure is unexpected.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unsupported_authentication" AppendRootKey="false"><Value>The authentication method is unsupported.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unsupported_operation" AppendRootKey="false"><Value>The operation is unsupported.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unsupported_provider_operation" AppendRootKey="false"><Value>The provider does not support this operation.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ExternalId" AppendRootKey="false"><Value>External ID</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.AuthenticationSettingsJson" AppendRootKey="false"><Value>Authentication options (non-secret JSON)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.AuthenticationSettingsJson.Hint" AppendRootKey="false"><Value>Enter non-secret authentication options in JSON format.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.AuthenticationType" AppendRootKey="false"><Value>Authentication type</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.AuthenticationType.Hint" AppendRootKey="false"><Value>Select the authentication mechanism.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.BaseUrl" AppendRootKey="false"><Value>Base URL</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.BaseUrl.Hint" AppendRootKey="false"><Value>The allowed HTTPS base URL for the ERP.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.BatchSize" AppendRootKey="false"><Value>Batch size</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.BatchSize.Hint" AppendRootKey="false"><Value>Number of records processed per batch.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ClearCredentials" AppendRootKey="false"><Value>Clear saved credentials</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ClearCredentials.Hint" AppendRootKey="false"><Value>Remove the stored credentials for this connection.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Code" AppendRootKey="false"><Value>Connection code</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Code.Hint" AppendRootKey="false"><Value>A unique connection code within the company.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.CompanyCode" AppendRootKey="false"><Value>Company code</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.CompanyCode.Hint" AppendRootKey="false"><Value>The ERP company identifier.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ConnectionId" AppendRootKey="false"><Value>Connection</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ConnectionId.Hint" AppendRootKey="false"><Value>Select the ERP connection.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Enabled" AppendRootKey="false"><Value>Enabled</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Enabled.Hint" AppendRootKey="false"><Value>Whether the connection or route is enabled.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.IntervalMinutes" AppendRootKey="false"><Value>Interval (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>The interval between scheduled operations.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Name" AppendRootKey="false"><Value>Name</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Name.Hint" AppendRootKey="false"><Value>The display name of the connection.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.NewPassword" AppendRootKey="false"><Value>Password</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.NewPassword.Hint" AppendRootKey="false"><Value>Enter together with the username to replace saved credentials.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.NewUsername" AppendRootKey="false"><Value>Username</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.NewUsername.Hint" AppendRootKey="false"><Value>Enter together with the password to replace saved credentials.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Operation" AppendRootKey="false"><Value>Operation</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Operation.Hint" AppendRootKey="false"><Value>Select the ERP operation.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Provider" AppendRootKey="false"><Value>Provider</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Provider.Hint" AppendRootKey="false"><Value>Select the ERP provider.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ProviderSettingsJson" AppendRootKey="false"><Value>Provider settings (non-secret JSON)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ProviderSettingsJson.Hint" AppendRootKey="false"><Value>Enter non-secret provider options in JSON format.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ScheduleEnabled" AppendRootKey="false"><Value>Schedule products</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ScheduleEnabled.Hint" AppendRootKey="false"><Value>Enable scheduled product staging.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.SourceCode" AppendRootKey="false"><Value>Stable source code</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.SourceCode.Hint" AppendRootKey="false"><Value>Use the same code only for connections to the same external product identity namespace. Immutable after creation.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.TimeoutSeconds" AppendRootKey="false"><Value>Timeout (seconds)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.TimeoutSeconds.Hint" AppendRootKey="false"><Value>The allowed duration of an ERP request, in seconds.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.LastCompleteUtc" AppendRootKey="false"><Value>Last complete (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.LegacyPayload" AppendRootKey="false"><Value>Legacy payload</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Link" AppendRootKey="false"><Value>Link</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.LocalProduct" AppendRootKey="false"><Value>Local product</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.NewConnection" AppendRootKey="false"><Value>New connection</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Next" AppendRootKey="false"><Value>Next</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.NextOffset" AppendRootKey="false"><Value>Next offset</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.No" AppendRootKey="false"><Value>No</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Categories" AppendRootKey="false"><Value>Categories</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Inventory" AppendRootKey="false"><Value>Inventory</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Prices" AppendRootKey="false"><Value>Prices</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Products" AppendRootKey="false"><Value>Products</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Warehouses" AppendRootKey="false"><Value>Warehouses</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.OperationsAndSchedules" AppendRootKey="false"><Value>Operations and schedules</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.OperationsInfo" AppendRootKey="false"><Value>One connection per company and operation. Only product staging can be scheduled; other operations are read-only previews.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.OperationsTitle" AppendRootKey="false"><Value>ERP operations</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.PreviewRoute" AppendRootKey="false"><Value>Preview route</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.PreviewTest" AppendRootKey="false"><Value>Preview / test connection</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Previous" AppendRootKey="false"><Value>Previous</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ProductsStaged" AppendRootKey="false"><Value>Staged {0} products.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RecentRuns" AppendRootKey="false"><Value>Recent product synchronization runs</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RegisterScheduler" AppendRootKey="false"><Value>Register native scheduler</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Rows" AppendRootKey="false"><Value>Rows</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Cancelled" AppendRootKey="false"><Value>Cancelled</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Failed" AppendRootKey="false"><Value>Failed</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Interrupted" AppendRootKey="false"><Value>Interrupted</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Running" AppendRootKey="false"><Value>Running</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Succeeded" AppendRootKey="false"><Value>Succeeded</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Save" AppendRootKey="false"><Value>Save</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.SaveRoute" AppendRootKey="false"><Value>Save / replace route</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Scheduled" AppendRootKey="false"><Value>Scheduled</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.SchedulerRegistered" AppendRootKey="false"><Value>ERP scheduler registered. Enable product schedules in Operations.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Skip" AppendRootKey="false"><Value>Skip</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Sku" AppendRootKey="false"><Value>SKU</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Source" AppendRootKey="false"><Value>Source</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.StageProducts" AppendRootKey="false"><Value>Stage products</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.StartedUtc" AppendRootKey="false"><Value>Started UTC</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Status" AppendRootKey="false"><Value>Status</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Take" AppendRootKey="false"><Value>Take</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.TestConnection" AppendRootKey="false"><Value>Test saved connection (read only)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Title" AppendRootKey="false"><Value>ERP Integration</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Yes" AppendRootKey="false"><Value>Yes</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.ERP" AppendRootKey="false"><Value>ERP Integration</Value></LocaleResource>
+</Language>

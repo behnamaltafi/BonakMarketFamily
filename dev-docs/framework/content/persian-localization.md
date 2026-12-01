@@ -42,3 +42,19 @@ Run `dotnet build BonakMarket.sln -c Release`, then seed tests and UI smoke test
 | Core translations | LocaleResourcesBuilder fluent API; SmartDbContextDataSeeder | Use English fallback and Persian override for new/changed resources; retain historical overload | Migration and translation tests pending |
 
 Remaining work: complete existing core seeder and XML translations, add Persian templates and missing module resources, audit other entry points and existing database language references, migrate installed databases safely, and validate RTL/calendar/formatting. No database deletion is included in phase 1.
+
+## Phase 2 progress
+
+- All ten modules that already provide English XML locale resources now have Persian counterparts.
+  Seven new packs contain 217 translated value entries. The existing Identity, MultiSms and
+  StorefrontApi packs were checked for key and numeric placeholder parity.
+- The active dashboard seeder now uses the native English fallback and Persian override for
+  all 67 resource registrations, including the widget count hint.
+- The Persian installer help link and module installation progress text are translated.
+- A module XML parity test checks resource paths, root-key behavior, RTL and format items.
+- The ERP module has no English/Persian resource catalog and still requires an end-to-end UI
+  audit. The Core XML catalogs have 7,101 matching resource keys; 275 values are identical
+  between languages (some are technical terms or intentional identical strings), and six
+  additional different values contain no Persian characters. These counts are candidates
+  for review, not a count of confirmed missing translations. Active seeder keys not present
+  in the base catalog still need translation. No runtime tests have been executed here.

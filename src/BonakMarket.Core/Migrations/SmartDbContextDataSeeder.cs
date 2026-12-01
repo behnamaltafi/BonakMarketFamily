@@ -131,101 +131,223 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
 
     private static void MigrateDashboardResources(LocaleResourcesBuilder builder)
     {
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Dashboard.Global", "Dashboard for everyone", "Dashboard für alle");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Dashboard.User", "My dashboard", "Mein Dashboard");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Customize", "Customize dashboard", "Dashboard anpassen");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.View", "Dashboard view", "Dashboard-Ansicht");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.RemoveWidgetConfirm", "Really remove this widget?", "Dieses Widget wirklich entfernen?");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.ResetConfirm",
-            "Remove the customization immediately and return to the default dashboard? Unsaved changes will be discarded.",
-            "Die Anpassung jetzt entfernen und zur Dashboard-Vorgabe zurückkehren? Ungespeicherte Änderungen werden verworfen.");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Widgets", "Add widget", "Widget hinzufügen");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Search", "Search widgets", "Widgets suchen");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.ResetPersonal", "Reset to the shared dashboard", "Auf gemeinsame Vorgabe zurücksetzen");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.ResetGlobal", "Reset to the default dashboard", "Auf Standard zurücksetzen");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.SaveGlobal", "Save for everyone", "Für alle speichern");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.SaveGlobalConfirm",
-            "This dashboard will be saved as the shared default for all users. Personal dashboards will be retained. Do you want to continue?",
-            "Dieses Dashboard wird als gemeinsame Vorgabe für alle Benutzer gespeichert. Persönliche Dashboards bleiben erhalten. Möchten Sie fortfahren?");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.ResetFailed",
-            "The dashboard could not be reset. Please try again.",
-            "Das Dashboard konnte nicht zurückgesetzt werden. Bitte versuche es erneut.");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Saved", "Dashboard saved.", "Dashboard gespeichert.");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.SelectionFailed", "The dashboard was saved, but the view selection could not be saved.", "Das Dashboard wurde gespeichert, die Ansichtsauswahl konnte jedoch nicht gespeichert werden.");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.SaveFailed", "Could not save the dashboard. Your draft is still available.", "Dashboard konnte nicht gespeichert werden. Ihr Entwurf bleibt erhalten.");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Invalid", "The dashboard changes are invalid or no longer permitted.", "Die Dashboard-Änderungen sind ungültig oder nicht mehr erlaubt.");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.DiscardConfirm",
-            "Discard your unsaved changes?",
-            "Deine ungespeicherten Änderungen wirklich verwerfen?");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Move", "Move widget", "Widget verschieben");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Undo", "Undo last change", "Letzte Änderung rückgängig machen");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Redo", "Redo last change", "Letzte Änderung wiederholen");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Configure", "Configure widget", "Widget konfigurieren");
-        builder.AddOrUpdate("Admin.Dashboard.Widget.Count",
-            "Number of displayed items",
-            "Anzahl angezeigter Elemente",
-            "Show between 1 and 50 items.",
-            "Zeigt zwischen 1 und 50 Elemente an.");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Width", "Change widget width", "Widget-Breite ändern");
-        builder.AddOrUpdate("Admin.Dashboard.Editor.Height", "Change widget row span", "Widget-Zeilenspanne ändern");
-        builder.AddOrUpdate("Permissions.DisplayName.Personalize", "Customize own dashboard", "Eigenes Dashboard anpassen");
-        builder.AddOrUpdate("Permissions.DisplayName.ManageGlobal", "Manage shared dashboard", "Gemeinsames Dashboard verwalten");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Dashboard.Global")
+            .Value("Dashboard for everyone")
+            .Value("fa", "داشبورد مشترک همه کاربران");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Dashboard.User")
+            .Value("My dashboard")
+            .Value("fa", "داشبورد من");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Customize")
+            .Value("Customize dashboard")
+            .Value("fa", "شخصی‌سازی داشبورد");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.View")
+            .Value("Dashboard view")
+            .Value("fa", "نمای داشبورد");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.RemoveWidgetConfirm")
+            .Value("Really remove this widget?")
+            .Value("fa", "آیا از حذف این ابزارک مطمئن هستید؟");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.ResetConfirm")
+            .Value("Remove the customization immediately and return to the default dashboard? Unsaved changes will be discarded.")
+            .Value("fa", "شخصی‌سازی حذف شود و داشبورد به حالت پیش‌فرض برگردد؟ تغییرات ذخیره‌نشده از بین می‌روند.");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Widgets")
+            .Value("Add widget")
+            .Value("fa", "افزودن ابزارک");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Search")
+            .Value("Search widgets")
+            .Value("fa", "جستجوی ابزارک‌ها");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.ResetPersonal")
+            .Value("Reset to the shared dashboard")
+            .Value("fa", "بازنشانی به داشبورد مشترک");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.ResetGlobal")
+            .Value("Reset to the default dashboard")
+            .Value("fa", "بازنشانی به داشبورد پیش‌فرض");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.SaveGlobal")
+            .Value("Save for everyone")
+            .Value("fa", "ذخیره برای همه کاربران");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.SaveGlobalConfirm")
+            .Value("This dashboard will be saved as the shared default for all users. Personal dashboards will be retained. Do you want to continue?")
+            .Value("fa", "این داشبورد به‌عنوان پیش‌فرض مشترک همه کاربران ذخیره می‌شود. داشبوردهای شخصی حفظ خواهند شد. آیا ادامه می‌دهید؟");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.ResetFailed")
+            .Value("The dashboard could not be reset. Please try again.")
+            .Value("fa", "داشبورد بازنشانی نشد. دوباره تلاش کنید.");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Saved")
+            .Value("Dashboard saved.")
+            .Value("fa", "داشبورد ذخیره شد.");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.SelectionFailed")
+            .Value("The dashboard was saved, but the view selection could not be saved.")
+            .Value("fa", "داشبورد ذخیره شد، اما نمای انتخاب‌شده ذخیره نشد.");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.SaveFailed")
+            .Value("Could not save the dashboard. Your draft is still available.")
+            .Value("fa", "ذخیره داشبورد ناموفق بود. پیش‌نویس شما همچنان موجود است.");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Invalid")
+            .Value("The dashboard changes are invalid or no longer permitted.")
+            .Value("fa", "تغییرات داشبورد نامعتبر است یا دیگر مجاز نیست.");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.DiscardConfirm")
+            .Value("Discard your unsaved changes?")
+            .Value("fa", "آیا تغییرات ذخیره‌نشده را کنار می‌گذارید؟");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Move")
+            .Value("Move widget")
+            .Value("fa", "جابجایی ابزارک");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Undo")
+            .Value("Undo last change")
+            .Value("fa", "واگرد آخرین تغییر");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Redo")
+            .Value("Redo last change")
+            .Value("fa", "انجام دوباره آخرین تغییر");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Configure")
+            .Value("Configure widget")
+            .Value("fa", "تنظیم ابزارک");
+        builder.AddOrUpdate("Admin.Dashboard.Widget.Count")
+            .Value("Number of displayed items")
+            .Value("fa", "تعداد موارد نمایشی")
+            .Hint("Show between 1 and 50 items.")
+            .Hint("fa", "بین ۱ تا ۵۰ مورد نمایش داده شود.");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Width")
+            .Value("Change widget width")
+            .Value("fa", "تغییر عرض ابزارک");
+        builder.AddOrUpdate("Admin.Dashboard.Editor.Height")
+            .Value("Change widget row span")
+            .Value("fa", "تغییر تعداد ردیف‌های ابزارک");
+        builder.AddOrUpdate("Permissions.DisplayName.Personalize")
+            .Value("Customize own dashboard")
+            .Value("fa", "شخصی‌سازی داشبورد خود");
+        builder.AddOrUpdate("Permissions.DisplayName.ManageGlobal")
+            .Value("Manage shared dashboard")
+            .Value("fa", "مدیریت داشبورد مشترک");
 
-        builder.AddOrUpdate("Permissions.DisplayName.CookieConsents", "Cookie consent", "Cookie-Zustimmungen");
-        builder.AddOrUpdate("Admin.Dashboard.RefreshFailed", "The widget could not be updated. Please try again.", "Das Widget konnte nicht aktualisiert werden. Bitte versuche es erneut.");
-        builder.AddOrUpdate("Admin.Dashboard.CookieConsents", "Cookie consent", "Cookie-Zustimmungen");
+        builder.AddOrUpdate("Permissions.DisplayName.CookieConsents")
+            .Value("Cookie consent")
+            .Value("fa", "رضایت کوکی‌ها");
+        builder.AddOrUpdate("Admin.Dashboard.RefreshFailed")
+            .Value("The widget could not be updated. Please try again.")
+            .Value("fa", "به‌روزرسانی ابزارک ناموفق بود. دوباره تلاش کنید.");
+        builder.AddOrUpdate("Admin.Dashboard.CookieConsents")
+            .Value("Cookie consent")
+            .Value("fa", "رضایت کوکی‌ها");
 
         string prefix = "Admin.Dashboard.CookieConsents.";
 
-        builder.AddOrUpdate(prefix + "Description", "Saved consent status by cookie category.", "Gespeicherter Zustimmungsstatus je Cookie-Kategorie.");
-        builder.AddOrUpdate(prefix + "Skipped", "{0} unreadable or incomplete records were excluded.", "{0} nicht lesbare oder unvollständige Einträge wurden nicht berücksichtigt.");
-        builder.AddOrUpdate(prefix + "Category", "Category", "Kategorie");
-        builder.AddOrUpdate(prefix + "Accepted", "Accepted", "Zugestimmt");
-        builder.AddOrUpdate(prefix + "Declined", "Not consented", "Nicht zugestimmt");
+        builder.AddOrUpdate(prefix + "Description")
+            .Value("Saved consent status by cookie category.")
+            .Value("fa", "وضعیت رضایت ذخیره‌شده بر اساس دسته کوکی.");
+        builder.AddOrUpdate(prefix + "Skipped")
+            .Value("{0} unreadable or incomplete records were excluded.")
+            .Value("fa", "{0} رکورد ناخوانا یا ناقص از محاسبه کنار گذاشته شد.");
+        builder.AddOrUpdate(prefix + "Category")
+            .Value("Category")
+            .Value("fa", "دسته");
+        builder.AddOrUpdate(prefix + "Accepted")
+            .Value("Accepted")
+            .Value("fa", "پذیرفته‌شده");
+        builder.AddOrUpdate(prefix + "Declined")
+            .Value("Not consented")
+            .Value("fa", "پذیرفته‌نشده");
 
-        builder.AddOrUpdate("Permissions.DisplayName.ContactRequests", "Contact requests", "Kontaktanfragen");
-        builder.AddOrUpdate("Admin.Dashboard.ContactRequests", "Contact enquiries", "Kontaktanfragen");
-        builder.AddOrUpdate("Admin.Dashboard.ContactRequests.Description", "The latest newly recorded contact enquiries with links to their messages.", "Die neuesten ab jetzt erfassten Kontaktanfragen mit Verweisen auf die Nachrichten.");
-        builder.AddOrUpdate("Admin.Dashboard.ContactRequests.Empty", "Future contact enquiries will appear here. Existing enquiries are not added retroactively.", "Hier erscheinen zukünftige Kontaktanfragen. Bereits vorhandene Anfragen werden nicht nachträglich übernommen.");
+        builder.AddOrUpdate("Permissions.DisplayName.ContactRequests")
+            .Value("Contact requests")
+            .Value("fa", "درخواست‌های تماس");
+        builder.AddOrUpdate("Admin.Dashboard.ContactRequests")
+            .Value("Contact enquiries")
+            .Value("fa", "درخواست‌های تماس");
+        builder.AddOrUpdate("Admin.Dashboard.ContactRequests.Description")
+            .Value("The latest newly recorded contact enquiries with links to their messages.")
+            .Value("fa", "آخرین درخواست‌های تماس ثبت‌شده همراه با پیوند پیام‌های آن‌ها.");
+        builder.AddOrUpdate("Admin.Dashboard.ContactRequests.Empty")
+            .Value("Future contact enquiries will appear here. Existing enquiries are not added retroactively.")
+            .Value("fa", "درخواست‌های تماس آینده در این بخش نمایش داده می‌شوند. درخواست‌های قبلی به‌صورت خودکار اضافه نمی‌شوند.");
 
-        builder.AddOrUpdate("Admin.Dashboard.Labels.ByQuantity", "By quantity", "Nach Anzahl");
-        builder.AddOrUpdate("Admin.Dashboard.Labels.ByAmount", "By amount", "Nach Betrag");
-        builder.AddOrUpdate("Admin.Dashboard.Labels.OrderCount", "Orders", "Bestellungen");
-        builder.AddOrUpdate("Admin.Dashboard.Labels.Customer", "Customer", "Kunde");
+        builder.AddOrUpdate("Admin.Dashboard.Labels.ByQuantity")
+            .Value("By quantity")
+            .Value("fa", "بر اساس تعداد");
+        builder.AddOrUpdate("Admin.Dashboard.Labels.ByAmount")
+            .Value("By amount")
+            .Value("fa", "بر اساس مبلغ");
+        builder.AddOrUpdate("Admin.Dashboard.Labels.OrderCount")
+            .Value("Orders")
+            .Value("fa", "تعداد سفارش‌ها");
+        builder.AddOrUpdate("Admin.Dashboard.Labels.Customer")
+            .Value("Customer")
+            .Value("fa", "مشتری");
         builder.Delete(
             "Admin.SalesReport.ByQuantity",
             "Admin.SalesReport.ByAmount",
             "Admin.Customers.Reports.BestBy.Fields.Customer");
 
-        builder.AddOrUpdate("Permissions.DisplayName.PaymentMethods", "Payment methods", "Zahlungsarten");
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods", "Payment methods", "Zahlungsarten");
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.Description", "Active payment methods ranked by order count or order total, including tax and shipping, across all order dates and statuses.", "Aktive Zahlungsarten nach Bestellanzahl oder Bestellgesamtbetrag einschließlich Steuer und Versand über alle Bestellzeiträume und Bestellstatus hinweg.");
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.Name", "Payment method", "Zahlungsart");
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.OrderCount", "Orders", "Bestellungen");
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.DisplaySettings", "Display", "Anzeige");
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.FeeSettings", "Payment fees", "Zahlungsgebühren");
+        builder.AddOrUpdate("Permissions.DisplayName.PaymentMethods")
+            .Value("Payment methods")
+            .Value("fa", "روش‌های پرداخت");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods")
+            .Value("Payment methods")
+            .Value("fa", "روش‌های پرداخت");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.Description")
+            .Value("Active payment methods ranked by order count or order total, including tax and shipping, across all order dates and statuses.")
+            .Value("fa", "روش‌های پرداخت فعال، رتبه‌بندی‌شده بر اساس تعداد یا مبلغ کل سفارش‌ها شامل مالیات و ارسال، در همه تاریخ‌ها و وضعیت‌های سفارش.");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.Name")
+            .Value("Payment method")
+            .Value("fa", "روش پرداخت");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.OrderCount")
+            .Value("Orders")
+            .Value("fa", "تعداد سفارش‌ها");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.DisplaySettings")
+            .Value("Display")
+            .Value("fa", "نمایش");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.FeeSettings")
+            .Value("Payment fees")
+            .Value("fa", "کارمزد پرداخت");
 
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.EstimatedFees", "Estimated fees", "Geschätzte Gebühren");
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.FeeNotConfigured", "No fee configured.", "Noch kein Gebührensatz hinterlegt.");
-        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.FeeNotice",
-            "The widget uses these settings to estimate payment fees for all paid orders. Changes also apply to past orders. The calculation includes tax and shipping but does not account for refunds.",
-            "Mit diesen Angaben schätzt das Widget die Zahlungsgebühren für alle bezahlten Bestellungen. Änderungen gelten auch für frühere Bestellungen. Steuern und Versand gehören zur Berechnungsgrundlage; Erstattungen werden nicht berücksichtigt.");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.EstimatedFees")
+            .Value("Estimated fees")
+            .Value("fa", "کارمزد برآوردی");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.FeeNotConfigured")
+            .Value("No fee configured.")
+            .Value("fa", "هیچ کارمزدی تنظیم نشده است.");
+        builder.AddOrUpdate("Admin.Dashboard.PaymentMethods.FeeNotice")
+            .Value("The widget uses these settings to estimate payment fees for all paid orders. Changes also apply to past orders. The calculation includes tax and shipping but does not account for refunds.")
+            .Value("fa", "ابزارک با استفاده از این تنظیمات، کارمزد پرداخت تمام سفارش‌های پرداخت‌شده را برآورد می‌کند. تغییرات برای سفارش‌های گذشته نیز اعمال می‌شوند. محاسبه شامل مالیات و ارسال است، اما بازپرداخت‌ها را در نظر نمی‌گیرد.");
 
-        builder.AddOrUpdate("Permissions.DisplayName.Dashboard", "Dashboard", "Dashboard");
-        builder.AddOrUpdate("Permissions.DisplayName.Widgets", "Widgets", "Widgets");
-        builder.AddOrUpdate("Permissions.DisplayName.Sales", "Sales", "Verkäufe");
-        builder.AddOrUpdate("Permissions.DisplayName.Customers", "Customers", "Kunden");
-        builder.AddOrUpdate("Permissions.DisplayName.IncompleteOrders", "Incomplete orders", "Unvollständige Bestellungen");
-        builder.AddOrUpdate("Permissions.DisplayName.Orders", "Order statistics", "Bestellstatistik");
-        builder.AddOrUpdate("Permissions.DisplayName.Bestsellers", "Bestsellers", "Bestseller");
-        builder.AddOrUpdate("Permissions.DisplayName.LatestOrders", "Latest orders", "Neueste Bestellungen");
-        builder.AddOrUpdate("Permissions.DisplayName.RegisteredCustomers", "Customer registrations", "Kundenregistrierungen");
-        builder.AddOrUpdate("Permissions.DisplayName.TopCustomers", "Top customers", "Top Kunden");
-        builder.AddOrUpdate("Permissions.DisplayName.StoreReport", "Store statistics", "Shop-Statistiken");
-        builder.AddOrUpdate("Permissions.DisplayName.NewsFeed", "News", "News");
+        builder.AddOrUpdate("Permissions.DisplayName.Dashboard")
+            .Value("Dashboard")
+            .Value("fa", "داشبورد");
+        builder.AddOrUpdate("Permissions.DisplayName.Widgets")
+            .Value("Widgets")
+            .Value("fa", "ابزارک‌ها");
+        builder.AddOrUpdate("Permissions.DisplayName.Sales")
+            .Value("Sales")
+            .Value("fa", "فروش");
+        builder.AddOrUpdate("Permissions.DisplayName.Customers")
+            .Value("Customers")
+            .Value("fa", "مشتریان");
+        builder.AddOrUpdate("Permissions.DisplayName.IncompleteOrders")
+            .Value("Incomplete orders")
+            .Value("fa", "سفارش‌های ناقص");
+        builder.AddOrUpdate("Permissions.DisplayName.Orders")
+            .Value("Order statistics")
+            .Value("fa", "آمار سفارش‌ها");
+        builder.AddOrUpdate("Permissions.DisplayName.Bestsellers")
+            .Value("Bestsellers")
+            .Value("fa", "پرفروش‌ترین محصولات");
+        builder.AddOrUpdate("Permissions.DisplayName.LatestOrders")
+            .Value("Latest orders")
+            .Value("fa", "آخرین سفارش‌ها");
+        builder.AddOrUpdate("Permissions.DisplayName.RegisteredCustomers")
+            .Value("Customer registrations")
+            .Value("fa", "ثبت‌نام مشتریان");
+        builder.AddOrUpdate("Permissions.DisplayName.TopCustomers")
+            .Value("Top customers")
+            .Value("fa", "مشتریان برتر");
+        builder.AddOrUpdate("Permissions.DisplayName.StoreReport")
+            .Value("Store statistics")
+            .Value("fa", "آمار فروشگاه");
+        builder.AddOrUpdate("Permissions.DisplayName.NewsFeed")
+            .Value("News")
+            .Value("fa", "اخبار");
 
-        builder.AddOrUpdate("Admin.Dashboard", "Dashboard", "Dashboard");
-        builder.AddOrUpdate("Admin.Dashboard.Customize", "Customize dashboard", "Dashboard anpassen");
+        builder.AddOrUpdate("Admin.Dashboard")
+            .Value("Dashboard")
+            .Value("fa", "داشبورد");
+        builder.AddOrUpdate("Admin.Dashboard.Customize")
+            .Value("Customize dashboard")
+            .Value("fa", "شخصی‌سازی داشبورد");
     }
 
     private static void MigrateSettingsResources(LocaleResourcesBuilder builder)

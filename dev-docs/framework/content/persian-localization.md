@@ -155,3 +155,20 @@ The existing Money.TruncatedAmount calculation divided by DecimalDigits, which c
 | Zero decimal places | Money and existing Currency rounding configuration | Truncation regression tests; execution pending |
 | Exchange safety | CurrencyService, UpdateExchangeRateTask | No stale USD-based rates seeded; provider and checkout runtime verification pending |
 
+
+## Existing database upgrade
+
+The PersianLocalizationMigration is a late native FluentMigrator data migration. It skips an empty store database, validates the deployed Persian resource files before creating a language, imports core and installed module resources using XmlResourceManager with updateTouchedResources=false, and publishes unrestricted fa-IR only after resource import. It preserves English, unpublishes German without deleting its ID or historical resources, sets Persian as the first language and updates global and existing store-specific default admin language settings. Existing explicit per-user preferences are not rewritten. The migration is repeatable and does not modify prices, currency IDs, measures, orders, customer addresses or business settings. The regression test exercises two passes and preserves touched resources and product values. Tests must be run before deployment.
+
+### Production rollout (SQL Server)
+
+1. Take a verified full database backup and backup App_Data; rehearse on a restored database. Deploy the published application including App_Data/Seed/cultures/fa-IR/resources and module Localization files. Do not overwrite tenant-specific configuration or rerun the installer.
+2. Start the application to apply migrations. Check migration history and startup logs; verify Persian admin access, English fallback and German unpublished. Restart to refresh cached language/settings if necessary.
+3. In the existing admin language settings, verify any store or customer-specific language selections. Review customized resource entries (touched entries are intentionally retained).
+4. Review each email template and preserve customized subjects, bodies, recipients, accounts, attachments and store mappings. The native bulk import overwrites existing text; do not invoke it blindly. Apply the Persian subject/body as a language-specific value in admin after backup, or explicitly approve a replacement for an unmodified template. Test mail rendering and sending. Existing templates are intentionally not overwritten by the migration.
+5. Review the existing time zone in DateTimeSettings and change it to Asia/Tehran only after checking scheduled jobs and reporting. Existing configurations are retained automatically.
+6. Inspect the current primary and exchange currency, store currency references, ERP source denomination, products, discounts, orders and integrations. Do not relabel an existing USD or toman amount as IRR. If existing amounts already represent rial, plan a separately approved metadata correction; otherwise use a separately approved monetary conversion with accounting reconciliation. Do not use seeded exchange rates.
+7. Inspect current base dimensions/weights and stored product, variant, shipping and integration values. Changing base units without converting the values and rebasing ratios is unsafe. Use a separately reviewed conversion plan if required. Never automatically change existing measurements based only on the old unit IDs.
+8. Verify catalog, checkout, reports, existing orders and emails on staging; promote only after acceptance. Rollback uses the verified backup and previous application package, not a destructive Down migration.
+
+Native reuse: FluentMigrator/IDataSeeder, XmlResourceManager, IModuleCatalog and Language/Setting entities. No schema changes. Migration and SQL Server staging execution pending.

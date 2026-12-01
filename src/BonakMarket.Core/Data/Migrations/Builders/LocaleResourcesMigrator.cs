@@ -44,7 +44,7 @@ internal class LocaleResourcesMigrator
                 if (targetLang != null)
                 {
                     var culture = targetLang.LanguageCulture;
-                    if (culture == sourceLangCode || culture.StartsWith(sourceLangCode + "-"))
+                    if (culture.Equals(sourceLangCode, StringComparison.OrdinalIgnoreCase) || culture.StartsWith(sourceLangCode + "-", StringComparison.OrdinalIgnoreCase))
                     {
                         return true;
                     }
@@ -146,7 +146,18 @@ internal class LocaleResourcesMigrator
         {
             res = _resources
                 .Where(x => x.ResourceName == key && x.LanguageId == langId)
+                .OrderBy(x => x.Id)
                 .FirstOrDefault();
+
+            // Resource names are case-insensitive even on a case-sensitive database.
+            if (res == null)
+            {
+                var normalizedKey = key.ToLowerInvariant();
+                res = _resources
+                    .Where(x => x.LanguageId == langId && x.ResourceName.ToLower() == normalizedKey)
+                    .OrderBy(x => x.Id)
+                    .FirstOrDefault();
+            }
         }
 
         return res;

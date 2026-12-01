@@ -62,8 +62,8 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
 
         var languages = await context.Languages.OrderBy(x => x.Id).ToListAsync(cancelToken);
         var candidates = languages.Where(x =>
-            string.Equals(x.LanguageCulture, metadata.Culture, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(x.LanguageCulture, "fa", StringComparison.OrdinalIgnoreCase)).ToList();
+            string.Equals(x.LanguageCulture?.Trim(), metadata.Culture, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(x.LanguageCulture?.Trim(), "fa", StringComparison.OrdinalIgnoreCase)).ToList();
 
         if (candidates.Count > 1)
         {
@@ -71,13 +71,13 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
         }
 
         var persian = candidates.SingleOrDefault();
-        if (languages.Any(x => x.Id != persian?.Id && string.Equals(x.UniqueSeoCode, metadata.UniqueSeoCode, StringComparison.OrdinalIgnoreCase)))
+        if (languages.Any(x => x.Id != persian?.Id && string.Equals(x.UniqueSeoCode?.Trim(), metadata.UniqueSeoCode, StringComparison.OrdinalIgnoreCase)))
         {
             throw new InvalidOperationException("The Persian SEO code is already assigned to another language.");
         }
 
         var settings = await context.Settings
-            .Where(x => x.Name.ToLower() == "localizationsettings.defaultadminlanguageid")
+            .Where(x => x.Name.Trim().ToLower() == "localizationsettings.defaultadminlanguageid")
             .ToListAsync(cancelToken);
 
         if (settings.GroupBy(x => x.StoreId).Any(x => x.Count() > 1))
@@ -92,9 +92,9 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
                 .Select(x => x.ResourceName)
                 .ToListAsync(cancelToken);
 
-            if (keys.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Any(x => x.Count() > 1))
+            if (keys.Any(x => x != x.Trim()) || keys.GroupBy(x => x.Trim(), StringComparer.OrdinalIgnoreCase).Any(x => x.Count() > 1))
             {
-                throw new InvalidOperationException("Duplicate Persian resource keys exist. Resolve them before migrating.");
+                throw new InvalidOperationException("Duplicate or malformed Persian resource keys exist. Resolve them before migrating.");
             }
         }
         if (persian == null)
@@ -160,6 +160,7 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
 
         foreach (var setting in settings)
         {
+            setting.Name = "localizationsettings.defaultadminlanguageid";
             setting.Value = languageId;
         }
 

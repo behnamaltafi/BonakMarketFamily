@@ -38,19 +38,19 @@ public class IranGeographySeedTests : ServiceTestBase
     public async Task Existing_duplicate_countries_do_not_create_another_tehran()
     {
         var iran = new Country { Name = "Iran", TwoLetterIsoCode = "IR" };
-        var duplicate = new Country { Name = "Iran duplicate", TwoLetterIsoCode = "IR" };
+        var duplicate = new Country { Name = "Iran duplicate", TwoLetterIsoCode = "ir" };
         DbContext.Countries.AddRange(iran, duplicate);
         await DbContext.SaveChangesAsync();
-        var province = new StateProvince { CountryId = duplicate.Id, Name = "Tehran" };
+        var province = new StateProvince { CountryId = duplicate.Id, Name = "TEHRAN" };
         DbContext.StateProvinces.Add(province);
         await DbContext.SaveChangesAsync();
-        DbContext.Cities.Add(new City { StateProvinceId = province.Id, Name = "Tehran" });
+        DbContext.Cities.Add(new City { StateProvinceId = province.Id, Name = "TEHRAN" });
         await DbContext.SaveChangesAsync();
 
         await IranGeographySeed.SeedAsync(DbContext, CancellationToken.None);
         await IranGeographySeed.SeedAsync(DbContext, CancellationToken.None);
 
-        Assert.That(await DbContext.Countries.CountAsync(x => x.TwoLetterIsoCode == "IR"), Is.EqualTo(2));
+        Assert.That(await DbContext.Countries.CountAsync(x => x.TwoLetterIsoCode.ToUpper() == "IR"), Is.EqualTo(2));
         Assert.That(await DbContext.StateProvinces.CountAsync(x => x.CountryId == iran.Id), Is.Zero);
         Assert.That(await DbContext.Cities.CountAsync(x => x.StateProvinceId == province.Id), Is.EqualTo(1));
     }

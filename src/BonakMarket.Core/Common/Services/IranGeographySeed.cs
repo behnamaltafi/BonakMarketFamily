@@ -10,14 +10,14 @@ internal static class IranGeographySeed
         // Fresh installation seeds countries before calling this helper.
         // Do not insert a duplicate country during an early migration on an empty database.
         var iranCountries = await db.Countries
-            .Where(x => x.TwoLetterIsoCode == "IR")
+            .Where(x => x.TwoLetterIsoCode != null && x.TwoLetterIsoCode.Trim().ToUpper() == "IR")
             .OrderBy(x => x.Id)
             .ToListAsync(ct);
         var countryIds = iranCountries.Select(x => x.Id).ToArray();
         var tehranProvinces = await db.StateProvinces
             .Where(x => countryIds.Contains(x.CountryId) &&
-                (x.Name == "تهران" || x.Name == "Tehran" || x.Name == "Tehran Province" || x.Abbreviation == "IR-23"))
-            .OrderByDescending(x => db.Cities.Any(c => c.StateProvinceId == x.Id && (c.Name == "تهران" || c.Name == "Tehran")))
+                (x.Name.Trim() == "تهران" || x.Name.Trim().ToUpper() == "TEHRAN" || x.Name.Trim().ToUpper() == "TEHRAN PROVINCE" || x.Abbreviation == "IR-23"))
+            .OrderByDescending(x => db.Cities.Any(c => c.StateProvinceId == x.Id && (c.Name.Trim() == "تهران" || c.Name.Trim().ToUpper() == "TEHRAN")))
             .ThenBy(x => x.Id)
             .ToListAsync(ct);
         var province = tehranProvinces.FirstOrDefault();
@@ -44,7 +44,7 @@ internal static class IranGeographySeed
         }
 
         if (!await db.Cities.AnyAsync(x => x.StateProvinceId == province.Id &&
-            (x.Name == "تهران" || x.Name == "Tehran"), ct))
+            (x.Name.Trim() == "تهران" || x.Name.Trim().ToUpper() == "TEHRAN"), ct))
         {
             db.Cities.Add(new City { StateProvinceId = province.Id, Name = "تهران", Published = true });
             await db.SaveChangesAsync(ct);

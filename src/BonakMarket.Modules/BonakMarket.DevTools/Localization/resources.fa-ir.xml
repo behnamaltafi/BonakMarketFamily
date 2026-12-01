@@ -1,0 +1,95 @@
+﻿<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.DevTools" AppendRootKey="false">
+        <Value>ابزارهای توسعه‌دهنده</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Description.BonakMarket.DevTools" AppendRootKey="false">
+        <Value>ابزارهای توسعه BonakMarket (MiniProfiler و ابزارهای دیگر).</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.Widgets.DevToolsDemo" AppendRootKey="false">
+        <Value>ابزارک نمونه توسعه‌دهنده</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Permissions.DisplayName.DevTools" AppendRootKey="false">
+        <Value>ابزارهای توسعه‌دهنده</Value>
+    </LocaleResource>
+
+    <LocaleResource Name="EnableMiniProfilerInPublicStore">
+        <Value>فعال‌سازی MiniProfiler</Value>
+    </LocaleResource>
+    <LocaleResource Name="EnableMiniProfilerInPublicStore.Hint">
+        <Value>MiniProfiler را فعال می‌کند. با آن می‌توانید زمان درخواست اولیه تا ارسال اولین بایت به مرورگر را اندازه‌گیری کنید. ابزارک فقط برای مدیران نمایش داده می‌شود.</Value>
+    </LocaleResource>
+    <LocaleResource Name="MiniProfilerIgnorePaths">
+        <Value>مسیرهای مستثنا از MiniProfiler</Value>
+    </LocaleResource>
+    <LocaleResource Name="MiniProfilerIgnorePaths.Hint">
+        <Value>فهرست مسیرهایی که با ویرگول جدا می‌شوند و MiniProfiler آن‌ها را نادیده می‌گیرد.</Value>
+    </LocaleResource>
+    <LocaleResource Name="DisplayWidgetZones">
+        <Value>نمایش ناحیه‌های ابزارک</Value>
+    </LocaleResource>
+    <LocaleResource Name="DisplayWidgetZones.Hint">
+        <Value>در هر ناحیه ابزارک یک راهنما با نام همان ناحیه نمایش می‌دهد. فقط مدیران این راهنماها را می‌بینند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="WidgetZoneMenu">
+        <Value>نمایش منوی ناحیه‌های ابزارک</Value>
+        <Children>
+            <LocaleResource Name="ActivateZones">
+                <Value><![CDATA[در حال حاضر هیچ ناحیه ابزارکی فعال نیست. با کلیک روی نماد <sm-icon name="power" class="px-1"></sm-icon> می‌توانید ناحیه‌ها را فعال کنید.]]></Value>
+            </LocaleResource>
+            <LocaleResource Name="Toolbar">
+                <Value>نوار ابزار ناحیه‌های ابزارک</Value>
+            </LocaleResource>
+            <LocaleResource Name="Toggle">
+                <Value><![CDATA[تغییر وضعیت ناحیه‌های ابزارک (Alt&nbsp;+&nbsp;K)]]></Value>
+            </LocaleResource>
+            <LocaleResource Name="PersistentToggle">
+                <Value>همیشه ناحیه‌های ابزارک را نمایش بده</Value>
+            </LocaleResource>
+            <LocaleResource Name="CloseButton">
+                <Value>بستن منوی ناحیه‌های ابزارک</Value>
+            </LocaleResource>
+        </Children>
+    </LocaleResource>
+    <LocaleResource Name="DisplayMachineName">
+        <Value>نمایش نام دستگاه</Value>
+    </LocaleResource>
+    <LocaleResource Name="DisplayMachineName.Hint">
+        <Value>نام دستگاه فعلی را زیر پانوشت نمایش می‌دهد تا بتوانید دستگاه فعلی را در برنامه توزیع‌شده شناسایی کنید.</Value>
+    </LocaleResource>
+    <LocaleResource Name="IconBrowser">
+        <Value>مرورگر آیکون‌ها</Value>
+    </LocaleResource>
+    <LocaleResource Name="IconBrowser.Hint">
+        <Value>آیکون‌های موجود در همه مجموعه‌ها و کتابخانه‌ها را مرور کنید. منبع را انتخاب کنید، آیکون را جستجو کنید و گونه‌های مختلف را امتحان کنید. نقطه کوچک آیکون‌های افزونه را مشخص می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="CachedIcons">
+        <Value>آیکون‌های کش‌شده</Value>
+    </LocaleResource>
+    <LocaleResource Name="CachedIcons.Hint">
+        <Value>این نمای کلی آیکون‌های کش‌شده‌ای را نشان می‌دهد که کتابخانه و گونه آن‌ها در هیچ مجموعه‌ای وجود ندارد. از نشانی آن‌ها برای سازمان‌دهی آیکون‌های پرکاربرد به‌عنوان مفاهیم یک مجموعه یا از طریق ارائه‌دهنده آیکون استفاده کنید. آیکون‌های پوشش‌داده‌شده توسط مجموعه‌ها پنهان می‌شوند، حتی اگر نام مفهوم یا منبع متفاوت باشد. هر نشانی یک بار نمایش داده می‌شود و موارد منقضی یا حذف‌شده ناپدید می‌شوند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="CachedIcons.Empty">
+        <Value>هیچ آیکون کش‌شده‌ای خارج از مجموعه‌ها وجود ندارد.</Value>
+    </LocaleResource>
+    <LocaleResource Name="KitFiles">
+        <Value>مجموعه‌ها و اسپرایت‌های آیکون تولیدشده</Value>
+    </LocaleResource>
+    <LocaleResource Name="KitFiles.Name">
+        <Value>نام مجموعه</Value>
+    </LocaleResource>
+    <LocaleResource Name="KitFiles.FileName">
+        <Value>نام فایل</Value>
+    </LocaleResource>
+    <LocaleResource Name="KitFiles.Size">
+        <Value>اندازه</Value>
+    </LocaleResource>
+    <LocaleResource Name="KitFiles.Empty">
+        <Value>هنوز اسپرایت مجموعه‌ای تولید نشده است.</Value>
+    </LocaleResource>
+    <LocaleResource Name="IconCode">
+        <Value>کد آیکون</Value>
+    </LocaleResource>
+    <LocaleResource Name="IconCode.Empty">
+        <Value>برای تولید کد، یک آیکون انتخاب کنید.</Value>
+    </LocaleResource>
+</Language>

@@ -1,0 +1,139 @@
+﻿<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.Shipping" AppendRootKey="false">
+        <Value>روش‌های ارسال</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Description.BonakMarket.Shipping" AppendRootKey="false">
+        <Value>روش‌های ارسال با نرخ ثابت و محاسبه بر اساس مبلغ سفارش را فراهم می‌کند.</Value>
+    </LocaleResource>
+
+    <LocaleResource Name="Plugins.FriendlyName.Shipping.ByTotal" AppendRootKey="false">
+        <Value>ارسال بر اساس مبلغ سفارش</Value>
+    </LocaleResource>
+
+    <LocaleResource Name="Plugins.Shipping.ByTotal" AppendRootKey="false">
+        <Children>
+            <LocaleResource Name="AddNewRecordTitle">
+                <Value>افزودن رکورد جدید</Value>
+            </LocaleResource>
+            <LocaleResource Name="AddNewRecord.Success">
+                <Value>رکورد جدید با موفقیت اضافه شد.</Value>
+            </LocaleResource>
+            <LocaleResource Name="TabTitleSettings">
+                <Value>گزینه‌ها</Value>
+            </LocaleResource>
+            <LocaleResource Name="TabTitleGrid">
+                <Value>رکوردهای ارسال</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Country">
+                <Value>کشور</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Country.Hint">
+                <Value>اگر ستاره انتخاب شود، این نرخ ارسال برای همه مشتریان بدون توجه به کشور اعمال می‌شود.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.StateProvince">
+                <Value>استان</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.StateProvince.Hint">
+                <Value>اگر ستاره انتخاب شود، این نرخ برای همه مشتریان کشور انتخاب‌شده، بدون توجه به استان اعمال می‌شود.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Zip">
+                <Value>بازه کد پستی</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Zip.Hint">
+                <Value>کد پستی یا بازه آن را به‌صورت مقادیر جداشده با ویرگول یا بازه (مثلاً 4000-4999) وارد کنید. استفاده از نویسه‌های عمومی * و ? نیز مجاز است. اگر کد پستی خالی باشد، این نرخ برای همه مشتریان کشور یا استان انتخاب‌شده اعمال می‌شود. می‌توانید چند بازه را با ویرگول جدا کنید.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.ShippingMethod">
+                <Value>روش ارسال</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.ShippingMethod.Hint">
+                <Value>روش ارسال.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.From">
+                <Value>حداقل مبلغ سفارش</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.From.Hint">
+                <Value>حداقل مبلغ سفارش</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.To">
+                <Value>حداکثر مبلغ سفارش</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.To.Hint">
+                <Value>حداکثر مبلغ سفارش</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.UsePercentage">
+                <Value>استفاده از درصد</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.UsePercentage.Hint">
+                <Value>برای استفاده از درصد هزینه، این گزینه را فعال کنید.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.ShippingChargePercentage">
+                <Value>درصد هزینه</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.ShippingChargePercentage.Hint">
+                <Value>درصد هزینه از جمع جزء سفارش</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.ShippingChargeAmount">
+                <Value>هزینه</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.ShippingChargeAmount.Hint">
+                <Value>مبلغ هزینه</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.LimitMethodsToCreated">
+                <Value>محدود کردن روش‌های ارسال به موارد تنظیم‌شده</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.LimitMethodsToCreated.Hint">
+                <Value>با فعال کردن این گزینه، مشتریان فقط روش‌های ارسال تنظیم‌شده در این بخش را انتخاب می‌کنند. در غیر این صورت همه روش‌های موجود حتی موارد تنظیم‌نشده قابل انتخاب هستند (در این حالت هزینه ارسال صفر است).</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.CalculateTotalIncludingTax">
+                <Value>محاسبه مبلغ سفارش با مالیات</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.CalculateTotalIncludingTax.Hint">
+                <Value>مشخص می‌کند مبلغ سفارش با مالیات یا بدون مالیات محاسبه شود.</Value>
+            </LocaleResource>
+            
+            <LocaleResource Name="Fields.BaseCharge">
+                <Value>هزینه پایه</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.MaxCharge">
+                <Value>حداکثر هزینه</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.MaxCharge.Hint">
+                <Value>سقفی که هزینه محاسبه‌شده ارسال نباید از آن بیشتر شود.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.SmallQuantityThreshold">
+                <Value>آستانه سفارش کم‌مقدار</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.SmallQuantityThreshold.Hint">
+                <Value>حداکثر جمع جزء سفارش که تا آن هزینه اضافی سفارش کم‌مقدار اعمال می‌شود. اگر هزینه ارسال اعمال نشود، این هزینه اضافی نادیده گرفته می‌شود. برای عدم دریافت هزینه، مقدار 0 را وارد کنید.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.SmallQuantitySurcharge">
+                <Value>هزینه اضافی سفارش کم‌مقدار</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.SmallQuantitySurcharge.Hint">
+                <Value>هزینه اضافی سفارش کم‌مقدار</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Store">
+                <Value>فروشگاه</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Store.Hint">
+                <Value>اگر ستاره انتخاب شود، این نرخ ارسال برای همه فروشگاه‌ها اعمال می‌شود.</Value>
+            </LocaleResource>
+        </Children>
+    </LocaleResource>
+
+    <LocaleResource Name="Plugins.FriendlyName.Shipping.FixedRate" AppendRootKey="false">
+        <Value>ارسال با نرخ ثابت</Value>
+    </LocaleResource>
+
+    <LocaleResource Name="Plugins.Shipping.FixedRateShipping" AppendRootKey="false">
+        <Children>
+            <LocaleResource Name="Fields.ShippingMethodName">
+                <Value>نام روش ارسال</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Rate">
+                <Value>نرخ</Value>
+            </LocaleResource>
+        </Children>
+    </LocaleResource>
+</Language>

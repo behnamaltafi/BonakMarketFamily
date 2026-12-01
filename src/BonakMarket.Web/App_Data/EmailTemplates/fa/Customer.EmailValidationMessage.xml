@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MessageTemplate>
+	<To>{{ Customer.FullName }} &lt;{{ Customer.Email }}&gt;</To>
+	<Subject>{{ Store.Name }}. فعال‌سازی حساب کاربری</Subject>
+	<ModelTypes>Customer</ModelTypes>
+	<Body><![CDATA[{% extends 'master' %}
+
+{% block 'body' %}
+<div dir="rtl" lang="fa" style="text-align:right">
+<h1>
+  سلام {{ Customer.FullName }},
+</h1>
+<p>
+  برای فعال‌سازی حساب کاربری، روی پیوند زیر کلیک کنید:
+</p>
+
+<p class="text-center mt-4 mb-4">
+  <a class="btn btn-primary" href="{{ Customer.AccountActivationURL }}">فعال‌سازی حساب</a>
+</p>
+
+<p>
+	اگر پیوند باز نمی‌شود، نشانی زیر را کپی کرده و در نوار آدرس مرورگر وارد کنید:
+</p>
+
+<a href="{{ Customer.AccountActivationURL }}">{{ Customer.AccountActivationURL }}</a>
+
+</div>
+{% endblock %}]]></Body>
+</MessageTemplate>

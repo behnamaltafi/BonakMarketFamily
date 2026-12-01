@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MessageTemplate>
+	<To>{{ Customer.FullName }} &lt;{{ Customer.Email }}&gt;</To>
+	<Subject>{{ Store.Name }}. کالای «{{ Product.Name | Truncate: 40 }}» دوباره موجود شد</Subject>
+	<ModelTypes>Product</ModelTypes>
+	<Body><![CDATA[{% extends 'master' %}
+
+{% block 'body' %}
+<div dir="rtl" lang="fa" style="text-align:right">
+<h1>
+  سلام {{ Customer.FullName }},
+</h1>
+<p>
+  کالای <b>{{ Product.Name }}</b> دوباره موجود شد.
+</p>
+<p class="mt-4">
+	<a href="{{ Product.Url }}" class="btn btn-primary">مشاهده کالا</a>
+</p>
+</div>
+{% endblock %}]]></Body>
+</MessageTemplate>

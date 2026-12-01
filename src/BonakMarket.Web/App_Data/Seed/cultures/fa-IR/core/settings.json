@@ -5,5 +5,8 @@
   "PriceSettings": {
     "LimitedOfferBadgeLabel": "پیشنهاد محدود",
     "OfferBadgeLabel": "پیشنهاد ویژه"
+  },
+  "DateTimeSettings": {
+    "DefaultStoreTimeZoneId": "Asia/Tehran"
   }
 }

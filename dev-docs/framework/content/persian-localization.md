@@ -122,3 +122,17 @@ The server reports the actual `DateTimeFormat.Calendar` through RequestCultureMi
 Browsers without Intl Persian calendar support do not initialize a Gregorian picker over Persian values. Calendar editing must be verified with actual persisted values before production deployment.
 
 The native picker now reads its 26 tooltip labels from the existing client resource dictionary (English and Persian entries in the active seeder). The JavaScript regression suite covers Gregorian/Persian conversion, invalid dates, Persian digits, rendered month/day identity, date limits, navigation and English behavior. Run `node --test test/BonakMarket.Web.Tests/Admin/Localization/persian-calendar.tests.cjs`. The test bodies were exercised against the actual repository scripts and bundled Moment in a JavaScript isolate; .NET round-trip tests are included but not run here.
+
+## Persian email templates and regional defaults
+
+The 25 English message template names have matching Persian files in App_Data/EmailTemplates/fa. The native MessageTemplateService resolves fa-IR to fa. Liquid expressions and directives remain unchanged; Persian bodies use an RTL wrapper. Shared Liquid partials and actual mail rendering still require verification. Existing stored templates are not replaced automatically.
+
+Fresh fa-IR installations now seed the Iran country name and prioritize it in country lists, preserving the existing ISO codes, dialing code and billing/shipping eligibility. The existing IranGeographySeed continues to provide Tehran province and city. Other countries remain available. DateTimeSettings.DefaultStoreTimeZoneId is seeded as Asia/Tehran (IANA; .NET resolves it on supported Windows/Linux installations). No existing store settings, tax rules or UTC persistence are changed.
+
+| Requirement | Native reuse | Verification |
+|---|---|---|
+| Iran country | Countries descriptor and culture overlay; existing IranGeographySeed | PersianRegionalSeedTests; SQL Server installation pending |
+| Tehran time zone | DateTimeSettings and DateTimeHelper | PersianRegionalSeedTests; runtime time zone and UI checks pending |
+| Persian emails | MessageTemplateService culture fallback and existing Liquid templates | Static Liquid token parity; render/send tests pending |
+
+Metric units and currency are separate tasks: changing the base measure requires rebasing all conversion ratios, and changing the base currency must not reinterpret existing monetary values.

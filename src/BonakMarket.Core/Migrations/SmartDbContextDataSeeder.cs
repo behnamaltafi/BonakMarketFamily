@@ -1260,7 +1260,7 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
             .Value("fa", "جمع جزء سفارش (بدون مالیات)");
 
         builder.AddOrUpdate("Admin.Orders.Products.Total")
-            .Value("de", "Gesamt");
+            .Value("fa", "جمع کل");
 
         builder.AddOrUpdate("Admin.Common.TaxCalculator.Enable")
             .Value("Enable automatic gross-to-net conversion")

@@ -58,3 +58,13 @@ Remaining work: complete existing core seeder and XML translations, add Persian 
   additional different values contain no Persian characters. These counts are candidates
   for review, not a count of confirmed missing translations. Active seeder keys not present
   in the base catalog still need translation. No runtime tests have been executed here.
+
+## Active Core seeder completion
+
+All 303 active `SmartDbContextDataSeeder` resource registrations now provide
+a Persian value (including the formerly German-only order total resource).
+There are 77 Persian help hints. Existing English source expressions, resource
+keys, format placeholders, and historical migrations are preserved. The legacy
+EN/DE builder overload remains for compatibility with historical callers.
+`CoreSeederLocalizationTests` checks the actual builder entries for Persian
+coverage, absence of German entries, and numeric format-item parity.

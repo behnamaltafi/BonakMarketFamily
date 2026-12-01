@@ -29,6 +29,11 @@
             const group = el.parentElement;
             if (BonakMarket.DateTimePicker.getInstance(group)) return;
             const $el = $(el);
+            if (BonakMarket.globalization?.culture?.dateTimeFormat?.persianCalendar && !BonakMarket.persianCalendar?.available) {
+                // Do not initialize a Gregorian picker on Persian form values.
+                el.readOnly = true;
+                return;
+            }
             const picker = new BonakMarket.DateTimePicker(group, {
                 format: $el.data("format"),
                 useCurrent: $el.data("use-current") ?? true,

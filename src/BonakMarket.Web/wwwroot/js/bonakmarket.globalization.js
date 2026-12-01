@@ -67,6 +67,7 @@
         },
         dateTimeFormat: {
             calendarName: "Gregorian_USEnglish",
+            persianCalendar: false,
             "/": "/", // separator of parts of a date (e.g. "/" in 11/05/1955)
             ":": ":", // separator of parts of a time (e.g. ":" in 05:44 PM)
             firstDay: 0, // the first day of the week (0 = Sunday, 1 = Monday, etc)
@@ -339,6 +340,7 @@
 
     g.formatDate = function (value, format) {
         format = format || g.culture.dateTimeFormat.patterns.G;
+        const universal = format === "u" || format === g.culture.dateTimeFormat.patterns.u;
 
         if (format.length === 1) {
             // Maybe pattern shortcut, like "G", "F", "d" etc.
@@ -347,8 +349,22 @@
         }
 
         let momentFormat = g.convertDatePatternToMomentFormat(format);
+        const date = moment(value);
+        if (!universal && g.culture.dateTimeFormat.persianCalendar) {
+            if (!BonakMarket.persianCalendar?.available) throw new Error("Persian calendar is unavailable.");
+            return BonakMarket.persianCalendar.format(date, momentFormat);
+        }
 
-        return moment(value).format(momentFormat);
+        return date.format(momentFormat);
+    }
+
+    g.parseDate = function (value, formats, strict) {
+        if (g.culture.dateTimeFormat.persianCalendar) {
+            if (!BonakMarket.persianCalendar?.available) return moment.invalid();
+            return BonakMarket.persianCalendar.parse(value, formats, moment.locale());
+        }
+
+        return moment(value, formats, strict);
     }
 
     // formatNumber

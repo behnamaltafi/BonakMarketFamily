@@ -117,10 +117,11 @@ public class RequestCultureMiddleware
             { "dateTimeFormat", new Dictionary<string, object>
             {
                 { "calendarName", df.NativeCalendarName },
+                { "persianCalendar", df.Calendar is PersianCalendar },
                 { "/", df.DateSeparator },
                 { ":", df.TimeSeparator },
                 { "firstDay", (int)df.FirstDayOfWeek },
-                { "twoDigitYearMax", ci.Calendar.TwoDigitYearMax },
+                { "twoDigitYearMax", df.Calendar.TwoDigitYearMax },
                 { "AM", df.AMDesignator.IsEmpty() ? null : new[] { df.AMDesignator, df.AMDesignator.ToLower(), df.AMDesignator.ToUpper() } },
                 { "PM", df.PMDesignator.IsEmpty() ? null : new[] { df.PMDesignator, df.PMDesignator.ToLower(), df.PMDesignator.ToUpper() } },
                 { "days", new Dictionary<string, object>

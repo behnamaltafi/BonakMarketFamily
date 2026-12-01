@@ -107,3 +107,16 @@ Build, SQL Server migration and UI smoke tests have not been executed in this en
 | Technical values | Existing native input types and explicit dir attributes | OTP, SKU, email and ERP JSON input smoke tests pending |
 
 Do not infer that the native Moment calendar is Persian simply because fa-IR is set. Date editing and display need separate calendar verification; this typography change does not change timestamps or API contracts.
+
+## Native Persian calendar
+
+The server reports the actual `DateTimeFormat.Calendar` through RequestCultureMiddleware. The existing Moment-based picker delegates Persian calendar arithmetic and formatting to a small browser Intl adapter only when that calendar is Persian. It still stores Gregorian Moment values, uses Gregorian day action IDs, and sends localized form text with ASCII digits to the existing culture-aware ASP.NET model binding. No database or JSON converter is changed. The shared globalization formatter, form validation, and date columns in the native grid use the same calendar conversion. Native HTML date inputs and other custom date displays are separate audit targets.
+
+| Requirement | Native reuse | Verification |
+|---|---|---|
+| Persian date conversion | Intl Persian calendar + existing Moment date values | Leap day, month navigation, format/parse and digit normalization tests |
+| Native picker | Existing DateTimePicker lifecycle and editor initialization | Static integration and JS tests; browser interaction smoke test pending |
+| Date form binding | Existing request culture and ASP.NET form binding | SQL Server edit/filter roundtrip tests pending; API JSON unchanged |
+| Date grid | Existing globalization formatter and datagrid renderCellValue | Format/parse tests; admin grid smoke test pending |
+
+Browsers without Intl Persian calendar support do not initialize a Gregorian picker over Persian values. Calendar editing must be verified with actual persisted values before production deployment.

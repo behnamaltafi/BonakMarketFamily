@@ -10,7 +10,6 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Data.Migrations;
 using BonakMarket.Core.Installation.Seeding;
 using BonakMarket.Core.Localization;
-using BonakMarket.Core.Localization;
 using BonakMarket.Core.Messaging;
 using BonakMarket.Data;
 using BonakMarket.Data.Hooks;

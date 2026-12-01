@@ -25,6 +25,7 @@ public class PersianRegionalSeedTests
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(db.Languages.Single(x => x.LanguageCulture == "fa-IR").Rtl, Is.True);
             Assert.That(iran.Name, Is.EqualTo("ایران"));
             Assert.That(iran.DisplayOrder, Is.EqualTo(1));
             Assert.That(iran.DiallingCode, Is.EqualTo(98));

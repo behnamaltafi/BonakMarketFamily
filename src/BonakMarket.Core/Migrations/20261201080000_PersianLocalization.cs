@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Xml;
 using FluentMigrator;
@@ -6,6 +7,9 @@ using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Data.Migrations;
 using BonakMarket.Core.Localization;
+using BonakMarket.Core.Installation.Seeding;
+using BonakMarket.Data;
+using BonakMarket.IO;
 using BonakMarket.Data.Migrations;
 using BonakMarket.Engine.Modularity;
 
@@ -34,7 +38,10 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
             return;
         }
 
-        var directory = appContext.AppDataRoot.GetDirectory("Seed/cultures/fa-IR/resources");
+        var seedRoot = new LocalFileSystem(PathUtility.Join(appContext.AppDataRoot.Root, SeedDataSource.AppDataFolder));
+        var metadata = SeedDataSource.DiscoverCultures(seedRoot)
+            .Single(x => x.Culture.Equals("fa-IR", StringComparison.OrdinalIgnoreCase));
+        var directory = seedRoot.GetDirectory(PathUtility.Join(SeedDataSource.CulturesFolder, metadata.Culture, SeedDataSource.ResourcesFolder));
         var files = directory.Exists ? directory.EnumerateFiles("*.smres.xml").ToArray() : [];
         if (files.Length == 0)
         {
@@ -50,16 +57,54 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
             return manager.FlattenResourceFile(document);
         }).ToArray();
 
-        var languages = await context.Languages.ToListAsync(cancelToken);
-        var persian = languages.FirstOrDefault(x => string.Equals(x.LanguageCulture, "fa-IR", StringComparison.OrdinalIgnoreCase));
+        using var scope = new DbContextScope(context, autoDetectChanges: true);
+        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancelToken);
+
+        var languages = await context.Languages.OrderBy(x => x.Id).ToListAsync(cancelToken);
+        var candidates = languages.Where(x =>
+            string.Equals(x.LanguageCulture, metadata.Culture, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(x.LanguageCulture, "fa", StringComparison.OrdinalIgnoreCase)).ToList();
+
+        if (candidates.Count > 1)
+        {
+            throw new InvalidOperationException("Multiple Persian language records exist. Resolve the duplicate language IDs before migrating.");
+        }
+
+        var persian = candidates.SingleOrDefault();
+        if (languages.Any(x => x.Id != persian?.Id && string.Equals(x.UniqueSeoCode, metadata.UniqueSeoCode, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("The Persian SEO code is already assigned to another language.");
+        }
+
+        var settings = await context.Settings
+            .Where(x => x.Name.ToLower() == "localizationsettings.defaultadminlanguageid")
+            .ToListAsync(cancelToken);
+
+        if (settings.GroupBy(x => x.StoreId).Any(x => x.Count() > 1))
+        {
+            throw new InvalidOperationException("Duplicate default admin language settings exist for a store.");
+        }
+
+        if (persian != null)
+        {
+            var keys = await context.LocaleStringResources
+                .Where(x => x.LanguageId == persian.Id)
+                .Select(x => x.ResourceName)
+                .ToListAsync(cancelToken);
+
+            if (keys.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Any(x => x.Count() > 1))
+            {
+                throw new InvalidOperationException("Duplicate Persian resource keys exist. Resolve them before migrating.");
+            }
+        }
         if (persian == null)
         {
             persian = new Language
             {
-                Name = "فارسی (ایران)",
-                LanguageCulture = "fa-IR",
-                UniqueSeoCode = "fa",
-                FlagImageFileName = "ir.png",
+                Name = metadata.Name,
+                LanguageCulture = metadata.Culture,
+                UniqueSeoCode = metadata.UniqueSeoCode,
+                FlagImageFileName = metadata.FlagImageFileName,
                 Rtl = true,
                 Published = false
             };
@@ -67,6 +112,10 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
             await context.SaveChangesAsync(cancelToken);
             languages.Add(persian);
         }
+
+        persian.LanguageCulture = metadata.Culture;
+        persian.UniqueSeoCode = metadata.UniqueSeoCode;
+        await context.SaveChangesAsync(cancelToken);
 
         foreach (var document in documents)
         {
@@ -87,8 +136,7 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
 
         foreach (var language in languages.Where(x => x.Id != persian.Id))
         {
-            if (language.LanguageCulture.Equals("de", StringComparison.OrdinalIgnoreCase)
-                || language.LanguageCulture.StartsWith("de-", StringComparison.OrdinalIgnoreCase))
+            if (CultureHelper.IsGermanCulture(language.LanguageCulture))
             {
                 language.Published = false;
             }
@@ -99,9 +147,6 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
             }
         }
 
-        var settings = await context.Settings
-            .Where(x => x.Name.ToLower() == "localizationsettings.defaultadminlanguageid")
-            .ToListAsync(cancelToken);
         var languageId = persian.Id.ToString(CultureInfo.InvariantCulture);
         if (!settings.Any(x => x.StoreId == 0))
         {
@@ -119,5 +164,6 @@ internal sealed class PersianLocalizationMigration(IApplicationContext appContex
         }
 
         await context.SaveChangesAsync(cancelToken);
+        await transaction.CommitAsync(cancelToken);
     }
 }

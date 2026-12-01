@@ -23,6 +23,8 @@ public class PersianLocalizationMigrationTests
             .Single(x => x.Culture == "en-US");
         using var harness = await SeedingHarness.SeedAsync(culture, seedSampleData: true);
         var db = harness.Db;
+        var existingPersian = new Language { Name = "Persian", LanguageCulture = "fa", UniqueSeoCode = "fa", Published = true };
+        db.Languages.Add(existingPersian);
         var german = new Language
         {
             Name = "Deutsch",
@@ -41,7 +43,9 @@ public class PersianLocalizationMigrationTests
 
         await migration.SeedAsync(db);
         var persian = db.Languages.Single(x => x.LanguageCulture == "fa-IR");
+        var resourceCount = db.LocaleStringResources.Count(x => x.LanguageId == persian.Id);
         var resource = db.LocaleStringResources.First(x => x.LanguageId == persian.Id);
+        db.ChangeTracker.AutoDetectChangesEnabled = true;
         resource.ResourceValue = "ترجمه سفارشی";
         resource.IsTouched = true;
         await db.SaveChangesAsync();
@@ -51,10 +55,15 @@ public class PersianLocalizationMigrationTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(db.Languages.Count(x => x.LanguageCulture == "fa-IR"), Is.EqualTo(1));
+            Assert.That(persian.Id, Is.EqualTo(existingPersian.Id));
+            Assert.That(db.Languages.Count(x => x.UniqueSeoCode == "fa"), Is.EqualTo(1));
             Assert.That(persian.Published && persian.Rtl, Is.True);
             Assert.That(german.Published, Is.False);
             Assert.That(db.Languages.Any(x => x.LanguageCulture == "en-US" && x.Published), Is.True);
-            Assert.That(db.LocaleStringResources.Count(x => x.LanguageId == persian.Id), Is.GreaterThan(1000));
+            Assert.That(resourceCount, Is.GreaterThan(1000));
+            Assert.That(db.LocaleStringResources.Count(x => x.LanguageId == persian.Id), Is.EqualTo(resourceCount));
+            Assert.That(db.LocaleStringResources.Where(x => x.LanguageId == persian.Id).Select(x => x.ResourceName).ToList()
+                .GroupBy(x => x, StringComparer.OrdinalIgnoreCase).All(x => x.Count() == 1), Is.True);
             Assert.That(resource.ResourceValue, Is.EqualTo("ترجمه سفارشی"));
             Assert.That(db.Settings.Single(x => x.StoreId == 0 && x.Name.ToLower() == "localizationsettings.defaultadminlanguageid").Value, Is.EqualTo(persian.Id.ToString()));
             Assert.That(db.Currencies.Select(x => x.Id).OrderBy(x => x).ToArray(), Is.EqualTo(currencyIds));

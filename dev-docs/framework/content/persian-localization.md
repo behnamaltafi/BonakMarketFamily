@@ -142,3 +142,16 @@ Metric units and currency are separate tasks: changing the base measure requires
 Fresh Persian installations use cm and kg as base measures through MeasureSettings and the native seed overlays. All existing measure ratios are rebased to the selected unit, preserving stable system keywords. Liter and milliliter retain the existing approximate weight-equivalence convention (water density); they are not general mass conversions. The sample catalog overlays convert the existing pound-denominated product weights, variant adjustments and combination overrides to kg, rounded to four decimals. English installations retain their original settings. Existing database values are not converted automatically.
 
 Native reuse: MeasureService, MeasureSettings, installation seed descriptors and culture overlays. PersianMeasureSeedTests exercises seeded settings, actual conversion service and sample weights; SQL Server and UI tests are pending.
+
+## Iranian default currency
+
+Fresh fa-IR installations use IRR as the sole seeded currency, with rate 1, fa-IR display locale and zero decimal places. Both global currency settings and store currency references point to IRR. Automatic exchange updates are disabled; the existing foreign currency records and their USD-based rates are not seeded for Persian installations. English installations keep their original currency configuration. Other currencies may be configured explicitly by an administrator with valid rates relative to IRR. The sample catalog remains illustrative: its numeric price values are not exchange-converted and must not be used as production prices.
+
+The existing Money.TruncatedAmount calculation divided by DecimalDigits, which caused a divide-by-zero for zero-decimal currencies. It now uses a power-of-ten decimal factor and truncates toward zero. Native formatting is retained rather than using a custom currency format that would override HideCurrency. Storefront pricing already uses the native price currency code and amount; Varanegar staging reads source prices without currency conversion, so the upstream denomination must be verified before importing real prices. No API contracts or ERP mappings are changed. Toman display or conversion is not enabled by default. Existing databases are not modified.
+
+| Requirement | Native reuse | Verification |
+|---|---|---|
+| IRR default | Currency descriptor, CurrencySettings, Store currency references, culture overlays | PersianCurrencySeedTests; execution pending |
+| Zero decimal places | Money and existing Currency rounding configuration | Truncation regression tests; execution pending |
+| Exchange safety | CurrencyService, UpdateExchangeRateTask | No stale USD-based rates seeded; provider and checkout runtime verification pending |
+

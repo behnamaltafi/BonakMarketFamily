@@ -12,5 +12,10 @@
   "MeasureSettings": {
     "BaseDimensionId": "$ref:MeasureDimension:cm",
     "BaseWeightId": "$ref:MeasureWeight:kg"
+  },
+  "CurrencySettings": {
+    "PrimaryCurrencyId": "$ref:Currency:IRR",
+    "PrimaryExchangeCurrencyId": "$ref:Currency:IRR",
+    "AutoUpdateEnabled": false
   }
 }

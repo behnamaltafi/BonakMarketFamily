@@ -1,0 +1,15 @@
+{
+  "$mode": "replace",
+  "$items": [
+    {
+      "name": "ریال ایران",
+      "currencyCode": "IRR",
+      "rate": 1,
+      "displayLocale": "fa-IR",
+      "customFormatting": "",
+      "published": true,
+      "displayOrder": 0,
+      "roundNumDecimals": 0
+    }
+  ]
+}

@@ -87,7 +87,16 @@ public readonly struct Money : IHtmlContent, IConvertible, IFormattable, ICompar
     /// </summary>
     public decimal TruncatedAmount
     {
-        get => (decimal)((long)Math.Truncate(Amount * DecimalDigits)) / DecimalDigits;
+        get
+        {
+            var factor = 1m;
+            for (var i = 0; i < DecimalDigits; i++)
+            {
+                factor *= 10m;
+            }
+
+            return Math.Truncate(Amount * factor) / factor;
+        }
     }
 
     /// <summary>

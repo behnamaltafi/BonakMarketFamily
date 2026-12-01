@@ -136,3 +136,9 @@ Fresh fa-IR installations now seed the Iran country name and prioritize it in co
 | Persian emails | MessageTemplateService culture fallback and existing Liquid templates | Static Liquid token parity; render/send tests pending |
 
 Metric units and currency are separate tasks: changing the base measure requires rebasing all conversion ratios, and changing the base currency must not reinterpret existing monetary values.
+
+## Metric measures
+
+Fresh Persian installations use cm and kg as base measures through MeasureSettings and the native seed overlays. All existing measure ratios are rebased to the selected unit, preserving stable system keywords. Liter and milliliter retain the existing approximate weight-equivalence convention (water density); they are not general mass conversions. The sample catalog overlays convert the existing pound-denominated product weights, variant adjustments and combination overrides to kg, rounded to four decimals. English installations retain their original settings. Existing database values are not converted automatically.
+
+Native reuse: MeasureService, MeasureSettings, installation seed descriptors and culture overlays. PersianMeasureSeedTests exercises seeded settings, actual conversion service and sample weights; SQL Server and UI tests are pending.

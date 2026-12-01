@@ -8,5 +8,9 @@
   },
   "DateTimeSettings": {
     "DefaultStoreTimeZoneId": "Asia/Tehran"
+  },
+  "MeasureSettings": {
+    "BaseDimensionId": "$ref:MeasureDimension:cm",
+    "BaseWeightId": "$ref:MeasureWeight:kg"
   }
 }

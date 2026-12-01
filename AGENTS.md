@@ -15,7 +15,7 @@ already documented.
   for a `.js`, `.scss` or `.cshtml` file will match both; always take the
   `src/BonakMarket.Modules/` hit. Edits to the copy are silently overwritten on the next
   build.
-- **English only** in code, comments and XML docs. Never write German comments.
+- **English only** in code identifiers, comments and XML docs. Persian user-facing text belongs in localization resources and localized seed overlays, not hardcoded views or controllers. German is not a supported application language.
 - **Do not rewrite existing XML documentation comments** (including `<inheritdoc/>`)
   while changing code. Preserve them verbatim; touch them only when the documentation
   itself is wrong. New public members do get docs.
@@ -123,18 +123,17 @@ Beyond formatting:
 - Schema changes are **FluentMigrator** migrations. EF Core migrations are not used.
 - New or changed core and platform locale resources go into
   `src/BonakMarket.Core/Migrations/SmartDbContextDataSeeder.cs`.
-  - Without hints, use `AddOrUpdate(key, value, deValue)`; omit the hint arguments
-    instead of passing `null`. Keep calls with two short EN/DE texts on one line.
-  - With hints, use `AddOrUpdate(key, value, deValue, hint, deHint)`. Put the key on
-    the opening line and each of the four text arguments on its own following line.
-    Never put EN and DE texts side by side in a call that includes hints.
-  - `value`/`deValue` are the visible labels; `hint`/`deHint` are the help tooltips.
-    The hint overload appends `.Hint` itself, so pass the bare resource key.
+  - Use the native fluent builder: `AddOrUpdate(key).Value(englishValue).Value("fa", persianValue)`.
+    For hints, append `.Hint(englishHint).Hint("fa", persianHint)`. The neutral English
+    value preserves the existing fallback semantics; the Persian value overrides it for fa cultures.
+  - Do not use the legacy EN/DE overload for new or changed resources. Retain historical
+    migrations and the compatibility overload until all existing callers are migrated.
+  - Preserve resource keys and placeholders; maintain both English and Persian catalogs.
 - Plugin locale resources are an exception: add or change them only in the plugin's
-  `Localization/resources.<culture>.xml` files under
-  `src/BonakMarket.Modules/<Name>/` (including `en-us` and `de-de`). Do not put
-  plugin resources in `SmartDbContextDataSeeder.cs`. Define labels and `.Hint`
-  entries as separate `LocaleResource` nodes in each relevant XML file.
+  `Localization/resources.en-us.xml` and `Localization/resources.fa-ir.xml` files under
+  `src/BonakMarket.Modules/<Name>/`. Do not put plugin resources in `SmartDbContextDataSeeder.cs`.
+  Define labels and `.Hint` entries as separate `LocaleResource` nodes in each XML file.
+  Do not add German locale packs, installer assets or message templates.
 - Every new admin model property must carry `[LocalizedDisplay]` with a resource key.
   Set the shared prefix once on the class and use `*` on each property, so the keys
   cannot drift apart:
@@ -149,7 +148,7 @@ Beyond formatting:
   ```
 
   Each visible property needs both a `Fields.<Prop>` label and a `Fields.<Prop>.Hint`
-  tooltip, in English *and* German.
+  tooltip, in English *and* Persian.
 
 ## Client code
 

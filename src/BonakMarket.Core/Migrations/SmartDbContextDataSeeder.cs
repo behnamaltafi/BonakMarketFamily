@@ -108,12 +108,18 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
 
     public void MigrateLocaleResources(LocaleResourcesBuilder builder)
     {
-        builder.AddOrUpdate("Admin.Configuration.Countries.Cities", "Cities", "Städte");
-        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.Name", "City name", "Stadtname");
-        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.Invalid", "Enter a unique city name and a valid display order.", "Geben Sie einen eindeutigen Stadtnamen und eine gültige Reihenfolge ein.");
-        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.InUse", "The city is in use. Unpublish it instead.", "Die Stadt wird verwendet. Deaktivieren Sie sie stattdessen.");
-        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.ProvinceInUse", "The province is associated with cities or addresses.", "Der Bundesstaat ist mit Städten oder Adressen verknüpft.");
-        builder.AddOrUpdate("Admin.Address.Coordinates", "Coordinates", "Koordinaten");
+        builder.AddOrUpdate("Admin.Configuration.Languages.GermanNotSupported")
+            .Value("German is no longer a supported application language.")
+            .Value("fa", "زبان آلمانی دیگر در این سامانه پشتیبانی نمی‌شود.");
+
+        builder.AddOrUpdate("Admin.Configuration.Countries.Cities")
+            .Value("Cities")
+            .Value("fa", "شهرها");
+        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.Name").Value("City name").Value("fa", "نام شهر");
+        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.Invalid").Value("Enter a unique city name and a valid display order.").Value("fa", "نام یکتای شهر و ترتیب نمایش معتبر را وارد کنید.");
+        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.InUse").Value("The city is in use. Unpublish it instead.").Value("fa", "این شهر در حال استفاده است. به‌جای حذف، آن را از حالت انتشار خارج کنید.");
+        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.ProvinceInUse").Value("The province is associated with cities or addresses.").Value("fa", "این استان به شهرها یا نشانی‌ها مرتبط است.");
+        builder.AddOrUpdate("Admin.Address.Coordinates").Value("Coordinates").Value("fa", "مختصات جغرافیایی");
 
         MigrateThemeResources(builder);
         MigrateDashboardResources(builder);

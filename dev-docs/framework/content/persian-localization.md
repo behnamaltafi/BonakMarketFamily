@@ -2,6 +2,16 @@
 
 This branch adds an installable `fa-IR` culture for BonakMarket's current seed format.
 
+## Language policy
+
+Persian (fa-IR) is the default installer language; English (en-US) remains available.
+German cultures are excluded from installer discovery, administration language creation/publishing,
+and online resource discovery/download. German seed overlays, module locale files and bundled
+email templates are removed from source. Existing database languages are intentionally not
+deleted by this change: migrate references and back up existing translations before removing
+German from an installed store. Existing deployments may retain old App_Data files; remove the
+German seed and email directories during deployment after checking for customized templates.
+
 ## New installations
 
 Choose **فارسی (ایران)** as the installation language. The `fa-IR` resource catalog, Persian installer labels, RTL text direction and initial core topic translations are loaded by BonakMarket's seed mechanism. The existing Flex theme already provides an RTL stylesheet; its Persian-specific font stack has been enabled without bundling proprietary font files.
@@ -21,3 +31,14 @@ For complete localized operation, translate the remaining English fallback keys,
 ## Validation
 
 Run `dotnet build BonakMarket.sln -c Release`, then seed tests and UI smoke tests against a disposable SQL Server database. Verify `<html lang="fa" dir="rtl">`, checkout, date/number formatting, OTP messages, and proper isolation of phone/code inputs.
+
+## Phase 1 native reuse audit
+
+| Requirement | Native implementation | Decision | Verification |
+|---|---|---|---|
+| Default Persian installer | InstallationService, culture installation.xml | Reuse cookie selection and configured default; disable German discovery | InstallationServiceLanguageTests |
+| Prevent German reinstallation | LanguageController, XmlResourceManager, CultureHelper | Extend existing creation/edit/download paths with a common culture-family check | Culture-family cases; admin smoke test pending |
+| Module and message resources | Module XML importer; MessageTemplateService.ResolveTemplateDirectory | Remove German source packs; retain English fallback and existing database templates | Install and template smoke tests pending |
+| Core translations | LocaleResourcesBuilder fluent API; SmartDbContextDataSeeder | Use English fallback and Persian override for new/changed resources; retain historical overload | Migration and translation tests pending |
+
+Remaining work: complete existing core seeder and XML translations, add Persian templates and missing module resources, audit other entry points and existing database language references, migrate installed databases safely, and validate RTL/calendar/formatting. No database deletion is included in phase 1.

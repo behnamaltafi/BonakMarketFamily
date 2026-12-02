@@ -17,7 +17,11 @@
     <div class="mb-3"><label asp-for="AuthenticationType"></label><select asp-for="AuthenticationType" class="form-control">
     @foreach (var a in Model.AuthenticationTypes) { <option value="@a">@a</option> }
     </select></div>
-    <div class="mb-3"><label asp-for="AuthenticationSettingsJson">Authentication options (non-secret JSON)</label><textarea asp-for="AuthenticationSettingsJson" rows="8" class="form-control"></textarea></div>
+    <div class="mb-3">
+        <label asp-for="AuthenticationSettingsJson">Authentication options (non-secret JSON)</label>
+        <textarea asp-for="AuthenticationSettingsJson" rows="8" class="form-control"></textarea>
+        <small>For VaranegarLogin, set AccYear and CenterId to the ERP connection's positive integer values. RememberMe defaults to false. Enter credentials separately below.</small>
+    </div>
     <div class="mb-3"><label for="NewUsername">Username</label><input id="NewUsername" name="NewUsername" class="form-control" autocomplete="off" /></div>
     <div class="mb-3"><label for="NewPassword">Password</label><input id="NewPassword" name="NewPassword" type="password" class="form-control" autocomplete="new-password" /></div>
     <small>Enter both fields to replace credentials. Configured: @Model.HasCredentials. Legacy payload: @Model.LegacyLoginPayload.</small>

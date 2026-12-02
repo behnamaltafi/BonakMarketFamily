@@ -22,6 +22,6 @@ public sealed class ErpLocalCustomerReader(SmartDbContext db, IEnumerable<IStore
             throw new ErpIntegrationException("verified_phone_required");
 
         return new ErpLocalCustomerIdentity(customer.Id, phone, customer.NationalCode, customer.FirstName, customer.LastName,
-            await profile.IsProfileIncompleteAsync(customerId, ct));
+            await profile.IsProfileIncompleteAsync(customerId, ct), customer.Email, customer.Company, customer.GuildId);
     }
 }

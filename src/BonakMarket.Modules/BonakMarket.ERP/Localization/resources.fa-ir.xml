@@ -36,4 +36,17 @@
     <LocaleResource Name="CustomerMappings.LinkedMessage"><Value>ارتباط مشتری ERP برقرار شد.</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.UnlinkedMessage"><Value>ارتباط محلی مشتری ERP قطع شد.</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.AbsenceMessage"><Value>عدم وجود مشتری بررسی شد؛ ثبت صریح در آینده مجاز است.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.History"><Value>تاریخچه جستجو</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Attempt"><Value>تلاش</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.NextRetry"><Value>تلاش بعدی (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.RetryNow"><Value>جستجوی مجدد</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Started"><Value>شروع (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Finished"><Value>پایان (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Correlation"><Value>شناسه رهگیری</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Rows"><Value>تعداد نتایج</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Running"><Value>در حال اجرا</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Succeeded"><Value>موفق</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Failed"><Value>ناموفق</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Cancelled"><Value>لغوشده</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Interrupted"><Value>متوقف‌شده</Value></LocaleResource>
 </Language>

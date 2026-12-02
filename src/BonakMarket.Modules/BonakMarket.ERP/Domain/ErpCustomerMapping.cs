@@ -20,6 +20,8 @@ public sealed class ErpCustomerMapping : BaseEntity
     [Required, MaxLength(100)] public string ReferenceCode { get; set; }
     public ErpCustomerSyncStatus Status { get; set; }
     public DateTime? LastLookupUtc { get; set; }
+    public int LookupAttemptCount { get; set; }
+    public DateTime? NextLookupRetryUtc { get; set; }
     public DateTime? LastSyncedUtc { get; set; }
     [MaxLength(100)] public string LastErrorCode { get; set; }
     public DateTime CreatedOnUtc { get; set; }

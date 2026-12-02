@@ -22,6 +22,7 @@ internal sealed class CustomerMapping : Migration
             .WithColumn("LastErrorCode").AsString(100).Nullable()
             .WithColumn("CreatedOnUtc").AsDateTime2().NotNullable()
             .WithColumn("UpdatedOnUtc").AsDateTime2().NotNullable()
+            .WithColumn("ApprovedAmbiguity").AsBoolean().NotNullable()
             .WithColumn("ReviewedByCustomerId").AsInt32().Nullable()
             .WithColumn("ReviewedOnUtc").AsDateTime2().Nullable()
             .WithColumn("Revision").AsGuid().NotNullable();

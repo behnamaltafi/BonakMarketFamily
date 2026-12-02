@@ -64,9 +64,20 @@ internal static class MessageValidation
         }
 
         using var document = JsonDocument.Parse(json);
-        if (requireObject && document.RootElement.ValueKind != JsonValueKind.Object)
+        if (requireObject)
         {
-            throw new ArgumentException("Message headers must be a JSON object.", parameter);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new ArgumentException("Message headers must be a JSON object.", parameter);
+
+            foreach (var header in document.RootElement.EnumerateObject())
+            {
+                string name = string.Concat(header.Name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+                if (name is "authorization" or "proxyauthorization" or "cookie" or "setcookie" or
+                    "apikey" or "xapikey" or "accesstoken" or "refreshtoken" or "password" or "otp" or "clientsecret")
+                {
+                    throw new ArgumentException("Authentication and secret headers must not be persisted.", parameter);
+                }
+            }
         }
     }
 }

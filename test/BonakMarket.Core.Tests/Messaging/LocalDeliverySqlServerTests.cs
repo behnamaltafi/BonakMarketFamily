@@ -399,6 +399,96 @@ public sealed class LocalDeliverySqlServerTests
         Assert.That((await service.DashboardAsync(CancellationToken.None)).OutboxWaiting, Is.EqualTo(2));
     }
 
+    [Test]
+    public async Task GivenCompletedMessage_WhenContentIsRedacted_ThenDuplicateCannotCreateAnotherInboxRow()
+    {
+        var envelope = CreateEnvelope() with { Payload = "{\"private\":\"sample\"}", Headers = "{\"trace\":\"1\"}" };
+        await using var db = CreateContext();
+        await CreateReceiver(db).ReceiveAsync(envelope, "erp");
+        var old = DateTime.UtcNow.AddDays(-40);
+        await db.Set<InboxMessage>().ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Status, InboxStatus.Processed)
+            .SetProperty(x => x.ProcessedOnUtc, (DateTime?)old));
+
+        var retention = new MessageRetentionService(db);
+        var result = await retention.RunAsync(new MessagingSettings(), CancellationToken.None);
+        Assert.That(result.InboxRedacted, Is.EqualTo(1));
+        var row = await db.Set<InboxMessage>().AsNoTracking().SingleAsync();
+        Assert.That(row.Payload, Is.EqualTo("{}"));
+        Assert.That(row.Headers, Is.Null);
+        Assert.That(row.ContentFingerprint, Has.Length.EqualTo(64));
+        Assert.That(row.RedactedOnUtc, Is.Not.Null);
+        Assert.That(await CreateReceiver(db).ReceiveAsync(envelope, "erp"), Is.False);
+        Assert.ThrowsAsync<MessageRoutingException>(async () =>
+            await CreateReceiver(db).ReceiveAsync(envelope with { Payload = "{}" }, "erp"));
+        Assert.That(await db.Set<InboxMessage>().CountAsync(), Is.EqualTo(1));
+        Assert.That((await retention.RunAsync(new MessagingSettings(), CancellationToken.None)).InboxRedacted, Is.Zero);
+    }
+
+    [Test]
+    public async Task GivenOldAndUnresolvedMessages_WhenCleanupRuns_ThenOnlyEligibleTerminalRowsAreRedacted()
+    {
+        int published = await SeedPendingAsync(CreateEnvelope());
+        int pending = await SeedPendingAsync(CreateEnvelope());
+        int deadLetter = await SeedPendingAsync(CreateEnvelope());
+        int recent = await SeedPendingAsync(CreateEnvelope());
+        int review = await SeedPendingAsync(CreateEnvelope());
+        int cancelled = await SeedPendingAsync(CreateEnvelope());
+
+        await using var db = CreateContext();
+        var old = DateTime.UtcNow.AddDays(-100);
+        await db.Set<OutboxMessage>().Where(x => x.Id == published || x.Id == recent)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, OutboxStatus.Published)
+                .SetProperty(x => x.PublishedOnUtc, x => x.Id == published ? (DateTime?)old : DateTime.UtcNow));
+        await db.Set<OutboxMessage>().Where(x => x.Id == deadLetter)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, OutboxStatus.DeadLetter));
+        await db.Set<OutboxMessage>().Where(x => x.Id == review)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, OutboxStatus.RequiresReview));
+        await db.Set<OutboxMessage>().Where(x => x.Id == cancelled)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, OutboxStatus.Cancelled)
+                .SetProperty(x => x.CancelledOnUtc, (DateTime?)old));
+
+        var service = new MessageRetentionService(db);
+        Assert.That((await service.RunAsync(new MessagingSettings { CleanupEnabled = false }, CancellationToken.None)).OutboxRedacted, Is.Zero);
+        Assert.That((await service.RunAsync(new MessagingSettings { CleanupBatchSize = 1 }, CancellationToken.None)).OutboxRedacted, Is.EqualTo(1));
+        Assert.That((await service.RunAsync(new MessagingSettings(), CancellationToken.None)).OutboxRedacted, Is.EqualTo(1));
+        var rows = await db.Set<OutboxMessage>().AsNoTracking().ToDictionaryAsync(x => x.Id);
+        Assert.That(rows[published].RedactedOnUtc, Is.Not.Null);
+        Assert.That(rows[cancelled].RedactedOnUtc, Is.Not.Null);
+        Assert.That(rows[pending].RedactedOnUtc, Is.Null);
+        Assert.That(rows[deadLetter].RedactedOnUtc, Is.Null);
+        Assert.That(rows[review].RedactedOnUtc, Is.Null);
+        Assert.That(rows[recent].RedactedOnUtc, Is.Null);
+        Assert.That(await db.Set<OutboxMessage>().CountAsync(), Is.EqualTo(6));
+        Assert.That(await new MessageAdminActions(db).ChangeAsync(false, true, new[] { published, cancelled }, 42, "Verify terminal guard", CancellationToken.None), Is.Zero);
+    }
+
+    [Test]
+    public async Task GivenExpiredHistory_WhenCleanupRuns_ThenOperatorAuditAndUnresolvedAttemptsSurvive()
+    {
+        int published = await SeedPendingAsync(CreateEnvelope());
+        int pending = await SeedPendingAsync(CreateEnvelope());
+
+        await using var db = CreateContext();
+        var old = DateTime.UtcNow.AddDays(-100);
+        await db.Set<OutboxMessage>().Where(x => x.Id == published)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, OutboxStatus.Published)
+                .SetProperty(x => x.PublishedOnUtc, (DateTime?)old));
+        db.Set<MessageHistory>().AddRange(
+            new MessageHistory { MessageRowId = published, Action = "attempt", Outcome = "published", StartedOnUtc = old, FinishedOnUtc = old },
+            new MessageHistory { MessageRowId = published, Action = "manual_retry", Outcome = "accepted", StartedOnUtc = old, FinishedOnUtc = old, ActorCustomerId = 42 },
+            new MessageHistory { MessageRowId = pending, Action = "attempt", Outcome = "retry", StartedOnUtc = old, FinishedOnUtc = old });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var result = await new MessageRetentionService(db).RunAsync(new MessagingSettings(), CancellationToken.None);
+        Assert.That(result.HistoryDeleted, Is.EqualTo(1));
+        var entries = await db.Set<MessageHistory>().AsNoTracking().ToListAsync();
+        Assert.That(entries.Count, Is.EqualTo(2));
+        Assert.That(entries.Any(x => x.ActorCustomerId == 42), Is.True);
+        Assert.That(entries.Any(x => x.MessageRowId == pending), Is.True);
+    }
+
     private async Task<int> SeedPendingAsync(MessageEnvelope envelope)
     {
         await using var db = CreateContext();

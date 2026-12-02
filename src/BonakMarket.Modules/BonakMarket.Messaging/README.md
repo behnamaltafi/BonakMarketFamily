@@ -174,7 +174,20 @@ Handler registration | Native IEventPublisher/IConsumer (non-durable), module St
 The full target-branch tree (7,723 entries at the phase 2 review) was inspected for inbox/outbox and messaging-related paths. MultiSms DevelopmentSmsInbox is ephemeral and development-only. Core QueuedEmailService is email-specific and remains unchanged. No separate generic durable inbox/outbox was found by this path audit; inspect producer transaction call sites before integration. Validation, exact version routing, typed scoped invocation and duplicate identity unit tests have been authored in BonakMarket.Core.Tests. Opt-in SQL Server tests now cover atomic producer rollback/commit, local fan-out, conflict rollback, stale leases, duplicate receipt and concurrent receipt. Set BONAKMARKET_MESSAGING_TEST_SQLSERVER to a dedicated test server connection with create/drop database permission; tests create a random database and delete it. The fixture uses native SmartDbContext save/model conventions with only messaging entities plus a test business record, and EF EnsureCreated for isolation. It does not validate the actual FluentMigrator migration or full host startup. Phase 3 adds retry policy, settings bounds, actual Autofac keyed registration and SQL Server tests for concurrent claim, stale owner, expired final attempt, partition ordering, retry eligibility, and atomic handler success/failure including child outbox. Worker host lifecycle and full startup verification remain required. Build, SQL migrations and tests have not run in
 the editing environment. No existing ERP, identity, storefront or core code is changed.
 
+Phase 5 includes NUnit health and fingerprint tests, Given/When/Then SQL Server
+retention scenarios and their Gherkin specification. The existing test project
+uses NUnit; the feature file is a specification, not a separately executed
+Reqnroll suite. No Reqnroll dependency was added. Authentication/credential
+header names are rejected at validation; this is defense in depth, not a
+general-purpose secret detector. Producers must still use data-minimized payloads.
+
+Run targeted tests with:
+`dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj -c Release --filter FullyQualifiedName~BonakMarket.Core.Tests.Messaging`
+Set BONAKMARKET_MESSAGING_TEST_SQLSERVER for real isolated database scenarios.
+Build, actual FluentMigrator upgrade, full host startup, role/antiforgery
+integration, test coverage measurement and SQL test execution remain
+mandatory pre-production gates.
+
 ## Remaining phases
-5. Retention and redaction, production SQL Server and BDD tests.
 6. ERP integration and reconciliation with verified idempotency.
 7. Optional external transport.

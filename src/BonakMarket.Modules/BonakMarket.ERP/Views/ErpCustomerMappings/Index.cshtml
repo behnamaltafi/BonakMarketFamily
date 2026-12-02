@@ -23,6 +23,8 @@
     </select>
     <button class="btn btn-primary" type="submit">@T("Plugins.ERP.CustomerMappings.Search")</button>
 </form>
+@if (Model.CanUpdate)
+{
 <form method="post" asp-action="Lookup" class="mb-3">
     <label>@T("Plugins.ERP.CustomerMappings.Company")</label>
     <input name="companyCode" value="@Model.CompanyCode" required maxlength="80" />
@@ -30,6 +32,7 @@
     <input name="customerId" type="number" min="1" value="@Model.CustomerId" required />
     <button class="btn btn-secondary" type="submit">@T("Plugins.ERP.CustomerMappings.Lookup")</button>
 </form>
+}
 <div class="table-responsive">
 <table class="table">
     <thead><tr>
@@ -53,6 +56,8 @@
             <td>@row.ErpCustomerId / @row.ErpCustomerCode</td><td>@row.ReferenceCode</td>
             <td>@T("Plugins.ERP.CustomerMappings.Status." + row.Status)</td><td>@row.LastLookupUtc</td><td>@row.LastSyncedUtc</td><td>@row.ReviewedOnUtc / @row.ReviewedByCustomerId</td><td>@row.LastErrorCode</td>
             <td>
+            @if (Model.CanUpdate)
+            {
                 <form method="post" asp-action="Lookup">
                     <input type="hidden" name="customerId" value="@row.CustomerId" />
                     <input type="hidden" name="companyCode" value="@row.CompanyCode" />
@@ -67,6 +72,7 @@
                         <button class="btn btn-sm btn-outline-danger" type="submit">@T("Plugins.ERP.CustomerMappings.Unlink")</button>
                     </form>
                 }
+            }
             </td>
         </tr>
     }

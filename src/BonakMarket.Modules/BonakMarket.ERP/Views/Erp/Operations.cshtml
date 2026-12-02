@@ -1,7 +1,7 @@
 @model OperationsModel
 @{ Layout = "_ConfigureModule"; }
 <h3>ERP operations</h3>
-<p>One connection per company and operation. Only product staging can be scheduled; other operations are read-only previews.</p>
+<p>One connection per company and operation. Only product staging can be scheduled. Customer route preview verifies connectivity without returning personal data. Customer writes are disabled by default and have no admin HTTP action.</p>
 <form asp-action="RegisterSchedule" method="post"><button class="btn btn-secondary" type="submit">Register native scheduler</button></form>
 <form asp-action="SaveOperation" method="post" class="my-3">
     <label>Company code</label><input name="CompanyCode" required />

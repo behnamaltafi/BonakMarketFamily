@@ -29,6 +29,22 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> History(int mappingId, string status, int page = 1, CancellationToken ct = default)
+    {
+        if (!await CanReadAsync()) return StatusCode(403);
+        if (!ModelState.IsValid) return BadRequest("invalid_history_filter");
+        try
+        {
+            var rows = await mappings.GetHistoryAsync(mappingId, status, page, ct);
+            return View(new ErpCustomerHistoryModel(mappingId, status, rows));
+        }
+        catch (ErpIntegrationException ex)
+        {
+            return BadRequest(new { error = ex.Code });
+        }
+    }
+
     [HttpPost]
     public async Task<IActionResult> Lookup(int customerId, string companyCode, string expectedSource, CancellationToken ct)
     {

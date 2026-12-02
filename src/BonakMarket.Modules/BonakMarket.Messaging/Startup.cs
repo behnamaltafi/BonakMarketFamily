@@ -7,6 +7,7 @@ using BonakMarket.Messaging.Contracts;
 using BonakMarket.Messaging.Data;
 using BonakMarket.Messaging.Services;
 using BonakMarket.Messaging.Tasks;
+using BonakMarket.Messaging.Monitoring;
 
 namespace BonakMarket.Messaging;
 
@@ -30,11 +31,13 @@ internal sealed class Startup : StarterBase
         services.AddScoped<OutboxDispatcher>();
         services.AddSingleton<MessageRetryPolicy>();
         services.AddSingleton<MessagingReadiness>();
+        services.AddSingleton<MessagingWorkerHealth>();
 
         if (appContext.IsInstalled && appContext.IsWebHost &&
             appContext.ModuleCatalog.HasModule("BonakMarket.Messaging"))
         {
             services.AddHostedService<MessagingWorker>();
+            services.AddHealthChecks().AddCheck<MessagingHealthCheck>("bonakmarket_messaging", tags: new[] { "messaging" });
         }
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, MessagingModelConfigurer>();
     }

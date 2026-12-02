@@ -138,6 +138,27 @@ transaction-log retention are separate operational policies. For an already
 installed pre-phase-5 module, register the new task via the module upgrade
 procedure before relying on scheduled cleanup.
 
+## Monitoring and health
+The dashboard reports due messages (before ordering and pause rules), expired
+leases, redacted records, and the heartbeat of this web node. Admin
+MessagingAdmin/Health is permission protected and returns only operational counts
+and timestamps. The registered ASP.NET Core health check bonakmarket_messaging
+is node-local, not a database or cluster health probe; an explicit host endpoint
+mapping/exporter is required for external monitoring. An intentional pause is
+healthy; stale/stopped heartbeat is unhealthy, and startup/tick failure degraded.
+The BonakMarket.Messaging Meter exports claim/outcome counts, attempt duration,
+retention counts and tick failures; only bounded queue/outcome dimensions are
+used. Metrics are process-local best-effort, not an audit or durable total.
+No new package, public HTTP endpoint or core change is needed.
+
+## Phase 5 native reuse audit
+Requirement | Native source | Decision | Verification
+--- | --- | --- | ---
+Cleanup lifecycle | dev-docs/framework/platform/scheduling.md, Core/Platform/Messaging/Tasks/QueuedMessagesClearTask.cs, ERP/Tasks/ErpSynchronizationTask.cs | Reuse ITask/ITaskStore; native email cleanup cannot preserve generic dedup identities | Task registration and isolated SQL cleanup tests
+Retention settings | Native ISettingFactory, existing MessagingAdmin Configure | Extend global module settings | Boundaries and disabled cleanup
+Observability | dev-docs/framework/platform/logging.md, native ILogger, existing dashboard | Reuse native logging and admin; add built-in .NET Meter and health check because no generic queue metric provider found by path audit | Health state and metric tests
+Privacy | Existing MessageAdminQueries metadata projection | No new payload endpoint; redact terminal content while preserving immutable identity | Duplicate and conflict after redaction
+
 ## Native reuse audit (develop / feature branch)
 Requirement | Native source | Decision | Verification
 --- | --- | --- | ---

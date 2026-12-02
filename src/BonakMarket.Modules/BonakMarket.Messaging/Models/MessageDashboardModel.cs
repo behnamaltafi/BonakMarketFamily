@@ -25,4 +25,22 @@ public sealed class MessageDashboardModel : ModelBase
 
     [LocalizedDisplay("*OldestWaitingUtc")]
     public DateTime? OldestWaitingUtc { get; set; }
+
+    [LocalizedDisplay("*ExpiredLeases")]
+    public int ExpiredLeases { get; set; }
+
+    [LocalizedDisplay("*DueMessages")]
+    public int DueMessages { get; set; }
+
+    [LocalizedDisplay("*RedactedMessages")]
+    public int RedactedMessages { get; set; }
+
+    [LocalizedDisplay("*WorkerState")]
+    public string WorkerState { get; set; }
+
+    [LocalizedDisplay("*LastWorkerActivityUtc")]
+    public DateTime? LastWorkerActivityUtc { get; set; }
+
+    [LocalizedDisplay("*LastSuccessfulTickUtc")]
+    public DateTime? LastSuccessfulTickUtc { get; set; }
 }

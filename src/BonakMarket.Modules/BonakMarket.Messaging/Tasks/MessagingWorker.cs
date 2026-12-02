@@ -1,4 +1,6 @@
 using Autofac;
+using System.Diagnostics;
+using BonakMarket.Messaging.Monitoring;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BonakMarket.Core.Configuration;
@@ -13,9 +15,25 @@ internal sealed class MessagingWorker(
     IApplicationContext appContext,
     ILifetimeScopeAccessor scopeAccessor,
     MessagingReadiness readiness,
-    MessageRetryPolicy retryPolicy) : BackgroundService
+    MessageRetryPolicy retryPolicy,
+    MessagingWorkerHealth health) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await RunAsync(stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            health.Stop();
+        }
+    }
+
+    private async Task RunAsync(CancellationToken stoppingToken)
     {
         await readiness.WaitAsync(stoppingToken);
 
@@ -33,7 +51,9 @@ internal sealed class MessagingWorker(
                     ProcessingOptions.From(scope.Resolve<ISettingFactory>().LoadSettings<MessagingSettings>(0))),
                     stoppingToken);
                 delay = options.PollSeconds;
+                health.BeginTick(options, DateTime.UtcNow);
                 await TickAsync(options, stoppingToken);
+                health.SuccessfulTick(DateTime.UtcNow);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -41,6 +61,8 @@ internal sealed class MessagingWorker(
             }
             catch (Exception ex)
             {
+                health.Fail(DateTime.UtcNow);
+                MessagingMetrics.TickFailed();
                 // Never include exception messages or payloads in operational logs.
                 appContext.Logger.LogWarning("Messaging worker tick failed: {ErrorType}", ex.GetType().Name);
             }
@@ -117,14 +139,19 @@ internal sealed class MessagingWorker(
             return false;
         }
 
+        MessagingMetrics.Claimed(inbox);
+        health.Progress(DateTime.UtcNow);
+        long started = Stopwatch.GetTimestamp();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
 
         try
         {
-            await InScopeAsync((scope, ct) => inbox
+            bool committed = await InScopeAsync((scope, ct) => inbox
                 ? scope.Resolve<InboxProcessor>().ProcessAsync(claim, options, ct)
                 : scope.Resolve<OutboxDispatcher>().DispatchAsync(claim, options, ct), timeout.Token);
+            MessagingMetrics.Finished(inbox, committed ? "succeeded" : "ownership_lost",
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -140,16 +167,24 @@ internal sealed class MessagingWorker(
             }
 
             var decision = retryPolicy.Decide(ex, claim, options.AutomaticRetry, DateTime.UtcNow);
-            await InScopeAsync((scope, ct) =>
+            int changed = await InScopeAsync((scope, ct) =>
             {
                 var store = scope.Resolve<MessageClaimStore>();
                 return inbox ? store.FailInboxAsync(claim, decision, ct)
                     : store.FailOutboxAsync(claim, decision, ct);
             }, stoppingToken);
 
+            MessagingMetrics.Finished(inbox, changed == 0 ? "ownership_lost" :
+                decision.NextRetryOnUtc.HasValue ? "retry" : "deadletter",
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             appContext.Logger.LogWarning(
                 "Messaging attempt failed. Inbox: {Inbox}; row: {RowId}; attempt: {Attempt}; code: {Code}",
                 inbox, claim.Id, claim.AttemptCount, decision.Code);
+        }
+
+        finally
+        {
+            health.Progress(DateTime.UtcNow);
         }
 
         return true;

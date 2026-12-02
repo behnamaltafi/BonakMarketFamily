@@ -52,4 +52,7 @@ public sealed class MessageRowModel : EntityModelBase
 
     [LocalizedDisplay("*DetailsUrl")]
     public string DetailsUrl { get; set; }
+
+    [LocalizedDisplay("*RedactedOnUtc")]
+    public DateTime? RedactedOnUtc { get; set; }
 }

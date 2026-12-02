@@ -40,4 +40,23 @@ public sealed class MessagingConfigurationModel : ModelBase
 
     [LocalizedDisplay("*EnablePartitionOrdering")]
     public bool EnablePartitionOrdering { get; set; }
+
+    [LocalizedDisplay("*CleanupEnabled")]
+    public bool CleanupEnabled { get; set; }
+
+    [LocalizedDisplay("*CompletedRetentionDays")]
+    [Range(1, 3650)]
+    public int CompletedRetentionDays { get; set; }
+
+    [LocalizedDisplay("*CancelledRetentionDays")]
+    [Range(1, 3650)]
+    public int CancelledRetentionDays { get; set; }
+
+    [LocalizedDisplay("*AttemptHistoryRetentionDays")]
+    [Range(1, 3650)]
+    public int AttemptHistoryRetentionDays { get; set; }
+
+    [LocalizedDisplay("*CleanupBatchSize")]
+    [Range(1, 500)]
+    public int CleanupBatchSize { get; set; }
 }

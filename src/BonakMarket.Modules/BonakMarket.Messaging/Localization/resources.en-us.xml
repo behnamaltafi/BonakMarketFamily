@@ -134,4 +134,34 @@
     <LocaleResource Name="Modules.Permissions.DisplayName.Messaging.cancel" AppendRootKey="false"><Value>Cancel</Value></LocaleResource>
     <LocaleResource Name="Modules.Permissions.DisplayName.Messaging.configure" AppendRootKey="false"><Value>Messaging settings</Value></LocaleResource>
     <LocaleResource Name="Modules.Permissions.DisplayName.Messaging.read" AppendRootKey="false"><Value>Read messages</Value></LocaleResource>
+    <LocaleResource Name="Fields.CleanupEnabled"><Value>Enable retention cleanup</Value></LocaleResource>
+    <LocaleResource Name="Fields.CleanupEnabled.Hint"><Value>Enable retention cleanup</Value></LocaleResource>
+    <LocaleResource Name="Fields.CompletedRetentionDays"><Value>Completed payload retention (days)</Value></LocaleResource>
+    <LocaleResource Name="Fields.CompletedRetentionDays.Hint"><Value>Completed payload retention (days)</Value></LocaleResource>
+    <LocaleResource Name="Fields.CancelledRetentionDays"><Value>Cancelled payload retention (days)</Value></LocaleResource>
+    <LocaleResource Name="Fields.CancelledRetentionDays.Hint"><Value>Cancelled payload retention (days)</Value></LocaleResource>
+    <LocaleResource Name="Fields.AttemptHistoryRetentionDays"><Value>Automatic attempt history retention (days)</Value></LocaleResource>
+    <LocaleResource Name="Fields.AttemptHistoryRetentionDays.Hint"><Value>Automatic attempt history retention (days)</Value></LocaleResource>
+    <LocaleResource Name="Fields.CleanupBatchSize"><Value>Retention batch size per queue</Value></LocaleResource>
+    <LocaleResource Name="Fields.CleanupBatchSize.Hint"><Value>Retention batch size per queue</Value></LocaleResource>
+    <LocaleResource Name="Fields.ExpiredLeases"><Value>Expired leases</Value></LocaleResource>
+    <LocaleResource Name="Fields.ExpiredLeases.Hint"><Value>Expired leases</Value></LocaleResource>
+    <LocaleResource Name="Fields.DueMessages"><Value>Due messages</Value></LocaleResource>
+    <LocaleResource Name="Fields.DueMessages.Hint"><Value>Due messages</Value></LocaleResource>
+    <LocaleResource Name="Fields.RedactedMessages"><Value>Redacted messages</Value></LocaleResource>
+    <LocaleResource Name="Fields.RedactedMessages.Hint"><Value>Redacted messages</Value></LocaleResource>
+    <LocaleResource Name="Fields.WorkerState"><Value>Worker state (this node)</Value></LocaleResource>
+    <LocaleResource Name="Fields.WorkerState.Hint"><Value>Worker state (this node)</Value></LocaleResource>
+    <LocaleResource Name="Fields.LastWorkerActivityUtc"><Value>Last worker activity UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.LastWorkerActivityUtc.Hint"><Value>Last worker activity UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.LastSuccessfulTickUtc"><Value>Last successful tick UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.LastSuccessfulTickUtc.Hint"><Value>Last successful tick UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.RedactedOnUtc"><Value>Content redacted UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.RedactedOnUtc.Hint"><Value>Content redacted UTC</Value></LocaleResource>
+    <LocaleResource Name="Worker.starting"><Value>Starting</Value></LocaleResource>
+    <LocaleResource Name="Worker.running"><Value>Running</Value></LocaleResource>
+    <LocaleResource Name="Worker.paused"><Value>Paused</Value></LocaleResource>
+    <LocaleResource Name="Worker.degraded"><Value>Degraded</Value></LocaleResource>
+    <LocaleResource Name="Worker.stale"><Value>Stale heartbeat</Value></LocaleResource>
+    <LocaleResource Name="Worker.stopped"><Value>Stopped</Value></LocaleResource>
 </Language>

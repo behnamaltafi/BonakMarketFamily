@@ -35,4 +35,28 @@
         <div class="text-muted">@T("Plugins.Messaging.Fields.OldestWaitingUtc")</div>
         <h3>@(Model.OldestWaitingUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</h3>
     </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.ExpiredLeases")</div>
+        <h3>@Model.ExpiredLeases</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.DueMessages")</div>
+        <h3>@Model.DueMessages</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.RedactedMessages")</div>
+        <h3>@Model.RedactedMessages</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.WorkerState")</div>
+        <h3>@T("Plugins.Messaging.Worker." + Model.WorkerState)</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.LastWorkerActivityUtc")</div>
+        <h3>@(Model.LastWorkerActivityUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.LastSuccessfulTickUtc")</div>
+        <h3>@(Model.LastSuccessfulTickUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</h3>
+    </div></div></div>
 </div>

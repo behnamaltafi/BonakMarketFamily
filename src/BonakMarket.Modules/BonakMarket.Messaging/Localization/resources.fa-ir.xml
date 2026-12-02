@@ -134,4 +134,34 @@
     <LocaleResource Name="Modules.Permissions.DisplayName.Messaging.cancel" AppendRootKey="false"><Value>لغو</Value></LocaleResource>
     <LocaleResource Name="Modules.Permissions.DisplayName.Messaging.configure" AppendRootKey="false"><Value>تنظیمات پیام‌رسانی</Value></LocaleResource>
     <LocaleResource Name="Modules.Permissions.DisplayName.Messaging.read" AppendRootKey="false"><Value>مشاهده پیام‌ها</Value></LocaleResource>
+    <LocaleResource Name="Fields.CleanupEnabled"><Value>فعال‌سازی پاک‌سازی</Value></LocaleResource>
+    <LocaleResource Name="Fields.CleanupEnabled.Hint"><Value>فعال‌سازی پاک‌سازی</Value></LocaleResource>
+    <LocaleResource Name="Fields.CompletedRetentionDays"><Value>نگهداری محتوای پیام موفق (روز)</Value></LocaleResource>
+    <LocaleResource Name="Fields.CompletedRetentionDays.Hint"><Value>نگهداری محتوای پیام موفق (روز)</Value></LocaleResource>
+    <LocaleResource Name="Fields.CancelledRetentionDays"><Value>نگهداری محتوای پیام لغوشده (روز)</Value></LocaleResource>
+    <LocaleResource Name="Fields.CancelledRetentionDays.Hint"><Value>نگهداری محتوای پیام لغوشده (روز)</Value></LocaleResource>
+    <LocaleResource Name="Fields.AttemptHistoryRetentionDays"><Value>نگهداری تاریخچه تلاش خودکار (روز)</Value></LocaleResource>
+    <LocaleResource Name="Fields.AttemptHistoryRetentionDays.Hint"><Value>نگهداری تاریخچه تلاش خودکار (روز)</Value></LocaleResource>
+    <LocaleResource Name="Fields.CleanupBatchSize"><Value>اندازه دسته پاک‌سازی هر صف</Value></LocaleResource>
+    <LocaleResource Name="Fields.CleanupBatchSize.Hint"><Value>اندازه دسته پاک‌سازی هر صف</Value></LocaleResource>
+    <LocaleResource Name="Fields.ExpiredLeases"><Value>قفل‌های منقضی</Value></LocaleResource>
+    <LocaleResource Name="Fields.ExpiredLeases.Hint"><Value>قفل‌های منقضی</Value></LocaleResource>
+    <LocaleResource Name="Fields.DueMessages"><Value>پیام‌های آماده پردازش</Value></LocaleResource>
+    <LocaleResource Name="Fields.DueMessages.Hint"><Value>پیام‌های آماده پردازش</Value></LocaleResource>
+    <LocaleResource Name="Fields.RedactedMessages"><Value>پیام‌های پاک‌سازی‌شده</Value></LocaleResource>
+    <LocaleResource Name="Fields.RedactedMessages.Hint"><Value>پیام‌های پاک‌سازی‌شده</Value></LocaleResource>
+    <LocaleResource Name="Fields.WorkerState"><Value>وضعیت پردازشگر (این نمونه)</Value></LocaleResource>
+    <LocaleResource Name="Fields.WorkerState.Hint"><Value>وضعیت پردازشگر (این نمونه)</Value></LocaleResource>
+    <LocaleResource Name="Fields.LastWorkerActivityUtc"><Value>آخرین فعالیت پردازشگر UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.LastWorkerActivityUtc.Hint"><Value>آخرین فعالیت پردازشگر UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.LastSuccessfulTickUtc"><Value>آخرین چرخه موفق UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.LastSuccessfulTickUtc.Hint"><Value>آخرین چرخه موفق UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.RedactedOnUtc"><Value>زمان پاک‌سازی محتوا UTC</Value></LocaleResource>
+    <LocaleResource Name="Fields.RedactedOnUtc.Hint"><Value>زمان پاک‌سازی محتوا UTC</Value></LocaleResource>
+    <LocaleResource Name="Worker.starting"><Value>درحال راه‌اندازی</Value></LocaleResource>
+    <LocaleResource Name="Worker.running"><Value>فعال</Value></LocaleResource>
+    <LocaleResource Name="Worker.paused"><Value>متوقف موقت</Value></LocaleResource>
+    <LocaleResource Name="Worker.degraded"><Value>دارای خطا</Value></LocaleResource>
+    <LocaleResource Name="Worker.stale"><Value>عدم دریافت سیگنال فعالیت</Value></LocaleResource>
+    <LocaleResource Name="Worker.stopped"><Value>متوقف</Value></LocaleResource>
 </Language>

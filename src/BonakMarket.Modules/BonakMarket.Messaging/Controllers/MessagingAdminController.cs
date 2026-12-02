@@ -6,6 +6,7 @@ using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Security;
 using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Models;
+using BonakMarket.Messaging.Monitoring;
 using BonakMarket.Messaging.Security;
 using BonakMarket.Messaging.Services;
 using BonakMarket.Web.Controllers;
@@ -15,13 +16,31 @@ namespace BonakMarket.Messaging.Controllers;
 
 public sealed class MessagingAdminController(
     MessageAdminQueries queries, MessageAdminActions actions, ISettingFactory settings,
-    IWorkContext workContext, IPermissionService permissions) : AdminController
+    IWorkContext workContext, IPermissionService permissions, MessagingWorkerHealth health) : AdminController
 {
     [HttpGet, Permission(MessagingPermissions.Read)]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
-        return View(await queries.DashboardAsync(ct));
+        var model = await queries.DashboardAsync(ct);
+        var snapshot = health.Snapshot(DateTime.UtcNow);
+        model.WorkerState = snapshot.State;
+        model.LastWorkerActivityUtc = snapshot.LastActivityUtc;
+        model.LastSuccessfulTickUtc = snapshot.LastSuccessfulTickUtc;
+        return View(model);
+    }
+
+    [HttpGet, Permission(MessagingPermissions.Read)]
+    public async Task<IActionResult> Health(CancellationToken ct)
+    {
+        var snapshot = health.Snapshot(DateTime.UtcNow);
+        var model = await queries.DashboardAsync(ct);
+        return Json(new
+        {
+            snapshot.State, snapshot.LastActivityUtc, snapshot.LastSuccessfulTickUtc,
+            model.OutboxWaiting, model.InboxWaiting, model.ExpiredLeases, model.DueMessages,
+            model.DeadLetter, model.RequiresReview, model.OldestWaitingUtc
+        });
     }
 
     [HttpGet, Permission(MessagingPermissions.Read)]
@@ -104,7 +123,12 @@ public sealed class MessagingAdminController(
             LockDurationSeconds = value.LockDurationSeconds,
             HandlerTimeoutSeconds = value.HandlerTimeoutSeconds,
             EnableAutomaticRetry = value.EnableAutomaticRetry,
-            EnablePartitionOrdering = value.EnablePartitionOrdering
+            EnablePartitionOrdering = value.EnablePartitionOrdering,
+            CleanupEnabled = value.CleanupEnabled,
+            CompletedRetentionDays = value.CompletedRetentionDays,
+            CancelledRetentionDays = value.CancelledRetentionDays,
+            AttemptHistoryRetentionDays = value.AttemptHistoryRetentionDays,
+            CleanupBatchSize = value.CleanupBatchSize
         });
     }
 
@@ -128,6 +152,11 @@ public sealed class MessagingAdminController(
         updated.HandlerTimeoutSeconds = model.HandlerTimeoutSeconds;
         updated.EnableAutomaticRetry = model.EnableAutomaticRetry;
         updated.EnablePartitionOrdering = model.EnablePartitionOrdering;
+        updated.CleanupEnabled = model.CleanupEnabled;
+        updated.CompletedRetentionDays = model.CompletedRetentionDays;
+        updated.CancelledRetentionDays = model.CancelledRetentionDays;
+        updated.AttemptHistoryRetentionDays = model.AttemptHistoryRetentionDays;
+        updated.CleanupBatchSize = model.CleanupBatchSize;
         await settings.SaveSettingsAsync(updated, 0);
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(Configure));

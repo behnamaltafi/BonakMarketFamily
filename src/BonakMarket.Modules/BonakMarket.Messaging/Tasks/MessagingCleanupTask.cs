@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Core.Configuration;
 using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Services;
+using BonakMarket.Messaging.Monitoring;
 using BonakMarket.Scheduling;
 
 namespace BonakMarket.Messaging.Tasks;
@@ -15,6 +16,7 @@ public sealed class MessagingCleanupTask(ISettingFactory settings, MessageRetent
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
         var result = await retention.RunAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), cancelToken);
+        MessagingMetrics.Retention(result.OutboxRedacted, result.InboxRedacted, result.HistoryDeleted);
         Logger.LogInformation("Messaging retention: outbox {Outbox}, inbox {Inbox}, history {History}",
             result.OutboxRedacted, result.InboxRedacted, result.HistoryDeleted);
     }

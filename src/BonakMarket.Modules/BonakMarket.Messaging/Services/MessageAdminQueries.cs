@@ -18,7 +18,7 @@ public sealed class MessageAdminQueries(SmartDbContext db)
                 Priority = x.Priority, AttemptCount = x.AttemptCount, MaxAttempts = x.MaxAttempts + x.ManualAttemptsGranted,
                 CreatedOnUtc = x.ReceivedOnUtc, CompletedOnUtc = x.ProcessedOnUtc,
                 NextRetryOnUtc = x.NextRetryOnUtc, CorrelationId = x.CorrelationId,
-                LastError = x.LastError, StoreId = x.StoreId
+                LastError = x.LastError, StoreId = x.StoreId, RedactedOnUtc = x.RedactedOnUtc
             });
         }
 
@@ -29,7 +29,7 @@ public sealed class MessageAdminQueries(SmartDbContext db)
             Priority = x.Priority, AttemptCount = x.AttemptCount, MaxAttempts = x.MaxAttempts + x.ManualAttemptsGranted,
             CreatedOnUtc = x.CreatedOnUtc, CompletedOnUtc = x.PublishedOnUtc,
             NextRetryOnUtc = x.NextRetryOnUtc, CorrelationId = x.CorrelationId,
-            LastError = x.LastError, StoreId = x.StoreId
+            LastError = x.LastError, StoreId = x.StoreId, RedactedOnUtc = x.RedactedOnUtc
         });
     }
 
@@ -73,7 +73,12 @@ public sealed class MessageAdminQueries(SmartDbContext db)
             InboxWaiting = await incoming.CountAsync(x => x.Status == 0 || x.Status == 2, ct),
             Processing = Count(1), DeadLetter = Count(4), RequiresReview = Count(6),
             CompletedLastDay = await combined.CountAsync(x => x.Status == 3 && x.CompletedOnUtc >= DateTime.UtcNow.AddDays(-1), ct),
-            OldestWaitingUtc = await waiting.MinAsync(x => (DateTime?)x.CreatedOnUtc, ct)
+            OldestWaitingUtc = await waiting.MinAsync(x => (DateTime?)x.CreatedOnUtc, ct),
+            ExpiredLeases = await db.Set<OutboxMessage>().CountAsync(x => x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow, ct)
+                + await db.Set<InboxMessage>().CountAsync(x => x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow, ct),
+            DueMessages = await QueueQueries.DueOutbox(db, false).CountAsync(ct)
+                + await QueueQueries.DueInbox(db, false).CountAsync(ct),
+            RedactedMessages = await combined.CountAsync(x => x.RedactedOnUtc.HasValue, ct)
         };
     }
 

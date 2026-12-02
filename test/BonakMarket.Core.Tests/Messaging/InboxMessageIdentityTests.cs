@@ -57,6 +57,17 @@ public sealed class InboxMessageIdentityTests
             MessageEnvelopeMapper.From(message) with { AvailableOnUtc = null }), Is.True);
     }
 
+    [Test]
+    public void StoredSqlDateTimeIsRestoredAsUtcWithoutShiftingTicks()
+    {
+        var stored = CreateInbox();
+        stored.AvailableOnUtc = DateTime.SpecifyKind(stored.AvailableOnUtc, DateTimeKind.Unspecified);
+        var envelope = MessageEnvelopeMapper.From(stored);
+        Assert.That(envelope.AvailableOnUtc.Value.Kind, Is.EqualTo(DateTimeKind.Utc));
+        Assert.That(envelope.AvailableOnUtc.Value.Ticks, Is.EqualTo(stored.AvailableOnUtc.Ticks));
+        Assert.DoesNotThrow(() => MessageValidation.Validate(envelope, "local"));
+    }
+
     private static InboxMessage CreateInbox() => new()
     {
         MessageId = Guid.NewGuid(),

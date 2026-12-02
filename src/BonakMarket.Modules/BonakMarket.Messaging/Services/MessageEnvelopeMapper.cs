@@ -19,7 +19,7 @@ internal static class MessageEnvelopeMapper
         StoreId = message.StoreId,
         Priority = message.Priority,
         MaxAttempts = message.MaxAttempts,
-        AvailableOnUtc = message.AvailableOnUtc
+        AvailableOnUtc = DateTime.SpecifyKind(message.AvailableOnUtc, DateTimeKind.Utc)
     };
 
     internal static MessageEnvelope From(InboxMessage message) => new()
@@ -36,6 +36,6 @@ internal static class MessageEnvelopeMapper
         StoreId = message.StoreId,
         Priority = message.Priority,
         MaxAttempts = message.MaxAttempts,
-        AvailableOnUtc = message.AvailableOnUtc
+        AvailableOnUtc = DateTime.SpecifyKind(message.AvailableOnUtc, DateTimeKind.Utc)
     };
 }

@@ -4,6 +4,8 @@ namespace BonakMarket.ERP.Providers.Varanegar;
 
 internal sealed class VaranegarCustomerWriteResponse
 {
+    public VaranegarCustomerWriteResponse() { }
+
     public string PropertyName { get; set; }
     public string ResultMessage { get; set; }
     public int? MessageType { get; set; }

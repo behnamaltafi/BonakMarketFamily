@@ -59,6 +59,16 @@
             <td>@T("Plugins.ERP.CustomerMappings.Status." + row.Status)</td><td>@row.LastLookupUtc</td><td>@row.LastSyncedUtc</td><td>@row.ReviewedOnUtc / @row.ReviewedByCustomerId</td><td>@row.LastErrorCode</td><td>@row.LookupAttemptCount</td><td>@row.NextLookupRetryUtc</td>
             <td>
             <a asp-action="History" asp-route-mappingId="@row.Id">@T("Plugins.ERP.CustomerMappings.History")</a>
+            @if (row.Status == ErpCustomerSyncStatus.Linked)
+            {
+                <form method="post" asp-action="ProfilePreview" class="mt-2">
+                    <input type="hidden" name="customerId" value="@row.CustomerId" />
+                    <input type="hidden" name="companyCode" value="@row.CompanyCode" />
+                    <input type="hidden" name="expectedSource" value="@row.SourceCode" />
+                    <input type="hidden" name="revision" value="@row.Revision" />
+                    <button class="btn btn-sm btn-outline-primary" type="submit">@T("Plugins.ERP.CustomerMappings.ProfilePreview")</button>
+                </form>
+            }
             @if (Model.CanUpdate)
             {
                 <form method="post" asp-action="Lookup">

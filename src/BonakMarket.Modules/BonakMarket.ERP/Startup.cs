@@ -30,8 +30,10 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ErpAuthenticationResolver>();
         services.AddScoped<VaranegarODataClient>();
         services.AddScoped<IErpProvider, VaranegarProvider>();
+        services.AddScoped<IErpProvider, VaranegarCustomerProvider>();
         services.AddScoped<ErpProviderResolver>();
         services.AddScoped<ErpCatalogService>();
+        services.AddScoped<ErpCustomerService>();
         services.AddScoped<ErpOperationRouter>();
         services.AddScoped<ErpOperationLock>();
         services.AddScoped<ErpOperationRunner>();

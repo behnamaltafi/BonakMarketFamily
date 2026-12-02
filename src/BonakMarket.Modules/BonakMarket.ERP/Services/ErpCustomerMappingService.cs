@@ -256,6 +256,9 @@ public sealed class ErpCustomerMappingService
             run.ErrorCode = code;
             run.FinishedUtc = DateTime.UtcNow;
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            // A failed persistence attempt detaches both records. Keep durable recovery state rather than attempting a detached save.
+            if (_db.Entry(row).State == EntityState.Detached || _db.Entry(run).State == EntityState.Detached)
+                throw;
             try { await SaveAsync(row, cleanup.Token, run); }
             catch { /* The durable running record and recovery deadline survive a failed cleanup. */ }
             throw;

@@ -9,4 +9,5 @@ public sealed record ErpCustomerMappingsModel(
     string CompanyCode,
     int? CustomerId,
     ErpCustomerSyncStatus? Status,
-    string ExternalId);
+    string ExternalId,
+    bool CanUpdate);

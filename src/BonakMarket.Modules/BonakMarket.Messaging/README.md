@@ -57,7 +57,7 @@ Handler registration | Native IEventPublisher/IConsumer (non-durable), module St
 
 Code search did not return results for existing inbox/outbox; full repository
 enumeration and overlapping implementation discovery remain unverified. Review
-before integrating producers. Validation unit tests have been authored in BonakMarket.Core.Tests. Build, SQL migrations and tests have not run in
+before integrating producers. Validation, exact version routing, typed scoped invocation and duplicate identity unit tests have been authored in BonakMarket.Core.Tests. SQL rollback, lease expiry, concurrent duplicate receipt and Autofac keyed scope verification are still required. Build, SQL migrations and tests have not run in
 the editing environment. No existing ERP, identity, storefront or core code is changed.
 
 ## Remaining phases

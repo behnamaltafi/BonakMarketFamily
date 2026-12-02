@@ -8,7 +8,7 @@ internal static class DeliveryScope
     // Delivery owns its transaction and must never commit a caller's business data.
     internal static void EnsureClean(SmartDbContext db)
     {
-        if (!db.Database.IsSqlServer() || db.Database.CurrentTransaction != null ||
+        if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer" || db.Database.CurrentTransaction != null ||
             System.Transactions.Transaction.Current != null || db.ChangeTracker.Entries().Any())
         {
             throw new InvalidOperationException("Delivery requires a fresh SQL Server context and its own transaction.");

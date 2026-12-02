@@ -29,7 +29,7 @@ Duplicate keys | BaseEntity and EF mappings | Unique message and per-consumer ke
 
 Code search did not return results for existing inbox/outbox; full repository
 enumeration and overlapping implementation discovery remain unverified. Review
-before integrating producers. Build, SQL migrations and tests have not run in
+before integrating producers. Validation unit tests have been authored in BonakMarket.Core.Tests. Build, SQL migrations and tests have not run in
 the editing environment. No existing ERP, identity, storefront or core code is changed.
 
 ## Remaining phases

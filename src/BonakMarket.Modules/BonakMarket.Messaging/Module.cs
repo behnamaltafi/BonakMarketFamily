@@ -4,7 +4,10 @@ global using System.Linq;
 global using System.Threading;
 global using System.Threading.Tasks;
 
+using System.Runtime.CompilerServices;
 using BonakMarket.Engine.Modularity;
+
+[assembly: InternalsVisibleTo("BonakMarket.Core.Tests")]
 
 namespace BonakMarket.Messaging;
 

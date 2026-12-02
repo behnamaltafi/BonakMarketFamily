@@ -239,19 +239,30 @@ public sealed class ErpCustomerMappingService
         }
 
         ArgumentNullException.ThrowIfNull(request);
+        var createRequest = request with
+        {
+            ReferenceCode = row.ReferenceCode,
+            Mobile = identity.Mobile,
+            NationalCode = identity.NationalCode,
+            FirstName = identity.FirstName,
+            LastName = identity.LastName
+        };
+        try
+        {
+            provider.ValidateCustomerCreation(c, createRequest);
+        }
+        catch (ErpIntegrationException ex)
+        {
+            await RecordReadFailureAsync(row, ex.Code, ct);
+            throw;
+        }
+
         // Persist intent before network submission. If the process crashes, the next call cannot replay it.
         SetState(row, ErpCustomerSyncStatus.PendingCreation, null);
         await SaveAsync(row, ct);
         try
         {
-            var result = await provider.CreateCustomerAsync(c, request with
-            {
-                ReferenceCode = row.ReferenceCode,
-                Mobile = identity.Mobile,
-                NationalCode = identity.NationalCode,
-                FirstName = identity.FirstName,
-                LastName = identity.LastName
-            }, ct);
+            var result = await provider.CreateCustomerAsync(c, createRequest, ct);
 
             if (result.Status != ErpCustomerWriteStatus.Succeeded)
                 throw new ErpIntegrationException(result.Status == ErpCustomerWriteStatus.Rejected
@@ -402,8 +413,12 @@ public sealed class ErpCustomerMappingService
 
     private async Task SaveAsync(ErpCustomerMapping row, CancellationToken ct)
     {
-        if (_db.ChangeTracker.Entries().Any(x => x.Entity != row && x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        if (_db.ChangeTracker.Entries().Any(x => !ReferenceEquals(x.Entity, row) &&
+            (x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)))
+        {
+            _db.Entry(row).State = EntityState.Detached;
             throw new ErpIntegrationException("erp_independent_unit_of_work_required");
+        }
         row.UpdatedOnUtc = DateTime.UtcNow;
         row.Revision = Guid.NewGuid();
         try { await _db.SaveChangesAsync(ct); }
@@ -423,5 +438,9 @@ public sealed class ErpCustomerMappingService
     {
         if (_db.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null || _db.ChangeTracker.HasChanges())
             throw new ErpIntegrationException("erp_independent_unit_of_work_required");
+
+        // A caller may use the same scope again. Read the mapping afresh under the company lock.
+        foreach (var entry in _db.ChangeTracker.Entries<ErpCustomerMapping>().ToArray())
+            entry.State = EntityState.Detached;
     }
 }

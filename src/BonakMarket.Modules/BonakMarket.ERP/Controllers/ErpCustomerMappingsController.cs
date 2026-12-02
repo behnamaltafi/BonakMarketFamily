@@ -20,7 +20,8 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         try
         {
             var rows = await mappings.GetPageAsync(companyCode, customerId, status, externalId, page, 25, ct);
-            return View(new ErpCustomerMappingsModel(rows, companyCode, customerId, status, externalId));
+            return View(new ErpCustomerMappingsModel(rows, companyCode, customerId, status, externalId,
+                await permissions.AuthorizeAsync(Permissions.Customer.Update)));
         }
         catch (ErpIntegrationException ex)
         {
@@ -55,7 +56,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         try
         {
             await mappings.LinkCustomerAsync(id, revision, externalId, Services.WorkContext.CurrentCustomer.Id, ct);
-            NotifySuccess("ERP customer linked.");
+            NotifySuccess(T("Plugins.ERP.CustomerMappings.LinkedMessage"));
         }
         catch (ErpIntegrationException ex)
         {
@@ -73,7 +74,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         try
         {
             await mappings.UnlinkCustomerAsync(id, revision, Services.WorkContext.CurrentCustomer.Id, ct);
-            NotifySuccess("ERP customer unlinked locally.");
+            NotifySuccess(T("Plugins.ERP.CustomerMappings.UnlinkedMessage"));
         }
         catch (ErpIntegrationException ex)
         {
@@ -91,7 +92,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         try
         {
             await mappings.ConfirmNotCreatedAsync(id, revision, Services.WorkContext.CurrentCustomer.Id, ct);
-            NotifySuccess("ERP absence reconciled; a future explicit create is allowed.");
+            NotifySuccess(T("Plugins.ERP.CustomerMappings.AbsenceMessage"));
         }
         catch (ErpIntegrationException ex)
         {

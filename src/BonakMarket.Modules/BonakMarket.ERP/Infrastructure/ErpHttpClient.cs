@@ -27,7 +27,7 @@ public sealed class ErpHttpClient(ErpHttpTransport transport, ErpEndpointPolicy 
         }
     }
 
-    /// <summary>Submit an explicit write exactly once. Never replay a POST automatically.</summary>
+    /// <summary>Send at most one application-level POST. Never replay a write automatically.</summary>
     public async Task<JsonDocument> PostOnceAsync(ErpConnection connection, Uri uri, string json, CancellationToken ct)
     {
         if (!connection.Enabled) throw new ErpIntegrationException("connection_disabled");

@@ -220,6 +220,8 @@ public sealed class VaranegarCustomerProviderTests
     [TestCase("[{\"MessageType\":-1,\"ExtraInfo1\":\"00125\",\"ExtraInfo2\":125}]", ErpCustomerWriteStatus.RequiresReview)]
     [TestCase("[{\"MessageType\":1}]", ErpCustomerWriteStatus.Rejected)]
     [TestCase("[{\"MessageType\":0}]", ErpCustomerWriteStatus.RequiresReview)]
+    [TestCase("[{\"MessageType\":0,\"ExtraInfo1\":\"00125\",\"ExtraInfo2\":125},{\"MessageType\":0,\"ExtraInfo1\":\"broken\"}]", ErpCustomerWriteStatus.RequiresReview)]
+    [TestCase("[{\"MessageType\":1,\"ExtraInfo2\":\"not-an-id\"}]", ErpCustomerWriteStatus.RequiresReview)]
     [TestCase("[{\"MessageType\":0,\"ExtraInfo1\":\"a\",\"ExtraInfo2\":125},{\"MessageType\":0,\"ExtraInfo1\":\"b\",\"ExtraInfo2\":126}]", ErpCustomerWriteStatus.RequiresReview)]
     public async Task Business_results_are_not_assumed_to_be_success(string response, ErpCustomerWriteStatus expected)
     {

@@ -11,7 +11,7 @@ public sealed class ErpLocalCustomerReader(SmartDbContext db, IEnumerable<IStore
     {
         var customer = await db.Customers.IncludeCustomerRoles().AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == customerId, ct);
-        if (customer == null || !customer.Active || customer.Deleted || customer.IsSystemAccount || !customer.IsRegistered() || customer.IsAdmin())
+        if (customer == null || !customer.Active || customer.Deleted || customer.IsSystemAccount || !customer.IsRegistered() || customer.IsAdmin() || customer.IsSuperAdmin())
             throw new ErpIntegrationException("local_customer_ineligible");
 
         var available = profiles.Take(2).ToArray();

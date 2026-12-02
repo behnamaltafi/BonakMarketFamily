@@ -50,6 +50,15 @@ public sealed class VaranegarCustomerProvider(VaranegarODataClient odata, ErpHtt
         return rows;
     }
 
+    /// <inheritdoc />
+    public void ValidateCustomerCreation(ErpConnection c, ErpCustomerWriteRequest customer)
+    {
+        WriteSettings(c);
+        var item = BuildItem(customer, null);
+        if (item.Mobile == null && item.NationalCode == null)
+            throw new ErpIntegrationException("customer_identity_required");
+    }
+
     public async Task<ErpCustomerWriteResult> CreateCustomerAsync(ErpConnection c, ErpCustomerWriteRequest customer, CancellationToken ct)
     {
         var settings = WriteSettings(c);

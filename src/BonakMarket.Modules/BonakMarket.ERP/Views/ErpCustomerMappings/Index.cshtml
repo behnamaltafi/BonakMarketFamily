@@ -46,6 +46,8 @@
         <th>@T("Plugins.ERP.CustomerMappings.LastSynced")</th>
         <th>@T("Plugins.ERP.CustomerMappings.LastReview")</th>
         <th>@T("Plugins.ERP.CustomerMappings.Error")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Attempt")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.NextRetry")</th>
         <th></th>
     </tr></thead>
     <tbody>
@@ -54,8 +56,9 @@
         <tr>
             <td>@row.CustomerId</td><td>@row.CompanyCode</td><td>@row.SourceCode</td>
             <td>@row.ErpCustomerId / @row.ErpCustomerCode</td><td>@row.ReferenceCode</td>
-            <td>@T("Plugins.ERP.CustomerMappings.Status." + row.Status)</td><td>@row.LastLookupUtc</td><td>@row.LastSyncedUtc</td><td>@row.ReviewedOnUtc / @row.ReviewedByCustomerId</td><td>@row.LastErrorCode</td>
+            <td>@T("Plugins.ERP.CustomerMappings.Status." + row.Status)</td><td>@row.LastLookupUtc</td><td>@row.LastSyncedUtc</td><td>@row.ReviewedOnUtc / @row.ReviewedByCustomerId</td><td>@row.LastErrorCode</td><td>@row.LookupAttemptCount</td><td>@row.NextLookupRetryUtc</td>
             <td>
+            <a asp-action="History" asp-route-mappingId="@row.Id">@T("Plugins.ERP.CustomerMappings.History")</a>
             @if (Model.CanUpdate)
             {
                 <form method="post" asp-action="Lookup">

@@ -40,6 +40,8 @@
         <th>@T("Plugins.ERP.CustomerMappings.Reference")</th>
         <th>@T("Plugins.ERP.CustomerMappings.Status")</th>
         <th>@T("Plugins.ERP.CustomerMappings.LastLookup")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.LastSynced")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.LastReview")</th>
         <th>@T("Plugins.ERP.CustomerMappings.Error")</th>
         <th></th>
     </tr></thead>
@@ -49,7 +51,7 @@
         <tr>
             <td>@row.CustomerId</td><td>@row.CompanyCode</td><td>@row.SourceCode</td>
             <td>@row.ErpCustomerId / @row.ErpCustomerCode</td><td>@row.ReferenceCode</td>
-            <td>@T("Plugins.ERP.CustomerMappings.Status." + row.Status)</td><td>@row.LastLookupUtc</td><td>@row.LastErrorCode</td>
+            <td>@T("Plugins.ERP.CustomerMappings.Status." + row.Status)</td><td>@row.LastLookupUtc</td><td>@row.LastSyncedUtc</td><td>@row.ReviewedOnUtc / @row.ReviewedByCustomerId</td><td>@row.LastErrorCode</td>
             <td>
                 <form method="post" asp-action="Lookup">
                     <input type="hidden" name="customerId" value="@row.CustomerId" />

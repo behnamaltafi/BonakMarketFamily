@@ -1,0 +1,58 @@
+using Microsoft.EntityFrameworkCore;
+using BonakMarket.Core.Data;
+using BonakMarket.Messaging.Domain;
+
+namespace BonakMarket.Messaging.Services;
+
+// DateTime.UtcNow is translated by SQL Server, so all workers use database UTC
+// for lease eligibility. Partition ordering uses persisted row IDs, not event time.
+internal static class QueueQueries
+{
+    internal static IQueryable<OutboxMessage> DueOutbox(SmartDbContext db, bool ordered)
+    {
+        var all = db.Set<OutboxMessage>();
+        var due = all.Where(x => x.AttemptCount < x.MaxAttempts &&
+            ((x.Status == OutboxStatus.Pending && x.AvailableOnUtc <= DateTime.UtcNow) ||
+             (x.Status == OutboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
+             (x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
+
+        if (ordered)
+        {
+            due = due.Where(x => x.PartitionKey == null || !all.Any(p => p.Id < x.Id &&
+                p.PartitionKey == x.PartitionKey && p.StoreId == x.StoreId &&
+                p.Destination == x.Destination &&
+                p.Status != OutboxStatus.Published && p.Status != OutboxStatus.Cancelled));
+        }
+
+        return due;
+    }
+
+    internal static IQueryable<InboxMessage> DueInbox(SmartDbContext db, bool ordered)
+    {
+        var all = db.Set<InboxMessage>();
+        var due = all.Where(x => x.AttemptCount < x.MaxAttempts &&
+            ((x.Status == InboxStatus.Received && x.AvailableOnUtc <= DateTime.UtcNow) ||
+             (x.Status == InboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
+             (x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
+
+        if (ordered)
+        {
+            due = due.Where(x => x.PartitionKey == null || !all.Any(p => p.Id < x.Id &&
+                p.PartitionKey == x.PartitionKey && p.StoreId == x.StoreId &&
+                p.ConsumerName == x.ConsumerName &&
+                p.Status != InboxStatus.Processed && p.Status != InboxStatus.Cancelled));
+        }
+
+        return due;
+    }
+
+    internal static IQueryable<OutboxMessage> OwnedOutbox(SmartDbContext db, QueueClaim claim)
+        => db.Set<OutboxMessage>().Where(x => x.Id == claim.Id &&
+            x.Status == OutboxStatus.Processing && x.LockId == claim.LockId &&
+            x.LockedUntilUtc > DateTime.UtcNow);
+
+    internal static IQueryable<InboxMessage> OwnedInbox(SmartDbContext db, QueueClaim claim)
+        => db.Set<InboxMessage>().Where(x => x.Id == claim.Id &&
+            x.Status == InboxStatus.Processing && x.LockId == claim.LockId &&
+            x.LockedUntilUtc > DateTime.UtcNow);
+}

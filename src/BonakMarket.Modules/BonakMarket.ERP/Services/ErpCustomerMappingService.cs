@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Collections;
 using BonakMarket.Core.Data;
+using BonakMarket.Core.Identity;
 using BonakMarket.ERP.Contracts;
 using BonakMarket.ERP.Domain;
 using BonakMarket.ERP.Infrastructure;
@@ -57,6 +58,48 @@ public sealed class ErpCustomerMappingService
             query = query.Where(x => x.ErpCustomerId == externalId.Trim() || x.ErpCustomerCode == externalId.Trim());
         return await query.OrderByDescending(x => x.UpdatedOnUtc).ThenByDescending(x => x.Id)
             .ToPagedList(page - 1, pageSize).LoadAsync(cancelToken: ct);
+    }
+
+    /// <summary>
+    /// Build a transient preview for a currently linked customer after checking both identity keys.
+    /// No customer data, relationship state or retry state is changed.
+    /// </summary>
+    public async Task<ErpCustomerProfilePreview> GetProfilePreviewAsync(int customerId, string companyCode, CancellationToken ct,
+        string expectedSource = null, Guid? expectedRevision = null)
+    {
+        if (customerId <= 0 || string.IsNullOrWhiteSpace(companyCode))
+            throw new ErpIntegrationException("invalid_mapping_request");
+
+        RequireIndependentUnitOfWork();
+        var initial = await _router.ResolveAsync(companyCode, "Customers", ct);
+        await using var lease = await _locks.AcquireAsync(ErpOperationLock.ProductsKey(initial.Route.CompanyCode), ct);
+        var c = await CurrentAsync(initial, ct, expectedSource);
+        var row = await Query(c, customerId).AsNoTracking().SingleOrDefaultAsync(ct);
+        if (row == null || row.Status != ErpCustomerSyncStatus.Linked || string.IsNullOrWhiteSpace(row.ErpCustomerId))
+            throw new ErpIntegrationException("erp_profile_link_required");
+        if (expectedRevision.HasValue && row.Revision != expectedRevision.Value)
+            throw new ErpIntegrationException("mapping_changed_reload");
+
+        var identity = await _local.ReadAsync(customerId, ct);
+        var nationalCode = NationalCodeValidator.Normalize(identity.NationalCode);
+        // A verified phone alone is insufficient to disclose an existing ERP profile.
+        if (nationalCode == null || !NationalCodeValidator.IsValid(nationalCode))
+            throw new ErpIntegrationException("erp_profile_national_code_required");
+
+        var provider = Provider(c);
+        var (mobile, national) = await FindCandidatesAsync(provider, c, identity, ct);
+        if (!MatchesLinked(row, mobile, national, identity))
+            throw new ErpIntegrationException("erp_customer_identity_conflict");
+
+        var matches = await provider.FindCustomerByIdAsync(c, row.ErpCustomerId, ct);
+        if (matches.Count != 1 || matches[0].ExternalId != row.ErpCustomerId ||
+            NationalCodeValidator.Normalize(matches[0].NationalCode) != nationalCode ||
+            !string.Equals(matches[0].Mobile?.Trim(), mobile.Single(x => x.ExternalId == row.ErpCustomerId).Mobile?.Trim(), StringComparison.Ordinal))
+            throw new ErpIntegrationException("erp_customer_identity_conflict");
+
+        var preview = await new ErpCustomerProfileProjector(_db).ProjectAsync(row, identity, matches[0], ct);
+        await RequireUnchangedIdentityAsync(identity, ct);
+        return preview;
     }
 
     /// <summary>Read bounded, payload-free execution history for one customer relationship.</summary>

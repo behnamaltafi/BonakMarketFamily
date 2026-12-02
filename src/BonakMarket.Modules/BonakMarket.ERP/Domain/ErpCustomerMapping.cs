@@ -10,6 +10,7 @@ namespace BonakMarket.ERP.Domain;
 [Index(nameof(CompanyCode), nameof(SourceCode), nameof(CustomerId), IsUnique = true, Name = "UX_ErpCustomerMapping_Local")]
 [Index(nameof(CompanyCode), nameof(SourceCode), nameof(ErpCustomerId), IsUnique = true, Name = "UX_ErpCustomerMapping_External")]
 [Index(nameof(ReferenceCode), IsUnique = true, Name = "UX_ErpCustomerMapping_Reference")]
+[Index(nameof(NextLookupRetryUtc), nameof(Id), Name = "IX_ErpCustomerMapping_LookupRetry")]
 public sealed class ErpCustomerMapping : BaseEntity
 {
     public int CustomerId { get; set; }

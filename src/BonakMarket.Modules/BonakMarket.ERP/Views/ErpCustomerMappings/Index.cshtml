@@ -3,44 +3,44 @@
 @{
     Layout = "_ConfigureModule";
 }
-<h3>@T("Plugins.BonakMarket.ERP.CustomerMappings.Title")</h3>
-<a class="btn btn-secondary mb-3" asp-controller="Erp" asp-action="Index">@T("Plugins.BonakMarket.ERP.CustomerMappings.Back")</a>
-<p>@T("Plugins.BonakMarket.ERP.CustomerMappings.Hint")</p>
+<h3>@T("Plugins.ERP.CustomerMappings.Title")</h3>
+<a class="btn btn-secondary mb-3" asp-controller="Erp" asp-action="Index">@T("Plugins.ERP.CustomerMappings.Back")</a>
+<p>@T("Plugins.ERP.CustomerMappings.Hint")</p>
 <form method="get" asp-action="Index" class="mb-3">
-    <label>@T("Plugins.BonakMarket.ERP.CustomerMappings.Company")</label>
+    <label>@T("Plugins.ERP.CustomerMappings.Company")</label>
     <input name="companyCode" value="@Model.CompanyCode" maxlength="80" />
-    <label>@T("Plugins.BonakMarket.ERP.CustomerMappings.LocalId")</label>
+    <label>@T("Plugins.ERP.CustomerMappings.LocalId")</label>
     <input name="customerId" type="number" min="1" value="@Model.CustomerId" />
-    <label>@T("Plugins.BonakMarket.ERP.CustomerMappings.ExternalId")</label>
+    <label>@T("Plugins.ERP.CustomerMappings.ExternalId")</label>
     <input name="externalId" value="@Model.ExternalId" maxlength="150" />
-    <label>@T("Plugins.BonakMarket.ERP.CustomerMappings.Status")</label>
+    <label>@T("Plugins.ERP.CustomerMappings.Status")</label>
     <select name="status">
-        <option value="">@T("Plugins.BonakMarket.ERP.CustomerMappings.All")</option>
+        <option value="">@T("Plugins.ERP.CustomerMappings.All")</option>
         @foreach (var status in Enum.GetValues<ErpCustomerSyncStatus>())
         {
-            <option value="@status" selected="@(Model.Status == status)">@T("Plugins.BonakMarket.ERP.CustomerMappings.Status." + status)</option>
+            <option value="@status" selected="@(Model.Status == status)">@T("Plugins.ERP.CustomerMappings.Status." + status)</option>
         }
     </select>
-    <button class="btn btn-primary" type="submit">@T("Plugins.BonakMarket.ERP.CustomerMappings.Search")</button>
+    <button class="btn btn-primary" type="submit">@T("Plugins.ERP.CustomerMappings.Search")</button>
 </form>
 <form method="post" asp-action="Lookup" class="mb-3">
-    <label>@T("Plugins.BonakMarket.ERP.CustomerMappings.Company")</label>
+    <label>@T("Plugins.ERP.CustomerMappings.Company")</label>
     <input name="companyCode" value="@Model.CompanyCode" required maxlength="80" />
-    <label>@T("Plugins.BonakMarket.ERP.CustomerMappings.LocalId")</label>
+    <label>@T("Plugins.ERP.CustomerMappings.LocalId")</label>
     <input name="customerId" type="number" min="1" value="@Model.CustomerId" required />
-    <button class="btn btn-secondary" type="submit">@T("Plugins.BonakMarket.ERP.CustomerMappings.Lookup")</button>
+    <button class="btn btn-secondary" type="submit">@T("Plugins.ERP.CustomerMappings.Lookup")</button>
 </form>
 <div class="table-responsive">
 <table class="table">
     <thead><tr>
-        <th>@T("Plugins.BonakMarket.ERP.CustomerMappings.LocalId")</th>
-        <th>@T("Plugins.BonakMarket.ERP.CustomerMappings.Company")</th>
-        <th>@T("Plugins.BonakMarket.ERP.CustomerMappings.Source")</th>
-        <th>@T("Plugins.BonakMarket.ERP.CustomerMappings.ExternalId")</th>
-        <th>@T("Plugins.BonakMarket.ERP.CustomerMappings.Reference")</th>
-        <th>@T("Plugins.BonakMarket.ERP.CustomerMappings.Status")</th>
-        <th>@T("Plugins.BonakMarket.ERP.CustomerMappings.LastLookup")</th>
-        <th>@T("Plugins.BonakMarket.ERP.CustomerMappings.Error")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.LocalId")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Company")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Source")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.ExternalId")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Reference")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Status")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.LastLookup")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Error")</th>
         <th></th>
     </tr></thead>
     <tbody>
@@ -49,20 +49,20 @@
         <tr>
             <td>@row.CustomerId</td><td>@row.CompanyCode</td><td>@row.SourceCode</td>
             <td>@row.ErpCustomerId / @row.ErpCustomerCode</td><td>@row.ReferenceCode</td>
-            <td>@T("Plugins.BonakMarket.ERP.CustomerMappings.Status." + row.Status)</td><td>@row.LastLookupUtc</td><td>@row.LastErrorCode</td>
+            <td>@T("Plugins.ERP.CustomerMappings.Status." + row.Status)</td><td>@row.LastLookupUtc</td><td>@row.LastErrorCode</td>
             <td>
                 <form method="post" asp-action="Lookup">
                     <input type="hidden" name="customerId" value="@row.CustomerId" />
                     <input type="hidden" name="companyCode" value="@row.CompanyCode" />
                     <input type="hidden" name="expectedSource" value="@row.SourceCode" />
-                    <button class="btn btn-sm btn-secondary" type="submit">@T("Plugins.BonakMarket.ERP.CustomerMappings.Lookup")</button>
+                    <button class="btn btn-sm btn-secondary" type="submit">@T("Plugins.ERP.CustomerMappings.Lookup")</button>
                 </form>
                 @if (row.ErpCustomerId != null && row.Status != ErpCustomerSyncStatus.PendingCreation)
                 {
                     <form method="post" asp-action="Unlink" class="mt-2">
                         <input type="hidden" name="id" value="@row.Id" /><input type="hidden" name="revision" value="@row.Revision" />
-                        <label><input type="checkbox" name="confirmed" value="true" required /> @T("Plugins.BonakMarket.ERP.CustomerMappings.UnlinkConfirm")</label>
-                        <button class="btn btn-sm btn-outline-danger" type="submit">@T("Plugins.BonakMarket.ERP.CustomerMappings.Unlink")</button>
+                        <label><input type="checkbox" name="confirmed" value="true" required /> @T("Plugins.ERP.CustomerMappings.UnlinkConfirm")</label>
+                        <button class="btn btn-sm btn-outline-danger" type="submit">@T("Plugins.ERP.CustomerMappings.Unlink")</button>
                     </form>
                 }
             </td>
@@ -74,9 +74,9 @@
 <p>@Model.Rows.TotalCount</p>
 @if (Model.Rows.HasPreviousPage)
 {
-    <a class="btn btn-secondary" asp-action="Index" asp-route-page="@(Model.Rows.PageNumber - 1)" asp-route-companyCode="@Model.CompanyCode" asp-route-customerId="@Model.CustomerId" asp-route-status="@Model.Status" asp-route-externalId="@Model.ExternalId">@T("Plugins.BonakMarket.ERP.CustomerMappings.Previous")</a>
+    <a class="btn btn-secondary" asp-action="Index" asp-route-page="@(Model.Rows.PageNumber - 1)" asp-route-companyCode="@Model.CompanyCode" asp-route-customerId="@Model.CustomerId" asp-route-status="@Model.Status" asp-route-externalId="@Model.ExternalId">@T("Plugins.ERP.CustomerMappings.Previous")</a>
 }
 @if (Model.Rows.HasNextPage)
 {
-    <a class="btn btn-secondary" asp-action="Index" asp-route-page="@(Model.Rows.PageNumber + 1)" asp-route-companyCode="@Model.CompanyCode" asp-route-customerId="@Model.CustomerId" asp-route-status="@Model.Status" asp-route-externalId="@Model.ExternalId">@T("Plugins.BonakMarket.ERP.CustomerMappings.Next")</a>
+    <a class="btn btn-secondary" asp-action="Index" asp-route-page="@(Model.Rows.PageNumber + 1)" asp-route-companyCode="@Model.CompanyCode" asp-route-customerId="@Model.CustomerId" asp-route-status="@Model.Status" asp-route-externalId="@Model.ExternalId">@T("Plugins.ERP.CustomerMappings.Next")</a>
 }

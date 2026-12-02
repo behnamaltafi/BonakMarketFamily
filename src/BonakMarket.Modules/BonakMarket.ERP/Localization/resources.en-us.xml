@@ -36,7 +36,7 @@
     <LocaleResource Name="CustomerMappings.LinkedMessage"><Value>ERP customer linked.</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.UnlinkedMessage"><Value>ERP customer unlinked locally.</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.AbsenceMessage"><Value>ERP absence reconciled; a future explicit create is allowed.</Value></LocaleResource>
-    <LocaleResource Name="CustomerMappings.History"><Value>Lookup history</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.History"><Value>Operation history</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.Attempt"><Value>Attempt</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.NextRetry"><Value>Next retry (UTC)</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.RetryNow"><Value>Retry lookup</Value></LocaleResource>
@@ -49,4 +49,9 @@
     <LocaleResource Name="CustomerMappings.Run.Failed"><Value>Failed</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.Run.Cancelled"><Value>Cancelled</Value></LocaleResource>
     <LocaleResource Name="CustomerMappings.Run.Interrupted"><Value>Interrupted</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.CancelRetry"><Value>Cancel retry</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Operation"><Value>Operation</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.RequiresReview"><Value>Requires review</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Operation.CustomerLookup"><Value>Customer lookup</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Operation.CustomerCreate"><Value>Customer creation</Value></LocaleResource>
 </Language>

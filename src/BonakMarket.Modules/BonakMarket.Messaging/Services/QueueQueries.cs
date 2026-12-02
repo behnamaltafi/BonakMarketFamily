@@ -11,7 +11,7 @@ internal static class QueueQueries
     internal static IQueryable<OutboxMessage> DueOutbox(SmartDbContext db, bool ordered, bool automaticRetry = true)
     {
         var all = db.Set<OutboxMessage>();
-        var due = all.Where(x => x.AttemptCount < x.MaxAttempts &&
+        var due = all.Where(x => x.AttemptCount < x.MaxAttempts + x.ManualAttemptsGranted &&
             ((x.Status == OutboxStatus.Pending && x.AvailableOnUtc <= DateTime.UtcNow) ||
              (automaticRetry && x.Status == OutboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
              (automaticRetry && x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
@@ -30,7 +30,7 @@ internal static class QueueQueries
     internal static IQueryable<InboxMessage> DueInbox(SmartDbContext db, bool ordered, bool automaticRetry = true)
     {
         var all = db.Set<InboxMessage>();
-        var due = all.Where(x => x.AttemptCount < x.MaxAttempts &&
+        var due = all.Where(x => x.AttemptCount < x.MaxAttempts + x.ManualAttemptsGranted &&
             ((x.Status == InboxStatus.Received && x.AvailableOnUtc <= DateTime.UtcNow) ||
              (automaticRetry && x.Status == InboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
              (automaticRetry && x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));

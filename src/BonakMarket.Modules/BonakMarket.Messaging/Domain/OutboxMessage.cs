@@ -34,6 +34,7 @@ public sealed class OutboxMessage : BaseEntity
     public int Priority { get; set; }
     public int AttemptCount { get; set; }
     public int MaxAttempts { get; set; }
+    public int ManualAttemptsGranted { get; set; }
     public DateTime AvailableOnUtc { get; set; }
     public DateTime? NextRetryOnUtc { get; set; }
     public DateTime? LastAttemptOnUtc { get; set; }

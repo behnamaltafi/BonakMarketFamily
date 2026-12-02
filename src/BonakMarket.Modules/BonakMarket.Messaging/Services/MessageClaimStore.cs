@@ -13,7 +13,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
         DeliveryScope.EnsureClean(db);
         var due = QueueQueries.DueOutbox(db, options.PartitionOrdering, options.AutomaticRetry);
         var candidates = await due.AsNoTracking().OrderByDescending(x => x.Priority).ThenBy(x => x.Id)
-            .Select(x => new { x.Id, x.AttemptCount, x.MaxAttempts }).Take(32).ToListAsync(ct);
+            .Select(x => new { x.Id, x.AttemptCount, MaxAttempts = x.MaxAttempts + x.ManualAttemptsGranted }).Take(32).ToListAsync(ct);
         foreach (var candidate in candidates)
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -43,7 +43,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
         DeliveryScope.EnsureClean(db);
         var due = QueueQueries.DueInbox(db, options.PartitionOrdering, options.AutomaticRetry);
         var candidates = await due.AsNoTracking().OrderByDescending(x => x.Priority).ThenBy(x => x.Id)
-            .Select(x => new { x.Id, x.AttemptCount, x.MaxAttempts }).Take(32).ToListAsync(ct);
+            .Select(x => new { x.Id, x.AttemptCount, MaxAttempts = x.MaxAttempts + x.ManualAttemptsGranted }).Take(32).ToListAsync(ct);
         foreach (var candidate in candidates)
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -124,7 +124,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
         if (inbox)
         {
             var expired = db.Set<InboxMessage>().Where(x => x.Status == InboxStatus.Processing &&
-                x.LockedUntilUtc <= DateTime.UtcNow && (!automaticRetry || x.AttemptCount >= x.MaxAttempts));
+                x.LockedUntilUtc <= DateTime.UtcNow && (!automaticRetry || x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted));
             var ids = await expired.OrderBy(x => x.Id).Select(x => x.Id).Take(100).ToArrayAsync(ct);
             foreach (int id in ids)
             {
@@ -145,7 +145,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
         else
         {
             var expired = db.Set<OutboxMessage>().Where(x => x.Status == OutboxStatus.Processing &&
-                x.LockedUntilUtc <= DateTime.UtcNow && (!automaticRetry || x.AttemptCount >= x.MaxAttempts));
+                x.LockedUntilUtc <= DateTime.UtcNow && (!automaticRetry || x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted));
             var ids = await expired.OrderBy(x => x.Id).Select(x => x.Id).Take(100).ToArrayAsync(ct);
             foreach (int id in ids)
             {

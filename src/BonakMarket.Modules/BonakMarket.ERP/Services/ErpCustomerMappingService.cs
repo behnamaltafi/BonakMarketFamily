@@ -97,7 +97,7 @@ public sealed class ErpCustomerMappingService
             !string.Equals(matches[0].Mobile?.Trim(), mobile.Single(x => x.ExternalId == row.ErpCustomerId).Mobile?.Trim(), StringComparison.Ordinal))
             throw new ErpIntegrationException("erp_customer_identity_conflict");
 
-        var preview = await new ErpCustomerProfileProjector(_db).ProjectAsync(row, identity, matches[0], ct);
+        var preview = await ErpCustomerProfileProjector.ProjectAsync(_db, row, identity, matches[0], ct);
         await RequireUnchangedIdentityAsync(identity, ct);
         return preview;
     }

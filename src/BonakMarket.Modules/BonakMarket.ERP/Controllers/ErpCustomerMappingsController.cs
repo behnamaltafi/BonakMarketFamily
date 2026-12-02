@@ -64,6 +64,17 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
     }
 
     [HttpPost]
+    public async Task<IActionResult> CancelRetry(int id, Guid revision, CancellationToken ct)
+    {
+        if (!await CanUpdateAsync()) return StatusCode(403);
+        if (!ModelState.IsValid || id <= 0 || revision == Guid.Empty)
+            return BadRequest("invalid_mapping_request");
+        try { await mappings.CancelLookupRetryAsync(id, revision, ct); }
+        catch (ErpIntegrationException ex) { NotifyError(ex.Code); }
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
     public async Task<IActionResult> Link(int id, Guid revision, string externalId, bool confirmed, CancellationToken ct)
     {
         if (!await CanUpdateAsync()) return StatusCode(403);

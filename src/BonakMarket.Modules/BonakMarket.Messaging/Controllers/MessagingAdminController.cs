@@ -37,7 +37,7 @@ public sealed class MessagingAdminController(
     public async Task<IActionResult> QueueData(GridCommand command, MessageFilterModel filter,
         bool inbox, bool deadLetter, CancellationToken ct)
     {
-        if (!ModelState.IsValid || filter.Search?.Length > 200 ||
+        if (command == null || filter == null || !ModelState.IsValid || filter.Search?.Length > 200 ||
             filter.Status is < 0 or > 6 || filter.StoreId is <= 0 ||
             filter.FromUtc > filter.ToUtc)
         {
@@ -52,7 +52,7 @@ public sealed class MessagingAdminController(
             nameof(MessageRowModel.Status), nameof(MessageRowModel.Priority), nameof(MessageRowModel.AttemptCount),
             nameof(MessageRowModel.CreatedOnUtc), nameof(MessageRowModel.NextRetryOnUtc)
         };
-        command.Sorting = command.Sorting.Where(x => allowed.Contains(x.Member)).Take(1).ToList();
+        command.Sorting = (command.Sorting ?? new List<SortDescriptor>()).Where(x => x != null && allowed.Contains(x.Member)).Take(1).ToList();
         if (command.Sorting.Count == 0)
             command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
         else if (command.Sorting[0].Member != nameof(MessageRowModel.Id))
@@ -157,7 +157,9 @@ public sealed class MessagingAdminController(
                 return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
         }
 
-        int actor = (workContext.CurrentImpersonator ?? workContext.CurrentCustomer).Id;
+        int actor = (workContext.CurrentImpersonator ?? workContext.CurrentCustomer)?.Id ?? 0;
+        if (actor <= 0)
+            return Forbid();
         int changed = await actions.ChangeAsync(inbox, retry, parsed, actor, reason, ct);
         NotifySuccess(T("Plugins.Messaging.ActionResult", changed, parsed.Distinct().Count() - changed));
         return RedirectToAction(nameof(Queue), new { inbox });

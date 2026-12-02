@@ -105,7 +105,7 @@ together. Only pending/received, retry-scheduled or dead-letter rows can cancel;
 only retry-scheduled/dead-letter rows can retry. Review and successful or active
 rows cannot be manually retried. Retry preserves immutable envelope and prior
 attempts; a separate allowance grants an additional attempt if exhausted.
-No arbitrary replay, delete or raw payload/headers access. Read permission is
+No arbitrary replay, delete or raw payload/headers access. Phase 4 SQL Server tests cover immutable envelope identity after manual retry, actor audit, cancellation state guards, expired attempt history, and metadata-only filtering. Tests are authored but not executed. Read permission is
 tenant-wide across stores; grant only to trusted operators. Configuration uses
 global ISettingFactory, not store-specific settings. Admin activity tracking
 is inherited from ManageController. Operator reason is stored verbatim and

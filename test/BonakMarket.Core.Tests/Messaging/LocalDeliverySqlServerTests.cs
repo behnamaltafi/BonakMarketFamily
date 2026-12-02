@@ -310,6 +310,95 @@ public sealed class LocalDeliverySqlServerTests
         Assert.That(await check.Set<OutboxMessage>().CountAsync(), Is.EqualTo(succeeds ? 1 : 0));
     }
 
+    [Test]
+    public async Task ManualRetryPreservesEnvelopeAndExtendsExhaustedBudget()
+    {
+        var envelope = CreateEnvelope() with { MaxAttempts = 1 };
+        await using var db = CreateContext();
+        await CreateReceiver(db).ReceiveAsync(envelope, "erp");
+        var options = ProcessingOptions.From(new MessagingSettings());
+        var store = new MessageClaimStore(db);
+        var claim = await store.ClaimInboxAsync(options, CancellationToken.None);
+        await store.FailInboxAsync(claim, new RetryDecision("failed", null), CancellationToken.None);
+
+        Assert.That(await new MessageAdminActions(db).ChangeAsync(true, true,
+            new[] { claim.Id, claim.Id }, 42, "Operator verified failure", CancellationToken.None), Is.EqualTo(1));
+        db.ChangeTracker.Clear();
+        var row = await db.Set<InboxMessage>().AsNoTracking().SingleAsync();
+        Assert.That(row.AttemptCount, Is.EqualTo(1));
+        Assert.That(row.MaxAttempts, Is.EqualTo(1));
+        Assert.That(row.ManualAttemptsGranted, Is.EqualTo(1));
+        Assert.That(InboxMessageIdentity.Matches(row, envelope), Is.True);
+        Assert.That(await CreateReceiver(db).ReceiveAsync(envelope, "erp"), Is.False);
+        var next = await store.ClaimInboxAsync(options, CancellationToken.None);
+        Assert.That(next.AttemptCount, Is.EqualTo(2));
+        Assert.That(next.MaxAttempts, Is.EqualTo(2));
+
+        var entries = await db.Set<MessageHistory>().AsNoTracking().OrderBy(x => x.Id).ToListAsync();
+        Assert.That(entries.Select(x => x.Action), Is.EqualTo(new[] { "attempt", "manual_retry", "attempt" }));
+        Assert.That(entries[0].Outcome, Is.EqualTo("deadletter"));
+        Assert.That(entries[1].ActorCustomerId, Is.EqualTo(42));
+        Assert.That(entries[1].Reason, Is.EqualTo("Operator verified failure"));
+        Assert.That(entries[2].AttemptNumber, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task CancelSkipsProcessingAndSuccessfulMessages()
+    {
+        var pendingId = await SeedPendingAsync(CreateEnvelope());
+        var activeId = await SeedPendingAsync(CreateEnvelope() with { Priority = 10 });
+        var completedId = await SeedPendingAsync(CreateEnvelope());
+        await using var db = CreateContext();
+        var options = ProcessingOptions.From(new MessagingSettings());
+        var claim = await new MessageClaimStore(db).ClaimOutboxAsync(options, CancellationToken.None);
+        Assert.That(claim.Id, Is.EqualTo(activeId));
+        await db.Set<OutboxMessage>().Where(x => x.Id == completedId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, OutboxStatus.Published));
+
+        int changed = await new MessageAdminActions(db).ChangeAsync(false, false,
+            new[] { pendingId, activeId, completedId }, 42, "Cancel pending only", CancellationToken.None);
+        Assert.That(changed, Is.EqualTo(1));
+        var rows = await db.Set<OutboxMessage>().AsNoTracking().ToDictionaryAsync(x => x.Id);
+        Assert.That(rows[pendingId].Status, Is.EqualTo(OutboxStatus.Cancelled));
+        Assert.That(rows[activeId].Status, Is.EqualTo(OutboxStatus.Processing));
+        Assert.That(rows[completedId].Status, Is.EqualTo(OutboxStatus.Published));
+        Assert.That(await db.Set<MessageHistory>().CountAsync(x => x.Action == "manual_cancel"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ReclaimClosesAbandonedAttemptAndDeliveryClosesNewAttempt()
+    {
+        await SeedPendingAsync(CreateEnvelope());
+        await using var db = CreateContext();
+        var options = ProcessingOptions.From(new MessagingSettings());
+        var store = new MessageClaimStore(db);
+        var first = await store.ClaimOutboxAsync(options, CancellationToken.None);
+        await ExpireOutboxAsync(db, first.Id);
+        var next = await store.ClaimOutboxAsync(options, CancellationToken.None);
+        Assert.That(await CreateTransport(db).DispatchAsync(next.Id, next.LockId, CancellationToken.None), Is.True);
+
+        var history = await db.Set<MessageHistory>().AsNoTracking().OrderBy(x => x.Id).ToListAsync();
+        Assert.That(history.Select(x => x.Outcome), Is.EqualTo(new[] { "expired", "published" }));
+        Assert.That(history.All(x => x.FinishedOnUtc.HasValue), Is.True);
+    }
+
+    [Test]
+    public async Task AdminQueriesFilterByCorrelationAndProjectOnlyMetadata()
+    {
+        var correlation = Guid.NewGuid();
+        await SeedPendingAsync(CreateEnvelope() with { CorrelationId = correlation, Payload = "{\"secret\":\"not-for-admin\"}" });
+        await SeedPendingAsync(CreateEnvelope());
+        await using var db = CreateContext();
+        var service = new MessageAdminQueries(db);
+        var rows = await service.Filter(false, false, new BonakMarket.Messaging.Models.MessageFilterModel
+        {
+            CorrelationId = correlation
+        }).ToListAsync();
+        Assert.That(rows.Count, Is.EqualTo(1));
+        Assert.That(System.Text.Json.JsonSerializer.Serialize(rows), Does.Not.Contain("not-for-admin"));
+        Assert.That((await service.DashboardAsync(CancellationToken.None)).OutboxWaiting, Is.EqualTo(2));
+    }
+
     private async Task<int> SeedPendingAsync(MessageEnvelope envelope)
     {
         await using var db = CreateContext();

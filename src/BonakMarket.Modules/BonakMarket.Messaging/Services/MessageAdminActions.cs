@@ -15,6 +15,9 @@ public sealed class MessageAdminActions(SmartDbContext db)
             throw new ArgumentException("Invalid operator request.");
         }
 
+        if (db.ChangeTracker.HasChanges() || db.Database.CurrentTransaction != null)
+            throw new InvalidOperationException("Operator changes require their own transaction.");
+
         reason = reason.Trim();
         var distinct = ids.Distinct().OrderBy(x => x).ToArray();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -69,6 +72,7 @@ public sealed class MessageAdminActions(SmartDbContext db)
             throw new InvalidOperationException("The operator audit was not saved.");
 
         await tx.CommitAsync(ct);
+        db.ChangeTracker.Clear();
         return changed;
     }
 }

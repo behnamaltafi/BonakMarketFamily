@@ -9,8 +9,7 @@
 <partial name="_Navigation" />
 @if (ViewBag.CanRetry == true || ViewBag.CanCancel == true)
 {
-    <form method="post" class="card card-body mb-3">
-        @Html.AntiForgeryToken()
+    <form method="post" asp-action="Retry" asp-antiforgery="true" class="card card-body mb-3">
         <input type="hidden" name="inbox" value="@(inbox ? "true" : "false")" />
         <label for="message-ids">@T("Plugins.Messaging.Ids")</label>
         <textarea id="message-ids" name="ids" class="form-control mb-2" maxlength="1200" required></textarea>

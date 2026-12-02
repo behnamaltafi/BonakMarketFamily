@@ -4,6 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using BonakMarket.Core.Data;
+using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Contracts;
 using BonakMarket.Messaging.Domain;
 using BonakMarket.Messaging.Services;
@@ -164,6 +167,162 @@ public sealed class LocalDeliverySqlServerTests
         await using var db = CreateContext();
         Assert.That(outcomes.Count(x => x), Is.EqualTo(1));
         Assert.That(await db.Set<InboxMessage>().CountAsync(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task CompetingWorkersCannotClaimSameOutboxRow()
+    {
+        await SeedPendingAsync(CreateEnvelope());
+        var options = ProcessingOptions.From(new MessagingSettings());
+
+        async Task<QueueClaim> ClaimAsync()
+        {
+            await using var db = CreateContext();
+            return await new MessageClaimStore(db).ClaimOutboxAsync(options, CancellationToken.None);
+        }
+
+        var claims = await Task.WhenAll(ClaimAsync(), ClaimAsync());
+        Assert.That(claims.Count(x => x != null), Is.EqualTo(1));
+        await using var check = CreateContext();
+        var row = await check.Set<OutboxMessage>().AsNoTracking().SingleAsync();
+        Assert.That(row.AttemptCount, Is.EqualTo(1));
+        Assert.That(row.LockId, Is.EqualTo(claims.Single(x => x != null).LockId));
+    }
+
+    [Test]
+    public async Task ExpiredLeaseIsReclaimedAndOldOwnerCannotRenewOrFail()
+    {
+        await SeedPendingAsync(CreateEnvelope());
+        await using var db = CreateContext();
+        var options = ProcessingOptions.From(new MessagingSettings());
+        var store = new MessageClaimStore(db);
+        var first = await store.ClaimOutboxAsync(options, CancellationToken.None);
+        await ExpireOutboxAsync(db, first.Id);
+        var second = await store.ClaimOutboxAsync(options, CancellationToken.None);
+
+        Assert.That(second.Id, Is.EqualTo(first.Id));
+        Assert.That(second.LockId, Is.Not.EqualTo(first.LockId));
+        Assert.That(second.AttemptCount, Is.EqualTo(2));
+        Assert.That(await store.RenewOutboxAsync(first, 120, CancellationToken.None), Is.Zero);
+        Assert.That(await store.FailOutboxAsync(first, new RetryDecision("failed", null), CancellationToken.None), Is.Zero);
+        Assert.That(await store.RenewOutboxAsync(second, 120, CancellationToken.None), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ExhaustedExpiredClaimBecomesDeadLetter()
+    {
+        await SeedPendingAsync(CreateEnvelope() with { MaxAttempts = 1 });
+        await using var db = CreateContext();
+        var options = ProcessingOptions.From(new MessagingSettings());
+        var store = new MessageClaimStore(db);
+        var claim = await store.ClaimOutboxAsync(options, CancellationToken.None);
+        await ExpireOutboxAsync(db, claim.Id);
+        Assert.That(await store.ClaimOutboxAsync(options, CancellationToken.None), Is.Null);
+        await store.RecoverExhaustedAsync(false, true, CancellationToken.None);
+        var row = await db.Set<OutboxMessage>().AsNoTracking().SingleAsync();
+        Assert.That(row.Status, Is.EqualTo(OutboxStatus.DeadLetter));
+        Assert.That(row.LockId, Is.Null);
+    }
+
+    [Test]
+    public async Task PartitionHeadBlocksHigherPrioritySuccessorUntilPublished()
+    {
+        var first = await SeedPendingAsync(CreateEnvelope() with { PartitionKey = "customer-1" });
+        var second = await SeedPendingAsync(CreateEnvelope() with { PartitionKey = "customer-1", Priority = 100 });
+        await using var db = CreateContext();
+        var options = ProcessingOptions.From(new MessagingSettings { EnablePartitionOrdering = true });
+        var store = new MessageClaimStore(db);
+        var claim = await store.ClaimOutboxAsync(options, CancellationToken.None);
+        Assert.That(claim.Id, Is.EqualTo(first));
+        Assert.That(await store.ClaimOutboxAsync(options, CancellationToken.None), Is.Null);
+
+        Assert.That(await CreateTransport(db).DispatchAsync(claim.Id, claim.LockId, CancellationToken.None), Is.True);
+        Assert.That((await store.ClaimOutboxAsync(options, CancellationToken.None)).Id, Is.EqualTo(second));
+    }
+
+    [Test]
+    public async Task RetryScheduleAndAutomaticRetryFlagControlEligibility()
+    {
+        await SeedPendingAsync(CreateEnvelope());
+        await using var db = CreateContext();
+        var options = ProcessingOptions.From(new MessagingSettings());
+        var store = new MessageClaimStore(db);
+        var claim = await store.ClaimOutboxAsync(options, CancellationToken.None);
+        Assert.That(await store.FailOutboxAsync(claim,
+            new RetryDecision("temporary_failure", DateTime.UtcNow.AddMinutes(10)), CancellationToken.None), Is.EqualTo(1));
+        Assert.That(await store.ClaimOutboxAsync(options, CancellationToken.None), Is.Null);
+
+        var past = DateTime.UtcNow.AddMinutes(-1);
+        await db.Set<OutboxMessage>().ExecuteUpdateAsync(s => s.SetProperty(x => x.NextRetryOnUtc, (DateTime?)past));
+        Assert.That(await store.ClaimOutboxAsync(options with { AutomaticRetry = false }, CancellationToken.None), Is.Null);
+        Assert.That((await store.ClaimOutboxAsync(options, CancellationToken.None)).AttemptCount, Is.EqualTo(2));
+    }
+
+    [TestCase("ok", true)]
+    [TestCase("fail", false)]
+    public async Task HandlerBusinessWritesAndChildOutboxShareInboxTransaction(string payload, bool succeeds)
+    {
+        var envelope = CreateEnvelope() with
+        {
+            MessageType = "test.transaction",
+            Payload = System.Text.Json.JsonSerializer.Serialize(payload)
+        };
+        var options = ProcessingOptions.From(new MessagingSettings());
+
+        var services = new ServiceCollection();
+        services.AddMessageHandler<string, MessagingTransactionalTestHandler>("test.transaction", 1, "transaction");
+        services.AddSingleton<MessageHandlerRegistry>();
+        services.AddScoped<InboxHandlerExecutor>();
+        services.AddScoped<SmartDbContext>(_ => CreateContext());
+        services.AddScoped<IOutboxPublisher, OutboxPublisher>();
+        services.AddScoped<MessageClaimStore>();
+        services.AddScoped<InboxProcessor>();
+
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        QueueClaim claim;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SmartDbContext>();
+            var registry = scope.ServiceProvider.GetRequiredService<MessageHandlerRegistry>();
+            await new InboxReceiver(db, registry, new InboxStager(db)).ReceiveAsync(envelope, "transaction");
+            claim = await scope.ServiceProvider.GetRequiredService<MessageClaimStore>()
+                .ClaimInboxAsync(options, CancellationToken.None);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var processor = scope.ServiceProvider.GetRequiredService<InboxProcessor>();
+            if (succeeds)
+            {
+                Assert.That(await processor.ProcessAsync(claim, options, CancellationToken.None), Is.True);
+            }
+            else
+            {
+                Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                    await processor.ProcessAsync(claim, options, CancellationToken.None));
+            }
+        }
+
+        await using var check = CreateContext();
+        var row = await check.Set<InboxMessage>().AsNoTracking().SingleAsync();
+        Assert.That(row.Status, Is.EqualTo(succeeds ? InboxStatus.Processed : InboxStatus.Processing));
+        Assert.That(await check.Set<MessagingTestRecord>().CountAsync(), Is.EqualTo(succeeds ? 1 : 0));
+        Assert.That(await check.Set<OutboxMessage>().CountAsync(), Is.EqualTo(succeeds ? 1 : 0));
+    }
+
+    private async Task<int> SeedPendingAsync(MessageEnvelope envelope)
+    {
+        await using var db = CreateContext();
+        new OutboxPublisher(db).Enqueue(envelope, MessageDestinations.Local);
+        await db.SaveChangesAsync();
+        return await db.Set<OutboxMessage>().Where(x => x.MessageId == envelope.MessageId).Select(x => x.Id).SingleAsync();
+    }
+
+    private static async Task ExpireOutboxAsync(MessagingSqlTestContext db, int id)
+    {
+        var past = DateTime.UtcNow.AddMinutes(-1);
+        await db.Set<OutboxMessage>().Where(x => x.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.LockedUntilUtc, (DateTime?)past));
     }
 
     private async Task<bool> ReceiveWithRetryAsync(MessageEnvelope envelope)

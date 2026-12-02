@@ -99,9 +99,32 @@ public sealed class VaranegarCustomerProvider(VaranegarODataClient odata, ErpHtt
             CityId = Id(row.CityRef), CityName = row.CityName, RegionName = row.RegionName, AreaName = row.AreaName,
             Address = row.Address, Phone = row.Phone, Mobile = row.Mobile, Email = row.Email, PostalCode = row.PostCode,
             NationalCode = row.NationalCode, RegistrationNumber = row.CustRegisterNo, EconomicCode = row.EconCode,
+            CategoryCode = row.CustCtgrCode, ActivityCode = row.CustActCode, LevelCode = row.CustLevelCode,
+            CityCode = row.CityCode, SalePathId = Id(row.SalePathRef), SalePathNumber = row.SalePathNo,
+            SalePathName = row.SalePathName, DealerCode = row.DealerCode, DealerName = row.DealerName,
+            DistributionPathId = Id(row.DistPathRef), DistributionPathNumber = row.DistPathNo, DistributionPathName = row.DistPathName,
+            Comment = row.Comment, ParentCustomerId = Id(row.ParentCustomerId), IsParent = ParseBit(row.IsParent),
+            ParentType = row.ParentType, ParentTypeTitle = row.ParentTypeTitle,
+            CustomerGroupId = Id(row.CustomerGroupId), CustomerGroupName = row.CustomerGroupName,
             Status = row.CustStatus, DebtCredit = row.BedCredit, DocumentCredit = row.AsnCredit,
             SourceModifiedDate = row.ModifiedDate, SourceChangeTimestamp = row.ChangeTimeStamp
         };
+    }
+
+    private static bool? ParseBit(JsonElement value)
+    {
+        if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
+        if (value.ValueKind == JsonValueKind.True) return true;
+        if (value.ValueKind == JsonValueKind.False) return false;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number is 0 or 1)
+            return number == 1;
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            var text = value.GetString();
+            if (bool.TryParse(text, out var bit)) return bit;
+            if (text is "0" or "1") return text == "1";
+        }
+        throw new ErpIntegrationException("invalid_customer_row");
     }
 
     private static string Id(int? value) => value?.ToString(CultureInfo.InvariantCulture);

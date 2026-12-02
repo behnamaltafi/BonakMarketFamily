@@ -7,6 +7,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using FluentMigrator;
+using FluentMigrator.Infrastructure;
 using FluentMigrator.Runner;
 using FluentMigrator.Runner.Conventions;
 using Moq;
@@ -322,6 +323,107 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         var native = await db.Customers.AsNoTracking().SingleAsync(x => x.Id == customerId, Ct);
         Assert.That(native.FirstName, Is.EqualTo("Local"));
         Assert.That(native.GuildId, Is.Null);
+    }
+
+    [Test]
+    public async Task Given_confirmed_creation_when_ensure_repeats_then_same_mapping_is_returned_without_post()
+    {
+        var (customerId, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var provider = Provider();
+        var created = false;
+        IReadOnlyList<ErpCustomer> Rows() => created ? new[] { Existing() } : Array.Empty<ErpCustomer>();
+        provider.Setup(x => x.FindCustomerByMobileAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Rows());
+        provider.Setup(x => x.FindCustomerByNationalCodeAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Rows());
+        provider.Setup(x => x.FindCustomerByIdAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Rows());
+        provider.Setup(x => x.ValidateCustomerCreation(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>()));
+        provider.Setup(x => x.CreateCustomerAsync(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                created = true;
+                return new ErpCustomerWriteResult(ErpCustomerWriteStatus.Succeeded, "125", "00125", Array.Empty<ErpCustomerWriteMessage>());
+            });
+        var service = Service(db, provider);
+        var first = await service.EnsureCustomerAsync(customerId, company, ErpCustomerTestData.WriteRequest(), Ct);
+        var second = await service.EnsureCustomerAsync(customerId, company, null, Ct);
+        Assert.That(second.Id, Is.EqualTo(first.Id));
+        Assert.That(second.ErpCustomerId, Is.EqualTo("125"));
+        Assert.That(second.Status, Is.EqualTo(ErpCustomerSyncStatus.Linked));
+        Assert.That(second.ReferenceCode, Is.EqualTo(first.ReferenceCode));
+        provider.Verify(x => x.CreateCustomerAsync(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+        var history = await service.GetHistoryAsync(first.Id, "Succeeded", 1, Ct);
+        Assert.That(history.Single().Operation, Is.EqualTo("CustomerCreate"));
+    }
+
+    [Test]
+    public async Task Cancelled_retry_and_stale_revision_cannot_replay_a_lookup()
+    {
+        var (customerId, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var provider = Provider();
+        provider.Setup(x => x.FindCustomerByMobileAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ErpIntegrationException("timeout"));
+        var service = Service(db, provider);
+        Assert.ThrowsAsync<ErpIntegrationException>(async () => await service.LookupCustomerAsync(customerId, company, Ct));
+        var failed = await service.FindMappingAsync(customerId, company, Ct);
+        await service.CancelLookupRetryAsync(failed.Id, failed.Revision, Ct);
+        await service.RetryLookupAsync(failed.Id, failed.Revision, Ct);
+        var row = await service.FindMappingAsync(customerId, company, Ct);
+        Assert.That(row.NextLookupRetryUtc, Is.Null);
+        Assert.That(row.LookupAttemptCount, Is.EqualTo(1));
+        provider.Verify(x => x.FindCustomerByMobileAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task Preview_rejects_missing_link_and_current_identity_mismatch()
+    {
+        var (customerId, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var service = Service(db, Provider(Existing()));
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await service.GetProfilePreviewAsync(customerId, company, Ct)).Code, Is.EqualTo("erp_profile_link_required"));
+        var lookup = await service.LookupCustomerAsync(customerId, company, Ct);
+        await service.LinkCustomerAsync(lookup.Mapping.Id, lookup.Mapping.Revision, "125", 1, Ct);
+        var changed = Service(db, Provider());
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await changed.GetProfilePreviewAsync(customerId, company, Ct)).Code, Is.EqualTo("erp_customer_identity_conflict"));
+    }
+
+    [Test]
+    public async Task Missing_verified_phone_or_superadmin_is_ineligible_before_lookup()
+    {
+        var (customerId, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var provider = Provider();
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await Service(db, provider, null).LookupCustomerAsync(customerId, company, Ct)).Code,
+            Is.EqualTo("verified_phone_required"));
+        db.Set<CustomerRoleMapping>().Add(new CustomerRoleMapping
+        {
+            CustomerId = customerId,
+            CustomerRole = new CustomerRole { Name = "Superadmin", SystemName = SystemCustomerRoleNames.SuperAdministrators, Active = true }
+        });
+        await db.SaveChangesAsync(Ct);
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await Service(db, provider).LookupCustomerAsync(customerId, company, Ct)).Code,
+            Is.EqualTo("local_customer_ineligible"));
+        Assert.That(await db.Set<ErpCustomerMapping>().AnyAsync(x => x.CustomerId == customerId, Ct), Is.False);
+        provider.Verify(x => x.FindCustomerByMobileAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Mapping_fk_rejects_nonexistent_local_customer()
+    {
+        await using var db = CreateContext();
+        db.Set<ErpCustomerMapping>().Add(new ErpCustomerMapping
+        {
+            CustomerId = int.MaxValue, CompanyCode = "test", SourceCode = "test",
+            ReferenceCode = Guid.NewGuid().ToString("N"), CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow
+        });
+        Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync(Ct));
     }
 
     [Test]

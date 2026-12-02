@@ -110,6 +110,7 @@ public sealed class ErpCustomerMappingService
     /// <summary>Explicit, reviewed link. Existing candidates are never linked automatically by mobile alone.</summary>
     public async Task LinkCustomerAsync(int mappingId, Guid revision, string externalId, int reviewerId, CancellationToken ct)
     {
+        if (reviewerId <= 0) throw new ErpIntegrationException("mapping_reviewer_required");
         RequireIndependentUnitOfWork();
         var existing = await ReadRowAsync(mappingId, ct);
         var initial = await _router.ResolveAsync(existing.CompanyCode, "Customers", ct);
@@ -140,6 +141,7 @@ public sealed class ErpCustomerMappingService
     /// <summary>Unlink locally only. A later write requires explicit reconciliation first.</summary>
     public async Task UnlinkCustomerAsync(int mappingId, Guid revision, int reviewerId, CancellationToken ct)
     {
+        if (reviewerId <= 0) throw new ErpIntegrationException("mapping_reviewer_required");
         RequireIndependentUnitOfWork();
         var existing = await ReadRowAsync(mappingId, ct);
         await using var lease = await _locks.AcquireAsync(ErpOperationLock.ProductsKey(existing.CompanyCode), ct);
@@ -161,6 +163,7 @@ public sealed class ErpCustomerMappingService
     /// <summary>Only after an operator confirms upstream absence, allow a later explicit create.</summary>
     public async Task ConfirmNotCreatedAsync(int mappingId, Guid revision, int reviewerId, CancellationToken ct)
     {
+        if (reviewerId <= 0) throw new ErpIntegrationException("mapping_reviewer_required");
         RequireIndependentUnitOfWork();
         var existing = await ReadRowAsync(mappingId, ct);
         var initial = await _router.ResolveAsync(existing.CompanyCode, "Customers", ct);
@@ -365,7 +368,7 @@ public sealed class ErpCustomerMappingService
     {
         if (row.ApprovedAmbiguity)
             return !string.IsNullOrWhiteSpace(identity.NationalCode) &&
-                mobile.Any(x => x.ExternalId == row.ErpCustomerId) && national.Any(x => x.ExternalId == row.ErpCustomerId);
+                mobile.Count(x => x.ExternalId == row.ErpCustomerId) == 1 && national.Count(x => x.ExternalId == row.ErpCustomerId) == 1;
 
         return mobile.Count == 1 && mobile[0].ExternalId == row.ErpCustomerId &&
             (string.IsNullOrWhiteSpace(identity.NationalCode) || (national.Count == 1 && national[0].ExternalId == row.ErpCustomerId));
@@ -392,7 +395,6 @@ public sealed class ErpCustomerMappingService
 
     private static void Reviewed(ErpCustomerMapping row, int reviewerId)
     {
-        if (reviewerId <= 0) throw new ErpIntegrationException("mapping_reviewer_required");
         row.ReviewedByCustomerId = reviewerId;
         row.ReviewedOnUtc = DateTime.UtcNow;
     }
@@ -431,6 +433,11 @@ public sealed class ErpCustomerMappingService
         {
             _db.Entry(row).State = EntityState.Detached;
             throw new ErpIntegrationException("mapping_persistence_failed");
+        }
+        catch
+        {
+            _db.Entry(row).State = EntityState.Detached;
+            throw;
         }
     }
 

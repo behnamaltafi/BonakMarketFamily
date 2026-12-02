@@ -11,7 +11,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
     internal async Task<QueueClaim> ClaimOutboxAsync(ProcessingOptions options, CancellationToken ct)
     {
         DeliveryScope.EnsureClean(db);
-        var due = QueueQueries.DueOutbox(db, options.PartitionOrdering);
+        var due = QueueQueries.DueOutbox(db, options.PartitionOrdering, options.AutomaticRetry);
         var candidates = await due.AsNoTracking().OrderByDescending(x => x.Priority).ThenBy(x => x.Id)
             .Select(x => new { x.Id, x.AttemptCount, x.MaxAttempts }).Take(32).ToListAsync(ct);
         foreach (var candidate in candidates)
@@ -37,7 +37,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
     internal async Task<QueueClaim> ClaimInboxAsync(ProcessingOptions options, CancellationToken ct)
     {
         DeliveryScope.EnsureClean(db);
-        var due = QueueQueries.DueInbox(db, options.PartitionOrdering);
+        var due = QueueQueries.DueInbox(db, options.PartitionOrdering, options.AutomaticRetry);
         var candidates = await due.AsNoTracking().OrderByDescending(x => x.Priority).ThenBy(x => x.Id)
             .Select(x => new { x.Id, x.AttemptCount, x.MaxAttempts }).Take(32).ToListAsync(ct);
         foreach (var candidate in candidates)

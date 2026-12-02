@@ -1,8 +1,8 @@
 # BonakMarket.Messaging
 
-Phases 1–2, SQL Server only. Durable receipt and local transport are implemented.
-Not ready for production delivery: worker claims, handler transactions, retries,
-external effects and administration are not yet implemented.
+Phases 1–3, SQL Server only. Durable receipt, local transport, fenced claims,
+local handler transactions and worker retry are implemented in code. Not yet
+production-verified; external effects and administration are not implemented.
 
 ## Transaction boundary
 Resolve IOutboxPublisher in the same scope as SmartDbContext. Enqueue only stages a
@@ -40,8 +40,52 @@ Delivery uses a fresh dedicated SmartDbContext (no ambient transaction or tracke
 entities). This protects caller business changes. No external API is called
 inside the delivery transaction. Handler invocation is typed and uses keyed
 scoped DI only at the composition boundary; no arbitrary type deserialization.
-The executor is not a worker and does not yet provide a handler transaction.
-Do not invoke business handlers directly in production until phase 3 is ready.
+## Worker, retry and recovery
+The module uses the native ApplicationInitializedEvent and lifetime scope accessor.
+The native scheduler polls in whole minutes, which cannot satisfy the agreed
+five-second dispatch interval. A module-owned BackgroundService therefore waits
+for native application initialization (first HTTP request), then runs bounded
+batches with at most MaxConcurrentHandlers shared across the two queues.
+Host recycling or IIS idling pauses execution; always-on hosting is required.
+No work runs during installation or before the module is initialized.
+
+Claim selection is a bounded candidate read followed by a guarded SQL UPDATE
+with every due/ownership predicate. Only one competing update can succeed.
+All lease checks and extensions use database UTC. Attempts are counted at claim,
+including crash recovery. The worker renews the lease before work. Local inbox
+processing takes a transactional write fence on the claimed row before invoking
+the handler and retains it through commit; stale owners cannot commit. Local
+transport uses its atomic delivery transaction. There is no periodic heartbeat
+for external HTTP calls; that is deferred until an external handler policy is
+designed. A handler timeout is cooperative and defaults to 60 seconds; lease
+is at least timeout + 30 seconds.
+
+Handlers must restrict effects to the same scoped SmartDbContext. The processor
+commits business changes, newly staged outbox rows and Processed together.
+Exceptions, cancellation and ownership loss roll back the transaction. External
+HTTP, SMS, email or other nontransactional side effects are prohibited in these
+local handlers. Do not commit the processor transaction or use a separate scope.
+Request-based customer/store context is not initialized; use explicit envelope
+and message IDs. The ERP integration phase must add safe external reconciliation.
+
+Transient/local unknown failures retry with capped delays (30 s to 8 h) and
+20% jitter; routing, malformed JSON and PermanentMessageException are terminal.
+Failure updates are fenced and store safe codes, not exception text. Expired
+claims are reclaimed if attempts remain; exhausted expired claims are moved to
+DeadLetter. Disabling automatic retry pauses already scheduled retries and
+dead-letters abandoned claims. Shutdown cancels active work and leaves claims
+recoverable. Retry scheduling uses application UTC; clocks should be synchronized.
+
+Optional partition ordering uses persisted row ID within StoreId + PartitionKey +
+Destination (outbox) or ConsumerName (inbox). Pending, retry, processing and
+dead-letter/review predecessors block later rows; successful or cancelled rows
+do not. This preserves order among visible persisted rows, not producer commit
+order across concurrent inserts. Strict business sequencing would require an
+explicit producer sequence. Priority applies only among eligible partition heads.
+
+Native ISettings is used at global store scope (0). Pause/resume, batch size,
+concurrency, poll interval, lease, timeout, retry and ordering are read per tick.
+Admin configuration UI and audit are phase 4.
 
 ## Native reuse audit (develop / feature branch)
 Requirement | Native source | Decision | Verification
@@ -50,7 +94,7 @@ Module loading/model | StorefrontApi/Startup.cs, ERP/Startup.cs, BonakMarket.Cor
 Atomic enqueue | BonakMarket/Data/DbSaveChangesOperation.cs, HookingDbContext.cs, DbContextScope.cs | Same context; explicit enqueue, no post-commit bridge; defer optional hooks until failure behavior is verified | SQL rollback and identity tests
 Local events | BonakMarket/Events/EventPublisher.cs, dev-docs/framework/platform/events.md | Preserve native in-process events; no global replacement | Regression tests
 Schema | dev-docs/framework/platform/database-migrations.md | FluentMigrator, module-owned tables; non-destructive down | Fresh/repeated migration on SQL Server
-Scheduler | BonakMarket.ERP/Tasks/ErpSynchronizationTask.cs | Native ITask/ITaskStore available; evaluate cadence versus worker requirements in phase 3 | Scheduler/worker lifecycle tests
+Scheduler | BonakMarket/Scheduling/Services/DefaultTaskScheduler.cs, Engine/Initialization/ApplicationInitializerMiddleware.cs, Engine/DefaultLifetimeScopeAccessor.cs | Native one-minute scheduling cannot meet 5-second requirement; use module BackgroundService and native readiness/scope | Host readiness, shutdown, scope and concurrent claim tests
 Duplicate keys | BaseEntity and EF mappings | Unique message and per-consumer keys | Concurrent duplicate delivery tests
 Delivery | Core/Platform/Messaging/Services/QueuedEmailService.cs, ERP/Services/ErpOperationRunner.cs | Preserve native email queue; reuse scoped SmartDbContext and ExecuteUpdateAsync; new generic atomic fan-out only | SQL rollback, lease and duplicate receipt tests
 Handler registration | Native IEventPublisher/IConsumer (non-durable), module Startup DI | Preserve native events; use explicit keyed scoped DI for durable consumers only | Registration and typed invocation tests
@@ -59,7 +103,6 @@ The full target-branch tree (7,723 entries at the phase 2 review) was inspected 
 the editing environment. No existing ERP, identity, storefront or core code is changed.
 
 ## Remaining phases
-3. Atomic claims, fenced leases, crash recovery, retry and dead letters, safe ordering and shutdown.
 4. Native admin settings, permissions, history, dashboard and controls.
 5. Retention and redaction, production SQL Server and BDD tests.
 6. ERP integration and reconciliation with verified idempotency.

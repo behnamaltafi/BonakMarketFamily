@@ -8,18 +8,18 @@ namespace BonakMarket.Messaging.Services;
 // for lease eligibility. Partition ordering uses persisted row IDs, not event time.
 internal static class QueueQueries
 {
-    internal static IQueryable<OutboxMessage> DueOutbox(SmartDbContext db, bool ordered)
+    internal static IQueryable<OutboxMessage> DueOutbox(SmartDbContext db, bool ordered, bool automaticRetry = true)
     {
         var all = db.Set<OutboxMessage>();
         var due = all.Where(x => x.AttemptCount < x.MaxAttempts &&
             ((x.Status == OutboxStatus.Pending && x.AvailableOnUtc <= DateTime.UtcNow) ||
-             (x.Status == OutboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
-             (x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
+             (automaticRetry && x.Status == OutboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
+             (automaticRetry && x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
 
         if (ordered)
         {
             due = due.Where(x => x.PartitionKey == null || !all.Any(p => p.Id < x.Id &&
-                p.PartitionKey == x.PartitionKey && p.StoreId == x.StoreId &&
+                p.PartitionKey == x.PartitionKey && (p.StoreId == x.StoreId || (p.StoreId == null && x.StoreId == null)) &&
                 p.Destination == x.Destination &&
                 p.Status != OutboxStatus.Published && p.Status != OutboxStatus.Cancelled));
         }
@@ -27,18 +27,18 @@ internal static class QueueQueries
         return due;
     }
 
-    internal static IQueryable<InboxMessage> DueInbox(SmartDbContext db, bool ordered)
+    internal static IQueryable<InboxMessage> DueInbox(SmartDbContext db, bool ordered, bool automaticRetry = true)
     {
         var all = db.Set<InboxMessage>();
         var due = all.Where(x => x.AttemptCount < x.MaxAttempts &&
             ((x.Status == InboxStatus.Received && x.AvailableOnUtc <= DateTime.UtcNow) ||
-             (x.Status == InboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
-             (x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
+             (automaticRetry && x.Status == InboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
+             (automaticRetry && x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
 
         if (ordered)
         {
             due = due.Where(x => x.PartitionKey == null || !all.Any(p => p.Id < x.Id &&
-                p.PartitionKey == x.PartitionKey && p.StoreId == x.StoreId &&
+                p.PartitionKey == x.PartitionKey && (p.StoreId == x.StoreId || (p.StoreId == null && x.StoreId == null)) &&
                 p.ConsumerName == x.ConsumerName &&
                 p.Status != InboxStatus.Processed && p.Status != InboxStatus.Cancelled));
         }

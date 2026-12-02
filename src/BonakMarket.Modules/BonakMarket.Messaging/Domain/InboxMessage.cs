@@ -13,6 +13,7 @@ namespace BonakMarket.Messaging.Domain;
 [Index(nameof(Status), nameof(NextRetryOnUtc), nameof(Id), Name = "IX_MessagingInbox_Retry")]
 [Index(nameof(Status), nameof(LockedUntilUtc), nameof(Id), Name = "IX_MessagingInbox_Lease")]
 [Index(nameof(Status), nameof(ProcessedOnUtc), nameof(Id), Name = "IX_MessagingInbox_Retention")]
+[Index(nameof(PartitionKey), nameof(StoreId), nameof(ConsumerName), nameof(Id), Name = "IX_MessagingInbox_Partition")]
 [Index(nameof(CorrelationId), Name = "IX_MessagingInbox_Correlation")]
 public sealed class InboxMessage : BaseEntity
 {

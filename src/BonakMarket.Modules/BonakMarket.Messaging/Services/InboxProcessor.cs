@@ -32,6 +32,10 @@ internal sealed class InboxProcessor(SmartDbContext db, InboxHandlerExecutor exe
             // Handlers can stage additional business data and outbox rows.
             await db.SaveChangesAsync(ct);
             ct.ThrowIfCancellationRequested();
+            if (db.ChangeTracker.HasChanges())
+            {
+                throw new InvalidOperationException("Handler changes were not persisted in the processing transaction.");
+            }
 
             int updated = await QueueQueries.OwnedInbox(db, claim).ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Status, InboxStatus.Processed)
@@ -45,6 +49,7 @@ internal sealed class InboxProcessor(SmartDbContext db, InboxHandlerExecutor exe
                 return false;
             }
 
+            ct.ThrowIfCancellationRequested();
             await transaction.CommitAsync(ct);
             return true;
         }

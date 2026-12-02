@@ -12,7 +12,6 @@ public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner
 {
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
-        await customerRetries.RunDueAsync(cancelToken);
         var now = DateTime.UtcNow;
         var ids = await db.Set<ErpOperationConfiguration>().AsNoTracking()
             .Where(x => x.Enabled && x.ScheduleEnabled && x.Operation == "Products" && (x.NextRunUtc == null || x.NextRunUtc <= now))
@@ -28,6 +27,12 @@ public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner
                 logger.LogWarning("ERP operation {OperationId} failed: {Code}", id,
                     ex is ErpIntegrationException erp ? erp.Code : "sync_failed");
             }
+        }
+        try { await customerRetries.RunDueAsync(cancelToken); }
+        catch (OperationCanceledException) when (cancelToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogWarning("ERP customer retry scan failed: {Code}", ErpCustomerRetryPolicy.SafeCode(ex));
         }
     }
 

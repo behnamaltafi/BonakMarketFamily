@@ -59,6 +59,21 @@ public sealed class ErpCustomerMappingService
             .ToPagedList(page - 1, pageSize).LoadAsync(cancelToken: ct);
     }
 
+    /// <summary>Read bounded, payload-free execution history for one customer relationship.</summary>
+    public async Task<IPagedList<ErpSyncRun>> GetHistoryAsync(int mappingId, string status, int page, CancellationToken ct)
+    {
+        if (mappingId <= 0 || page is < 1 or > 100000 ||
+            (!string.IsNullOrEmpty(status) && status is not ("Running" or "Succeeded" or "Failed" or "Cancelled" or "Interrupted")))
+            throw new ErpIntegrationException("invalid_history_filter");
+        if (!await _db.Set<ErpCustomerMapping>().AnyAsync(x => x.Id == mappingId, ct))
+            throw new ErpIntegrationException("mapping_not_found");
+        var query = _db.Set<ErpSyncRun>().AsNoTracking()
+            .Where(x => x.CustomerMappingId == mappingId && x.Operation == "CustomerLookup");
+        if (!string.IsNullOrEmpty(status)) query = query.Where(x => x.Status == status);
+        return await query.OrderByDescending(x => x.StartedUtc).ThenByDescending(x => x.Id)
+            .ToPagedList(page - 1, 25).LoadAsync(cancelToken: ct);
+    }
+
     /// <summary>Lookup is read-only in ERP and cannot automatically claim an existing ERP account.</summary>
     public async Task<ErpCustomerLookupResult> LookupCustomerAsync(int customerId, string companyCode, CancellationToken ct, string expectedSource = null)
     {

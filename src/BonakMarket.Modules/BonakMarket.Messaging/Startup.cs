@@ -17,6 +17,10 @@ internal sealed class Startup : StarterBase
     {
         services.AddScoped<IOutboxPublisher, OutboxPublisher>();
         services.AddScoped<InboxStager>();
+        services.AddSingleton<MessageHandlerRegistry>();
+        services.AddScoped<IInboxReceiver, InboxReceiver>();
+        services.AddScoped<IMessageTransport, LocalMessageTransport>();
+        services.AddScoped<InboxHandlerExecutor>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, MessagingModelConfigurer>();
     }
 }

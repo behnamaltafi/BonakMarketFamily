@@ -39,11 +39,20 @@ internal static class MessageValidation
         }
     }
 
-    private static void ValidateName(string value, int maxLength, string parameter)
+    internal static void ValidateName(string value, int maxLength, string parameter)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > maxLength || value.Trim() != value)
         {
             throw new ArgumentException("Invalid messaging identifier.", parameter);
+        }
+    }
+
+    internal static void ValidateConsumerName(string value)
+    {
+        ValidateName(value, 120, nameof(value));
+        if (value.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '-' or '_')))
+        {
+            throw new ArgumentException("Consumer names must use lowercase ASCII identifiers.", nameof(value));
         }
     }
 

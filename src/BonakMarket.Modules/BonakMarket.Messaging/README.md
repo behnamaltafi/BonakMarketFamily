@@ -1,7 +1,8 @@
 # BonakMarket.Messaging
 
-Phase 1 foundation, SQL Server only. Not ready for production delivery: no workers,
-transport, acknowledgement, automatic retries, external effects or administration yet.
+Phases 1–2, SQL Server only. Durable receipt and local transport are implemented.
+Not ready for production delivery: worker claims, handler transactions, retries,
+external effects and administration are not yet implemented.
 
 ## Transaction boundary
 Resolve IOutboxPublisher in the same scope as SmartDbContext. Enqueue only stages a
@@ -11,11 +12,36 @@ an explicit transaction spanning both saves. A post-save event alone is not atom
 Use an explicit stable message ID across ambiguous producer retries. Do not write
 credentials, OTPs, tokens or unnecessary personal data into the envelope.
 
-InboxStager is internal and does not acknowledge messages. The database enforces
-one row per (MessageId, ConsumerName). Duplicate acceptance, payload conflict
-detection and atomic local fan-out belong to the transport phase. Assumes one
+InboxStager is internal and requires a transaction. The database enforces
+one row per (MessageId, ConsumerName). Identical deliveries are accepted without
+resetting state; changed immutable envelopes fail with message_identity_conflict.
+Assumes one
 database per tenant; shared-database tenancy needs a verified tenant discriminator
 before use. StoreId is context, not a tenant security boundary.
+
+## Local transport and typed consumers
+Register with AddMessageHandler<TMessage, THandler>("customer.registered", 1,
+"erp.customer-sync"). Consumer names are lowercase ASCII and stable across
+deployments. Contracts are explicit logical names and versions, not CLR names.
+Registration must be identical across workers. An unknown type/version or
+consumer is an error; it is never acknowledged or silently dropped.
+
+Use MessageDestinations.Local when enqueueing a local event. LocalMessageTransport
+takes an already claimed message ID and lock ID. In one serializable transaction
+it validates the lease, resolves subscriptions, marks Published and stages every
+consumer inbox row. A failed operation rolls back the status and the inserts.
+Concurrent receipt can produce a SQL deadlock; the caller must retry in a fresh
+scope, and must not acknowledge failed calls. IInboxReceiver accepts only
+registered consumers and commits before returning. Duplicate receipts preserve
+existing state. Payload and immutable metadata must be byte-for-byte stable as
+strings; a null schedule means immediately available on first receipt.
+
+Delivery uses a fresh dedicated SmartDbContext (no ambient transaction or tracked
+entities). This protects caller business changes. No external API is called
+inside the delivery transaction. Handler invocation is typed and uses keyed
+scoped DI only at the composition boundary; no arbitrary type deserialization.
+The executor is not a worker and does not yet provide a handler transaction.
+Do not invoke business handlers directly in production until phase 3 is ready.
 
 ## Native reuse audit (develop / feature branch)
 Requirement | Native source | Decision | Verification
@@ -26,6 +52,8 @@ Local events | BonakMarket/Events/EventPublisher.cs, dev-docs/framework/platform
 Schema | dev-docs/framework/platform/database-migrations.md | FluentMigrator, module-owned tables; non-destructive down | Fresh/repeated migration on SQL Server
 Scheduler | BonakMarket.ERP/Tasks/ErpSynchronizationTask.cs | Native ITask/ITaskStore available; evaluate cadence versus worker requirements in phase 3 | Scheduler/worker lifecycle tests
 Duplicate keys | BaseEntity and EF mappings | Unique message and per-consumer keys | Concurrent duplicate delivery tests
+Delivery | Core/Platform/Messaging/Services/QueuedEmailService.cs, ERP/Services/ErpOperationRunner.cs | Preserve native email queue; reuse scoped SmartDbContext and ExecuteUpdateAsync; new generic atomic fan-out only | SQL rollback, lease and duplicate receipt tests
+Handler registration | Native IEventPublisher/IConsumer (non-durable), module Startup DI | Preserve native events; use explicit keyed scoped DI for durable consumers only | Registration and typed invocation tests
 
 Code search did not return results for existing inbox/outbox; full repository
 enumeration and overlapping implementation discovery remain unverified. Review
@@ -33,7 +61,6 @@ before integrating producers. Validation unit tests have been authored in BonakM
 the editing environment. No existing ERP, identity, storefront or core code is changed.
 
 ## Remaining phases
-2. Local atomic fan-out, registered typed handlers, durable receipt and message version resolution.
 3. Atomic claims, fenced leases, crash recovery, retry and dead letters, safe ordering and shutdown.
 4. Native admin settings, permissions, history, dashboard and controls.
 5. Retention and redaction, production SQL Server and BDD tests.

@@ -5,7 +5,7 @@ using BonakMarket.Messaging.Domain;
 namespace BonakMarket.Messaging.Services;
 
 // Compare-and-set claims: the UPDATE repeats every eligibility predicate.
-// No transaction is held across candidate selection or transport execution.
+// The claim and its attempt journal entry commit together. No transaction spans transport execution.
 internal sealed class MessageClaimStore(SmartDbContext db)
 {
     internal async Task<QueueClaim> ClaimOutboxAsync(ProcessingOptions options, CancellationToken ct)
@@ -16,6 +16,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
             .Select(x => new { x.Id, x.AttemptCount, x.MaxAttempts }).Take(32).ToListAsync(ct);
         foreach (var candidate in candidates)
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var owner = Guid.NewGuid();
             int changed = await due.Where(x => x.Id == candidate.Id && x.AttemptCount == candidate.AttemptCount)
                 .ExecuteUpdateAsync(s => s
@@ -27,7 +28,10 @@ internal sealed class MessageClaimStore(SmartDbContext db)
                     .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null), ct);
             if (changed == 1)
             {
-                return new QueueClaim(candidate.Id, owner, candidate.AttemptCount + 1, candidate.MaxAttempts);
+                var claim = new QueueClaim(candidate.Id, owner, candidate.AttemptCount + 1, candidate.MaxAttempts);
+                await MessageHistoryStore.StartAsync(db, false, claim, ct);
+                await transaction.CommitAsync(ct);
+                return claim;
             }
         }
 
@@ -42,6 +46,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
             .Select(x => new { x.Id, x.AttemptCount, x.MaxAttempts }).Take(32).ToListAsync(ct);
         foreach (var candidate in candidates)
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var owner = Guid.NewGuid();
             int changed = await due.Where(x => x.Id == candidate.Id && x.AttemptCount == candidate.AttemptCount)
                 .ExecuteUpdateAsync(s => s
@@ -53,7 +58,10 @@ internal sealed class MessageClaimStore(SmartDbContext db)
                     .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null), ct);
             if (changed == 1)
             {
-                return new QueueClaim(candidate.Id, owner, candidate.AttemptCount + 1, candidate.MaxAttempts);
+                var claim = new QueueClaim(candidate.Id, owner, candidate.AttemptCount + 1, candidate.MaxAttempts);
+                await MessageHistoryStore.StartAsync(db, true, claim, ct);
+                await transaction.CommitAsync(ct);
+                return claim;
             }
         }
 
@@ -68,21 +76,45 @@ internal sealed class MessageClaimStore(SmartDbContext db)
         => QueueQueries.OwnedInbox(db, claim).ExecuteUpdateAsync(s => s
             .SetProperty(x => x.LockedUntilUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(seconds)), ct);
 
-    internal Task<int> FailOutboxAsync(QueueClaim claim, RetryDecision decision, CancellationToken ct)
-        => QueueQueries.OwnedOutbox(db, claim).ExecuteUpdateAsync(s => s
+    internal async Task<int> FailOutboxAsync(QueueClaim claim, RetryDecision decision, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        int updated = await QueueQueries.OwnedOutbox(db, claim).ExecuteUpdateAsync(s => s
             .SetProperty(x => x.Status, decision.NextRetryOnUtc.HasValue ? OutboxStatus.RetryScheduled : OutboxStatus.DeadLetter)
             .SetProperty(x => x.NextRetryOnUtc, decision.NextRetryOnUtc)
             .SetProperty(x => x.LastError, decision.Code)
             .SetProperty(x => x.LockId, (Guid?)null)
             .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
 
-    internal Task<int> FailInboxAsync(QueueClaim claim, RetryDecision decision, CancellationToken ct)
-        => QueueQueries.OwnedInbox(db, claim).ExecuteUpdateAsync(s => s
+        if (updated == 1)
+        {
+            await MessageHistoryStore.FinishAsync(db, false, claim.Id, claim.LockId,
+                decision.NextRetryOnUtc.HasValue ? "retry" : "deadletter", decision.Code, ct);
+            await transaction.CommitAsync(ct);
+        }
+
+        return updated;
+    }
+
+    internal async Task<int> FailInboxAsync(QueueClaim claim, RetryDecision decision, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        int updated = await QueueQueries.OwnedInbox(db, claim).ExecuteUpdateAsync(s => s
             .SetProperty(x => x.Status, decision.NextRetryOnUtc.HasValue ? InboxStatus.RetryScheduled : InboxStatus.DeadLetter)
             .SetProperty(x => x.NextRetryOnUtc, decision.NextRetryOnUtc)
             .SetProperty(x => x.LastError, decision.Code)
             .SetProperty(x => x.LockId, (Guid?)null)
             .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
+
+        if (updated == 1)
+        {
+            await MessageHistoryStore.FinishAsync(db, true, claim.Id, claim.LockId,
+                decision.NextRetryOnUtc.HasValue ? "retry" : "deadletter", decision.Code, ct);
+            await transaction.CommitAsync(ct);
+        }
+
+        return updated;
+    }
 
     // A worker can die on its final attempt. Such a row must not remain in
     // Processing forever. Recheck status/expiry in the guarded UPDATE.
@@ -94,24 +126,42 @@ internal sealed class MessageClaimStore(SmartDbContext db)
             var expired = db.Set<InboxMessage>().Where(x => x.Status == InboxStatus.Processing &&
                 x.LockedUntilUtc <= DateTime.UtcNow && (!automaticRetry || x.AttemptCount >= x.MaxAttempts));
             var ids = await expired.OrderBy(x => x.Id).Select(x => x.Id).Take(100).ToArrayAsync(ct);
-            await expired.Where(x => ids.Contains(x.Id)).ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.Status, InboxStatus.DeadLetter)
-                .SetProperty(x => x.LastError, "lease_expired")
-                .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
-                .SetProperty(x => x.LockId, (Guid?)null)
-                .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
+            foreach (int id in ids)
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                int changed = await expired.Where(x => x.Id == id).ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Status, InboxStatus.DeadLetter)
+                    .SetProperty(x => x.LastError, "lease_expired")
+                    .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
+                    .SetProperty(x => x.LockId, (Guid?)null)
+                    .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
+                if (changed == 1)
+                {
+                    await MessageHistoryStore.CloseAbandonedAsync(db, true, id, ct);
+                    await transaction.CommitAsync(ct);
+                }
+            }
         }
         else
         {
             var expired = db.Set<OutboxMessage>().Where(x => x.Status == OutboxStatus.Processing &&
                 x.LockedUntilUtc <= DateTime.UtcNow && (!automaticRetry || x.AttemptCount >= x.MaxAttempts));
             var ids = await expired.OrderBy(x => x.Id).Select(x => x.Id).Take(100).ToArrayAsync(ct);
-            await expired.Where(x => ids.Contains(x.Id)).ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.Status, OutboxStatus.DeadLetter)
-                .SetProperty(x => x.LastError, "lease_expired")
-                .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
-                .SetProperty(x => x.LockId, (Guid?)null)
-                .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
+            foreach (int id in ids)
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                int changed = await expired.Where(x => x.Id == id).ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Status, OutboxStatus.DeadLetter)
+                    .SetProperty(x => x.LastError, "lease_expired")
+                    .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
+                    .SetProperty(x => x.LockId, (Guid?)null)
+                    .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
+                if (changed == 1)
+                {
+                    await MessageHistoryStore.CloseAbandonedAsync(db, false, id, ct);
+                    await transaction.CommitAsync(ct);
+                }
+            }
         }
     }
 }

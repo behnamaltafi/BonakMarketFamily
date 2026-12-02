@@ -50,6 +50,7 @@ internal sealed class InboxProcessor(SmartDbContext db, InboxHandlerExecutor exe
             }
 
             ct.ThrowIfCancellationRequested();
+            await MessageHistoryStore.FinishAsync(db, true, claim.Id, claim.LockId, "processed", null, ct);
             await transaction.CommitAsync(ct);
             return true;
         }

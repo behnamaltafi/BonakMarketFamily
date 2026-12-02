@@ -52,6 +52,7 @@ internal sealed class LocalMessageTransport(
 
             var count = await stager.StageAsync(envelope, consumers, cancellationToken);
             await DeliveryScope.SaveStagedAsync(db, count, cancellationToken);
+            await MessageHistoryStore.FinishAsync(db, false, id, lockId, "published", null, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return true;
         }

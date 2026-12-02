@@ -87,6 +87,14 @@ Native ISettings is used at global store scope (0). Pause/resume, batch size,
 concurrency, poll interval, lease, timeout, retry and ordering are read per tick.
 Admin configuration UI and audit are phase 4.
 
+## Attempt journal
+MessagingHistory persists each newly claimed attempt in the same transaction as
+the claim. Success, retry and dead-letter completion update the corresponding
+LockId in the same transaction as the queue state. Reclaim or terminal recovery
+closes an abandoned attempt. Existing pre-migration attempts cannot be recovered
+historically; the journal only covers new claims. No payload or exception text is
+stored in worker history. Admin actions use separate entries without a LockId.
+
 ## Native reuse audit (develop / feature branch)
 Requirement | Native source | Decision | Verification
 --- | --- | --- | ---

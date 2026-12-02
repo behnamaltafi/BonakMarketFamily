@@ -8,10 +8,11 @@ using BonakMarket.Scheduling;
 namespace BonakMarket.ERP.Tasks;
 
 // One bounded page per due company each tick. No automatic price/stock writes.
-public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner runner, ILogger<ErpSynchronizationTask> logger) : ITask
+public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner runner, ILogger<ErpSynchronizationTask> logger, ErpCustomerRetryRunner customerRetries) : ITask
 {
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
+        await customerRetries.RunDueAsync(cancelToken);
         var now = DateTime.UtcNow;
         var ids = await db.Set<ErpOperationConfiguration>().AsNoTracking()
             .Where(x => x.Enabled && x.ScheduleEnabled && x.Operation == "Products" && (x.NextRunUtc == null || x.NextRunUtc <= now))

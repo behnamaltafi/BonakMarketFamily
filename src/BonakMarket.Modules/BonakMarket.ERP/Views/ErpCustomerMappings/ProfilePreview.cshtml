@@ -1,0 +1,40 @@
+@model BonakMarket.ERP.Contracts.ErpCustomerProfilePreview
+@{
+    Layout = "_ConfigureModule";
+}
+<h3>@T("Plugins.ERP.CustomerMappings.ProfilePreview")</h3>
+<a class="btn btn-secondary mb-3" asp-action="Index" asp-route-companyCode="@Model.CompanyCode" asp-route-customerId="@Model.CustomerId">@T("Plugins.ERP.CustomerMappings.Title")</a>
+<div class="alert alert-info">@T("Plugins.ERP.ProfilePreview.Hint")</div>
+<dl>
+    <dt>@T("Plugins.ERP.CustomerMappings.LocalId")</dt><dd>@Model.CustomerId</dd>
+    <dt>@T("Plugins.ERP.CustomerMappings.Company")</dt><dd>@Model.CompanyCode / @Model.SourceCode</dd>
+    <dt>@T("Plugins.ERP.CustomerMappings.ExternalId")</dt><dd>@Model.ExternalId</dd>
+    <dt>@T("Plugins.ERP.ProfilePreview.Retrieved")</dt><dd>@Model.RetrievedUtc</dd>
+    <dt>@T("Plugins.ERP.ProfilePreview.Completion")</dt><dd>@T(Model.ProfileIncomplete ? "Plugins.ERP.ProfilePreview.Incomplete" : "Plugins.ERP.ProfilePreview.Complete")</dd>
+    @if (Model.SuggestedGuildId.HasValue)
+    {
+        <dt>@T("Plugins.ERP.ProfilePreview.GuildCandidate")</dt><dd>@Model.SuggestedGuildId</dd>
+    }
+</dl>
+<div class="table-responsive">
+    <table class="table">
+        <thead><tr>
+            <th>@T("Plugins.ERP.ProfilePreview.Field")</th>
+            <th>@T("Plugins.ERP.ProfilePreview.Local")</th>
+            <th>@T("Plugins.ERP.ProfilePreview.Source")</th>
+            <th>@T("Plugins.ERP.CustomerMappings.Status")</th>
+        </tr></thead>
+        <tbody>
+        @foreach (var field in Model.Fields)
+        {
+            <tr>
+                <td>@T("Plugins.ERP.ProfilePreview.Field." + field.Field)</td>
+                <td>@field.CurrentValue</td>
+                <td>@field.ErpValue</td>
+                <td>@T("Plugins.ERP.ProfilePreview.Status." + field.Status)</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<p class="text-muted">@T("Plugins.ERP.ProfilePreview.AddressHint")</p>

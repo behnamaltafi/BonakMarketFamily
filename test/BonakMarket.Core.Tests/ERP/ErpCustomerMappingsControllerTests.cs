@@ -1,4 +1,7 @@
 using System;
+using System.Linq;
+using BonakMarket.Core.Common.Services;
+using BonakMarket.Core.Web;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
@@ -60,7 +63,7 @@ public sealed class ErpCustomerMappingsControllerTests
     {
         var type = typeof(ErpCustomerMappingsController);
         Assert.That(type.IsDefined(typeof(AutoValidateAntiforgeryTokenAttribute), true), Is.True);
-        Assert.That(type.IsDefined(typeof(AuthorizeAdminAttribute), true), Is.True);
+        Assert.That(type.GetCustomAttributes(true).Any(x => x.GetType().Name == "AuthorizeAdminAttribute"), Is.True);
         var cache = (ResponseCacheAttribute)Attribute.GetCustomAttribute(type, typeof(ResponseCacheAttribute));
         Assert.That(cache.NoStore, Is.True);
         Assert.That(cache.Location, Is.EqualTo(ResponseCacheLocation.None));

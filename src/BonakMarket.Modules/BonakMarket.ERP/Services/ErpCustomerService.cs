@@ -1,4 +1,5 @@
 using BonakMarket.ERP.Contracts;
+using BonakMarket.ERP.Domain;
 using BonakMarket.ERP.Infrastructure;
 
 namespace BonakMarket.ERP.Services;
@@ -30,26 +31,25 @@ public sealed class ErpCustomerService(ErpOperationRouter router, ErpProviderRes
         return await providers.Resolve<IErpCustomerProvider>(c.Provider).FindCustomerByIdAsync(c, externalId, ct);
     }
 
-    public async Task<ErpCustomerWriteResult> CreateCustomerAsync(string companyCode, ErpCustomerWriteRequest customer, CancellationToken ct)
+    public Task<ErpCustomerWriteResult> CreateCustomerAsync(string companyCode, ErpCustomerWriteRequest customer, CancellationToken ct)
+        => ExecuteWriteAsync(companyCode, (provider, connection) => provider.CreateCustomerAsync(connection, customer, ct), ct);
+
+    public Task<ErpCustomerWriteResult> UpdateCustomerAsync(string companyCode, string externalId, ErpCustomerWriteRequest customer, CancellationToken ct)
+        => ExecuteWriteAsync(companyCode, (provider, connection) => provider.UpdateCustomerAsync(connection, externalId, customer, ct), ct);
+
+    private async Task<ErpCustomerWriteResult> ExecuteWriteAsync(
+        string companyCode, Func<IErpCustomerProvider, ErpConnection, Task<ErpCustomerWriteResult>> action, CancellationToken ct)
     {
         var initial = await router.ResolveAsync(companyCode, "Customers", ct);
         // Reuse the company lock also used by route and connection edits.
         await using var lease = await locks.AcquireAsync(ErpOperationLock.ProductsKey(initial.Route.CompanyCode), ct);
         var current = await router.ResolveAsync(companyCode, "Customers", ct);
-        if (initial.Route.Revision != current.Route.Revision || initial.Connection.ConfigurationVersion != current.Connection.ConfigurationVersion ||
+        if (initial.Route.Revision != current.Route.Revision ||
+            initial.Connection.ConfigurationVersion != current.Connection.ConfigurationVersion ||
             initial.Connection.Id != current.Connection.Id)
+        {
             throw new ErpIntegrationException("operation_connection_mismatch");
-        return await providers.Resolve<IErpCustomerProvider>(current.Connection.Provider).CreateCustomerAsync(current.Connection, customer, ct);
-    }
-
-    public async Task<ErpCustomerWriteResult> UpdateCustomerAsync(string companyCode, string externalId, ErpCustomerWriteRequest customer, CancellationToken ct)
-    {
-        var initial = await router.ResolveAsync(companyCode, "Customers", ct);
-        await using var lease = await locks.AcquireAsync(ErpOperationLock.ProductsKey(initial.Route.CompanyCode), ct);
-        var current = await router.ResolveAsync(companyCode, "Customers", ct);
-        if (initial.Route.Revision != current.Route.Revision || initial.Connection.ConfigurationVersion != current.Connection.ConfigurationVersion ||
-            initial.Connection.Id != current.Connection.Id)
-            throw new ErpIntegrationException("operation_connection_mismatch");
-        return await providers.Resolve<IErpCustomerProvider>(current.Connection.Provider).UpdateCustomerAsync(current.Connection, externalId, customer, ct);
+        }
+        return await action(providers.Resolve<IErpCustomerProvider>(current.Connection.Provider), current.Connection);
     }
 }

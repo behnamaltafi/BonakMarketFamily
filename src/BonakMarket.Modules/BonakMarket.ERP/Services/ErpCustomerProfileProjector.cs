@@ -7,9 +7,9 @@ using BonakMarket.ERP.Domain;
 namespace BonakMarket.ERP.Services;
 
 /// <summary>Maps a verified source snapshot to non-persistent profile suggestions.</summary>
-internal sealed class ErpCustomerProfileProjector(SmartDbContext db)
+internal static class ErpCustomerProfileProjector
 {
-    internal async Task<ErpCustomerProfilePreview> ProjectAsync(ErpCustomerMapping mapping,
+    internal static async Task<ErpCustomerProfilePreview> ProjectAsync(SmartDbContext db, ErpCustomerMapping mapping,
         ErpLocalCustomerIdentity local, ErpCustomer source, CancellationToken ct)
     {
         var email = PlaceholderToNull(local.Email);

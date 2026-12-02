@@ -70,6 +70,11 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         try
         {
             var route = await router.ResolveAsync(companyCode, operation, ct);
+            if (operation == "Customers")
+            {
+                var page = await resolver.Resolve<IErpCustomerProvider>(route.Connection.Provider).GetCustomersAsync(route.Connection, 0, 1, ct);
+                return Json(new { success = true, sampleCount = page.Items.Count });
+            }
             return Json(await catalog.PreviewAsync(route.Connection, operation, 0, 25, ct));
         }
         catch (ErpIntegrationException ex) { return BadRequest(new { error = ex.Code }); }
@@ -227,7 +232,14 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         var c = await db.Set<ErpConnection>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c == null) return NotFound();
         c.Enabled = true; // detached instance only
-        try { await catalog.PreviewAsync(c, operation ?? "Products", 0, 1, ct); return Json(new { success = true }); }
+        try
+        {
+            if (operation == "Customers")
+                await resolver.Resolve<IErpCustomerProvider>(c.Provider).GetCustomersAsync(c, 0, 1, ct);
+            else
+                await catalog.PreviewAsync(c, operation ?? "Products", 0, 1, ct);
+            return Json(new { success = true });
+        }
         catch (ErpIntegrationException ex) { return BadRequest(new { error = ex.Code }); }
     }
 

@@ -24,6 +24,7 @@ public sealed class ErpCustomerMapping : BaseEntity
     [MaxLength(100)] public string LastErrorCode { get; set; }
     public DateTime CreatedOnUtc { get; set; }
     public DateTime UpdatedOnUtc { get; set; }
+    public bool ApprovedAmbiguity { get; set; }
     public int? ReviewedByCustomerId { get; set; }
     public DateTime? ReviewedOnUtc { get; set; }
     [ConcurrencyCheck] public Guid Revision { get; set; } = Guid.NewGuid();

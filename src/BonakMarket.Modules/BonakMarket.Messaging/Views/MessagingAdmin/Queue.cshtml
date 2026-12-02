@@ -1,0 +1,53 @@
+@model MessageRowModel
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    bool inbox = ViewBag.IsInbox == true;
+    bool deadLetter = ViewBag.DeadLetter == true;
+    ViewBag.Title = T(deadLetter ? "Plugins.Messaging.DeadLetter" : inbox ? "Plugins.Messaging.Inbox" : "Plugins.Messaging.Outbox").Value;
+}
+<div class="section-header"><div class="title">@ViewBag.Title</div></div>
+<partial name="_Navigation" />
+@if (ViewBag.CanRetry == true || ViewBag.CanCancel == true)
+{
+    <form method="post" class="card card-body mb-3">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="inbox" value="@(inbox ? "true" : "false")" />
+        <label for="message-ids">@T("Plugins.Messaging.Ids")</label>
+        <textarea id="message-ids" name="ids" class="form-control mb-2" maxlength="1200" required></textarea>
+        <label for="message-reason">@T("Plugins.Messaging.Reason")</label>
+        <textarea id="message-reason" name="reason" class="form-control mb-2" maxlength="500" required></textarea>
+        <p class="text-muted">@T("Plugins.Messaging.ActionHint")</p>
+        <div class="d-flex gap-2">
+            @if (ViewBag.CanRetry == true )
+            {
+                <button asp-action="Retry" type="submit" class="btn btn-primary">@T("Plugins.Messaging.Retry")</button>
+            }
+            @if (ViewBag.CanCancel == true )
+            {
+                <button asp-action="Cancel" type="submit" class="btn btn-danger">@T("Plugins.Messaging.Cancel")</button>
+            }
+        </div>
+    </form>
+}
+
+<datagrid id="@(inbox ? (deadLetter ? "messaging-inbox-dead" : "messaging-inbox") : (deadLetter ? "messaging-outbox-dead" : "messaging-outbox"))" allow-resize="true" version="2">
+    <datasource read="@Url.Action("QueueData", new { inbox, deadLetter })" />
+    <paging position="Bottom" show-size-chooser="true" />
+    <sorting enabled="true" allow-unsort="false" allow-multisort="false">
+        <sort by="Id" descending="true" />
+    </sorting>
+    <toolbar><toolbar-group>
+        <button datagrid-action="DataGridToolAction.ToggleSearchPanel" class="btn btn-plain btn-icon"><icon name="filter" /></button>
+    </toolbar-group></toolbar>
+    <search-panel><partial name="_Search" model="new MessageFilterModel()" /></search-panel>
+    <columns>
+        <column for="Id" />
+        <column for="MessageType"><display-template><a :href="item.row.DetailsUrl">{{ item.value }}</a></display-template></column>
+        <column for="Route" />
+        <column for="Status"><display-template>{{ item.row.StatusLabel }}</display-template></column>
+        <column for="AttemptCount" />
+        <column for="Priority" />
+        <column for="CreatedOnUtc" />
+        <column for="NextRetryOnUtc" />
+    </columns>
+</datagrid>

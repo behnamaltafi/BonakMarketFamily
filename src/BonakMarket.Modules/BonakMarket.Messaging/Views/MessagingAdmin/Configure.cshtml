@@ -1,0 +1,54 @@
+@model MessagingConfigurationModel
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    ViewBag.Title = T("Plugins.Messaging.Configure").Value;
+}
+<div class="section-header"><div class="title">@ViewBag.Title</div></div>
+<a class="btn btn-secondary mb-3" asp-action="Index">@T("Plugins.Messaging.Dashboard")</a>
+<p class="text-muted">@T("Plugins.Messaging.GlobalSettings")</p>
+<form asp-action="Configure" method="post">
+    <div asp-validation-summary="All"></div>
+    <div class="adminContent">
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="OutboxProcessingEnabled" /></div>
+            <div class="adminData"><editor asp-for="OutboxProcessingEnabled" /><span asp-validation-for="OutboxProcessingEnabled"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="InboxProcessingEnabled" /></div>
+            <div class="adminData"><editor asp-for="InboxProcessingEnabled" /><span asp-validation-for="InboxProcessingEnabled"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="OutboxBatchSize" /></div>
+            <div class="adminData"><editor asp-for="OutboxBatchSize" /><span asp-validation-for="OutboxBatchSize"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="InboxBatchSize" /></div>
+            <div class="adminData"><editor asp-for="InboxBatchSize" /><span asp-validation-for="InboxBatchSize"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="PollingIntervalSeconds" /></div>
+            <div class="adminData"><editor asp-for="PollingIntervalSeconds" /><span asp-validation-for="PollingIntervalSeconds"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="MaxConcurrentHandlers" /></div>
+            <div class="adminData"><editor asp-for="MaxConcurrentHandlers" /><span asp-validation-for="MaxConcurrentHandlers"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="LockDurationSeconds" /></div>
+            <div class="adminData"><editor asp-for="LockDurationSeconds" /><span asp-validation-for="LockDurationSeconds"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="HandlerTimeoutSeconds" /></div>
+            <div class="adminData"><editor asp-for="HandlerTimeoutSeconds" /><span asp-validation-for="HandlerTimeoutSeconds"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="EnableAutomaticRetry" /></div>
+            <div class="adminData"><editor asp-for="EnableAutomaticRetry" /><span asp-validation-for="EnableAutomaticRetry"></span></div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="EnablePartitionOrdering" /></div>
+            <div class="adminData"><editor asp-for="EnablePartitionOrdering" /><span asp-validation-for="EnablePartitionOrdering"></span></div>
+        </div>
+    </div>
+    <button class="btn btn-primary" type="submit">@T("Admin.Common.Save")</button>
+</form>

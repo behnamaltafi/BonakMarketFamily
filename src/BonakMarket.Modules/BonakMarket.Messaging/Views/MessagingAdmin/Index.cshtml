@@ -1,0 +1,38 @@
+@model MessageDashboardModel
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    ViewBag.Title = T("Plugins.Messaging.Title").Value;
+}
+<div class="section-header"><div class="title">@T("Plugins.Messaging.Title")</div></div>
+<partial name="_Navigation" />
+<p class="text-muted">@T("Plugins.Messaging.DashboardHint")</p>
+<div class="row">
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.OutboxWaiting")</div>
+        <h3>@(Model.OutboxWaiting)</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.InboxWaiting")</div>
+        <h3>@(Model.InboxWaiting)</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.Processing")</div>
+        <h3>@(Model.Processing)</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.DeadLetter")</div>
+        <h3>@(Model.DeadLetter)</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.RequiresReview")</div>
+        <h3>@(Model.RequiresReview)</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.CompletedLastDay")</div>
+        <h3>@(Model.CompletedLastDay)</h3>
+    </div></div></div>
+    <div class="col-md-4 mb-3"><div class="card"><div class="card-body">
+        <div class="text-muted">@T("Plugins.Messaging.Fields.OldestWaitingUtc")</div>
+        <h3>@(Model.OldestWaitingUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</h3>
+    </div></div></div>
+</div>

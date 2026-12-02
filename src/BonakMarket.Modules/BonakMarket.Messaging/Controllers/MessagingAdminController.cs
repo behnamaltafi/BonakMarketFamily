@@ -1,0 +1,165 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using BonakMarket.Collections;
+using BonakMarket.Core;
+using BonakMarket.Core.Configuration;
+using BonakMarket.Core.Security;
+using BonakMarket.Messaging.Configuration;
+using BonakMarket.Messaging.Models;
+using BonakMarket.Messaging.Security;
+using BonakMarket.Messaging.Services;
+using BonakMarket.Web.Controllers;
+using BonakMarket.Web.Models.DataGrid;
+
+namespace BonakMarket.Messaging.Controllers;
+
+public sealed class MessagingAdminController(
+    MessageAdminQueries queries, MessageAdminActions actions, ISettingFactory settings,
+    IWorkContext workContext, IPermissionService permissions) : AdminController
+{
+    [HttpGet, Permission(MessagingPermissions.Read)]
+    public async Task<IActionResult> Index(CancellationToken ct)
+    {
+        ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
+        return View(await queries.DashboardAsync(ct));
+    }
+
+    [HttpGet, Permission(MessagingPermissions.Read)]
+    public async Task<IActionResult> Queue(bool inbox = false, bool deadLetter = false)
+    {
+        ViewBag.IsInbox = inbox;
+        ViewBag.DeadLetter = deadLetter;
+        await SetActionPermissionsAsync();
+        return View(new MessageRowModel());
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(MessagingPermissions.Read)]
+    public async Task<IActionResult> QueueData(GridCommand command, MessageFilterModel filter,
+        bool inbox, bool deadLetter, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || filter.Search?.Length > 200 ||
+            filter.Status is < 0 or > 6 || filter.StoreId is <= 0 ||
+            filter.FromUtc > filter.ToUtc)
+        {
+            return BadRequest();
+        }
+
+        command.Page = Math.Clamp(command.Page, 1, 100000);
+        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
+        var allowed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            nameof(MessageRowModel.Id), nameof(MessageRowModel.MessageType), nameof(MessageRowModel.Route),
+            nameof(MessageRowModel.Status), nameof(MessageRowModel.Priority), nameof(MessageRowModel.AttemptCount),
+            nameof(MessageRowModel.CreatedOnUtc), nameof(MessageRowModel.NextRetryOnUtc)
+        };
+        command.Sorting = command.Sorting.Where(x => allowed.Contains(x.Member)).Take(1).ToList();
+        if (command.Sorting.Count == 0)
+            command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
+        else if (command.Sorting[0].Member != nameof(MessageRowModel.Id))
+            command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
+
+        ct.ThrowIfCancellationRequested();
+        var page = await queries.Filter(inbox, deadLetter, filter)
+            .ApplyGridCommand(command, false).ToPagedList(command).LoadAsync();
+        foreach (var row in page)
+        {
+            row.DetailsUrl = Url.Action(nameof(Details), new { inbox, id = row.Id });
+            row.StatusLabel = T("Plugins.Messaging.Status." + row.Status).Value;
+        }
+
+        return Json(new GridModel<MessageRowModel>(page) { Total = page.TotalCount });
+    }
+
+    [HttpGet, Permission(MessagingPermissions.Read)]
+    public async Task<IActionResult> Details(bool inbox, int id, int page = 1, CancellationToken ct = default)
+    {
+        var model = await queries.DetailsAsync(inbox, id, Math.Clamp(page, 1, 100000), ct);
+        if (model == null)
+            return NotFound();
+
+        await SetActionPermissionsAsync();
+        return View(model);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(MessagingPermissions.Retry)]
+    public Task<IActionResult> Retry(bool inbox, string ids, string reason, CancellationToken ct)
+        => ChangeAsync(inbox, true, ids, reason, ct);
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(MessagingPermissions.Cancel)]
+    public Task<IActionResult> Cancel(bool inbox, string ids, string reason, CancellationToken ct)
+        => ChangeAsync(inbox, false, ids, reason, ct);
+
+    [HttpGet, Permission(MessagingPermissions.Configure)]
+    public async Task<IActionResult> Configure()
+    {
+        var value = await settings.LoadSettingsAsync<MessagingSettings>(0);
+        return View(new MessagingConfigurationModel
+        {
+            OutboxProcessingEnabled = value.OutboxProcessingEnabled,
+            InboxProcessingEnabled = value.InboxProcessingEnabled,
+            OutboxBatchSize = value.OutboxBatchSize,
+            InboxBatchSize = value.InboxBatchSize,
+            PollingIntervalSeconds = value.PollingIntervalSeconds,
+            MaxConcurrentHandlers = value.MaxConcurrentHandlers,
+            LockDurationSeconds = value.LockDurationSeconds,
+            HandlerTimeoutSeconds = value.HandlerTimeoutSeconds,
+            EnableAutomaticRetry = value.EnableAutomaticRetry,
+            EnablePartitionOrdering = value.EnablePartitionOrdering
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(MessagingPermissions.Configure)]
+    public async Task<IActionResult> Configure(MessagingConfigurationModel model)
+    {
+        if (model.LockDurationSeconds < model.HandlerTimeoutSeconds + 30)
+            ModelState.AddModelError(nameof(model.LockDurationSeconds), T("Plugins.Messaging.InvalidLease").Value);
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var value = await settings.LoadSettingsAsync<MessagingSettings>(0);
+        var updated = (MessagingSettings)((ISettings)value).Clone();
+        updated.OutboxProcessingEnabled = model.OutboxProcessingEnabled;
+        updated.InboxProcessingEnabled = model.InboxProcessingEnabled;
+        updated.OutboxBatchSize = model.OutboxBatchSize;
+        updated.InboxBatchSize = model.InboxBatchSize;
+        updated.PollingIntervalSeconds = model.PollingIntervalSeconds;
+        updated.MaxConcurrentHandlers = model.MaxConcurrentHandlers;
+        updated.LockDurationSeconds = model.LockDurationSeconds;
+        updated.HandlerTimeoutSeconds = model.HandlerTimeoutSeconds;
+        updated.EnableAutomaticRetry = model.EnableAutomaticRetry;
+        updated.EnablePartitionOrdering = model.EnablePartitionOrdering;
+        await settings.SaveSettingsAsync(updated, 0);
+        NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
+        return RedirectToAction(nameof(Configure));
+    }
+
+    private async Task SetActionPermissionsAsync()
+    {
+        ViewBag.CanRetry = await permissions.AuthorizeAsync(MessagingPermissions.Retry);
+        ViewBag.CanCancel = await permissions.AuthorizeAsync(MessagingPermissions.Cancel);
+        ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
+    }
+
+    private async Task<IActionResult> ChangeAsync(bool inbox, bool retry, string ids, string reason, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(ids) || ids.Length > 1200 ||
+            string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+            return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
+
+        var parts = ids.Split(new[] { ',', ' ', '\r', '\n', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is < 1 or > 100)
+            return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
+
+        var parsed = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], out parsed[i]) || parsed[i] <= 0)
+                return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
+        }
+
+        int actor = (workContext.CurrentImpersonator ?? workContext.CurrentCustomer).Id;
+        int changed = await actions.ChangeAsync(inbox, retry, parsed, actor, reason, ct);
+        NotifySuccess(T("Plugins.Messaging.ActionResult", changed, parsed.Distinct().Count() - changed));
+        return RedirectToAction(nameof(Queue), new { inbox });
+    }
+}

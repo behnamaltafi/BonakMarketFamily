@@ -2,7 +2,7 @@
 
 Phases 1–3, SQL Server only. Durable receipt, local transport, fenced claims,
 local handler transactions and worker retry are implemented in code. Not yet
-production-verified; external effects and administration are not implemented.
+production-verified; external effects are not implemented. Phase 4 admin code is now present.
 
 ## Transaction boundary
 Resolve IOutboxPublisher in the same scope as SmartDbContext. Enqueue only stages a
@@ -85,7 +85,7 @@ explicit producer sequence. Priority applies only among eligible partition heads
 
 Native ISettings is used at global store scope (0). Pause/resume, batch size,
 concurrency, poll interval, lease, timeout, retry and ordering are read per tick.
-Admin configuration UI and audit are phase 4.
+Admin configuration UI and audit are provided by MessagingAdmin.
 
 ## Attempt journal
 MessagingHistory persists each newly claimed attempt in the same transaction as
@@ -94,6 +94,31 @@ LockId in the same transaction as the queue state. Reclaim or terminal recovery
 closes an abandoned attempt. Existing pre-migration attempts cannot be recovered
 historically; the journal only covers new claims. No payload or exception text is
 stored in worker history. Admin actions use separate entries without a LockId.
+
+## Admin
+System > Message management (fallback to Settings) provides dashboard, native
+DataGrid with bounded paging and allowlisted sorting, filters, outbox/inbox and
+dead-letter/review views, metadata-only details and paged attempt history.
+Operator actions require separate permissions and antiforgery; bulk uses explicit
+row IDs (up to 100), with a mandatory reason. The queue change and audit commit
+together. Only pending/received, retry-scheduled or dead-letter rows can cancel;
+only retry-scheduled/dead-letter rows can retry. Review and successful or active
+rows cannot be manually retried. Retry preserves immutable envelope and prior
+attempts; a separate allowance grants an additional attempt if exhausted.
+No arbitrary replay, delete or raw payload/headers access. Read permission is
+tenant-wide across stores; grant only to trusted operators. Configuration uses
+global ISettingFactory, not store-specific settings. Admin activity tracking
+is inherited from ManageController. Operator reason is stored verbatim and
+must not contain secrets. German resources are not added per Persianization scope.
+
+## Phase 4 native reuse audit
+Requirement | Native source | Decision | Verification
+--- | --- | --- | ---
+Admin grid | Web/Areas/Admin/Controllers/LogController.cs, Views/Log/_Grid.Logs.cshtml, Web.Common/Models/DataGrid/GridCommandQueryExtensions.cs | Reuse GridCommand, GridModel, ToPagedList, datagrid; whitelist sorting and bound paging | SQL grid and Razor smoke
+Permissions | dev-docs/framework/platform/security.md, StorefrontApi/Permissions.cs, Web.Common/Controllers/AdminController.cs | IPermissionProvider, PermissionAttribute and inherited antiforgery/admin guard | Role and POST tests
+Settings | StorefrontApi/Controllers/StorefrontApiAdminController.cs, Core/Platform/Configuration/Services/ISettingFactory.cs | Use global store 0 and native persistence, clone settings before saving | Validation and worker settings test
+Localization | dev-docs/framework/content/localization.md, MultiSms/Localization | Native localized displays and fa-ir/en-us resources | Import and RTL smoke
+History | Core/Platform/Messaging/Services/QueuedEmailService.cs, MultiSms History | Preserve specialized queues; module-owned atomic attempt journal needed for fenced state changes | Claim and history rollback tests
 
 ## Native reuse audit (develop / feature branch)
 Requirement | Native source | Decision | Verification
@@ -111,7 +136,6 @@ The full target-branch tree (7,723 entries at the phase 2 review) was inspected 
 the editing environment. No existing ERP, identity, storefront or core code is changed.
 
 ## Remaining phases
-4. Native admin settings, permissions, history, dashboard and controls.
 5. Retention and redaction, production SQL Server and BDD tests.
 6. ERP integration and reconciliation with verified idempotency.
 7. Optional external transport.

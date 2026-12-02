@@ -3,11 +3,8 @@ using BonakMarket.Web.Modelling;
 namespace BonakMarket.Messaging.Models;
 
 [LocalizedDisplay("Plugins.Messaging.Fields.")]
-public sealed class MessageRowModel : ModelBase
+public sealed class MessageRowModel : EntityModelBase
 {
-    [LocalizedDisplay("*Id")]
-    public int Id { get; set; }
-
     [LocalizedDisplay("*MessageId")]
     public Guid MessageId { get; set; }
 
@@ -22,6 +19,9 @@ public sealed class MessageRowModel : ModelBase
 
     [LocalizedDisplay("*Status")]
     public int Status { get; set; }
+
+    [LocalizedDisplay("*Status")]
+    public string StatusLabel { get; set; }
 
     [LocalizedDisplay("*Priority")]
     public int Priority { get; set; }

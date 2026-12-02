@@ -9,6 +9,7 @@ namespace BonakMarket.Messaging.Domain;
 [Table("MessagingHistory")]
 [Hookable(false)]
 [Index(nameof(IsInbox), nameof(MessageRowId), nameof(Id), Name = "IX_MessagingHistory_Row")]
+[Index(nameof(Action), nameof(FinishedOnUtc), nameof(Id), Name = "IX_MessagingHistory_Retention")]
 [Index(nameof(LockId), IsUnique = true, Name = "UX_MessagingHistory_Lock")]
 public sealed class MessageHistory : BaseEntity
 {

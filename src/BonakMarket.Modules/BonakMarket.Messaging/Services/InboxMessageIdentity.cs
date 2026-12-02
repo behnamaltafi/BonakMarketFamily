@@ -12,8 +12,9 @@ internal static class InboxMessageIdentity
         return stored.MessageId == incoming.MessageId &&
             stored.MessageType == incoming.MessageType &&
             stored.MessageVersion == incoming.MessageVersion &&
-            stored.Payload == incoming.Payload &&
-            stored.Headers == incoming.Headers &&
+            (stored.RedactedOnUtc.HasValue
+                ? stored.ContentFingerprint == MessageContentFingerprint.Compute(incoming.Payload, incoming.Headers)
+                : stored.Payload == incoming.Payload && stored.Headers == incoming.Headers) &&
             stored.Source == incoming.Source &&
             stored.CorrelationId == incoming.CorrelationId &&
             stored.CausationId == incoming.CausationId &&

@@ -27,13 +27,14 @@ public sealed class MessageAdminActions(SmartDbContext db)
             int? attempts;
             if (inbox)
             {
-                var query = db.Set<InboxMessage>().Where(x => x.Id == id);
+                var query = db.Set<InboxMessage>().Where(x => x.Id == id && x.RedactedOnUtc == null);
                 query = retry
                     ? query.Where(x => (x.Status == InboxStatus.DeadLetter || x.Status == InboxStatus.RetryScheduled) && x.AttemptCount < 1000)
                     : query.Where(x => x.Status == InboxStatus.Received || x.Status == InboxStatus.RetryScheduled || x.Status == InboxStatus.DeadLetter);
                 int updated = await query.ExecuteUpdateAsync(s => s
                     .SetProperty(x => x.Status, retry ? InboxStatus.Received : InboxStatus.Cancelled)
                     .SetProperty(x => x.ManualAttemptsGranted, x => retry && x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted ? x.ManualAttemptsGranted + 1 : x.ManualAttemptsGranted)
+                    .SetProperty(x => x.CancelledOnUtc, x => retry ? x.CancelledOnUtc : (DateTime?)DateTime.UtcNow)
                     .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
                     .SetProperty(x => x.LockId, (Guid?)null)
                     .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
@@ -41,13 +42,14 @@ public sealed class MessageAdminActions(SmartDbContext db)
             }
             else
             {
-                var query = db.Set<OutboxMessage>().Where(x => x.Id == id);
+                var query = db.Set<OutboxMessage>().Where(x => x.Id == id && x.RedactedOnUtc == null);
                 query = retry
                     ? query.Where(x => (x.Status == OutboxStatus.DeadLetter || x.Status == OutboxStatus.RetryScheduled) && x.AttemptCount < 1000)
                     : query.Where(x => x.Status == OutboxStatus.Pending || x.Status == OutboxStatus.RetryScheduled || x.Status == OutboxStatus.DeadLetter);
                 int updated = await query.ExecuteUpdateAsync(s => s
                     .SetProperty(x => x.Status, retry ? OutboxStatus.Pending : OutboxStatus.Cancelled)
                     .SetProperty(x => x.ManualAttemptsGranted, x => retry && x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted ? x.ManualAttemptsGranted + 1 : x.ManualAttemptsGranted)
+                    .SetProperty(x => x.CancelledOnUtc, x => retry ? x.CancelledOnUtc : (DateTime?)DateTime.UtcNow)
                     .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
                     .SetProperty(x => x.LockId, (Guid?)null)
                     .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);

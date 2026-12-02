@@ -26,6 +26,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<InboxProcessor>();
         services.AddScoped<MessageAdminQueries>();
         services.AddScoped<MessageAdminActions>();
+        services.AddScoped<MessageRetentionService>();
         services.AddScoped<OutboxDispatcher>();
         services.AddSingleton<MessageRetryPolicy>();
         services.AddSingleton<MessagingReadiness>();

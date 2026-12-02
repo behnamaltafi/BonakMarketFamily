@@ -11,7 +11,7 @@ internal static class QueueQueries
     internal static IQueryable<OutboxMessage> DueOutbox(SmartDbContext db, bool ordered, bool automaticRetry = true)
     {
         var all = db.Set<OutboxMessage>();
-        var due = all.Where(x => x.AttemptCount < x.MaxAttempts + x.ManualAttemptsGranted &&
+        var due = all.Where(x => x.RedactedOnUtc == null && x.AttemptCount < x.MaxAttempts + x.ManualAttemptsGranted &&
             ((x.Status == OutboxStatus.Pending && x.AvailableOnUtc <= DateTime.UtcNow) ||
              (automaticRetry && x.Status == OutboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
              (automaticRetry && x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
@@ -30,7 +30,7 @@ internal static class QueueQueries
     internal static IQueryable<InboxMessage> DueInbox(SmartDbContext db, bool ordered, bool automaticRetry = true)
     {
         var all = db.Set<InboxMessage>();
-        var due = all.Where(x => x.AttemptCount < x.MaxAttempts + x.ManualAttemptsGranted &&
+        var due = all.Where(x => x.RedactedOnUtc == null && x.AttemptCount < x.MaxAttempts + x.ManualAttemptsGranted &&
             ((x.Status == InboxStatus.Received && x.AvailableOnUtc <= DateTime.UtcNow) ||
              (automaticRetry && x.Status == InboxStatus.RetryScheduled && x.NextRetryOnUtc <= DateTime.UtcNow) ||
              (automaticRetry && x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow)));
@@ -47,12 +47,12 @@ internal static class QueueQueries
     }
 
     internal static IQueryable<OutboxMessage> OwnedOutbox(SmartDbContext db, QueueClaim claim)
-        => db.Set<OutboxMessage>().Where(x => x.Id == claim.Id &&
+        => db.Set<OutboxMessage>().Where(x => x.Id == claim.Id && x.RedactedOnUtc == null &&
             x.Status == OutboxStatus.Processing && x.LockId == claim.LockId &&
             x.LockedUntilUtc > DateTime.UtcNow);
 
     internal static IQueryable<InboxMessage> OwnedInbox(SmartDbContext db, QueueClaim claim)
-        => db.Set<InboxMessage>().Where(x => x.Id == claim.Id &&
+        => db.Set<InboxMessage>().Where(x => x.Id == claim.Id && x.RedactedOnUtc == null &&
             x.Status == InboxStatus.Processing && x.LockId == claim.LockId &&
             x.LockedUntilUtc > DateTime.UtcNow);
 }

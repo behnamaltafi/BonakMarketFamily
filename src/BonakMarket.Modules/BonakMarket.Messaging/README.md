@@ -120,6 +120,24 @@ Settings | StorefrontApi/Controllers/StorefrontApiAdminController.cs, Core/Platf
 Localization | dev-docs/framework/content/localization.md, MultiSms/Localization | Native localized displays and fa-ir/en-us resources | Import and RTL smoke
 History | Core/Platform/Messaging/Services/QueuedEmailService.cs, MultiSms History | Preserve specialized queues; module-owned atomic attempt journal needed for fenced state changes | Claim and history rollback tests
 
+## Retention and durable deduplication
+The native hourly Messaging retention task redacts payload, headers and last
+error of completed rows after 30 days and cancelled rows after 90 days (configurable).
+It never deletes queue identities. In-place tombstones preserve the unique
+MessageId and (MessageId, ConsumerName) constraints indefinitely. A versioned
+content fingerprint checks duplicate payload/headers after redaction; all other
+immutable fields remain unchanged. The fingerprint is not encryption or full
+anonymization. Do not include personal data in route, source or partition keys.
+Completed/cancelled rows cannot be replayed. Unresolved DeadLetter and
+RequiresReview rows and all their diagnostics are retained until an operator
+resolves them; no silent abandonment or partition unblocking. After redaction,
+finished automatic attempt history older than 90 days may be deleted, but
+operator audit remains. All cleanup is bounded and status-guarded; concurrent
+cleanup is idempotent and can resume after interruption. Backup and SQL
+transaction-log retention are separate operational policies. For an already
+installed pre-phase-5 module, register the new task via the module upgrade
+procedure before relying on scheduled cleanup.
+
 ## Native reuse audit (develop / feature branch)
 Requirement | Native source | Decision | Verification
 --- | --- | --- | ---

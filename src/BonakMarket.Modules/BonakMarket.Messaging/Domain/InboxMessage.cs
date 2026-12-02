@@ -14,6 +14,8 @@ namespace BonakMarket.Messaging.Domain;
 [Index(nameof(Status), nameof(LockedUntilUtc), nameof(Id), Name = "IX_MessagingInbox_Lease")]
 [Index(nameof(Status), nameof(ProcessedOnUtc), nameof(Id), Name = "IX_MessagingInbox_Retention")]
 [Index(nameof(PartitionKey), nameof(StoreId), nameof(ConsumerName), nameof(Id), Name = "IX_MessagingInbox_Partition")]
+[Index(nameof(Status), nameof(RedactedOnUtc), nameof(ProcessedOnUtc), nameof(Id), Name = "IX_MessagingInbox_Redaction")]
+[Index(nameof(Status), nameof(RedactedOnUtc), nameof(CancelledOnUtc), nameof(Id), Name = "IX_MessagingInbox_Cancelled")]
 [Index(nameof(CorrelationId), Name = "IX_MessagingInbox_Correlation")]
 public sealed class InboxMessage : BaseEntity
 {
@@ -35,6 +37,10 @@ public sealed class InboxMessage : BaseEntity
     public int AttemptCount { get; set; }
     public int MaxAttempts { get; set; }
     public int ManualAttemptsGranted { get; set; }
+    public DateTime? CancelledOnUtc { get; set; }
+    public DateTime? RedactedOnUtc { get; set; }
+    [MaxLength(64)]
+    public string ContentFingerprint { get; set; }
     public DateTime AvailableOnUtc { get; set; }
     public DateTime? NextRetryOnUtc { get; set; }
     public DateTime? LastAttemptOnUtc { get; set; }

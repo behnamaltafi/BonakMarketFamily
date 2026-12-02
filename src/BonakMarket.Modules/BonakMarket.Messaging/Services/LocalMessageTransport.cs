@@ -24,7 +24,7 @@ internal sealed class LocalMessageTransport(
         try
         {
             var claim = db.Set<OutboxMessage>().Where(x =>
-                x.Id == id && x.Status == OutboxStatus.Processing && x.LockId == lockId &&
+                x.Id == id && x.RedactedOnUtc == null && x.Status == OutboxStatus.Processing && x.LockId == lockId &&
                 x.LockedUntilUtc > DateTime.UtcNow && x.Destination == Destination);
 
             var row = await claim.AsNoTracking().SingleOrDefaultAsync(cancellationToken);

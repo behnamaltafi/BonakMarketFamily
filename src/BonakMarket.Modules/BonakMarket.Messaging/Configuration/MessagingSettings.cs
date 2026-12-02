@@ -15,4 +15,9 @@ public sealed class MessagingSettings : ISettings
     public int HandlerTimeoutSeconds { get; set; } = 60;
     public bool EnableAutomaticRetry { get; set; } = true;
     public bool EnablePartitionOrdering { get; set; }
+    public bool CleanupEnabled { get; set; } = true;
+    public int CompletedRetentionDays { get; set; } = 30;
+    public int CancelledRetentionDays { get; set; } = 90;
+    public int AttemptHistoryRetentionDays { get; set; } = 90;
+    public int CleanupBatchSize { get; set; } = 100;
 }

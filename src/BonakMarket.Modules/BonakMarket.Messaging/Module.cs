@@ -8,6 +8,9 @@ using System.Runtime.CompilerServices;
 using BonakMarket.Engine.Modularity;
 using BonakMarket.Messaging.Configuration;
 using BonakMarket.Http;
+using BonakMarket.Core;
+using BonakMarket.Scheduling;
+using BonakMarket.Messaging.Tasks;
 
 [assembly: InternalsVisibleTo("BonakMarket.Core.Tests")]
 
@@ -19,7 +22,14 @@ internal sealed class Module : ModuleBase, IConfigurable
     {
         await ImportLanguageResourcesAsync();
         await TrySaveSettingsAsync<MessagingSettings>();
+        await MessagingCleanupTask.EnsureRegisteredAsync(Services.Resolve<ITaskStore>());
         await base.InstallAsync(context);
+    }
+
+    public override async Task UninstallAsync()
+    {
+        await Services.Resolve<ITaskStore>().TryDeleteTaskAsync<MessagingCleanupTask>();
+        await base.UninstallAsync();
     }
 
     public RouteInfo GetConfigurationRoute() => new("Configure", "MessagingAdmin", new { area = "Admin" });

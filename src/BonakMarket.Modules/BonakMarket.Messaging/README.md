@@ -1,8 +1,8 @@
 # BonakMarket.Messaging
 
-Phases 1–3, SQL Server only. Durable receipt, local transport, fenced claims,
+Phases 1–5, SQL Server only. Durable receipt, local transport, fenced claims,
 local handler transactions and worker retry are implemented in code. Not yet
-production-verified; external effects are not implemented. Phase 4 admin code is now present.
+production-verified; external effects are not implemented. Phase 4 admin and phase 5 retention/monitoring code are present.
 
 ## Transaction boundary
 Resolve IOutboxPublisher in the same scope as SmartDbContext. Enqueue only stages a

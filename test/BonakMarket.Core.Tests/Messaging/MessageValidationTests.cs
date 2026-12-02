@@ -93,6 +93,32 @@ public sealed class MessageValidationTests
             MessageValidation.Validate(CreateMessage() with { StoreId = 0 }, "local"));
     }
 
+    [TestCase("Authorization")]
+    [TestCase("proxy-authorization")]
+    [TestCase("Set-Cookie")]
+    [TestCase("X-API-Key")]
+    [TestCase("access_token")]
+    [TestCase("ClientSecret")]
+    [TestCase("OTP")]
+    public void RejectsCredentialHeaderNames(string name)
+    {
+        string headers = JsonSerializer.Serialize(new System.Collections.Generic.Dictionary<string, string>
+        {
+            [name] = "sample"
+        });
+        Assert.Throws<ArgumentException>(() =>
+            MessageValidation.Validate(CreateMessage() with { Headers = headers }, "local"));
+    }
+
+    [Test]
+    public void AcceptsNonCredentialMetadataHeaders()
+    {
+        Assert.DoesNotThrow(() => MessageValidation.Validate(CreateMessage() with
+        {
+            Headers = "{\"traceparent\":\"sample\",\"schema\":\"v1\"}"
+        }, "local"));
+    }
+
     private static MessageEnvelope CreateMessage()
     {
         return new MessageEnvelope

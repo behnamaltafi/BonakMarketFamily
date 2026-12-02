@@ -198,6 +198,27 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         return provider;
     }
 
+    private static Mock<IErpCustomerProvider> ProviderForSuccessfulCreation()
+    {
+        var provider = Provider();
+        var created = false;
+        IReadOnlyList<ErpCustomer> Rows() => created ? new[] { Existing() } : Array.Empty<ErpCustomer>();
+        provider.Setup(x => x.FindCustomerByMobileAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Rows());
+        provider.Setup(x => x.FindCustomerByNationalCodeAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Rows());
+        provider.Setup(x => x.FindCustomerByIdAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Rows());
+        provider.Setup(x => x.ValidateCustomerCreation(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>()));
+        provider.Setup(x => x.CreateCustomerAsync(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                created = true;
+                return new ErpCustomerWriteResult(ErpCustomerWriteStatus.Succeeded, "125", "00125", Array.Empty<ErpCustomerWriteMessage>());
+            });
+        return provider;
+    }
+
     private static ErpCustomer Existing() => new()
     {
         ExternalId = "125", Code = "00125", Mobile = ErpCustomerTestData.Mobile,
@@ -330,22 +351,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
     {
         var (customerId, company) = await SeedAsync();
         await using var db = CreateContext();
-        var provider = Provider();
-        var created = false;
-        IReadOnlyList<ErpCustomer> Rows() => created ? new[] { Existing() } : Array.Empty<ErpCustomer>();
-        provider.Setup(x => x.FindCustomerByMobileAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Rows());
-        provider.Setup(x => x.FindCustomerByNationalCodeAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Rows());
-        provider.Setup(x => x.FindCustomerByIdAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Rows());
-        provider.Setup(x => x.ValidateCustomerCreation(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>()));
-        provider.Setup(x => x.CreateCustomerAsync(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() =>
-            {
-                created = true;
-                return new ErpCustomerWriteResult(ErpCustomerWriteStatus.Succeeded, "125", "00125", Array.Empty<ErpCustomerWriteMessage>());
-            });
+        var provider = ProviderForSuccessfulCreation();
         var service = Service(db, provider);
         var first = await service.EnsureCustomerAsync(customerId, company, ErpCustomerTestData.WriteRequest(), Ct);
         var second = await service.EnsureCustomerAsync(customerId, company, null, Ct);
@@ -492,22 +498,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
     {
         var (customerId, company) = await SeedAsync();
         await using var db = CreateContext();
-        var provider = Provider();
-        var created = false;
-        IReadOnlyList<ErpCustomer> Rows() => created ? new[] { Existing() } : Array.Empty<ErpCustomer>();
-        provider.Setup(x => x.FindCustomerByMobileAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Rows());
-        provider.Setup(x => x.FindCustomerByNationalCodeAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Rows());
-        provider.Setup(x => x.FindCustomerByIdAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Rows());
-        provider.Setup(x => x.ValidateCustomerCreation(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>()));
-        provider.Setup(x => x.CreateCustomerAsync(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() =>
-            {
-                created = true;
-                return new ErpCustomerWriteResult(ErpCustomerWriteStatus.Succeeded, "125", "00125", Array.Empty<ErpCustomerWriteMessage>());
-            });
+        var provider = ProviderForSuccessfulCreation();
         var service = Service(db, provider);
         var input = ErpCustomerTestData.WriteRequest() with
         {
@@ -575,6 +566,42 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         Assert.That(result.Link, Is.Null);
         Assert.That(await db.Set<ErpCustomerMapping>().AnyAsync(x => x.CustomerId == customerId, Ct), Is.False);
         provider.Verify(x => x.FindCustomerByMobileAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Purchase_preparation_requires_review_if_current_external_codes_disagree()
+    {
+        var (customerId, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var service = Service(db, Provider(Existing()));
+        var lookup = await service.LookupCustomerAsync(customerId, company, Ct);
+        await service.LinkCustomerAsync(lookup.Mapping.Id, lookup.Mapping.Revision, "125", 1, Ct);
+        var provider = Provider(Existing());
+        provider.Setup(x => x.FindCustomerByNationalCodeAsync(It.IsAny<ErpConnection>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<ErpCustomer>)new[] { Existing() with { Code = "DIFFERENT" } });
+
+        var result = await Service(db, provider).PrepareForPurchaseAsync(customerId, company, "test-source", null, Ct);
+
+        Assert.That(result.Status, Is.EqualTo(ErpPurchaseCustomerStatus.ReviewRequired));
+        Assert.That(result.Link, Is.Null);
+        Assert.That(await service.GetSyncStatusAsync(customerId, company, Ct), Is.EqualTo(ErpCustomerSyncStatus.RequiresReview));
+    }
+
+    [Test]
+    public async Task Purchase_preparation_does_not_override_disabled_provider_writes()
+    {
+        var (customerId, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var provider = Provider();
+        provider.Setup(x => x.ValidateCustomerCreation(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>()))
+            .Throws(new ErpIntegrationException("erp_customer_writes_disabled"));
+
+        var result = await Service(db, provider).PrepareForPurchaseAsync(customerId, company, "test-source",
+            ErpCustomerTestData.WriteRequest(), Ct);
+
+        Assert.That(result.Status, Is.EqualTo(ErpPurchaseCustomerStatus.ConfigurationRequired));
+        Assert.That(result.Link, Is.Null);
+        provider.Verify(x => x.CreateCustomerAsync(It.IsAny<ErpConnection>(), It.IsAny<ErpCustomerWriteRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Test]

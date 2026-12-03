@@ -19,7 +19,7 @@ namespace BonakMarket.StorefrontApi.Services;
 // Read and project the native cart; do not introduce a second cart engine.
 public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart, IOrderCalculationService calculations,
     IProductAttributeMaterializer attributes, StorefrontRequestContext request, IWorkContext work,
-    IGiftCardService gifts, IPermissionService permissions, IMediaService media, IShoppingCartValidator validator)
+    IGiftCardService gifts, IPermissionService permissions, IMediaService media, IShoppingCartValidator validator, MediaSettings mediaSettings)
 {
     public Task<bool> CanDisplayPriceAsync() => permissions.AuthorizeAsync(Permissions.Catalog.DisplayPrice, request.Customer);
 
@@ -136,7 +136,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
 
             if (!urls.ContainsKey(product.Id))
                 urls[product.Id] = pictureIds.TryGetValue(product.Id, out var picture)
-                    ? await media.GetUrlAsync(picture, 400, doFallback: false) : null;
+                    ? await media.GetUrlAsync(picture, mediaSettings.CartThumbPictureSize, doFallback: false) : null;
             var selected = new List<CartVariantDto>();
             var selectedAttributes = await attributes.MaterializeProductVariantAttributesAsync(item.AttributeSelection);
             var selectedValues = await attributes.MaterializeProductVariantAttributeValuesAsync(item.AttributeSelection);

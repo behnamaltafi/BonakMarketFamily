@@ -17,7 +17,15 @@ public sealed class ProductDetailDto : ProductDto
     public int ReviewCount { get; set; }
     public decimal? AverageRating { get; set; }
 }
-public sealed record ProductImageDto(int MediaFileId, string? Url);
+public sealed record ProductImageDto(int MediaFileId, string? Url)
+{
+    /// <summary>Gallery thumbnail using the native product thumbnail setting.</summary>
+    public string? ThumbnailUrl { get; init; }
+    /// <summary>Product-detail sized image.</summary>
+    public string? LargeImageUrl { get; init; }
+    /// <summary>Stored source image, which may have been resized on upload.</summary>
+    public string? OriginalImageUrl { get; init; }
+}
 public sealed record ProductSpecificationDto(int AttributeId, string Name, int OptionId, string Value);
 public sealed record ProductDetailVariantDto(int Id, string Name, int ControlTypeId, bool Required,
     string? Prompt, bool SupportsSelection, IReadOnlyList<ProductDetailVariantValueDto> Values);

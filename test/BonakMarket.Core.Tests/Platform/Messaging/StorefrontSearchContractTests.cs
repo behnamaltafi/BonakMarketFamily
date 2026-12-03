@@ -35,24 +35,34 @@ public class StorefrontSearchContractTests
     {
         const string realUrl = "/media/42/product.png";
         const string fallbackUrl = "/media/0/default-image.png";
-        const int size = 400;
+        const int size = MediaSettings.ThumbnailSizeMd;
         var media = new Mock<IMediaService>(MockBehavior.Strict);
         media.Setup(x => x.GetUrl(null, It.Is<ProcessImageQuery>(q => q.MaxSize == size), null, true))
             .Returns(fallbackUrl);
         var products = new[] { new ProductDto { Id = 1 }, new ProductDto { Id = 2 },
             new ProductDto { Id = 3 }, new ProductDto { Id = 4 } };
         var pictures = new Dictionary<int, int> { [1] = 42, [3] = 43, [4] = 44 };
-        var urls = new Dictionary<int, string> { [42] = realUrl, [44] = null };
+        var urls = new Dictionary<int, ProductImageDto>
+        {
+            [42] = new(42, realUrl) { ThumbnailUrl = "thumb", LargeImageUrl = "large", OriginalImageUrl = "original" },
+            [44] = new(44, null)
+        };
 
         ProductCatalogMapper.ApplyProductImages(products, pictures, urls,
             new CatalogSettings { HideProductDefaultPictures = hideDefaultPictures }, media.Object, size);
 
         Assert.That(products[0].MediaFileId, Is.EqualTo(42));
         Assert.That(products[0].ImageUrl, Is.EqualTo(realUrl));
+        Assert.That(products[0].ThumbnailUrl, Is.EqualTo("thumb"));
+        Assert.That(products[0].LargeImageUrl, Is.EqualTo("large"));
+        Assert.That(products[0].OriginalImageUrl, Is.EqualTo("original"));
         foreach (var product in products.Skip(1))
         {
             Assert.That(product.MediaFileId, Is.Null);
             Assert.That(product.ImageUrl, Is.EqualTo(hideDefaultPictures ? null : fallbackUrl));
+            Assert.That(product.ThumbnailUrl, Is.Null);
+            Assert.That(product.LargeImageUrl, Is.Null);
+            Assert.That(product.OriginalImageUrl, Is.Null);
         }
 
         media.Verify(x => x.GetUrl(null, It.IsAny<ProcessImageQuery>(), null, true),
@@ -66,12 +76,47 @@ public class StorefrontSearchContractTests
         var product = new ProductDto { Id = 1 };
 
         ProductCatalogMapper.ApplyProductImages(new[] { product }, new Dictionary<int, int> { [1] = 42 },
-            new Dictionary<int, string> { [42] = "/media/42/product.png" },
-            new CatalogSettings(), media.Object, 400);
+            new Dictionary<int, ProductImageDto> { [42] = new(42, "/media/42/product.png") },
+            new CatalogSettings(), media.Object, MediaSettings.ThumbnailSizeMd);
 
         Assert.That(product.MediaFileId, Is.EqualTo(42));
         Assert.That(product.ImageUrl, Is.EqualTo("/media/42/product.png"));
         media.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task ProductImageVariantsReuseNativeUrlsAndLoadMetadataOnce()
+    {
+        var settings = new MediaSettings
+        {
+            ProductThumbPictureSize = 320,
+            ProductThumbPictureSizeOnProductDetailsPage = 96,
+            ProductDetailsPictureSize = 900
+        };
+        var media = new Mock<IMediaService>();
+        var files = new List<MediaFileInfo>
+        {
+            new(new MediaFile { Id = 42, Name = "product.jpg" }, media.Object, null, "catalog"),
+            new(new MediaFile { Id = 43, Name = "hidden.jpg", Hidden = true }, media.Object, null, "catalog"),
+            new(new MediaFile { Id = 44, Name = "deleted.jpg", Deleted = true }, media.Object, null, "catalog"),
+            new(new MediaFile { Id = 45, Name = "temporary.jpg", IsTransient = true }, media.Object, null, "catalog")
+        };
+        media.Setup(x => x.GetFilesByIdsAsync(It.Is<int[]>(ids => ids.SequenceEqual(new[] { 42, 43, 44, 45 })),
+            MediaLoadFlags.AsNoTracking)).ReturnsAsync(files);
+        media.Setup(x => x.GetUrl(It.IsAny<MediaFileInfo>(), It.IsAny<ProcessImageQuery>(), null, false))
+            .Returns((MediaFileInfo file, ProcessImageQuery query, string host, bool fallback) =>
+                query == null ? file.Path : $"{file.Path}?size={query.MaxSize}");
+
+        var result = await CatalogMedia.ProductImagesAsync(media.Object, new int?[] { 42, 42, 43, 44, 45, null },
+            settings.ProductThumbPictureSize, settings, CancellationToken.None);
+
+        Assert.That(result.Keys, Is.EquivalentTo(new[] { 42 }));
+        Assert.That(result[42].Url, Is.EqualTo("catalog/product.jpg?size=320"));
+        Assert.That(result[42].ThumbnailUrl, Is.EqualTo("catalog/product.jpg?size=96"));
+        Assert.That(result[42].LargeImageUrl, Is.EqualTo("catalog/product.jpg?size=900"));
+        Assert.That(result[42].OriginalImageUrl, Is.EqualTo("catalog/product.jpg"));
+        Assert.That(new[] { 320, 96, 900 }.All(settings.IsAllowedThumbnailSize), Is.True);
+        media.Verify(x => x.GetFilesByIdsAsync(It.IsAny<int[]>(), MediaLoadFlags.AsNoTracking), Times.Once);
     }
 
     [TestCase(null, null, true)]
@@ -230,7 +275,7 @@ public class StorefrontSearchContractTests
     public async Task ShortOrDisabledSearchReturnsEmptyWithoutQueryingDatabase(string term, bool enabled)
     {
         // All dependencies are deliberately null: a rejected/disabled search must not touch them.
-        var facade = new CatalogFacade(null, null, null, null, null, null, null, null, null, null);
+        var facade = new CatalogFacade(null, null, null, null, null, null, null, null, null, null, new MediaSettings());
         var result = await facade.InstantSearchAsync(new InstantSearchRequest { Search = term },
             new SearchSettings { InstantSearchEnabled = enabled, InstantSearchTermMinLength = 2 },
             CancellationToken.None);

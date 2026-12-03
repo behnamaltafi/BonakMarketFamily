@@ -10,7 +10,7 @@ using BonakMarket.StorefrontApi.Security;
 
 namespace BonakMarket.StorefrontApi.Queries;
 
-public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext request, IMediaService media)
+public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext request, IMediaService media, MediaSettings mediaSettings)
 {
     private IQueryable<Order> Owned() => StorefrontScope.Orders(db, request.Customer, request.StoreId);
     private static IQueryable<OrderDto> Project(IQueryable<Order> query) => query.Select(x => new OrderDto
@@ -106,7 +106,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var result = new Dictionary<int, OrderProductPreviewDto>();
         foreach (var product in products)
             result.Add(product.Id, new(product.Id, product.Name,
-                pictureIds.TryGetValue(product.Id, out var picture) ? await media.GetUrlAsync(picture, 400, doFallback: false) : null));
+                pictureIds.TryGetValue(product.Id, out var picture) ? await media.GetUrlAsync(picture, mediaSettings.ProductThumbPictureSize, doFallback: false) : null));
         return result;
     }
 

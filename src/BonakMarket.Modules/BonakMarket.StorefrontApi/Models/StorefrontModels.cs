@@ -12,6 +12,12 @@ public class ProductDto
     public string? Sku { get; set; }
     public int? MediaFileId { get; set; }
     public string? ImageUrl { get; set; }
+    /// <summary>Small image of the selected product media, or null when no actual image exists.</summary>
+    public string? ThumbnailUrl { get; set; }
+    /// <summary>Product-detail sized image of the selected product media.</summary>
+    public string? LargeImageUrl { get; set; }
+    /// <summary>Stored source image, which may have been resized on upload.</summary>
+    public string? OriginalImageUrl { get; set; }
     public PriceDto? Price { get; set; }
     // Availability describes sellability, not an inventory reservation.
     public string Availability { get; set; } = "unavailable";

@@ -24,7 +24,7 @@ namespace BonakMarket.StorefrontApi.Services;
 public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService prices,
     IMediaService media, IPermissionService permissions, StorefrontRequestContext request,
     IProductAttributeMaterializer attributes, IShoppingCartValidator validator,
-    ProductCatalogQueries queries, ProductCatalogMapper mapper, CatalogQueries catalogQueries)
+    ProductCatalogQueries queries, ProductCatalogMapper mapper, CatalogQueries catalogQueries, MediaSettings mediaSettings)
 {
 
     public Task<bool> CanDisplayPriceAsync() => mapper.CanDisplayPriceAsync();
@@ -61,7 +61,7 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
 
         var page = RankByPrice(ranked, filter.Sort).ToPagedList(filter.Page - 1, filter.PageSize);
         var items = page.ToList();
-        await mapper.SetImagesAsync(items, 400, ct);
+        await mapper.SetImagesAsync(items, mediaSettings.ProductThumbPictureSize, ct);
         if (!filter.IncludePrice)
         {
             foreach (var item in items)
@@ -110,7 +110,7 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
         if (hasMore) products.RemoveAt(limit);
 
         var mapped = await mapper.MapAsync(products, false, includeImages: settings.ShowProductImagesInInstantSearch,
-            imageSize: 120, ct: ct, includePurchaseInfo: false);
+            imageSize: mediaSettings.ProductThumbPictureSizeOnProductDetailsPage, ct: ct, includePurchaseInfo: false);
         var items = mapped.Select(x => new InstantSearchProductDto(x.Id, x.Name,
             x.Sku, x.MediaFileId, x.ImageUrl)).ToArray();
 
@@ -147,13 +147,16 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
         if (product == null) return null;
 
         var wholesaleSettings = await mapper.LoadWholesaleSettingsAsync();
-        var summary = (await mapper.MapAsync(new[] { product }, true, false, ct: ct, wholesaleSettings: wholesaleSettings))[0];
+        var summary = (await mapper.MapAsync(new[] { product }, true, false, includeImages: false, ct: ct, wholesaleSettings: wholesaleSettings))[0];
         var imageIds = await db.Set<ProductMediaFile>().AsNoTracking()
             .Where(x => x.ProductId == id && !x.MediaFile.Deleted && !x.MediaFile.Hidden && !x.MediaFile.IsTransient)
             .OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id).Select(x => x.MediaFileId).ToListAsync(ct);
-        var imageUrls = await CatalogMedia.UrlsAsync(media, imageIds.Select(x => (int?)x), 800, ct);
+        var imageSize = mediaSettings.ProductDetailsPictureSize;
+        var imageUrls = await CatalogMedia.ProductImagesAsync(media, imageIds.Select(x => (int?)x), imageSize, mediaSettings, ct);
         var images = imageIds.Distinct().Where(imageUrls.ContainsKey)
-            .Select(id => new ProductImageDto(id, imageUrls[id])).ToList();
+            .Select(imageId => imageUrls[imageId]).ToList();
+        var mainPicture = imageIds.Take(1).ToDictionary(_ => id, imageId => imageId);
+        mapper.ApplyImages(new[] { summary }, mainPicture, imageUrls, imageSize);
 
         var specifications = await db.Set<ProductSpecificationAttribute>().AsNoTracking()
             .Where(x => x.ProductId == id &&
@@ -174,6 +177,7 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
         {
             Id = summary.Id, Name = summary.Name, Sku = summary.Sku, ShortDescription = summary.ShortDescription,
             ImageUrl = summary.ImageUrl, MediaFileId = summary.MediaFileId, Price = summary.Price,
+            ThumbnailUrl = summary.ThumbnailUrl, LargeImageUrl = summary.LargeImageUrl, OriginalImageUrl = summary.OriginalImageUrl,
             Availability = summary.Availability, MinimumQuantity = summary.MinimumQuantity, MaximumQuantity = summary.MaximumQuantity,
             QuantityStep = summary.QuantityStep, AllowedQuantities = summary.AllowedQuantities, QuantityUnit = summary.QuantityUnit,
             UnitsPerPackage = summary.UnitsPerPackage, ConsumerPrice = summary.ConsumerPrice,

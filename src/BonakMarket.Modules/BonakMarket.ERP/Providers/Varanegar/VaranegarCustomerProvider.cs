@@ -169,10 +169,13 @@ public sealed class VaranegarCustomerProvider(VaranegarODataClient odata, ErpHtt
             var identities = rows.Where(x => x.MessageType == 0 && !string.IsNullOrWhiteSpace(x.ExtraInfo1))
                 .Select(x => (Id: ResultId(x.ExtraInfo2), Code: x.ExtraInfo1))
                 .Where(x => x.Id != null).Distinct().ToArray();
-            if (rows.All(x => x.MessageType == 0) && identities.Length == 1 &&
+            // A partial or contradictory identity in an otherwise informational response is not a confirmed write.
+            var incompleteIdentity = rows.Any(x => HasIdentity(x) &&
+                (string.IsNullOrWhiteSpace(x.ExtraInfo1) || ResultId(x.ExtraInfo2) == null));
+            if (!incompleteIdentity && rows.All(x => x.MessageType == 0) && identities.Length == 1 &&
                 (!item.CustId.HasValue || identities[0].Id == item.CustId.Value.ToString(CultureInfo.InvariantCulture)))
                 return new ErpCustomerWriteResult(ErpCustomerWriteStatus.Succeeded, identities[0].Id, identities[0].Code, messages);
-            if (rows.All(x => x.MessageType == 1) && rows.All(x => string.IsNullOrWhiteSpace(x.ExtraInfo1) && ResultId(x.ExtraInfo2) == null))
+            if (rows.All(x => x.MessageType == 1) && rows.All(x => !HasIdentity(x)))
                 return new ErpCustomerWriteResult(ErpCustomerWriteStatus.Rejected, null, null, messages);
             return new ErpCustomerWriteResult(ErpCustomerWriteStatus.RequiresReview, null, null, messages);
         }
@@ -181,6 +184,11 @@ public sealed class VaranegarCustomerProvider(VaranegarODataClient odata, ErpHtt
             throw new ErpIntegrationException("customer_write_outcome_unknown");
         }
     }
+
+    private static bool HasIdentity(VaranegarCustomerWriteResponse row)
+        => !string.IsNullOrWhiteSpace(row.ExtraInfo1) ||
+            row.ExtraInfo2.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null) &&
+            (row.ExtraInfo2.ValueKind != JsonValueKind.String || !string.IsNullOrWhiteSpace(row.ExtraInfo2.GetString()));
 
     private static string ResultId(JsonElement value)
     {

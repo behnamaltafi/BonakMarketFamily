@@ -11,7 +11,7 @@ public sealed class ErpLocalCustomerReader(SmartDbContext db, IEnumerable<IStore
     {
         var customer = await db.Customers.IncludeCustomerRoles().AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == customerId, ct);
-        if (customer == null || !customer.Active || customer.Deleted || customer.IsSystemAccount || !customer.IsRegistered() || customer.IsAdmin())
+        if (customer == null || !customer.Active || customer.Deleted || customer.IsSystemAccount || !customer.IsRegistered() || customer.IsAdmin() || customer.IsSuperAdmin())
             throw new ErpIntegrationException("local_customer_ineligible");
 
         var available = profiles.Take(2).ToArray();
@@ -22,6 +22,6 @@ public sealed class ErpLocalCustomerReader(SmartDbContext db, IEnumerable<IStore
             throw new ErpIntegrationException("verified_phone_required");
 
         return new ErpLocalCustomerIdentity(customer.Id, phone, customer.NationalCode, customer.FirstName, customer.LastName,
-            await profile.IsProfileIncompleteAsync(customerId, ct));
+            await profile.IsProfileIncompleteAsync(customerId, ct), customer.Email, customer.Company, customer.GuildId);
     }
 }

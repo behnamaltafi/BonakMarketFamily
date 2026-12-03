@@ -30,6 +30,42 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
     }
 
     [HttpPost]
+    public async Task<IActionResult> ProfilePreview(int customerId, string companyCode, string expectedSource, Guid revision, CancellationToken ct)
+    {
+        if (!await CanReadAsync()) return StatusCode(403);
+        if (!ModelState.IsValid || customerId <= 0 || string.IsNullOrWhiteSpace(companyCode) || companyCode.Length > 80 ||
+            string.IsNullOrWhiteSpace(expectedSource) || expectedSource.Length > 80 || revision == Guid.Empty)
+            return BadRequest("invalid_mapping_request");
+
+        try
+        {
+            var preview = await mappings.GetProfilePreviewAsync(customerId, companyCode.Trim(), ct, expectedSource, revision);
+            return View("ProfilePreview", preview);
+        }
+        catch (ErpIntegrationException ex)
+        {
+            NotifyError(ex.Code);
+            return RedirectToAction(nameof(Index), new { companyCode, customerId });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> History(int mappingId, string status, int page = 1, CancellationToken ct = default)
+    {
+        if (!await CanReadAsync()) return StatusCode(403);
+        if (!ModelState.IsValid) return BadRequest("invalid_history_filter");
+        try
+        {
+            var rows = await mappings.GetHistoryAsync(mappingId, status, page, ct);
+            return View(new ErpCustomerHistoryModel(mappingId, status, rows));
+        }
+        catch (ErpIntegrationException ex)
+        {
+            return BadRequest(new { error = ex.Code });
+        }
+    }
+
+    [HttpPost]
     public async Task<IActionResult> Lookup(int customerId, string companyCode, string expectedSource, CancellationToken ct)
     {
         if (!await CanUpdateAsync()) return StatusCode(403);
@@ -45,6 +81,17 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
             NotifyError(ex.Code);
             return RedirectToAction(nameof(Index), new { companyCode, customerId });
         }
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> CancelRetry(int id, Guid revision, CancellationToken ct)
+    {
+        if (!await CanUpdateAsync()) return StatusCode(403);
+        if (!ModelState.IsValid || id <= 0 || revision == Guid.Empty)
+            return BadRequest("invalid_mapping_request");
+        try { await mappings.CancelLookupRetryAsync(id, revision, ct); }
+        catch (ErpIntegrationException ex) { NotifyError(ex.Code); }
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]

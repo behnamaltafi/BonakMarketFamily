@@ -1,0 +1,67 @@
+@model MessageDetailsModel
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    ViewBag.Title = T("Plugins.Messaging.Details").Value;
+    bool inbox = Model.IsInbox;
+}
+<div class="section-header"><div class="title">@ViewBag.Title #@Model.Message.Id</div></div>
+<partial name="_Navigation" />
+<p class="alert alert-info">@T("Plugins.Messaging.MetadataOnly")</p>
+<dl class="row">
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.MessageId")</dt><dd class="col-md-9">@Model.Message.MessageId</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.MessageType")</dt><dd class="col-md-9">@Model.Message.MessageType</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.MessageVersion")</dt><dd class="col-md-9">@Model.Message.MessageVersion</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.Route")</dt><dd class="col-md-9">@Model.Message.Route</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.Status")</dt><dd class="col-md-9">@T("Plugins.Messaging.Status." + Model.Message.Status)</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.Priority")</dt><dd class="col-md-9">@Model.Message.Priority</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.AttemptCount")</dt><dd class="col-md-9">@Model.Message.AttemptCount</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.MaxAttempts")</dt><dd class="col-md-9">@Model.Message.MaxAttempts</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.CreatedOnUtc")</dt><dd class="col-md-9">@Model.Message.CreatedOnUtc</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.CompletedOnUtc")</dt><dd class="col-md-9">@Model.Message.CompletedOnUtc</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.NextRetryOnUtc")</dt><dd class="col-md-9">@Model.Message.NextRetryOnUtc</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.CorrelationId")</dt><dd class="col-md-9">@Model.Message.CorrelationId</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.StoreId")</dt><dd class="col-md-9">@Model.Message.StoreId</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.LastError")</dt><dd class="col-md-9">@Model.Message.LastError</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.RedactedOnUtc")</dt><dd class="col-md-9">@Model.Message.RedactedOnUtc</dd>
+</dl>
+@if (ViewBag.CanRetry == true || ViewBag.CanCancel == true)
+{
+    <form method="post" asp-action="Retry" asp-antiforgery="true" class="card card-body mb-3">
+        <input type="hidden" name="inbox" value="@(inbox ? "true" : "false")" />
+        <input type="hidden" name="ids" value="@Model.Message.Id" />
+        <label for="message-reason">@T("Plugins.Messaging.Reason")</label>
+        <textarea id="message-reason" name="reason" class="form-control mb-2" maxlength="500" required></textarea>
+        <p class="text-muted">@T("Plugins.Messaging.ActionHint")</p>
+        <div class="d-flex gap-2">
+            @if (ViewBag.CanRetry == true && (Model.Message.Status == 2 || Model.Message.Status == 4))
+            {
+                <button asp-action="Retry" type="submit" class="btn btn-primary">@T("Plugins.Messaging.Retry")</button>
+            }
+            @if (ViewBag.CanCancel == true && (Model.Message.Status == 0 || Model.Message.Status == 2 || Model.Message.Status == 4))
+            {
+                <button asp-action="Cancel" type="submit" class="btn btn-danger">@T("Plugins.Messaging.Cancel")</button>
+            }
+        </div>
+    </form>
+}
+
+<h4>@T("Plugins.Messaging.History")</h4>
+<div class="table-responsive">
+<table class="table table-striped">
+    <thead><tr><th>@T("Plugins.Messaging.Fields.AttemptNumber")</th><th>@T("Plugins.Messaging.Fields.Action")</th><th>@T("Plugins.Messaging.Fields.Outcome")</th><th>@T("Plugins.Messaging.Fields.ErrorCode")</th><th>@T("Plugins.Messaging.Fields.ActorCustomerId")</th><th>@T("Plugins.Messaging.Fields.Reason")</th><th>@T("Plugins.Messaging.Fields.StartedOnUtc")</th><th>@T("Plugins.Messaging.Fields.FinishedOnUtc")</th></tr></thead>
+    <tbody>
+    @foreach (var entry in Model.History)
+    {
+        <tr><td>@entry.AttemptNumber</td><td>@entry.Action</td><td>@entry.Outcome</td><td>@entry.ErrorCode</td><td>@entry.ActorCustomerId</td><td>@entry.Reason</td><td>@entry.StartedOnUtc</td><td>@entry.FinishedOnUtc</td></tr>
+    }
+    </tbody>
+</table>
+</div>
+@if (Model.HistoryPage > 1)
+{
+    <a class="btn btn-secondary" asp-action="Details" asp-route-inbox="@inbox" asp-route-id="@Model.Message.Id" asp-route-page="@(Model.HistoryPage - 1)">@T("Plugins.Messaging.Previous")</a>
+}
+@if (Model.HasMoreHistory)
+{
+    <a class="btn btn-secondary" asp-action="Details" asp-route-inbox="@inbox" asp-route-id="@Model.Message.Id" asp-route-page="@(Model.HistoryPage + 1)">@T("Plugins.Messaging.Next")</a>
+}

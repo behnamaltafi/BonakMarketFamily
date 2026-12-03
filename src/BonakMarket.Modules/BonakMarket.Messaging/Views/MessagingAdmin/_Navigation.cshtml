@@ -1,0 +1,11 @@
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-secondary" asp-action="Index">@T("Plugins.Messaging.Dashboard")</a>
+    <a class="btn btn-secondary" asp-action="Queue" asp-route-inbox="false">@T("Plugins.Messaging.Outbox")</a>
+    <a class="btn btn-secondary" asp-action="Queue" asp-route-inbox="true">@T("Plugins.Messaging.Inbox")</a>
+    <a class="btn btn-secondary" asp-action="Queue" asp-route-inbox="false" asp-route-deadLetter="true">@T("Plugins.Messaging.OutboxDeadLetter")</a>
+    <a class="btn btn-secondary" asp-action="Queue" asp-route-inbox="true" asp-route-deadLetter="true">@T("Plugins.Messaging.InboxDeadLetter")</a>
+    @if (ViewBag.CanConfigure == true)
+    {
+        <a class="btn btn-secondary" asp-action="Configure">@T("Plugins.Messaging.Configure")</a>
+    }
+</div>

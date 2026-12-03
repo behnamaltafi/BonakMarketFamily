@@ -1,0 +1,38 @@
+@model BonakMarket.ERP.Contracts.ErpCustomerLookupResult
+@using BonakMarket.ERP.Domain
+@{
+    Layout = "_ConfigureModule";
+    var row = Model.Mapping;
+}
+<h3>@T("Plugins.ERP.CustomerMappings.Review")</h3>
+<a class="btn btn-secondary mb-3" asp-action="Index" asp-route-companyCode="@row.CompanyCode" asp-route-customerId="@row.CustomerId">@T("Plugins.ERP.CustomerMappings.Title")</a>
+<p>@row.CompanyCode / @row.SourceCode — @row.CustomerId — @T("Plugins.ERP.CustomerMappings.Status." + row.Status)</p>
+<p>@row.ReferenceCode — @row.LastErrorCode</p>
+<p>@T("Plugins.ERP.CustomerMappings.ReviewHint")</p>
+<table class="table">
+    <thead><tr><th>@T("Plugins.ERP.CustomerMappings.ExternalId")</th><th>@T("Plugins.ERP.CustomerMappings.Name")</th><th>@T("Plugins.ERP.CustomerMappings.Branch")</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var candidate in Model.Candidates)
+    {
+        <tr><td>@candidate.ExternalId / @candidate.Code</td><td>@candidate.FirstName @candidate.LastName / @candidate.StoreName</td><td>@candidate.DistributionName</td>
+            <td>
+                <form method="post" asp-action="Link">
+                    <input type="hidden" name="id" value="@row.Id" />
+                    <input type="hidden" name="revision" value="@row.Revision" />
+                    <input type="hidden" name="externalId" value="@candidate.ExternalId" />
+                    <label><input type="checkbox" name="confirmed" value="true" required /> @T("Plugins.ERP.CustomerMappings.LinkConfirm")</label>
+                    <button class="btn btn-primary" type="submit">@T("Plugins.ERP.CustomerMappings.Link")</button>
+                </form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+@if (Model.Candidates.Count == 0 && row.ErpCustomerId == null && (row.Status == ErpCustomerSyncStatus.RequiresReview || row.Status == ErpCustomerSyncStatus.PendingCreation))
+{
+    <form method="post" asp-action="ConfirmNotCreated">
+        <input type="hidden" name="id" value="@row.Id" /><input type="hidden" name="revision" value="@row.Revision" />
+        <label><input type="checkbox" name="confirmed" value="true" required /> @T("Plugins.ERP.CustomerMappings.AbsenceConfirm")</label>
+        <button class="btn btn-warning" type="submit">@T("Plugins.ERP.CustomerMappings.ConfirmAbsence")</button>
+    </form>
+}

@@ -18,7 +18,7 @@ internal sealed class Startup : StarterBase
 {
     public override void ConfigureServices(IServiceCollection services, IApplicationContext appContext)
     {
-        services.AddHttpClient("BonakMarket.ERP").ConfigurePrimaryHttpMessageHandler(
+        services.AddHttpClient("BonakMarket.ERP").RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
             () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddMemoryCache();
         services.AddSingleton<ErpEndpointPolicy>();
@@ -30,8 +30,13 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ErpAuthenticationResolver>();
         services.AddScoped<VaranegarODataClient>();
         services.AddScoped<IErpProvider, VaranegarProvider>();
+        services.AddScoped<IErpProvider, VaranegarCustomerProvider>();
         services.AddScoped<ErpProviderResolver>();
         services.AddScoped<ErpCatalogService>();
+        services.AddScoped<ErpCustomerService>();
+        services.AddScoped<ErpLocalCustomerReader>();
+        services.AddScoped<ErpCustomerMappingService>();
+        services.AddScoped<ErpCustomerRetryRunner>();
         services.AddScoped<ErpOperationRouter>();
         services.AddScoped<ErpOperationLock>();
         services.AddScoped<ErpOperationRunner>();

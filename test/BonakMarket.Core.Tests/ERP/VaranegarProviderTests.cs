@@ -32,7 +32,7 @@ public class VaranegarProviderTests
     [Test]
     public async Task Product_mapping_preserves_identity_units_and_activity()
     {
-        using var handler = new FakeHandler(_ => Reply("""
+        using var handler = new ErpTestHttpHandler(_ => Reply("""
             {"value":[{"Id":125,"GoodsCode":"00125","GoodsName":"Oil","NoSaleFlag":1,"NoStockFlag":0,"CartonType":12,"SalePrice":1000,"UserPrice":1200}]}
             """));
         var provider = Provider(handler);
@@ -53,7 +53,7 @@ public class VaranegarProviderTests
     [Test]
     public async Task Stock_aggregate_and_negative_price_are_not_misinterpreted()
     {
-        using var handler = new FakeHandler(_ => Reply("""
+        using var handler = new ErpTestHttpHandler(_ => Reply("""
             {"value":[{"Id":1,"GoodsRef":125,"StockDCRef":0,"OnHandQty":12.5,"CartonType":6,"IsBatch":true,"SalePrice":-1}]}
             """));
         var page = await Provider(handler).GetInventoryAsync(Connection(), 0, 10, CancellationToken.None);
@@ -70,7 +70,7 @@ public class VaranegarProviderTests
     [Test]
     public async Task Contract_price_retains_customer_distribution_and_payment_scope()
     {
-        using var handler = new FakeHandler(_ => Reply("""
+        using var handler = new ErpTestHttpHandler(_ => Reply("""
             {"value":[{"Id":1,"GoodsRef":125,"CustRef":15,"DCRef":2,"PaymentTypeRef":3,"Code":4,"SalePrice":123,"StartDate":"1402/01/01"}]}
             """));
         var page = await Provider(handler).GetPricesAsync(Connection(), 0, 10, CancellationToken.None);
@@ -86,7 +86,7 @@ public class VaranegarProviderTests
     [Test]
     public void Cross_origin_next_link_is_rejected_before_sending()
     {
-        using var handler = new FakeHandler(_ => Reply("""
+        using var handler = new ErpTestHttpHandler(_ => Reply("""
             {"value":[],"@odata.nextLink":"https://other.example.test/steal"}
             """));
         var exception = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
@@ -98,7 +98,7 @@ public class VaranegarProviderTests
     [Test]
     public void Missing_stock_quantity_does_not_become_zero()
     {
-        using var handler = new FakeHandler(_ => Reply("""
+        using var handler = new ErpTestHttpHandler(_ => Reply("""
             {"value":[{"Id":1,"GoodsRef":125,"StockDCRef":0,"IsBatch":false}]}
             """));
         var exception = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
@@ -115,7 +115,7 @@ public class VaranegarProviderTests
         c.AuthenticationSettingsJson = ErpSettingsJson.Write(new VaranegarAuthenticationSettings { AccYear = 1405, CenterId = 1 });
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "sample", Password = "secret" }));
         var received = false;
-        using var handler = new FakeHandler(request =>
+        using var handler = new ErpTestHttpHandler(request =>
         {
             if (request.Method == HttpMethod.Post)
                 return Reply("{\"token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00.4458911+03:30\"}");
@@ -161,7 +161,7 @@ public class VaranegarProviderTests
             RememberMe = true
         });
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
-        using var handler = new FakeHandler(request => request.Method == HttpMethod.Post
+        using var handler = new ErpTestHttpHandler(request => request.Method == HttpMethod.Post
             ? Reply("{\"token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00+03:30\"}")
             : Reply("{\"value\":[]}"));
         using var memory = new MemoryCache(new MemoryCacheOptions());
@@ -191,7 +191,7 @@ public class VaranegarProviderTests
         c.AuthenticationType = "VaranegarLogin";
         c.AuthenticationSettingsJson = settings;
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
-        using var handler = new FakeHandler(_ => Reply("{}"));
+        using var handler = new ErpTestHttpHandler(_ => Reply("{}"));
         using var memory = new MemoryCache(new MemoryCacheOptions());
 
         var error = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
@@ -211,7 +211,7 @@ public class VaranegarProviderTests
         c.LegacyLoginPayload = true;
         c.AuthenticationSettingsJson = "{}";
         c.EncryptedAuthenticationSettings = secrets.Protect(payload);
-        using var handler = new FakeHandler(request => request.Method == HttpMethod.Post
+        using var handler = new ErpTestHttpHandler(request => request.Method == HttpMethod.Post
             ? Reply("{\"token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\"}")
             : Reply("{\"value\":[]}"));
         using var memory = new MemoryCache(new MemoryCacheOptions());
@@ -231,7 +231,7 @@ public class VaranegarProviderTests
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
         var logins = 0;
         var reads = 0;
-        using var handler = new FakeHandler(request =>
+        using var handler = new ErpTestHttpHandler(request =>
         {
             if (request.Method == HttpMethod.Post)
             {
@@ -260,7 +260,7 @@ public class VaranegarProviderTests
         c.AuthenticationType = "VaranegarLogin";
         c.AuthenticationSettingsJson = ErpSettingsJson.Write(new VaranegarAuthenticationSettings { AccYear = 1405, CenterId = 1 });
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
-        using var handler = new FakeHandler(request => request.Method == HttpMethod.Post
+        using var handler = new ErpTestHttpHandler(request => request.Method == HttpMethod.Post
             ? Reply("{\"Token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\"}")
             : new HttpResponseMessage(HttpStatusCode.Unauthorized));
         using var memory = new MemoryCache(new MemoryCacheOptions());
@@ -279,7 +279,7 @@ public class VaranegarProviderTests
         c.AuthenticationSettingsJson = ErpSettingsJson.Write(new VaranegarAuthenticationSettings { AccYear = 1405, CenterId = 1 });
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
         var logins = 0;
-        using var handler = new FakeHandler(request =>
+        using var handler = new ErpTestHttpHandler(request =>
         {
             if (request.Method == HttpMethod.Post)
             {
@@ -299,7 +299,7 @@ public class VaranegarProviderTests
     [Test]
     public void Unlisted_destination_is_blocked_before_login_or_read()
     {
-        using var handler = new FakeHandler(_ => Reply("{\"value\":[]}"));
+        using var handler = new ErpTestHttpHandler(_ => Reply("{\"value\":[]}"));
         var c = Connection();
         c.BaseUrl = "https://not-approved.example.test/";
         var error = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
@@ -311,7 +311,7 @@ public class VaranegarProviderTests
     [Test]
     public void Unsupported_schedule_and_cross_company_route_are_rejected()
     {
-        using var handler = new FakeHandler(_ => Reply("{\"value\":[]}"));
+        using var handler = new ErpTestHttpHandler(_ => Reply("{\"value\":[]}"));
         var provider = Provider(handler);
         var router = new ErpOperationRouter(null, new ErpProviderResolver(new IErpProvider[] { provider }));
         var c = Connection();
@@ -329,7 +329,7 @@ public class VaranegarProviderTests
     public async Task Odata_server_paging_is_followed_within_requested_batch()
     {
         var calls = 0;
-        using var handler = new FakeHandler(_ =>
+        using var handler = new ErpTestHttpHandler(_ =>
         {
             calls++;
             return calls == 1
@@ -341,12 +341,12 @@ public class VaranegarProviderTests
         Assert.That(calls, Is.EqualTo(2));
     }
 
-    private static VaranegarProvider Provider(FakeHandler handler, ErpSecrets secrets = null, IMemoryCache memory = null)
+    private static VaranegarProvider Provider(ErpTestHttpHandler handler, ErpSecrets secrets = null, IMemoryCache memory = null)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         { ["BonakMarket:ERP:AllowedAuthorities:0"] = "erp.example.test" }).Build();
         var endpoints = new ErpEndpointPolicy(config);
-        var transport = new ErpHttpTransport(new FakeFactory(handler), endpoints);
+        var transport = new ErpHttpTransport(new ErpTestHttpFactory(handler), endpoints);
         var auth = new ErpAuthenticationResolver(new IErpAuthenticator[]
         {
             new NoAuthentication(), new VaranegarAuthenticator(transport, endpoints,
@@ -356,20 +356,4 @@ public class VaranegarProviderTests
     }
     private static HttpResponseMessage Reply(string json) => new(HttpStatusCode.OK)
         { Content = new StringContent(json, Encoding.UTF8, "application/json") };
-    private sealed class FakeFactory(FakeHandler handler) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
-    }
-    private sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
-    {
-        public List<Uri> Requests { get; } = new();
-        public List<string> Bodies { get; } = new();
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests.Add(request.RequestUri!);
-            Bodies.Add(request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken));
-            return reply(request);
-        }
-    }
 }

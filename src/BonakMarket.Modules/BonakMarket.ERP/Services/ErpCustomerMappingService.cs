@@ -375,14 +375,72 @@ public sealed class ErpCustomerMappingService
     /// Explicit future checkout entry point. Returns a verified existing mapping or creates once after a successful no-match check.
     /// No consumer or public endpoint invokes it in this phase.
     /// </summary>
-    public async Task<ErpCustomerMapping> EnsureCustomerAsync(int customerId, string companyCode, ErpCustomerWriteRequest request, CancellationToken ct)
+    public Task<ErpCustomerMapping> EnsureCustomerAsync(int customerId, string companyCode, ErpCustomerWriteRequest request, CancellationToken ct)
+        => EnsureCustomerCoreAsync(customerId, companyCode, request, null, false, ct);
+
+    /// <summary>
+    /// Prepare a customer relationship for a future purchase. A null creation request checks the
+    /// relationship without an ERP write; a non-null request explicitly permits creation if absent.
+    /// The caller must supply server-resolved customer, company and source, in a clean independent scope.
+    /// This does not authorize an order, evaluate commercial eligibility or reserve an ERP identity.
+    /// </summary>
+    public async Task<ErpPurchaseCustomerResult> PrepareForPurchaseAsync(int customerId, string companyCode,
+        string expectedSource, ErpCustomerWriteRequest creationRequest, CancellationToken ct)
+    {
+        if (customerId <= 0 || string.IsNullOrWhiteSpace(companyCode) || companyCode.Length > 80 ||
+            string.IsNullOrWhiteSpace(expectedSource) || expectedSource.Length > 80)
+            throw new ArgumentException("A valid customer, company and ERP source are required.");
+
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            var row = await EnsureCustomerCoreAsync(customerId, companyCode.Trim(), creationRequest,
+                expectedSource.Trim(), true, ct);
+            if (row.Status == ErpCustomerSyncStatus.NotFound)
+                return new(ErpPurchaseCustomerStatus.CreationDataRequired, "erp_customer_creation_data_required", null);
+
+            // Never disclose a relationship as usable unless it has just been verified.
+            if (row.Status != ErpCustomerSyncStatus.Linked || !row.LastSyncedUtc.HasValue ||
+                string.IsNullOrWhiteSpace(row.ErpCustomerId) || string.IsNullOrWhiteSpace(row.ErpCustomerCode))
+                return new(ErpPurchaseCustomerStatus.Blocked, "erp_customer_not_linked", null);
+
+            return new(ErpPurchaseCustomerStatus.Linked, null,
+                new ErpPurchaseCustomerLink(row.CustomerId, row.Id, row.CompanyCode, row.SourceCode,
+                    row.ErpCustomerId, row.ErpCustomerCode, row.Revision, row.LastSyncedUtc.Value));
+        }
+        catch (ErpIntegrationException ex) when (ex.Code != "erp_independent_unit_of_work_required")
+        {
+            ct.ThrowIfCancellationRequested();
+            return new(PurchaseFailureStatus(ex.Code), ErpCustomerRetryPolicy.SafeCode(ex), null);
+        }
+    }
+
+    private static ErpPurchaseCustomerStatus PurchaseFailureStatus(string code) => code switch
+    {
+        "local_customer_profile_incomplete" or "verified_phone_required" => ErpPurchaseCustomerStatus.ProfileRequired,
+        "customer_write_reconciliation_required" or "erp_customer_identity_conflict" or
+        "erp_customer_review_required" or "erp_customer_ambiguous" or "erp_customer_already_linked" or
+        "customer_write_outcome_unknown" or "erp_customer_write_rejected" => ErpPurchaseCustomerStatus.ReviewRequired,
+        "invalid_customer_write_field" or "invalid_customer_coordinate" or
+        "customer_identity_required" => ErpPurchaseCustomerStatus.CreationDataRequired,
+        "operation_not_configured" or "connection_disabled" or "operation_connection_mismatch" or
+        "unsupported_provider_operation" or "connection_company_mismatch" or "verified_phone_service_unavailable" or
+        "erp_customer_writes_disabled" => ErpPurchaseCustomerStatus.ConfigurationRequired,
+        "operation_already_running" or "mapping_changed_reload" or "local_customer_changed" => ErpPurchaseCustomerStatus.Busy,
+        _ when ErpCustomerRetryPolicy.IsTransient(code) => ErpPurchaseCustomerStatus.Unavailable,
+        _ => ErpPurchaseCustomerStatus.Blocked
+    };
+
+    private async Task<ErpCustomerMapping> EnsureCustomerCoreAsync(int customerId, string companyCode,
+        ErpCustomerWriteRequest request, string expectedSource, bool allowMissingCreationData, CancellationToken ct)
     {
         RequireIndependentUnitOfWork();
         var initial = await _router.ResolveAsync(companyCode, "Customers", ct);
         await using var lease = await _locks.AcquireAsync(ErpOperationLock.ProductsKey(initial.Route.CompanyCode), ct);
-        var c = await CurrentAsync(initial, ct);
+        var c = await CurrentAsync(initial, ct, expectedSource);
         var identity = await _local.ReadAsync(customerId, ct);
-        if (identity.ProfileIncomplete || string.IsNullOrWhiteSpace(identity.NationalCode))
+        if (identity.ProfileIncomplete || string.IsNullOrWhiteSpace(identity.NationalCode) ||
+            !NationalCodeValidator.IsValid(identity.NationalCode))
             throw new ErpIntegrationException("local_customer_profile_incomplete");
 
         var row = await GetOrCreateAsync(c, customerId, ct);
@@ -413,6 +471,18 @@ public sealed class ErpCustomerMappingService
                 await SaveAsync(row, ct);
                 throw new ErpIntegrationException("erp_customer_identity_conflict");
             }
+            // Both current identity lookups must agree on the external code. Never return a stale code.
+            var mobileMatch = mobile.Single(x => x.ExternalId == row.ErpCustomerId);
+            var nationalMatch = national.Single(x => x.ExternalId == row.ErpCustomerId);
+            if (string.IsNullOrWhiteSpace(mobileMatch.Code) || mobileMatch.Code.Length > 150 ||
+                !string.Equals(mobileMatch.Code, nationalMatch.Code, StringComparison.Ordinal))
+            {
+                SetState(row, ErpCustomerSyncStatus.RequiresReview, "erp_customer_identity_conflict");
+                await SaveAsync(row, ct);
+                throw new ErpIntegrationException("erp_customer_identity_conflict");
+            }
+
+            row.ErpCustomerCode = mobileMatch.Code;
             row.LastSyncedUtc = DateTime.UtcNow;
             SetState(row, ErpCustomerSyncStatus.Linked, null);
             await SaveAsync(row, ct);
@@ -424,6 +494,13 @@ public sealed class ErpCustomerMappingService
             SetState(row, ErpCustomerSyncStatus.RequiresReview, "erp_customer_review_required");
             await SaveAsync(row, ct);
             throw new ErpIntegrationException("erp_customer_review_required");
+        }
+
+        if (request == null && allowMissingCreationData)
+        {
+            SetState(row, ErpCustomerSyncStatus.NotFound, null);
+            await SaveAsync(row, ct);
+            return row;
         }
 
         ArgumentNullException.ThrowIfNull(request);
@@ -465,9 +542,10 @@ public sealed class ErpCustomerMappingService
             // Read back the returned ID and both identity keys before accepting the relationship.
             var created = await provider.FindCustomerByIdAsync(c, result.ExternalId, ct);
             var (createdMobile, createdNational) = await FindCandidatesAsync(provider, c, identity, ct);
-            if (created.Count != 1 || created[0].Code != result.Code ||
+            if (created.Count != 1 || created[0].ExternalId != result.ExternalId || created[0].Code != result.Code ||
                 createdMobile.Count != 1 || createdNational.Count != 1 ||
-                createdMobile[0].ExternalId != result.ExternalId || createdNational[0].ExternalId != result.ExternalId)
+                createdMobile[0].ExternalId != result.ExternalId || createdNational[0].ExternalId != result.ExternalId ||
+                createdMobile[0].Code != result.Code || createdNational[0].Code != result.Code)
                 throw new ErpIntegrationException("customer_write_outcome_unknown");
 
             await RequireUnchangedIdentityAsync(identity, ct);
@@ -501,7 +579,14 @@ public sealed class ErpCustomerMappingService
                 }
             }
             catch { /* Leave persisted intent for reconciliation. */ }
-            throw;
+
+            // After durable intent, even a transient read-back or persistence failure must
+            // never be advertised as an ordinary retryable pre-submission error.
+            if (ex is OperationCanceledException && ct.IsCancellationRequested)
+                throw;
+            if (ex is ErpIntegrationException { Code: "erp_customer_write_rejected" or "customer_write_outcome_unknown" })
+                throw;
+            throw new ErpIntegrationException("customer_write_outcome_unknown");
         }
     }
 

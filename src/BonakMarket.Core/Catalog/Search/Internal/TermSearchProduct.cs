@@ -81,7 +81,16 @@ internal class TermSearchProduct
         RuleScope scope,
         bool parseTerm)
     {
-        if (parseTerm && FilterExpressionParser.TryParse(memberExpression, filter.Term?.ToString(), out var result))
+        var term = filter.Term?.ToString();
+        bool normalize = filter.FieldName != CatalogSearchQuery.KnownFilters.Sku && term.IsPlainPersianSearch();
+        if (normalize)
+        {
+            var normalizedTerm = parseTerm ? CatalogNameSearchExtensions.NormalizeFilterTerm(term) : term.NormalizePersianSearch();
+            memberExpression = StringExtensions.PersianSearchValueExpression(memberExpression, normalizedTerm);
+            term = normalizedTerm;
+        }
+
+        if (parseTerm && FilterExpressionParser.TryParse(memberExpression, term, out var result))
         {
             return result;
         }
@@ -90,7 +99,7 @@ internal class TermSearchProduct
         {
             Descriptor = new FilterDescriptor<TermSearchProduct, string>(memberExpression, scope),
             Operator = filter.GetOperator(),
-            Value = filter.Term
+            Value = normalize ? term : filter.Term
         };
     }
 }

@@ -30,16 +30,7 @@ internal static class CatalogText
     }
 
     // Preserve native parsing for advanced terms and non-Persian text.
-    internal static bool UseNormalizedSearch(string term)
-    {
-        var normalized = term.NormalizePersianText();
-        return !string.IsNullOrEmpty(normalized) &&
-            (normalized.Any(c => c >= '\u0600' && c <= '\u06ff' && char.IsLetter(c)) ||
-             term.Any(c => c is >= '\u0660' and <= '\u0669' or >= '\u06F0' and <= '\u06F9')) &&
-            normalized.All(c => char.IsLetterOrDigit(c) || char.IsWhiteSpace(c) || c == '\u200c' ||
-                c is >= '\u064b' and <= '\u065f' or '\u0670') &&
-            Normalize(term).Length > 0;
-    }
+    internal static bool UseNormalizedSearch(string term) => term.IsPlainPersianSearch();
 
     internal static IQueryable<Product> ApplyNormalizedSearch(IQueryable<Product> source,
         IQueryable<LocalizedProperty> translations, string term, string[] fields, SearchMode mode, int languageId)
@@ -68,8 +59,7 @@ internal static class CatalogText
 
     private static Expression<Func<T, bool>> Match<T>(Expression<Func<T, string>> field, string term, SearchMode mode)
     {
-        var normalize = StringExtensions.PersianSearchValueExpression();
-        var value = ReplacingExpressionVisitor.Replace(normalize.Parameters[0], field.Body, normalize.Body);
+        var value = StringExtensions.PersianSearchValueExpression(field, term).Body;
         Expression<Func<string, bool>> match = mode switch
         {
             SearchMode.ExactMatch => x => x == term,

@@ -7,6 +7,7 @@ using BonakMarket.Core.Catalog;
 using BonakMarket.Core.Catalog.Brands;
 using BonakMarket.Core.Catalog.Discounts;
 using BonakMarket.Core.Catalog.Products;
+using BonakMarket.Core.Catalog.Search;
 using BonakMarket.Core.Localization;
 using BonakMarket.Core.Logging;
 using BonakMarket.Core.Rules.Filters;
@@ -128,7 +129,7 @@ public class ManufacturerController : AdminController
 
         if (model.SearchManufacturerName.HasValue())
         {
-            query = query.ApplySearchFilterFor(x => x.Name, model.SearchManufacturerName);
+            query = query.ApplyCatalogNameSearch(model.SearchManufacturerName, x => x.Name);
         }
 
         var manufacturers = await query
@@ -276,6 +277,7 @@ public class ManufacturerController : AdminController
         {
             var mapper = MapperFactory.GetMapper<ManufacturerModel, Manufacturer>();
             await mapper.MapAsync(model, manufacturer);
+            manufacturer.Name = manufacturer.Name.NormalizePersianText();
 
             var slugResult = await _urlService.SaveSlugAsync(manufacturer, model.SeName, manufacturer.GetDisplayName(), true);
             model.SeName = slugResult.Slug;

@@ -10,6 +10,7 @@ using BonakMarket.Core.Catalog.Categories;
 using BonakMarket.Core.Catalog.Discounts;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Catalog.Rules;
+using BonakMarket.Core.Catalog.Search;
 using BonakMarket.Core.Content.Menus;
 using BonakMarket.Core.Localization;
 using BonakMarket.Core.Logging;
@@ -174,7 +175,7 @@ public class CategoryController : AdminController
 
         if (model.SearchCategoryName.HasValue())
         {
-            query = query.ApplySearchFilter(model.SearchCategoryName, LogicalRuleOperator.Or, x => x.Name, x => x.FullName);
+            query = query.ApplyCatalogNameSearch(model.SearchCategoryName, x => x.Name, x => x.FullName);
         }
         if (model.SearchAlias.HasValue())
         {
@@ -401,6 +402,8 @@ public class CategoryController : AdminController
         {
             var mapper = MapperFactory.GetMapper<CategoryModel, Category>();
             await mapper.MapAsync(model, category);
+            category.Name = category.Name.NormalizePersianText();
+            category.FullName = category.FullName.NormalizePersianText();
             category.ParentId = model.ParentCategoryId;
 
             var slugResult = await _urlService.SaveSlugAsync(category, model.SeName, category.GetDisplayName(), true);

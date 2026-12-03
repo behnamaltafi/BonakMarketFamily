@@ -353,7 +353,10 @@ public class ProductImporter : EntityImporterBase
                         row.NameChanged = true;
                     }
 
-                    row.SetProperty(context.Result, (x) => x.Name);
+                    if (row.SetProperty(context.Result, (x) => x.Name))
+                    {
+                        product.Name = product.Name.NormalizePersianText();
+                    }
                 }
                 else
                 {
@@ -549,7 +552,10 @@ public class ProductImporter : EntityImporterBase
                             break;
                         case nameof(Product.Name):
                             var normalizedName = keyValue.NormalizePersianText();
-                            predicates.Add(x => x.Name == normalizedName);
+                            if (normalizedName.HasValue())
+                            {
+                                predicates.Add(x => x.Name == normalizedName);
+                            }
                             break;
                     }
                 }
@@ -737,7 +743,11 @@ public class ProductImporter : EntityImporterBase
                     var arr = value.SplitSafe('~').ToArray();
                     if (arr.Length > 0)
                     {
-                        sourceTags[arr[0]] = arr.Length <= 1 || arr[1].ToBool(true);
+                        var tagName = arr[0].NormalizePersianText();
+                        if (tagName.HasValue())
+                        {
+                            sourceTags[tagName] = arr.Length <= 1 || arr[1].ToBool(true);
+                        }
                     }
                 }
 

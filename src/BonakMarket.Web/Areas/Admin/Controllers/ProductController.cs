@@ -2346,6 +2346,7 @@ public partial class ProductController : AdminController
         //var seoTabLoaded = m.LoadedTabs.Contains("SEO", StringComparer.OrdinalIgnoreCase);
 
         // SEO.
+        p.Name = p.Name.NormalizePersianText();
         var slugResult = await _urlService.SaveSlugAsync(p, m.SeName, p.GetDisplayName(), true);
         m.SeName = slugResult.Slug;
 

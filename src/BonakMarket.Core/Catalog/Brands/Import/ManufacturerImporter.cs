@@ -202,7 +202,10 @@ public class ManufacturerImporter : EntityImporterBase
                 row.NameChanged = true;
             }
 
-            row.SetProperty(context.Result, (x) => x.Name);
+            if (row.SetProperty(context.Result, (x) => x.Name))
+            {
+                manufacturer.Name = manufacturer.Name.NormalizePersianText();
+            }
             row.SetProperty(context.Result, (x) => x.Description);
             row.SetProperty(context.Result, (x) => x.BottomDescription);
             row.SetProperty(context.Result, (x) => x.MetaKeywords);

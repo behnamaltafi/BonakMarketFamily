@@ -232,8 +232,14 @@ public class CategoryImporter : EntityImporterBase
                 row.NameChanged = true;
             }
 
-            row.SetProperty(context.Result, (x) => x.Name);
-            row.SetProperty(context.Result, (x) => x.FullName);
+            if (row.SetProperty(context.Result, (x) => x.Name))
+            {
+                category.Name = category.Name.NormalizePersianText();
+            }
+            if (row.SetProperty(context.Result, (x) => x.FullName))
+            {
+                category.FullName = category.FullName.NormalizePersianText();
+            }
             row.SetProperty(context.Result, (x) => x.Description);
             row.SetProperty(context.Result, (x) => x.BottomDescription);
             row.SetProperty(context.Result, (x) => x.MetaKeywords);

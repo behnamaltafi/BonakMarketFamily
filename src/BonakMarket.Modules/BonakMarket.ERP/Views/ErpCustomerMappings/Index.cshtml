@@ -17,28 +17,28 @@
     <div class="card-body">
         <form method="get" asp-action="Index">
             <div class="form-row">
-            <div class="form-group col-lg-3 col-md-6">
-                <label for="filter-company">@T("Plugins.ERP.CustomerMappings.Company")</label>
-                <select id="filter-company" name="companyCode" class="form-control">
-                    <option value="">@T("Plugins.ERP.CustomerMappings.All")</option>
-                    @foreach (var company in filterCompanies) { <option value="@company" selected="@(string.Equals(Model.CompanyCode, company, StringComparison.OrdinalIgnoreCase))">@company</option> }
-                </select>
-            </div>
-            <div class="form-group col-lg-3 col-md-6">
-                <label for="filter-customer">@T("Plugins.ERP.CustomerMappings.LocalId")</label>
-                <input id="filter-customer" name="customerId" type="number" min="1" value="@Model.CustomerId" class="form-control" />
-            </div>
-            <div class="form-group col-lg-3 col-md-6">
-                <label for="filter-external">@T("Plugins.ERP.CustomerMappings.ExternalId")</label>
-                <input id="filter-external" name="externalId" value="@Model.ExternalId" maxlength="150" class="form-control" dir="ltr" />
-            </div>
-            <div class="form-group col-lg-3 col-md-6">
-                <label for="filter-status">@T("Plugins.ERP.CustomerMappings.Status")</label>
-                <select id="filter-status" name="status" class="form-control">
-                    <option value="">@T("Plugins.ERP.CustomerMappings.All")</option>
-                    @foreach (var status in Enum.GetValues<ErpCustomerSyncStatus>()) { <option value="@status" selected="@(Model.Status == status)">@T("Plugins.ERP.CustomerMappings.Status." + status)</option> }
-                </select>
-            </div>
+                <div class="form-group col-lg-3 col-md-6">
+                    <label for="filter-company">@T("Plugins.ERP.CustomerMappings.Company")</label>
+                    <select id="filter-company" name="companyCode" class="form-control">
+                        <option value="">@T("Plugins.ERP.CustomerMappings.All")</option>
+                        @foreach (var company in filterCompanies) { <option value="@company" selected="@(string.Equals(Model.CompanyCode, company, StringComparison.OrdinalIgnoreCase))">@company</option> }
+                    </select>
+                </div>
+                <div class="form-group col-lg-3 col-md-6">
+                    <label for="filter-customer">@T("Plugins.ERP.CustomerMappings.LocalId")</label>
+                    <input id="filter-customer" name="customerId" type="number" min="1" value="@Model.CustomerId" class="form-control" />
+                </div>
+                <div class="form-group col-lg-3 col-md-6">
+                    <label for="filter-external">@T("Plugins.ERP.CustomerMappings.ExternalId")</label>
+                    <input id="filter-external" name="externalId" value="@Model.ExternalId" maxlength="150" class="form-control" dir="ltr" />
+                </div>
+                <div class="form-group col-lg-3 col-md-6">
+                    <label for="filter-status">@T("Plugins.ERP.CustomerMappings.Status")</label>
+                    <select id="filter-status" name="status" class="form-control">
+                        <option value="">@T("Plugins.ERP.CustomerMappings.All")</option>
+                        @foreach (var status in Enum.GetValues<ErpCustomerSyncStatus>()) { <option value="@status" selected="@(Model.Status == status)">@T("Plugins.ERP.CustomerMappings.Status." + status)</option> }
+                    </select>
+                </div>
             </div>
             <button class="btn btn-primary" type="submit"><icon name="search" /> @T("Plugins.ERP.CustomerMappings.Search")</button>
             <a asp-action="Index" class="btn btn-outline-secondary">@T("Plugins.ERP.Admin.ResetFilters")</a>
@@ -58,17 +58,17 @@
             {
                 <form method="post" asp-action="Lookup">
                     <div class="form-row align-items-end">
-            <div class="form-group col-md-4">
-                <label for="lookup-company">@T("Plugins.ERP.CustomerMappings.Company")</label>
-                <select id="lookup-company" name="companyCode" class="form-control" required>
-                            <option value="">@T("Plugins.ERP.Admin.SelectCompany")</option>
-                            @foreach (var company in lookupCompanies) { <option value="@company" selected="@(string.Equals(Model.CompanyCode, company, StringComparison.OrdinalIgnoreCase))">@company</option> }
-                        </select>
-            </div>
-            <div class="form-group col-md-4">
-                <label for="lookup-customer">@T("Plugins.ERP.CustomerMappings.LocalId")</label>
-                <input id="lookup-customer" name="customerId" type="number" min="1" value="@Model.CustomerId" required class="form-control" />
-            </div>
+                        <div class="form-group col-md-4">
+                            <label for="lookup-company">@T("Plugins.ERP.CustomerMappings.Company")</label>
+                            <select id="lookup-company" name="companyCode" class="form-control" required>
+                                <option value="">@T("Plugins.ERP.Admin.SelectCompany")</option>
+                                @foreach (var company in lookupCompanies) { <option value="@company" selected="@(string.Equals(Model.CompanyCode, company, StringComparison.OrdinalIgnoreCase))">@company</option> }
+                            </select>
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label for="lookup-customer">@T("Plugins.ERP.CustomerMappings.LocalId")</label>
+                            <input id="lookup-customer" name="customerId" type="number" min="1" value="@Model.CustomerId" required class="form-control" />
+                        </div>
                         <div class="form-group col-md-auto"><button class="btn btn-primary" type="submit">@T("Plugins.ERP.CustomerMappings.Lookup")</button></div>
                     </div>
                     <a asp-controller="Customer" asp-action="List" asp-area="Admin" target="_blank" rel="noopener">@T("Plugins.ERP.Admin.OpenCustomers")</a>
@@ -96,13 +96,13 @@
             @foreach (var row in Model.Rows)
             {
                 var badge = row.Status switch
-                    {
+                {
                         ErpCustomerSyncStatus.Linked => "badge-success",
                         ErpCustomerSyncStatus.Failed => "badge-danger",
                         ErpCustomerSyncStatus.RequiresReview or ErpCustomerSyncStatus.PendingCreation => "badge-warning",
                         ErpCustomerSyncStatus.PendingLookup => "badge-info",
                         _ => "badge-secondary"
-                    };
+                };
                 <tr>
                     <td><a asp-area="Admin" asp-controller="Customer" asp-action="Edit" asp-route-id="@row.CustomerId">@row.CustomerId</a></td>
                     <td><strong>@row.CompanyCode</strong><small class="d-block text-muted">@row.SourceCode</small></td>
@@ -125,43 +125,50 @@
                         </details>
                     </td>
                     <td>
-            <a class="btn btn-sm btn-outline-secondary" asp-action="History" asp-route-mappingId="@row.Id">@T("Plugins.ERP.CustomerMappings.History")</a>
-            @if (row.Status == ErpCustomerSyncStatus.Linked)
-            {
-                <form method="post" asp-action="ProfilePreview" class="d-inline-block mr-1 mb-1">
-                    <input type="hidden" name="customerId" value="@row.CustomerId" />
-                    <input type="hidden" name="companyCode" value="@row.CompanyCode" />
-                    <input type="hidden" name="expectedSource" value="@row.SourceCode" />
-                    <input type="hidden" name="revision" value="@row.Revision" />
-                    <button class="btn btn-sm btn-outline-primary" type="submit">@T("Plugins.ERP.CustomerMappings.ProfilePreview")</button>
-                </form>
-            }
-            @if (Model.CanUpdate)
-            {
-                <form method="post" asp-action="Lookup" class="d-inline-block mr-1 mb-1">
-                    <input type="hidden" name="customerId" value="@row.CustomerId" />
-                    <input type="hidden" name="companyCode" value="@row.CompanyCode" />
-                    <input type="hidden" name="expectedSource" value="@row.SourceCode" />
-                    <button class="btn btn-sm btn-secondary" type="submit">@T("Plugins.ERP.CustomerMappings.Lookup")</button>
-                </form>
-                @if (row.NextLookupRetryUtc.HasValue)
-                {
-                    <form method="post" asp-action="CancelRetry" class="mt-2">
-                        <input type="hidden" name="id" value="@row.Id" /><input type="hidden" name="revision" value="@row.Revision" />
-                        <button class="btn btn-sm btn-outline-secondary" type="submit">@T("Plugins.ERP.CustomerMappings.CancelRetry")</button>
-                    </form>
-                }
-                @if (row.ErpCustomerId != null && row.Status != ErpCustomerSyncStatus.PendingCreation)
-                {
-                    <form method="post" asp-action="Unlink" class="mt-2">
-                        <input type="hidden" name="id" value="@row.Id" /><input type="hidden" name="revision" value="@row.Revision" />
-                        <label><input type="checkbox" name="confirmed" value="true" required /> @T("Plugins.ERP.CustomerMappings.UnlinkConfirm")</label>
-                        <button class="btn btn-sm btn-outline-danger" type="submit">@T("Plugins.ERP.CustomerMappings.Unlink")</button>
-                    </form>
-                    </details>
-                }
-            }
-
+                        <div class="d-flex flex-wrap">
+                            <a class="btn btn-sm btn-outline-secondary mr-1 mb-1" asp-action="History" asp-route-mappingId="@row.Id">@T("Plugins.ERP.CustomerMappings.History")</a>
+                            @if (row.Status == ErpCustomerSyncStatus.Linked)
+                            {
+                                <form method="post" asp-action="ProfilePreview" class="mr-1 mb-1">
+                                    <input type="hidden" name="customerId" value="@row.CustomerId" />
+                                    <input type="hidden" name="companyCode" value="@row.CompanyCode" />
+                                    <input type="hidden" name="expectedSource" value="@row.SourceCode" />
+                                    <input type="hidden" name="revision" value="@row.Revision" />
+                                    <button class="btn btn-sm btn-outline-primary" type="submit">@T("Plugins.ERP.CustomerMappings.ProfilePreview")</button>
+                                </form>
+                            }
+                            @if (Model.CanUpdate)
+                            {
+                                <form method="post" asp-action="Lookup" class="mr-1 mb-1">
+                                    <input type="hidden" name="customerId" value="@row.CustomerId" />
+                                    <input type="hidden" name="companyCode" value="@row.CompanyCode" />
+                                    <input type="hidden" name="expectedSource" value="@row.SourceCode" />
+                                    <button class="btn btn-sm btn-secondary" type="submit">@T("Plugins.ERP.CustomerMappings.Lookup")</button>
+                                </form>
+                                @if (row.NextLookupRetryUtc.HasValue)
+                                {
+                                    <form method="post" asp-action="CancelRetry" class="mr-1 mb-1">
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input type="hidden" name="revision" value="@row.Revision" />
+                                        <button class="btn btn-sm btn-outline-secondary" type="submit">@T("Plugins.ERP.CustomerMappings.CancelRetry")</button>
+                                    </form>
+                                }
+                            }
+                        </div>
+                        @if (Model.CanUpdate && row.ErpCustomerId != null && row.Status != ErpCustomerSyncStatus.PendingCreation)
+                        {
+                            <details class="mt-2">
+                                <summary class="text-danger">@T("Plugins.ERP.CustomerMappings.Unlink")</summary>
+                                <form method="post" asp-action="Unlink" class="border rounded p-2 mt-2">
+                                    <input type="hidden" name="id" value="@row.Id" />
+                                    <input type="hidden" name="revision" value="@row.Revision" />
+                                    <div class="form-group">
+                                        <label><input type="checkbox" name="confirmed" value="true" required /> @T("Plugins.ERP.CustomerMappings.UnlinkConfirm")</label>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-danger" type="submit">@T("Plugins.ERP.CustomerMappings.Unlink")</button>
+                                </form>
+                            </details>
+                        }
                     </td>
                 </tr>
             }

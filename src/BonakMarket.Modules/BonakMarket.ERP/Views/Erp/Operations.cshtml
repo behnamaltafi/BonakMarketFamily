@@ -58,7 +58,7 @@
                     <td>@(Model.Connections.FirstOrDefault(c => c.Id == r.ConnectionId)?.Name ?? r.ConnectionId.ToString())</td>
                     <td><span class="badge @(r.Enabled ? "badge-success" : "badge-secondary")">@T(r.Enabled ? "Plugins.ERP.Admin.Enabled" : "Plugins.ERP.Admin.Disabled")</span></td>
                     <td><span class="badge @(r.ScheduleEnabled ? "badge-info" : "badge-secondary")">@T(r.ScheduleEnabled ? "Plugins.ERP.Admin.Enabled" : "Plugins.ERP.Admin.Disabled")</span></td>
-                    <td>@r.NextOffset</td><td class="text-nowrap">@r.LastSucceededUtc?.ToString("yyyy-MM-dd HH:mm")</td>
+                    <td>@r.NextOffset</td><td class="text-nowrap">@(r.LastSucceededUtc?.ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
                     <td><form asp-action="PreviewOperation" method="post" target="_blank">
                         <input type="hidden" name="companyCode" value="@r.CompanyCode" /><input type="hidden" name="operation" value="@r.Operation" />
                         <button type="submit" class="btn btn-sm btn-outline-secondary">@T("Plugins.ERP.Admin.PreviewRoute")</button>

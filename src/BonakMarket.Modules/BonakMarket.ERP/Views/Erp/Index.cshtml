@@ -43,7 +43,7 @@
             @foreach (var run in Model.Runs)
             {
                 <tr><td>@run.ConnectionId</td><td>@T("Plugins.ERP.Admin.Operation." + run.Operation)</td>
-                    <td><span class="badge @(run.Status == "Succeeded" ? "badge-success" : run.Status == "Failed" ? "badge-danger" : "badge-secondary")">@T("Plugins.ERP.CustomerMappings.Run." + run.Status)</span></td>
+                    <td><span class="badge @(run.Status == "Succeeded" ? "badge-success" : run.Status == "Failed" ? "badge-danger" : "badge-secondary")">@(run.Status is "Running" or "Succeeded" or "Failed" or "Cancelled" or "Interrupted" or "RequiresReview" ? T("Plugins.ERP.CustomerMappings.Run." + run.Status).Value : run.Status)</span></td>
                     <td class="text-nowrap">@run.StartedUtc.ToString("yyyy-MM-dd HH:mm")</td><td>@run.Rows</td><td>@run.ErrorCode</td></tr>
             }
             @if (Model.Runs.Count == 0)

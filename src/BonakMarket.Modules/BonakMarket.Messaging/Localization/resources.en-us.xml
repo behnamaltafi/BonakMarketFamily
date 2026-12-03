@@ -164,4 +164,13 @@
     <LocaleResource Name="Worker.degraded"><Value>Degraded</Value></LocaleResource>
     <LocaleResource Name="Worker.stale"><Value>Stale heartbeat</Value></LocaleResource>
     <LocaleResource Name="Worker.stopped"><Value>Stopped</Value></LocaleResource>
+    <LocaleResource Name="Ui.Refresh"><Value>Refresh</Value></LocaleResource>
+    <LocaleResource Name="Ui.WorkerHealth"><Value>Worker health</Value></LocaleResource>
+    <LocaleResource Name="Ui.QueueOverview"><Value>Queue overview</Value></LocaleResource>
+    <LocaleResource Name="Ui.Retention"><Value>Retention and cleanup</Value></LocaleResource>
+    <LocaleResource Name="Ui.Processing"><Value>Processing and concurrency</Value></LocaleResource>
+    <LocaleResource Name="Ui.Delivery"><Value>Retry and ordering</Value></LocaleResource>
+    <LocaleResource Name="Ui.BulkActions"><Value>Bulk actions</Value></LocaleResource>
+    <LocaleResource Name="Ui.Actions"><Value>Message actions</Value></LocaleResource>
+    <LocaleResource Name="Ui.Empty"><Value>No records to display.</Value></LocaleResource>
 </Language>

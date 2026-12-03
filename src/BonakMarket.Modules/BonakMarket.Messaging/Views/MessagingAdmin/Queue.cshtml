@@ -3,19 +3,22 @@
     Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
     bool inbox = ViewBag.IsInbox == true;
     bool deadLetter = ViewBag.DeadLetter == true;
-    ViewBag.Title = T(deadLetter ? "Plugins.Messaging.DeadLetter" : inbox ? "Plugins.Messaging.Inbox" : "Plugins.Messaging.Outbox").Value;
+    ViewBag.Title = T(deadLetter ? (inbox ? "Plugins.Messaging.InboxDeadLetter" : "Plugins.Messaging.OutboxDeadLetter") : inbox ? "Plugins.Messaging.Inbox" : "Plugins.Messaging.Outbox").Value;
 }
-<div class="section-header"><div class="title">@ViewBag.Title</div></div>
+<div class="section-header"><div class="title"><icon name="list" /> @ViewBag.Title</div></div>
 <partial name="_Navigation" />
 @if (ViewBag.CanRetry == true || ViewBag.CanCancel == true)
 {
-    <form method="post" asp-action="Retry" asp-antiforgery="true" class="card card-body mb-3">
+    <details class="card mb-3">
+        <summary class="card-header">@T("Plugins.Messaging.Ui.BulkActions")</summary>
+        <form method="post" asp-action="Retry" asp-antiforgery="true" class="card-body">
         <input type="hidden" name="inbox" value="@(inbox ? "true" : "false")" />
+        <div class="form-row"><div class="form-group col-md-6">
         <label for="message-ids">@T("Plugins.Messaging.Ids")</label>
-        <textarea id="message-ids" name="ids" class="form-control mb-2" maxlength="1200" required></textarea>
+        <textarea id="message-ids" name="ids" class="form-control mb-2" maxlength="1200" rows="2" required></textarea></div><div class="form-group col-md-6">
         <label for="message-reason">@T("Plugins.Messaging.Reason")</label>
-        <textarea id="message-reason" name="reason" class="form-control mb-2" maxlength="500" required></textarea>
-        <p class="text-muted">@T("Plugins.Messaging.ActionHint")</p>
+        <textarea id="message-reason" name="reason" class="form-control mb-2" maxlength="500" rows="2" required></textarea></div></div>
+        <p class="small text-muted">@T("Plugins.Messaging.ActionHint")</p>
         <div class="d-flex gap-2">
             @if (ViewBag.CanRetry == true )
             {
@@ -26,7 +29,8 @@
                 <button asp-action="Cancel" type="submit" class="btn btn-danger">@T("Plugins.Messaging.Cancel")</button>
             }
         </div>
-    </form>
+        </form>
+    </details>
 }
 
 <datagrid id="@(inbox ? (deadLetter ? "messaging-inbox-dead" : "messaging-inbox") : (deadLetter ? "messaging-outbox-dead" : "messaging-outbox"))" allow-resize="true" version="2">
@@ -43,7 +47,7 @@
         <column for="Id" />
         <column for="MessageType"><display-template><a :href="item.row.DetailsUrl">{{ item.value }}</a></display-template></column>
         <column for="Route" />
-        <column for="Status"><display-template>{{ item.row.StatusLabel }}</display-template></column>
+        <column for="Status"><display-template><span class="badge" :class="item.row.Status == 3 ? 'badge-success' : item.row.Status == 4 ? 'badge-danger' : item.row.Status == 2 || item.row.Status == 6 ? 'badge-warning' : item.row.Status == 1 ? 'badge-info' : 'badge-secondary'">{{ item.row.StatusLabel }}</span></display-template></column>
         <column for="AttemptCount" />
         <column for="Priority" />
         <column for="CreatedOnUtc" />

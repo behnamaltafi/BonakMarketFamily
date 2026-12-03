@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Security;
 using BonakMarket.ERP.Domain;
 using BonakMarket.ERP.Services;
@@ -20,6 +21,15 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         try
         {
             var rows = await mappings.GetPageAsync(companyCode, customerId, status, externalId, page, 25, ct);
+            // Include historical companies in the filter, but only enabled customer routes in the lookup form.
+            var db = Services.DbContext;
+            ViewBag.FilterCompanies = await db.Set<ErpConnection>().AsNoTracking().Select(x => x.CompanyCode)
+                .Union(db.Set<ErpCustomerMapping>().AsNoTracking().Select(x => x.CompanyCode))
+                .OrderBy(x => x).ToListAsync(ct);
+            ViewBag.LookupCompanies = await (from route in db.Set<ErpOperationConfiguration>().AsNoTracking()
+                join connection in db.Set<ErpConnection>().AsNoTracking() on route.ConnectionId equals connection.Id
+                where route.Operation == "Customers" && route.Enabled && connection.Enabled && route.CompanyCode == connection.CompanyCode
+                select route.CompanyCode).Distinct().OrderBy(x => x).ToListAsync(ct);
             return View(new ErpCustomerMappingsModel(rows, companyCode, customerId, status, externalId,
                 await permissions.AuthorizeAsync(Permissions.Customer.Update)));
         }

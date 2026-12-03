@@ -164,4 +164,13 @@
     <LocaleResource Name="Worker.degraded"><Value>دارای خطا</Value></LocaleResource>
     <LocaleResource Name="Worker.stale"><Value>عدم دریافت سیگنال فعالیت</Value></LocaleResource>
     <LocaleResource Name="Worker.stopped"><Value>متوقف</Value></LocaleResource>
+    <LocaleResource Name="Ui.Refresh"><Value>به‌روزرسانی</Value></LocaleResource>
+    <LocaleResource Name="Ui.WorkerHealth"><Value>سلامت پردازشگر</Value></LocaleResource>
+    <LocaleResource Name="Ui.QueueOverview"><Value>نمای کلی صف‌ها</Value></LocaleResource>
+    <LocaleResource Name="Ui.Retention"><Value>نگهداری و پاک‌سازی</Value></LocaleResource>
+    <LocaleResource Name="Ui.Processing"><Value>پردازش و هم‌زمانی</Value></LocaleResource>
+    <LocaleResource Name="Ui.Delivery"><Value>تلاش مجدد و ترتیب پردازش</Value></LocaleResource>
+    <LocaleResource Name="Ui.BulkActions"><Value>عملیات گروهی</Value></LocaleResource>
+    <LocaleResource Name="Ui.Actions"><Value>عملیات پیام</Value></LocaleResource>
+    <LocaleResource Name="Ui.Empty"><Value>رکوردی برای نمایش وجود ندارد.</Value></LocaleResource>
 </Language>

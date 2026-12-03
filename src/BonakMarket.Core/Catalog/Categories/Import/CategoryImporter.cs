@@ -186,7 +186,7 @@ public class CategoryImporter : EntityImporterBase
         {
             Category category = null;
             var id = row.GetDataValue<int>(nameof(Category.Id));
-            var name = row.GetDataValue<string>(nameof(Category.Name));
+            var name = row.GetDataValue<string>(nameof(Category.Name)).NormalizePersianText();
 
             foreach (var keyName in context.KeyFieldNames)
             {

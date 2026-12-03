@@ -59,7 +59,7 @@ public partial class ProductTagService : AsyncDbSaveHook<ProductTag>, IProductTa
             // Remove tag mappings.
             var tagsToRemove = new List<ProductTag>();
             var newTagNames = new HashSet<string>(tagNames
-                .Select(x => x.TrimSafe())
+                .Select(x => x.NormalizePersianText())
                 .Where(x => x.HasValue()),
                 StringComparer.OrdinalIgnoreCase);
 

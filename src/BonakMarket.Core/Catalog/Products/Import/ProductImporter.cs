@@ -335,7 +335,7 @@ public class ProductImporter : EntityImporterBase
                 products.Add(new Product());
             }
 
-            var name = row.GetDataValue<string>(nameof(Product.Name));
+            var name = row.GetDataValue<string>(nameof(Product.Name)).NormalizePersianText();
             //$"- id:{id} count:{products.Count} products:{string.Join(',', products.Select(x => x.Id))}".Dump();
 
             // Iterate in reverse order to let ImportRow.Entity finally point to the first product (see below targetProductIds code).
@@ -548,7 +548,8 @@ public class ProductImporter : EntityImporterBase
                             predicates.Add(x => x.ManufacturerPartNumber == keyValue);
                             break;
                         case nameof(Product.Name):
-                            predicates.Add(x => x.Name == keyValue);
+                            var normalizedName = keyValue.NormalizePersianText();
+                            predicates.Add(x => x.Name == normalizedName);
                             break;
                     }
                 }

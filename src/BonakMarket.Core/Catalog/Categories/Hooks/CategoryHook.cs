@@ -16,6 +16,20 @@ internal class CategoryHook : AsyncDbSaveHook<Category>
         _requestCache = requestCache;
     }
 
+    protected override Task<HookResult> OnInsertingAsync(Category entity, IHookedEntity entry, CancellationToken cancelToken)
+    {
+        CatalogNameNormalization.Apply(entry, nameof(Category.Name));
+        CatalogNameNormalization.Apply(entry, nameof(Category.FullName));
+        return Task.FromResult(HookResult.Ok);
+    }
+
+    protected override Task<HookResult> OnUpdatingAsync(Category entity, IHookedEntity entry, CancellationToken cancelToken)
+    {
+        CatalogNameNormalization.Apply(entry, nameof(Category.Name));
+        CatalogNameNormalization.Apply(entry, nameof(Category.FullName));
+        return Task.FromResult(HookResult.Ok);
+    }
+
     protected override Task<HookResult> OnInsertedAsync(Category entity, IHookedEntity entry, CancellationToken cancelToken)
         => Task.FromResult(HookResult.Ok);
 

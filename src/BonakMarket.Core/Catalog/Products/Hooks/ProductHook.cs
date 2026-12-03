@@ -36,6 +36,11 @@ internal class ProductHook : AsyncDbSaveHook<Product>
 
     public override Task<HookResult> OnBeforeSaveAsync(IHookedEntity entry, CancellationToken cancelToken)
     {
+        if (entry.InitialState is EState.Added or EState.Modified)
+        {
+            CatalogNameNormalization.Apply(entry, nameof(Product.Name));
+        }
+
         if (entry.State == EState.Modified && entry.Entity is Product p)
         {
             if (p.ManageInventoryMethod == ManageInventoryMethod.ManageStock)

@@ -27,7 +27,7 @@ namespace BonakMarket.StorefrontApi.Services;
 public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationService prices,
     IMediaService media, IPermissionService permissions, IWorkContext work, IStoreContext stores,
     IComponentContext components, StorefrontRequestContext request, ProductCatalogData data, CatalogSettings catalogSettings,
-    ISettingFactory settingFactory = null)
+    MediaSettings mediaSettings, ISettingFactory settingFactory = null)
 {
 
     internal Task<WholesaleCardSettings> LoadWholesaleSettingsAsync() => settingFactory == null
@@ -37,7 +37,7 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
     public Task<bool> CanDisplayPriceAsync() => permissions.AuthorizeAsync(Permissions.Catalog.DisplayPrice, request.Customer);
 
     internal async Task<List<ProductDto>> MapAsync(IList<Product> products, bool includePrice, bool forListing = true, bool includeImages = true,
-        int imageSize = 400, CancellationToken ct = default, bool includePurchaseInfo = true,
+        int? imageSize = null, CancellationToken ct = default, bool includePurchaseInfo = true,
         WholesaleCardSettings wholesaleSettings = null)
     {
         if (products.Count == 0) return new List<ProductDto>();
@@ -109,7 +109,7 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
             items.Add(item);
         }
         if (includeImages)
-            await SetImagesAsync(items, imageSize, ct);
+            await SetImagesAsync(items, imageSize ?? (forListing ? mediaSettings.ProductThumbPictureSize : mediaSettings.ProductDetailsPictureSize), ct);
         return items;
     }
 
@@ -119,25 +119,35 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
         if (items.Count == 0) return;
         var ids = items.Select(x => x.Id).ToArray();
         var lookup = await CatalogMedia.MainPictureIdsAsync(db, ids, ct);
-        var urls = await CatalogMedia.UrlsAsync(media, lookup.Values.Select(x => (int?)x), imageSize, ct);
-        ApplyProductImages(items, lookup, urls, catalogSettings, media, imageSize);
+        var images = await CatalogMedia.ProductImagesAsync(media, lookup.Values.Select(x => (int?)x), imageSize, mediaSettings, ct);
+        ApplyImages(items, lookup, images, imageSize);
     }
 
+    internal void ApplyImages(IReadOnlyList<ProductDto> items, IReadOnlyDictionary<int, int> lookup,
+        IReadOnlyDictionary<int, ProductImageDto> images, int imageSize)
+        => ApplyProductImages(items, lookup, images, catalogSettings, media, imageSize);
+
     internal static void ApplyProductImages(IReadOnlyList<ProductDto> items, IReadOnlyDictionary<int, int> lookup,
-        IReadOnlyDictionary<int, string> urls, CatalogSettings settings, IMediaService media, int imageSize)
+        IReadOnlyDictionary<int, ProductImageDto> images, CatalogSettings settings, IMediaService media, int imageSize)
     {
         string fallbackUrl = null;
         foreach (var item in items)
         {
             if (lookup.TryGetValue(item.Id, out var picture) &&
-                urls.TryGetValue(picture, out var url) && !string.IsNullOrEmpty(url))
+                images.TryGetValue(picture, out var image) && !string.IsNullOrEmpty(image.Url))
             {
                 item.MediaFileId = picture;
-                item.ImageUrl = url;
+                item.ImageUrl = image.Url;
+                item.ThumbnailUrl = image.ThumbnailUrl;
+                item.LargeImageUrl = image.LargeImageUrl;
+                item.OriginalImageUrl = image.OriginalImageUrl;
             }
             else
             {
                 item.MediaFileId = null;
+                item.ThumbnailUrl = null;
+                item.LargeImageUrl = null;
+                item.OriginalImageUrl = null;
                 item.ImageUrl = settings.HideProductDefaultPictures
                     ? null
                     : (fallbackUrl ??= media.GetFallbackUrl(imageSize));

@@ -2,7 +2,7 @@
 @{
     Layout = "_ConfigureModule";
 }
-<partial name="~/Modules/BonakMarket.ERP/Views/Shared/_ErpNavigation.cshtml" />
+<partial name="_ErpNavigation" />
 <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
     <h4 class="mb-2">@T("Plugins.ERP.Admin.Connections")</h4>
     <a class="btn btn-primary mb-2" asp-action="Edit" asp-route-id="0"><icon name="plus" /> @T("Plugins.ERP.Admin.NewConnection")</a>

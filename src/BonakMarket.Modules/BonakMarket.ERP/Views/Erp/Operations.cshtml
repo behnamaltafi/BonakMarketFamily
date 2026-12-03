@@ -1,6 +1,6 @@
 @model OperationsModel
 @{ Layout = "_ConfigureModule"; }
-<partial name="~/Modules/BonakMarket.ERP/Views/Shared/_ErpNavigation.cshtml" />
+<partial name="_ErpNavigation" />
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
     <h4 class="mb-2">@T("Plugins.ERP.Admin.Operations")</h4>
     <form asp-action="RegisterSchedule" method="post" class="mb-2"><button class="btn btn-secondary" type="submit">@T("Plugins.ERP.Admin.RegisterScheduler")</button></form>

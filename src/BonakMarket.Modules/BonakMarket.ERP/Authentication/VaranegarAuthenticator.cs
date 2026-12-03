@@ -19,14 +19,22 @@ public sealed class VaranegarAuthenticator(ErpHttpTransport transport, ErpEndpoi
         endpoints.Relative(endpoints.ValidateBase(c.BaseUrl), s.LoginPath);
         if (!string.IsNullOrWhiteSpace(s.AuthorizationScheme) && !Regex.IsMatch(s.AuthorizationScheme, "^[A-Za-z][A-Za-z0-9_-]{0,39}$"))
             throw new ErpIntegrationException("invalid_authorization_scheme");
-        if (string.IsNullOrWhiteSpace(s.UsernameField) || string.IsNullOrWhiteSpace(s.PasswordField))
-            throw new ErpIntegrationException("invalid_login_field");
-        var keys = new[] { s.UsernameField, s.PasswordField, s.FiscalYearField, s.DistributionCenterField }
-            .Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
-        if (keys.Any(x => x.Length > 80 || x.Any(char.IsControl)) || keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != keys.Length ||
-            (!string.IsNullOrWhiteSpace(s.FiscalYear) != !string.IsNullOrWhiteSpace(s.FiscalYearField)) ||
-            (!string.IsNullOrWhiteSpace(s.DistributionCenterId) != !string.IsNullOrWhiteSpace(s.DistributionCenterField)))
-            throw new ErpIntegrationException("invalid_login_field");
+        if (!c.LegacyLoginPayload)
+        {
+            var fields = LoginFields(s);
+            if (fields.Any(x => x.Length > 80 || x.Any(char.IsControl)) ||
+                fields.Distinct(StringComparer.OrdinalIgnoreCase).Count() != fields.Length)
+            {
+                throw new ErpIntegrationException("invalid_login_field");
+            }
+
+            var year = s.GetAccYear();
+            var center = s.GetCenterId();
+            if (c.Enabled && (!year.HasValue || !center.HasValue))
+            {
+                throw new ErpIntegrationException("login_context_not_configured");
+            }
+        }
         if (c.Enabled && string.IsNullOrWhiteSpace(c.EncryptedAuthenticationSettings))
             throw new ErpIntegrationException("login_not_configured");
     }
@@ -55,18 +63,30 @@ public sealed class VaranegarAuthenticator(ErpHttpTransport transport, ErpEndpoi
                 var credentials = ErpSettingsJson.Read<ErpUsernamePassword>(plain);
                 if (string.IsNullOrWhiteSpace(credentials.Username) || string.IsNullOrEmpty(credentials.Password))
                     throw new ErpIntegrationException("login_not_configured");
-                var fields = new Dictionary<string, string> { [s.UsernameField] = credentials.Username, [s.PasswordField] = credentials.Password };
-                if (!string.IsNullOrWhiteSpace(s.FiscalYearField)) fields.Add(s.FiscalYearField, s.FiscalYear);
-                if (!string.IsNullOrWhiteSpace(s.DistributionCenterField)) fields.Add(s.DistributionCenterField, s.DistributionCenterId);
-                body = JsonSerializer.Serialize(fields);
+                var year = s.GetAccYear();
+                var center = s.GetCenterId();
+                if (!year.HasValue || !center.HasValue)
+                {
+                    throw new ErpIntegrationException("login_context_not_configured");
+                }
+
+                var loginRequest = new VaranegarLoginRequest
+                {
+                    Username = credentials.Username,
+                    Password = credentials.Password,
+                    RememberMe = s.RememberMe,
+                    AccYear = year.Value,
+                    CenterId = center.Value
+                };
+                body = SerializeLogin(loginRequest, s);
             }
         }
         catch (System.Security.Cryptography.CryptographicException) { throw new ErpIntegrationException("credential_decryption_failed"); }
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoints.Relative(endpoints.ValidateBase(c.BaseUrl), s.LoginPath))
         { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         using var doc = await transport.SendAsync(c, request, ct);
-        LoginResponse login;
-        try { login = doc.RootElement.Deserialize<LoginResponse>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }); }
+        VaranegarLoginResponse login;
+        try { login = doc.RootElement.Deserialize<VaranegarLoginResponse>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }); }
         catch (JsonException) { throw new ErpIntegrationException("invalid_login_response"); }
         if (login == null || string.IsNullOrWhiteSpace(login.Token) || login.ExpiresAt == null ||
             login.Token.Any(char.IsControl) || login.ExpiresAt <= DateTimeOffset.UtcNow)
@@ -79,10 +99,32 @@ public sealed class VaranegarAuthenticator(ErpHttpTransport transport, ErpEndpoi
         }
         catch (FormatException) { throw new ErpIntegrationException("invalid_login_response"); }
     }
-    private sealed class LoginResponse
+    private static string[] LoginFields(VaranegarAuthenticationSettings settings) =>
+    [
+        string.IsNullOrWhiteSpace(settings.UsernameField) ? "username" : settings.UsernameField,
+        string.IsNullOrWhiteSpace(settings.PasswordField) ? "password" : settings.PasswordField,
+        "rememberMe",
+        string.IsNullOrWhiteSpace(settings.FiscalYearField) ? "accYear" : settings.FiscalYearField,
+        string.IsNullOrWhiteSpace(settings.DistributionCenterField) ? "centerId" : settings.DistributionCenterField
+    ];
+
+    private static string SerializeLogin(VaranegarLoginRequest request, VaranegarAuthenticationSettings settings)
     {
-        public LoginResponse() { }
-        public string Token { get; set; }
-        public DateTimeOffset? ExpiresAt { get; set; }
+        var fields = LoginFields(settings);
+        if (fields.SequenceEqual(new[] { "username", "password", "rememberMe", "accYear", "centerId" }))
+        {
+            return JsonSerializer.Serialize(request);
+        }
+
+        // Compatibility only: preserve explicit wire-name overrides in older settings.
+        // The year, center and remember flag must still be JSON numbers and a boolean.
+        return JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            [fields[0]] = request.Username,
+            [fields[1]] = request.Password,
+            [fields[2]] = request.RememberMe,
+            [fields[3]] = request.AccYear,
+            [fields[4]] = request.CenterId
+        });
     }
 }

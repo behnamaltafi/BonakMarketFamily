@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.DataProtection;
@@ -111,12 +112,13 @@ public class VaranegarProviderTests
         var secrets = new ErpSecrets(new EphemeralDataProtectionProvider());
         var c = Connection();
         c.AuthenticationType = "VaranegarLogin";
+        c.AuthenticationSettingsJson = ErpSettingsJson.Write(new VaranegarAuthenticationSettings { AccYear = 1405, CenterId = 1 });
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "sample", Password = "secret" }));
         var received = false;
         using var handler = new ErpTestHttpHandler(request =>
         {
             if (request.Method == HttpMethod.Post)
-                return Reply("{\"Token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\"}");
+                return Reply("{\"token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00.4458911+03:30\"}");
             received = request.Headers.Authorization?.ToString() == "Bearer test-token";
             return Reply("{\"value\":[]}");
         });
@@ -127,6 +129,96 @@ public class VaranegarProviderTests
         Assert.That(received, Is.True);
         Assert.That(handler.Requests, Has.Count.EqualTo(3));
         Assert.That(handler.Requests[0].AbsolutePath, Does.EndWith("/api/auth/login"));
+        using var requestBody = JsonDocument.Parse(handler.Bodies[0]);
+        var json = requestBody.RootElement;
+        Assert.Multiple(() =>
+        {
+            Assert.That(json.GetProperty("username").GetString(), Is.EqualTo("sample"));
+            Assert.That(json.GetProperty("password").GetString(), Is.EqualTo("secret"));
+            Assert.That(json.GetProperty("rememberMe").ValueKind, Is.EqualTo(JsonValueKind.False));
+            Assert.That(json.GetProperty("accYear").ValueKind, Is.EqualTo(JsonValueKind.Number));
+            Assert.That(json.GetProperty("accYear").GetInt32(), Is.EqualTo(1405));
+            Assert.That(json.GetProperty("centerId").ValueKind, Is.EqualTo(JsonValueKind.Number));
+            Assert.That(json.GetProperty("centerId").GetInt32(), Is.EqualTo(1));
+        });
+    }
+
+    [TestCase("accYear", "centerId")]
+    [TestCase("legacyYear", "legacyCenter")]
+    public async Task Existing_login_options_preserve_wire_names_with_numeric_values(string yearField, string centerField)
+    {
+        var secrets = new ErpSecrets(new EphemeralDataProtectionProvider());
+        var c = Connection();
+        c.AuthenticationType = "VaranegarLogin";
+        c.AuthenticationSettingsJson = ErpSettingsJson.Write(new VaranegarAuthenticationSettings
+        {
+            UsernameField = "username",
+            PasswordField = "password",
+            FiscalYearField = yearField,
+            FiscalYear = "1405",
+            DistributionCenterField = centerField,
+            DistributionCenterId = "1",
+            RememberMe = true
+        });
+        c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
+        using var handler = new ErpTestHttpHandler(request => request.Method == HttpMethod.Post
+            ? Reply("{\"token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00+03:30\"}")
+            : Reply("{\"value\":[]}"));
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+
+        await Provider(handler, secrets, memory).GetProductsAsync(c, 0, 10, CancellationToken.None);
+
+        using var document = JsonDocument.Parse(handler.Bodies[0]);
+        var json = document.RootElement;
+        Assert.Multiple(() =>
+        {
+            Assert.That(json.GetProperty(yearField).GetInt32(), Is.EqualTo(1405));
+            Assert.That(json.GetProperty(centerField).GetInt32(), Is.EqualTo(1));
+            Assert.That(json.GetProperty("rememberMe").GetBoolean(), Is.True);
+        });
+    }
+
+    [TestCase("{}", "login_context_not_configured")]
+    [TestCase("{\"AccYear\":1405}", "login_context_not_configured")]
+    [TestCase("{\"AccYear\":1405,\"CenterId\":0}", "invalid_login_context")]
+    [TestCase("{\"FiscalYear\":\"invalid\",\"CenterId\":1}", "invalid_login_context")]
+    [TestCase("{\"AccYear\":1405,\"FiscalYear\":\"1404\",\"CenterId\":1}", "invalid_login_context")]
+    [TestCase("{\"AccYear\":1405,\"CenterId\":1,\"UsernameField\":\"rememberMe\"}", "invalid_login_field")]
+    public void Invalid_login_options_are_rejected_before_http(string settings, string expectedError)
+    {
+        var secrets = new ErpSecrets(new EphemeralDataProtectionProvider());
+        var c = Connection();
+        c.AuthenticationType = "VaranegarLogin";
+        c.AuthenticationSettingsJson = settings;
+        c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
+        using var handler = new ErpTestHttpHandler(_ => Reply("{}"));
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+
+        var error = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await Provider(handler, secrets, memory).GetProductsAsync(c, 0, 10, CancellationToken.None));
+
+        Assert.That(error.Code, Is.EqualTo(expectedError));
+        Assert.That(handler.Requests, Is.Empty);
+    }
+
+    [Test]
+    public async Task Legacy_encrypted_raw_payload_is_preserved()
+    {
+        const string payload = "{\"username\":\"user\",\"password\":\"password\",\"rememberMe\":false,\"accYear\":1405,\"centerId\":1}";
+        var secrets = new ErpSecrets(new EphemeralDataProtectionProvider());
+        var c = Connection();
+        c.AuthenticationType = "VaranegarLogin";
+        c.LegacyLoginPayload = true;
+        c.AuthenticationSettingsJson = "{}";
+        c.EncryptedAuthenticationSettings = secrets.Protect(payload);
+        using var handler = new ErpTestHttpHandler(request => request.Method == HttpMethod.Post
+            ? Reply("{\"token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\"}")
+            : Reply("{\"value\":[]}"));
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+
+        await Provider(handler, secrets, memory).GetProductsAsync(c, 0, 10, CancellationToken.None);
+
+        Assert.That(handler.Bodies[0], Is.EqualTo(payload));
     }
 
     [Test]
@@ -135,6 +227,7 @@ public class VaranegarProviderTests
         var secrets = new ErpSecrets(new EphemeralDataProtectionProvider());
         var c = Connection();
         c.AuthenticationType = "VaranegarLogin";
+        c.AuthenticationSettingsJson = ErpSettingsJson.Write(new VaranegarAuthenticationSettings { AccYear = 1405, CenterId = 1 });
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
         var logins = 0;
         var reads = 0;
@@ -165,6 +258,7 @@ public class VaranegarProviderTests
         var secrets = new ErpSecrets(new EphemeralDataProtectionProvider());
         var c = Connection();
         c.AuthenticationType = "VaranegarLogin";
+        c.AuthenticationSettingsJson = ErpSettingsJson.Write(new VaranegarAuthenticationSettings { AccYear = 1405, CenterId = 1 });
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
         using var handler = new ErpTestHttpHandler(request => request.Method == HttpMethod.Post
             ? Reply("{\"Token\":\"test-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\"}")
@@ -182,6 +276,7 @@ public class VaranegarProviderTests
         var secrets = new ErpSecrets(new EphemeralDataProtectionProvider());
         var c = Connection();
         c.AuthenticationType = "VaranegarLogin";
+        c.AuthenticationSettingsJson = ErpSettingsJson.Write(new VaranegarAuthenticationSettings { AccYear = 1405, CenterId = 1 });
         c.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword { Username = "user", Password = "password" }));
         var logins = 0;
         using var handler = new ErpTestHttpHandler(request =>

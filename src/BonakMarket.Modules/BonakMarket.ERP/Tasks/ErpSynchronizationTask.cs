@@ -8,7 +8,7 @@ using BonakMarket.Scheduling;
 namespace BonakMarket.ERP.Tasks;
 
 // One bounded page per due company each tick. No automatic price/stock writes.
-public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner runner, ILogger<ErpSynchronizationTask> logger) : ITask
+public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner runner, ILogger<ErpSynchronizationTask> logger, ErpCustomerRetryRunner customerRetries) : ITask
 {
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
@@ -27,6 +27,12 @@ public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner
                 logger.LogWarning("ERP operation {OperationId} failed: {Code}", id,
                     ex is ErpIntegrationException erp ? erp.Code : "sync_failed");
             }
+        }
+        try { await customerRetries.RunDueAsync(cancelToken); }
+        catch (OperationCanceledException) when (cancelToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogWarning("ERP customer retry scan failed: {Code}", ErpCustomerRetryPolicy.SafeCode(ex));
         }
     }
 

@@ -21,7 +21,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
     public async Task<IActionResult> Index(CancellationToken ct)
         => View(new ErpIndexModel(await db.Set<ErpConnection>().AsNoTracking().OrderBy(x => x.CompanyCode)
             .Select(x => new ErpConnectionListItem(x.Id, x.CompanyCode, x.Code, x.Name, x.Provider, x.Enabled, x.SourceCode)).ToListAsync(ct),
-            await db.Set<ErpSyncRun>().AsNoTracking().OrderByDescending(x => x.Id).Take(50).ToListAsync(ct)));
+            await db.Set<ErpSyncRun>().AsNoTracking().Where(x => x.Operation == "Products").OrderByDescending(x => x.Id).Take(50).ToListAsync(ct)));
 
     public async Task<IActionResult> Operations(CancellationToken ct)
         => View(new OperationsModel(await db.Set<ErpOperationConfiguration>().AsNoTracking().OrderBy(x => x.CompanyCode).ThenBy(x => x.Operation).ToListAsync(ct),
@@ -70,6 +70,11 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         try
         {
             var route = await router.ResolveAsync(companyCode, operation, ct);
+            if (operation == "Customers")
+            {
+                var page = await resolver.Resolve<IErpCustomerProvider>(route.Connection.Provider).GetCustomersAsync(route.Connection, 0, 1, ct);
+                return Json(new { success = true, sampleCount = page.Items.Count });
+            }
             return Json(await catalog.PreviewAsync(route.Connection, operation, 0, 25, ct));
         }
         catch (ErpIntegrationException ex) { return BadRequest(new { error = ex.Code }); }
@@ -227,7 +232,14 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         var c = await db.Set<ErpConnection>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c == null) return NotFound();
         c.Enabled = true; // detached instance only
-        try { await catalog.PreviewAsync(c, operation ?? "Products", 0, 1, ct); return Json(new { success = true }); }
+        try
+        {
+            if (operation == "Customers")
+                await resolver.Resolve<IErpCustomerProvider>(c.Provider).GetCustomersAsync(c, 0, 1, ct);
+            else
+                await catalog.PreviewAsync(c, operation ?? "Products", 0, 1, ct);
+            return Json(new { success = true });
+        }
         catch (ErpIntegrationException ex) { return BadRequest(new { error = ex.Code }); }
     }
 

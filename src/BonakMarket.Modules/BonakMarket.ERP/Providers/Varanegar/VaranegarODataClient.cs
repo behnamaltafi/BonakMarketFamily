@@ -11,7 +11,11 @@ public sealed class VaranegarODataClient(ErpHttpClient http, ErpEndpointPolicy e
     private static readonly JsonSerializerOptions Json = new()
     { PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString };
 
-    public async Task<List<T>> ReadAsync<T>(ErpConnection c, string entity, int skip, int take, CancellationToken ct)
+    public Task<List<T>> ReadAsync<T>(ErpConnection c, string entity, int skip, int take, CancellationToken ct)
+        => ReadAsync<T>(c, entity, skip, take, "Id", null, ct);
+
+    // Customer queries use CustId and a provider-built, validated filter.
+    internal async Task<List<T>> ReadAsync<T>(ErpConnection c, string entity, int skip, int take, string orderBy, string filter, CancellationToken ct)
     {
         if (!c.Enabled) throw new ErpIntegrationException("connection_disabled");
         if (skip < 0 || take is < 1 or > 100 || c.TimeoutSeconds is < 1 or > 120)
@@ -24,7 +28,9 @@ public sealed class VaranegarODataClient(ErpHttpClient http, ErpEndpointPolicy e
         var token = timeout.Token;
         try
         {
-            Uri next = new UriBuilder(endpoint) { Query = "$orderby=Id&$skip=" + skip.ToString(CultureInfo.InvariantCulture) + "&$top=" + take.ToString(CultureInfo.InvariantCulture) }.Uri;
+            var query = "$orderby=" + orderBy + "&$skip=" + skip.ToString(CultureInfo.InvariantCulture) + "&$top=" + take.ToString(CultureInfo.InvariantCulture);
+            if (filter != null) query += "&$filter=" + Uri.EscapeDataString(filter);
+            Uri next = new UriBuilder(endpoint) { Query = query }.Uri;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var rows = new List<T>();
             while (next != null)
@@ -49,7 +55,12 @@ public sealed class VaranegarODataClient(ErpHttpClient http, ErpEndpointPolicy e
                 {
                     if (link.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(link.GetString()))
                         throw new ErpIntegrationException("invalid_next_link");
-                    if (rows.Count < take) next = endpoints.SameOrigin(root, new Uri(previous, link.GetString()));
+                    if (rows.Count < take)
+                    {
+                        next = endpoints.SameOrigin(root, new Uri(previous, link.GetString()));
+                        if (orderBy == "CustId" && next.AbsolutePath != endpoint.AbsolutePath)
+                            throw new ErpIntegrationException("unexpected_destination");
+                    }
                 }
             }
             return rows;

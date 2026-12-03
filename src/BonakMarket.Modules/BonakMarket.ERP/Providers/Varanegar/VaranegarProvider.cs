@@ -16,11 +16,12 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         var s = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
         var root = endpoints.ValidateBase(c.BaseUrl);
         var prefix = s.ODataPrefix?.Trim('/');
-        foreach (var path in new[] { s.ProductsPath, s.PricesPath, s.InventoryPath, s.CategoriesPath, s.WarehousesPath })
+        foreach (var path in new[] { s.ProductsPath, s.PricesPath, s.InventoryPath, s.CategoriesPath, s.WarehousesPath, s.CustomersPath })
         {
             endpoints.Relative(root, path);
             endpoints.Relative(root, string.IsNullOrEmpty(prefix) ? path : prefix + "/" + path.TrimStart('/'));
         }
+        endpoints.Relative(root, s.CustomerWritePath);
     }
 
     public async Task<ErpPage<ErpProduct>> GetProductsAsync(ErpConnection c, int skip, int take, CancellationToken ct)

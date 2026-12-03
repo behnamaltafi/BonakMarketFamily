@@ -365,6 +365,8 @@ public class StorefrontSearchContractTests
     [TestCase("شير کم", "شیر کم‌چرب", SearchMode.StartsWith, true)]
     [TestCase("کم چرب", "شیر کم‌چرب", SearchMode.Contains, true)]
     [TestCase("کم چرب", "شیر کم‌چرب", SearchMode.ExactMatch, false)]
+    [TestCase("شِير كم چرب ٩۰۰", "شیر کم‌چرب 900", SearchMode.ExactMatch, true)]
+    [TestCase("مؤمن", "مومن", SearchMode.Contains, true)]
     public void PersianSimpleSearchNormalizesStoredAndInputText(string term, string name, SearchMode mode, bool expected)
     {
         var rows = new[] { new Product { Id = 1, Name = name } }.AsQueryable();

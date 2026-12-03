@@ -217,6 +217,21 @@ public class LinqCatalogSearchServiceTests : ServiceTestBase
         });
     }
 
+    [TestCase("شير كم چرب ۹۰۰", SearchMode.Contains)]
+    [TestCase("شیر کم‌چرب 900", SearchMode.ExactMatch)]
+    [TestCase("شير كم چرب", SearchMode.StartsWith)]
+    public async Task LinqSearch_normalizes_simple_Persian_catalog_terms(string term, SearchMode mode)
+    {
+        var products = new List<Product>
+        {
+            new SearchProduct(1) { Name = "شیر کم‌چرب 900" },
+            new SearchProduct(2) { Name = "ماست 900" }
+        };
+
+        var result = await SearchAsync(new CatalogSearchQuery(["name"], term, mode), products);
+        Assert.That(result.HitsEntityIds, Is.EquivalentTo(new[] { 1 }));
+    }
+
     [Test]
     public async Task LinqSearch_find_exact_match()
     {

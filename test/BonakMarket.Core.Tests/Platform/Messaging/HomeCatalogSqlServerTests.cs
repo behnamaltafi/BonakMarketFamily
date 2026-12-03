@@ -9,6 +9,9 @@ using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Catalog.Categories;
 using BonakMarket.Core.Catalog.Brands;
 using BonakMarket.Core.Catalog.Pricing;
+using BonakMarket.Core.Catalog.Search;
+using BonakMarket.Core.Localization;
+using BonakMarket.Core.Search;
 using BonakMarket.StorefrontApi.Services;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.StorefrontApi.Queries;
@@ -76,6 +79,47 @@ public sealed class HomeCatalogSqlServerTests
         Assert.That(featured, Does.Contain("IsFeaturedProduct").IgnoreCase);
     }
 
+    [TestCase(SearchMode.Contains)]
+    [TestCase(SearchMode.StartsWith)]
+    [TestCase(SearchMode.ExactMatch)]
+    public void PersianCatalogSearchTranslatesBeforePaging(SearchMode mode)
+    {
+        using var db = CreateContext(TranslationOnlyConnection);
+        var products = CatalogText.ApplyNormalizedSearch(db.Set<Product>(), db.Set<LocalizedProperty>(),
+            "شير كم چرب ٩۰۰", new[] { "name", "sku", "shortdescription" }, mode, 1)
+            .OrderBy(x => x.Id).Skip(1).Take(5).Select(x => x.Id).ToQueryString();
+        var categories = db.Set<Category>().ApplyCatalogNameSearch("شير", x => x.Name)
+            .OrderBy(x => x.Id).Skip(1).Take(5).ToQueryString();
+        var brands = CatalogText.WhereNormalizedContains(db.Set<Manufacturer>(), "كاله", x => x.Name)
+            .OrderBy(x => x.Id).Skip(1).Take(5).ToQueryString();
+
+        foreach (var sql in new[] { products, categories, brands })
+        {
+            Assert.That(sql, Does.Contain("REPLACE").IgnoreCase);
+            Assert.That(sql, Does.Contain("WHERE").IgnoreCase);
+            Assert.That(sql, Does.Contain("OFFSET").IgnoreCase);
+        }
+        Assert.That(products, Does.Contain("LocalizedProperty").IgnoreCase);
+    }
+
+    [Test]
+    public async Task ReadOnlyPersianSearchAgainstExplicitTestDatabase()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("BONAKMARKET_STOREFRONT_TEST_SQLSERVER");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            Assert.Ignore("Supply an installed, dedicated BonakMarket SQL Server test database explicitly.");
+
+        await using var db = CreateContext(connectionString);
+        var products = db.Set<Product>().AsNoTracking().Where(p => p.Published && !p.Deleted);
+        var first = await CatalogText.ApplyNormalizedSearch(products, db.Set<LocalizedProperty>(),
+            "شير كم چرب ٩۰۰", new[] { "name" }, SearchMode.Contains, 1)
+            .OrderBy(x => x.Id).Take(20).Select(x => x.Id).ToListAsync();
+        var second = await CatalogText.ApplyNormalizedSearch(products, db.Set<LocalizedProperty>(),
+            "شیر کم‌چرب 900", new[] { "name" }, SearchMode.Contains, 1)
+            .OrderBy(x => x.Id).Take(20).Select(x => x.Id).ToListAsync();
+        Assert.That(first, Is.EqualTo(second));
+    }
+
     [Test]
     public async Task ReadOnlyRankingSmokeAgainstExplicitTestDatabase()
     {
@@ -111,9 +155,11 @@ public sealed class HomeCatalogSqlServerTests
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             Map<Product>(modelBuilder, "Product", nameof(Product.Id), nameof(Product.Published),
-                nameof(Product.Deleted), nameof(Product.ShowOnHomePage), nameof(Product.HasTierPrices));
-            Map<Category>(modelBuilder, "Category", "Id", "TreePath", "Published");
-            Map<Manufacturer>(modelBuilder, "Manufacturer", "Id", "Published");
+                nameof(Product.Deleted), nameof(Product.ShowOnHomePage), nameof(Product.HasTierPrices),
+                nameof(Product.Name), nameof(Product.Sku), nameof(Product.ShortDescription));
+            Map<Category>(modelBuilder, "Category", "Id", "TreePath", "Published", "Name");
+            Map<Manufacturer>(modelBuilder, "Manufacturer", "Id", "Published", "Name");
+            Map<LocalizedProperty>(modelBuilder, "LocalizedProperty", "Id", "EntityId", "LanguageId", "LocaleKeyGroup", "LocaleKey", "LocaleValue");
             Map<ProductCategory>(modelBuilder, "Product_Category_Mapping", "Id", "ProductId", "CategoryId", "IsFeaturedProduct", "IsSystemMapping");
             Map<ProductManufacturer>(modelBuilder, "Product_Manufacturer_Mapping", "Id", "ProductId", "ManufacturerId", "IsFeaturedProduct");
             Map<TierPrice>(modelBuilder, "TierPrice", "Id", "ProductId", "StoreId", "CustomerRoleId", "Quantity");

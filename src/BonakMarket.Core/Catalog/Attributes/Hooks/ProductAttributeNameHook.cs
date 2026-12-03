@@ -1,3 +1,4 @@
+using BonakMarket.Core.Data;
 using BonakMarket.Data.Hooks;
 
 namespace BonakMarket.Core.Catalog.Attributes;

@@ -5,26 +5,35 @@ using BonakMarket.Core.Catalog.Categories;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Data;
 using BonakMarket.Data.Hooks;
+using BonakMarket.Engine.Modularity;
 
 namespace BonakMarket.Core.Localization;
 
 [Important]
-internal class PersianCatalogLocalizationHook : DbSaveHook<LocalizedProperty>
+[Order(-100)]
+internal class PersianCatalogLocalizationHook : AsyncDbSaveHook<LocalizedProperty>
 {
     private readonly Lazy<ILanguageService> _languages;
+    private HashSet<int> _persianLanguageIds;
 
     public PersianCatalogLocalizationHook(Lazy<ILanguageService> languages)
     {
         _languages = languages;
     }
 
-    protected override HookResult OnInserting(LocalizedProperty entity, IHookedEntity entry)
-        => Normalize(entity, entry);
+    protected override Task<HookResult> OnInsertingAsync(LocalizedProperty entity, IHookedEntity entry, CancellationToken cancelToken)
+        => NormalizeAsync(entity, entry);
 
-    protected override HookResult OnUpdating(LocalizedProperty entity, IHookedEntity entry)
-        => Normalize(entity, entry);
+    protected override Task<HookResult> OnUpdatingAsync(LocalizedProperty entity, IHookedEntity entry, CancellationToken cancelToken)
+        => NormalizeAsync(entity, entry);
 
-    private HookResult Normalize(LocalizedProperty entity, IHookedEntity entry)
+    public override Task OnBeforeSaveCompletedAsync(IEnumerable<IHookedEntity> entries, CancellationToken cancelToken)
+    {
+        _persianLanguageIds = null;
+        return Task.CompletedTask;
+    }
+
+    private async Task<HookResult> NormalizeAsync(LocalizedProperty entity, IHookedEntity entry)
     {
         bool isCatalogName = entity.LocaleKey == "Name" && entity.LocaleKeyGroup is
             nameof(Product) or nameof(Category) or nameof(Manufacturer) or nameof(ProductTag) or
@@ -33,15 +42,28 @@ internal class PersianCatalogLocalizationHook : DbSaveHook<LocalizedProperty>
 
         if (!isCatalogName && !(entity.LocaleKeyGroup == nameof(Category) && entity.LocaleKey == nameof(Category.FullName)))
         {
-            return HookResult.Void;
+            // Void is cached by the native hook registry for this entity type/state.
+            return HookResult.Ok;
         }
 
-        var language = _languages.Value.GetAllLanguages(includeHidden: true).FirstOrDefault(x => x.Id == entity.LanguageId);
-        if (language?.LanguageCulture == "fa" || language?.LanguageCulture?.StartsWith("fa-", StringComparison.OrdinalIgnoreCase) == true)
+        if (entry.InitialState != BonakMarket.Data.EntityState.Added && !entry.IsPropertyModified(nameof(LocalizedProperty.LocaleValue)))
+        {
+            return HookResult.Ok;
+        }
+
+        _persianLanguageIds ??= (await _languages.Value.GetAllLanguagesAsync(includeHidden: true))
+            .Where(x => IsPersianCulture(x.LanguageCulture))
+            .Select(x => x.Id).ToHashSet();
+
+        if (_persianLanguageIds.Contains(entity.LanguageId))
         {
             CatalogNameNormalization.Apply(entry, nameof(LocalizedProperty.LocaleValue));
         }
 
         return HookResult.Ok;
     }
+
+    internal static bool IsPersianCulture(string culture) =>
+        string.Equals(culture, "fa", StringComparison.OrdinalIgnoreCase) ||
+        culture?.StartsWith("fa-", StringComparison.OrdinalIgnoreCase) == true;
 }

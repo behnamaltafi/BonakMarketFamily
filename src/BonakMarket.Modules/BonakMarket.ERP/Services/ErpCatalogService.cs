@@ -57,7 +57,7 @@ public sealed class ErpCatalogService(SmartDbContext db, ErpProviderResolver res
                 // Connection may rotate; the explicitly configured source namespace must remain identical.
                 row.ConnectionId = c.Id;
                 row.Sku = p.Sku;
-                row.Name = p.Name;
+                row.Name = p.Name.NormalizePersianText();
                 row.ActiveForSale = p.ActiveForSale;
                 row.SnapshotJson = JsonSerializer.Serialize(p);
                 row.LastSeenUtc = DateTime.UtcNow;

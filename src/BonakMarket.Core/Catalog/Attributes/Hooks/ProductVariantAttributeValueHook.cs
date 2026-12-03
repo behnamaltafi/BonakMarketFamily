@@ -18,6 +18,7 @@ internal class ProductVariantAttributeValueHook : AsyncDbSaveHook<ProductVariant
     /// </summary>
     protected override async Task<HookResult> OnInsertingAsync(ProductVariantAttributeValue entity, IHookedEntity entry, CancellationToken cancelToken)
     {
+        CatalogNameNormalization.Apply(entry, nameof(ProductVariantAttributeValue.Name));
         await ResetPreselectedProductVariantAttributeValues(entity, cancelToken);
         return HookResult.Ok;
     }
@@ -27,6 +28,7 @@ internal class ProductVariantAttributeValueHook : AsyncDbSaveHook<ProductVariant
     /// </summary>
     protected override async Task<HookResult> OnUpdatingAsync(ProductVariantAttributeValue entity, IHookedEntity entry, CancellationToken cancelToken)
     {
+        CatalogNameNormalization.Apply(entry, nameof(ProductVariantAttributeValue.Name));
         await ResetPreselectedProductVariantAttributeValues(entity, cancelToken);
         return HookResult.Ok;
     }

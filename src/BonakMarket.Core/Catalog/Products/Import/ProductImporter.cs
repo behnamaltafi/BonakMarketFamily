@@ -335,7 +335,7 @@ public class ProductImporter : EntityImporterBase
                 products.Add(new Product());
             }
 
-            var name = row.GetDataValue<string>(nameof(Product.Name));
+            var name = row.GetDataValue<string>(nameof(Product.Name)).NormalizePersianText();
             //$"- id:{id} count:{products.Count} products:{string.Join(',', products.Select(x => x.Id))}".Dump();
 
             // Iterate in reverse order to let ImportRow.Entity finally point to the first product (see below targetProductIds code).
@@ -353,7 +353,10 @@ public class ProductImporter : EntityImporterBase
                         row.NameChanged = true;
                     }
 
-                    row.SetProperty(context.Result, (x) => x.Name);
+                    if (row.SetProperty(context.Result, (x) => x.Name))
+                    {
+                        product.Name = product.Name.NormalizePersianText();
+                    }
                 }
                 else
                 {
@@ -548,7 +551,11 @@ public class ProductImporter : EntityImporterBase
                             predicates.Add(x => x.ManufacturerPartNumber == keyValue);
                             break;
                         case nameof(Product.Name):
-                            predicates.Add(x => x.Name == keyValue);
+                            var normalizedName = keyValue.NormalizePersianText();
+                            if (normalizedName.HasValue())
+                            {
+                                predicates.Add(x => x.Name == normalizedName);
+                            }
                             break;
                     }
                 }
@@ -736,7 +743,11 @@ public class ProductImporter : EntityImporterBase
                     var arr = value.SplitSafe('~').ToArray();
                     if (arr.Length > 0)
                     {
-                        sourceTags[arr[0]] = arr.Length <= 1 || arr[1].ToBool(true);
+                        var tagName = arr[0].NormalizePersianText();
+                        if (tagName.HasValue())
+                        {
+                            sourceTags[tagName] = arr.Length <= 1 || arr[1].ToBool(true);
+                        }
                     }
                 }
 

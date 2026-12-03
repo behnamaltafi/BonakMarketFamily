@@ -1,6 +1,6 @@
 # ERP customer operations — standalone provider
 
-Scope: read, search, create and update Varanegar customers inside BonakMarket.ERP only. No local Customer persistence, mapping, login, registration, JWT, checkout, event handlers, scheduled customer sync, outbox/inbox integration, or external customer HTTP endpoints are introduced.
+Scope of the standalone provider: read, search, create and update Varanegar customers inside BonakMarket.ERP only. The optional [phase 3 customer mapping](README.customer-mapping.md) builds on these operations. No local Customer profile changes, login, registration, JWT, checkout, event handlers, scheduled customer sync, outbox/inbox integration, or external customer HTTP endpoints are introduced.
 
 ## Source and confirmation
 

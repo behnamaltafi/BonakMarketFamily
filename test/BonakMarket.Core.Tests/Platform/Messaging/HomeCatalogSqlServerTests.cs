@@ -179,7 +179,9 @@ public sealed class HomeCatalogSqlServerTests
         {
             Map<Product>(modelBuilder, "Product", nameof(Product.Id), nameof(Product.Published),
                 nameof(Product.Deleted), nameof(Product.ShowOnHomePage), nameof(Product.HasTierPrices),
-                nameof(Product.Name), nameof(Product.Sku), nameof(Product.ShortDescription));
+                nameof(Product.Name), nameof(Product.Sku), nameof(Product.ShortDescription),
+                nameof(Product.Price), nameof(Product.SpecialPrice), nameof(Product.SpecialPriceStartDateTimeUtc),
+                nameof(Product.SpecialPriceEndDateTimeUtc), nameof(Product.CallForPrice), nameof(Product.CustomerEntersPrice));
             Map<Category>(modelBuilder, "Category", "Id", "TreePath", "Published", "Name");
             Map<Manufacturer>(modelBuilder, "Manufacturer", "Id", "Published", "Name");
             Map<LocalizedProperty>(modelBuilder, "LocalizedProperty", "Id", "EntityId", "LanguageId", "LocaleKeyGroup", "LocaleKey", "LocaleValue");

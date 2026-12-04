@@ -31,9 +31,19 @@ public sealed class StorefrontPaymentQueries(SmartDbContext db)
            join order in OwnedOrders(customerId, storeId) on attempt.OrderId equals order.Id
            where attempt.StoreId == storeId && attempt.OriginalCustomerId == customerId &&
                attempt.OriginalOrderGuid == order.OrderGuid
-           select new PaymentReadRow(attempt.PublicId, attempt.OrderId, attempt.ProviderSystemName,
-               attempt.Amount, attempt.CurrencyCode, attempt.Status, attempt.ApplicationStatus,
-               order.PaymentStatusId, attempt.HoldsOrderReservation, attempt.CreatedOnUtc, attempt.UpdatedOnUtc);
+           select new PaymentReadRow
+           {
+               PaymentId = attempt.PublicId,
+               OrderId = attempt.OrderId,
+               Provider = attempt.ProviderSystemName,
+               Amount = attempt.Amount,
+               CurrencyCode = attempt.CurrencyCode,
+               Status = attempt.Status,
+               ApplicationStatus = attempt.ApplicationStatus,
+               NativePaymentStatus = order.PaymentStatusId,
+               CreatedOnUtc = attempt.CreatedOnUtc,
+               UpdatedOnUtc = attempt.UpdatedOnUtc
+           };
 
     internal Task<bool> OrderExistsAsync(int customerId, int storeId, int orderId, CancellationToken ct)
         => OwnedOrders(customerId, storeId).AnyAsync(x => x.Id == orderId, ct);
@@ -102,7 +112,17 @@ public sealed class StorefrontPaymentQueries(SmartDbContext db)
             // payment initiation is explicitly enabled.
             null);
 
-    private sealed record PaymentReadRow(Guid PaymentId, int OrderId, string Provider, long Amount,
-        string CurrencyCode, PaymentAttemptStatus Status, PaymentApplicationStatus ApplicationStatus,
-        int NativePaymentStatus, bool HoldsReservation, DateTime CreatedOnUtc, DateTime UpdatedOnUtc);
+    private sealed class PaymentReadRow
+    {
+        public Guid PaymentId { get; set; }
+        public int OrderId { get; set; }
+        public string Provider { get; set; }
+        public long Amount { get; set; }
+        public string CurrencyCode { get; set; }
+        public PaymentAttemptStatus Status { get; set; }
+        public PaymentApplicationStatus ApplicationStatus { get; set; }
+        public int NativePaymentStatus { get; set; }
+        public DateTime CreatedOnUtc { get; set; }
+        public DateTime UpdatedOnUtc { get; set; }
+    }
 }

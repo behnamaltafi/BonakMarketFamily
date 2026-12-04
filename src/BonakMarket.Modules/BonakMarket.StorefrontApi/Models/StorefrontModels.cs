@@ -184,6 +184,8 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
     public bool? HasTierPrice { get; set; }
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
+    /// <summary>Interpret price bounds in the current working currency instead of the primary currency.</summary>
+    public bool UseDisplayCurrency { get; set; }
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
@@ -226,6 +228,8 @@ public sealed class ProductFacetsRequest : IValidatableObject
     public bool? HasTierPrice { get; set; }
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
+    /// <summary>Interpret price bounds in the current working currency instead of the primary currency.</summary>
+    public bool UseDisplayCurrency { get; set; }
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
@@ -236,7 +240,7 @@ public sealed class ProductFacetsRequest : IValidatableObject
     internal ProductSearchRequest ToSearchRequest() => new()
     {
         Search = Search, CategoryIds = CategoryIds, BrandIds = BrandIds,
-        HasTierPrice = HasTierPrice, MinPrice = MinPrice, MaxPrice = MaxPrice, InStock = InStock,
+        HasTierPrice = HasTierPrice, MinPrice = MinPrice, MaxPrice = MaxPrice, UseDisplayCurrency = UseDisplayCurrency, InStock = InStock,
         HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IncludePrice = false
     };
 }

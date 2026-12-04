@@ -5,6 +5,10 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using NUnit.Framework;
+using Moq;
+using BonakMarket.Core.Common;
+using BonakMarket.Core.Common.Services;
+using BonakMarket.StorefrontApi.Models;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Catalog.Categories;
 using BonakMarket.Core.Catalog.Brands;
@@ -26,6 +30,25 @@ public sealed class HomeCatalogSqlServerTests
 
     private static RankingSqlContext CreateContext(string connectionString) =>
         new(new DbContextOptionsBuilder<RankingSqlContext>().UseSqlServer(connectionString).Options);
+
+    [Test]
+    public void Display_currency_price_bounds_translate_to_sql_server()
+    {
+        using var db = CreateContext(TranslationOnlyConnection);
+        var rial = new Currency { Id = 1, CurrencyCode = "IRR", Rate = 1m };
+        var toman = new Currency { Id = 2, CurrencyCode = "IRT", Rate = 0.1m };
+        var service = new Mock<ICurrencyService>();
+        service.SetupGet(x => x.PrimaryCurrency).Returns(rial);
+        service.SetupGet(x => x.PrimaryExchangeCurrency).Returns(rial);
+        var filter = new ProductSearchRequest { MinPrice = 100000m, MaxPrice = 150000.1m,
+            UseDisplayCurrency = true, Sort = CatalogSort.PriceAsc };
+        var sql = ProductCatalogQueries.ApplyCatalogPriceAndSort(db.Set<Product>(), filter,
+            DateTime.UtcNow, service.Object, toman).Select(x => x.Id).ToQueryString();
+        Assert.That(sql, Does.Contain("WHERE"));
+        Assert.That(sql, Does.Contain("ORDER BY"));
+        Assert.That(sql, Does.Contain("1000000"));
+        Assert.That(sql, Does.Contain("1500001"));
+    }
 
     [Test]
     public void BestsellerAndPersonalRankingTranslateToGroupedSqlWithServerPaging()

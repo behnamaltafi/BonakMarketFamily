@@ -9,6 +9,7 @@ using BonakMarket.Core.Catalog;
 using BonakMarket.Core.Catalog.Attributes;
 using BonakMarket.Core.Catalog.Search;
 using BonakMarket.Core.Common;
+using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Catalog.Pricing;
 using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Checkout.Orders;
@@ -26,7 +27,7 @@ using BonakMarket.StorefrontApi.Security;
 namespace BonakMarket.StorefrontApi.Queries;
 
 public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchService search,
-    IWorkContext work, CatalogSettings catalogSettings, StorefrontRequestContext request)
+    IWorkContext work, CatalogSettings catalogSettings, StorefrontRequestContext request, ICurrencyService currencies)
 {
     // Only these three term fields are supported by the native LINQ visitor.
     // Use the same configured fields in all three search endpoints.
@@ -135,10 +136,12 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
         // the result count cannot contain stale/unpublished or cross-store product IDs.
         var source = search.PrepareQuery(query, scoped);
         source = ApplyStockFilter(source, EffectiveStockFilter(filter, settings));
-        return ApplyCatalogPriceAndSort(source, filter, DateTime.UtcNow);
+        return ApplyCatalogPriceAndSort(source, filter, DateTime.UtcNow, currencies,
+            filter.UseDisplayCurrency ? work.WorkingCurrency : null);
     }
 
-    internal static IQueryable<Product> ApplyCatalogPriceAndSort(IQueryable<Product> source, ProductFilterRequest filter, DateTime now)
+    internal static IQueryable<Product> ApplyCatalogPriceAndSort(IQueryable<Product> source, ProductFilterRequest filter, DateTime now,
+        ICurrencyService currencies = null, Currency displayCurrency = null)
     {
         var sort = (filter as ProductSearchRequest)?.Sort ?? CatalogSort.Initial;
         // Catalog price (base currency, before customer-specific taxes/discounts), not a checkout quote.
@@ -154,8 +157,16 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
                     (!x.SpecialPriceStartDateTimeUtc.HasValue || x.SpecialPriceStartDateTimeUtc.Value <= now) &&
                     (!x.SpecialPriceEndDateTimeUtc.HasValue || x.SpecialPriceEndDateTimeUtc.Value >= now)
                     ? x.SpecialPrice.Value : x.Price) });
-            if (filter.MinPrice.HasValue) priced = priced.Where(x => x.Price.HasValue && x.Price.Value >= filter.MinPrice.Value);
-            if (filter.MaxPrice.HasValue) priced = priced.Where(x => x.Price.HasValue && x.Price.Value <= filter.MaxPrice.Value);
+            // Convert input once before constructing SQL. The stored prices and their sort order stay in base currency.
+            var minPrice = filter.MinPrice;
+            var maxPrice = filter.MaxPrice;
+            if (filter.UseDisplayCurrency && (minPrice.HasValue || maxPrice.HasValue))
+            {
+                minPrice = ConvertBoundToBase(currencies, displayCurrency, minPrice);
+                maxPrice = ConvertBoundToBase(currencies, displayCurrency, maxPrice);
+            }
+            if (minPrice.HasValue) priced = priced.Where(x => x.Price.HasValue && x.Price.Value >= minPrice.Value);
+            if (maxPrice.HasValue) priced = priced.Where(x => x.Price.HasValue && x.Price.Value <= maxPrice.Value);
             if (sort == CatalogSort.PriceAsc)
                 return priced.OrderBy(x => !x.Price.HasValue).ThenBy(x => x.Price).ThenBy(x => x.Product.Id).Select(x => x.Product);
             if (sort == CatalogSort.PriceDesc)
@@ -173,6 +184,26 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
             _ => source
         };
     }
+
+    internal static decimal? ConvertBoundToBase(ICurrencyService currencies, Currency displayCurrency, decimal? amount)
+    {
+        if (!amount.HasValue) return null;
+        try
+        {
+            return currencies.ConvertToPrimaryCurrency(new Money(amount.Value, displayCurrency)).Amount;
+        }
+        catch (OverflowException)
+        {
+            // Bounds are nonnegative. Values above decimal.MaxValue cannot match any stored minimum.
+            return decimal.MaxValue;
+        }
+    }
+
+    internal static CatalogPriceRangeDto ConvertRangeToDisplay(ICurrencyService currencies, Currency displayCurrency, CatalogPriceRangeDto range)
+        => range == null ? null : new CatalogPriceRangeDto(
+            currencies.ConvertFromPrimaryCurrency(range.Min, displayCurrency).Amount,
+            currencies.ConvertFromPrimaryCurrency(range.Max, displayCurrency).Amount,
+            displayCurrency.CurrencyCode);
 
     // Conjunctive facets: same visible result set and filters as the list, independent of page.
     // Counts are direct product mappings, not a recursive sum of descendants.
@@ -230,6 +261,8 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
                     ? x.SpecialPrice.Value : x.Price);
             range = await pricesQuery.GroupBy(x => 1)
                 .Select(g => new CatalogPriceRangeDto(g.Min(), g.Max(), priceCurrencyCode)).FirstOrDefaultAsync(ct);
+            if (filter.UseDisplayCurrency)
+                range = ConvertRangeToDisplay(currencies, work.WorkingCurrency, range);
         }
         return new(total, categoryItems.Select(x => Localize(x, nameof(Category))).ToArray(),
             brandItems.Select(x => Localize(x, nameof(Manufacturer))).ToArray(), categories.Count > limit, brands.Count > limit)

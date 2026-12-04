@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
 using Moq;
 using BonakMarket.Core.Catalog;
+using BonakMarket.Core.Common;
+using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Content.Media;
 using BonakMarket.Core.Content.Media.Imaging;
 using BonakMarket.Core.Catalog.Search;
@@ -167,13 +169,48 @@ public class StorefrontSearchContractTests
     }
 
     [Test]
+    public void Display_currency_bounds_and_facets_use_native_conversion()
+    {
+        var rial = new Currency { Id = 1, CurrencyCode = "IRR", Rate = 1m };
+        var toman = new Currency { Id = 2, CurrencyCode = "IRT", Rate = 0.1m };
+        var service = new Mock<ICurrencyService>();
+        service.SetupGet(x => x.PrimaryCurrency).Returns(rial);
+        service.SetupGet(x => x.PrimaryExchangeCurrency).Returns(rial);
+        var products = new[]
+        {
+            new Product { Id = 1, Price = 1000000m },
+            new Product { Id = 2, Price = 1500001m },
+            new Product { Id = 3, Price = 1500002m },
+            new Product { Id = 4, Price = 1200000m, CallForPrice = true }
+        }.AsQueryable();
+
+        var filter = new ProductSearchRequest { MinPrice = 100000m, MaxPrice = 150000.1m,
+            UseDisplayCurrency = true, Sort = CatalogSort.PriceAsc };
+        var ids = ProductCatalogQueries.ApplyCatalogPriceAndSort(products, filter, DateTime.UtcNow, service.Object, toman)
+            .Select(x => x.Id).ToArray();
+        Assert.That(ids, Is.EqualTo(new[] { 1, 2 }));
+
+        var range = ProductCatalogQueries.ConvertRangeToDisplay(service.Object, toman,
+            new CatalogPriceRangeDto(1000000m, 1500001m, "IRR"));
+        Assert.That(range, Is.EqualTo(new CatalogPriceRangeDto(100000m, 150000.1m, "IRT")));
+        Assert.That(ProductCatalogQueries.ConvertRangeToDisplay(service.Object, toman, null), Is.Null);
+
+        filter.UseDisplayCurrency = false;
+        Assert.That(ProductCatalogQueries.ApplyCatalogPriceAndSort(products, filter, DateTime.UtcNow), Is.Empty);
+        filter.MinPrice = 1000000m;
+        filter.MaxPrice = 1500001m;
+        Assert.That(ProductCatalogQueries.ApplyCatalogPriceAndSort(products, filter, DateTime.UtcNow)
+            .Select(x => x.Id), Is.EqualTo(new[] { 1, 2 }));
+    }
+
+    [Test]
     public void FacetsRequestContainsOnlySharedFilters()
     {
         Assert.That(typeof(ProductFacetsRequest).GetProperties().Select(x => x.Name), Is.EquivalentTo(
-            new[] { "Search", "CategoryIds", "BrandIds", "HasTierPrice", "MinPrice", "MaxPrice", "InStock", "HasDiscount", "ShowOnHomePage" }));
+            new[] { "Search", "CategoryIds", "BrandIds", "HasTierPrice", "MinPrice", "MaxPrice", "UseDisplayCurrency", "InStock", "HasDiscount", "ShowOnHomePage" }));
         var filter = new ProductFacetsRequest { Search = "rice",
             CategoryIds = new[] { 4, 2 }, BrandIds = new[] { 8, 3 }, HasTierPrice = true,
-            MinPrice = 10, MaxPrice = 20, InStock = false, HasDiscount = true, ShowOnHomePage = true };
+            MinPrice = 10, MaxPrice = 20, UseDisplayCurrency = true, InStock = false, HasDiscount = true, ShowOnHomePage = true };
         var mapped = filter.ToSearchRequest();
         Assert.That(mapped.Search, Is.EqualTo(filter.Search));
         Assert.That(mapped.CategoryIds, Is.EqualTo(filter.CategoryIds));
@@ -184,6 +221,7 @@ public class StorefrontSearchContractTests
         Assert.That(mapped.RequiresPriceAccess, Is.True);
         Assert.That(mapped.MinPrice, Is.EqualTo(filter.MinPrice));
         Assert.That(mapped.MaxPrice, Is.EqualTo(filter.MaxPrice));
+        Assert.That(mapped.UseDisplayCurrency, Is.True);
         Assert.That(mapped.InStock, Is.EqualTo(filter.InStock));
         Assert.That(mapped.HasDiscount, Is.EqualTo(filter.HasDiscount));
         Assert.That(mapped.ShowOnHomePage, Is.EqualTo(filter.ShowOnHomePage));

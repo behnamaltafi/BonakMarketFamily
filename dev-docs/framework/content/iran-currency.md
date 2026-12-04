@@ -21,3 +21,16 @@ For new Persian installations the native installer configures IRR as base and IR
 ## Scope and verification
 
 This change is limited to seed configuration and conservative existing-database provisioning. Storefront cart/order responses, OData, payment and ERP amount contracts are not changed in phase 1. Do not deploy the full customer-facing currency switch until those phases are complete. Run the existing installation suite, targeted Iran currency tests, full build and SQL Server integration smoke tests before release. No production database operation is part of this change.
+
+## Phase 2 — catalog
+
+| Requirement | Native source | Decision | Verification |
+|---|---|---|---|
+| Product cards, detail, quote, discounts, tiers and retail | Core/Catalog/Pricing/Services/PriceCalculationService.CreateDefaultOptions; StorefrontApi/Services/ProductCatalogMapper and CatalogFacade.QuoteAsync | Reuse existing working-currency calculation and price ACL; no additional conversion of calculated Money | Existing catalog/quote tests; IRR/IRT end-to-end smoke pending |
+| Filter bounds, range and ranking | Core/Common/Extensions/ICurrencyServiceExtensions.ConvertToPrimaryCurrency and ConvertFromPrimaryCurrency; StorefrontApi/Queries/ProductCatalogQueries | Thin adapter: opt-in display bounds are converted once before SQL; convert only aggregated facet endpoints; preserve base ordering, ACL, and default request semantics | StorefrontSearchContractTests and HomeCatalogSqlServerTests |
+| Contract and discovery | StorefrontExperienceController.Bootstrap; CatalogController.Facets; ProductFilterRequest and ProductFacetsRequest | Reuse existing currency codes, add optional useDisplayCurrency flag; existing consumers retain base semantics | SwaggerContractTests |
+| OData | WebApi/Controllers/Catalog/ProductsController.CalculatePrice and native entity routes | Preserve integration/base semantics on raw entity routes, calculated endpoint already accepts targetCurrencyId; no breaking OData contract changes | Integration smoke pending |
+
+Storefront list, detail, native quote and retail metadata already return working-currency values and must not be converted a second time. New frontend clients should set useDisplayCurrency=true consistently on list, facets and frequently-purchased requests. Omitting it retains the existing base-currency filter contract. The facets range is still catalog/special price before taxes and customer/tier discounts, not a quote. Sorting remains equivalent for a positive exchange rate. OData raw price fields remain base currency for integration clients; customer-facing calculated prices should use the Storefront API. Cart, checkout, order history, ERP and payment remain outside this phase.
+
+Tests are added but must be executed in a .NET 10 environment before merge.

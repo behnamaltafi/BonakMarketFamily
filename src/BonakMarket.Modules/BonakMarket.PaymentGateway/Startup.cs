@@ -23,6 +23,7 @@ internal sealed class Startup : StarterBase
             client.MaxResponseContentBufferSize = 65536;
         }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
             () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddScoped<PardakhtNovinConfigurationService>();
         services.AddScoped<PardakhtNovinCredentialResolver>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, PaymentModelConfigurer>();
     }

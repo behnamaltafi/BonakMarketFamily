@@ -1,0 +1,26 @@
+<Language Name="English" IsDefault="false" IsRightToLeft="false">
+    <LocaleResource Name="Fields.NewCorporationPin"><Value>Corporation PIN</Value></LocaleResource>
+    <LocaleResource Name="Fields.NewCorporationPin.Hint"><Value>Enter the merchant PIN. The existing value is never shown. It can only be replaced before payment history exists.</Value></LocaleResource>
+    <LocaleResource Name="Fields.StoreId"><Value>Store identifier</Value></LocaleResource>
+    <LocaleResource Name="Fields.StoreId.Hint"><Value>The specific store must match the selected admin scope.</Value></LocaleResource>
+    <LocaleResource Name="Fields.ExpectedConfigurationId"><Value>Configuration version</Value></LocaleResource>
+    <LocaleResource Name="Fields.ExpectedConfigurationId.Hint"><Value>Prevents stale configuration updates.</Value></LocaleResource>
+    <LocaleResource Name="Fields.StoreName"><Value>Store</Value></LocaleResource>
+    <LocaleResource Name="Fields.StoreName.Hint"><Value>The selected store.</Value></LocaleResource>
+    <LocaleResource Name="Fields.HasCredential"><Value>Credential configured</Value></LocaleResource>
+    <LocaleResource Name="Fields.HasCredential.Hint"><Value>Whether an encrypted credential can be read locally.</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanSave"><Value>Configuration editable</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanSave.Hint"><Value>Whether this store may change configuration.</Value></LocaleResource>
+    <LocaleResource Name="Fields.Status"><Value>Configuration status</Value></LocaleResource>
+    <LocaleResource Name="Fields.Status.Hint"><Value>Local configuration status; not a bank connection test.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.CheckoutBlocked"><Value>Online checkout is disabled for this provider until bank integration and settlement validation are complete.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.SelectStore"><Value>Select a specific store. Credentials cannot be shared through the all-stores setting.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.CredentialStored"><Value>An encrypted credential is configured. Bank acceptance has not been tested.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.CredentialMissing"><Value>Enter the merchant credential. No usable encrypted credential is configured.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.StaleConfiguration"><Value>The selected store or configuration changed. Reload and enter the credential again.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.InvalidCredential"><Value>Enter a valid nonempty merchant credential without surrounding spaces or control characters.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.PaymentHistoryExists"><Value>Credential changes are blocked because this store has payment history. Historical configuration must be retained for reconciliation.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.OtherStoreConfigured"><Value>Another store already has PNA configuration. This version supports one PNA merchant account per installation.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.InvalidConfiguration"><Value>The stored configuration is inconsistent. Contact the administrator for reconciliation.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.UnsupportedDatabase"><Value>Merchant configuration is supported only with SQL Server in this phase.</Value></LocaleResource>
+</Language>

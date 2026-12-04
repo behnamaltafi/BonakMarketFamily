@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Widgets;
 using BonakMarket.Engine.Modularity;
+using BonakMarket.Http;
 
 namespace BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 
@@ -10,9 +11,12 @@ namespace BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 [FriendlyName("Pardakht Novin Arian")]
 [Order(100)]
 [PaymentMethod(PaymentMethodType.Redirection)]
-public sealed class PardakhtNovinProvider : PaymentMethodBase
+public sealed class PardakhtNovinProvider : PaymentMethodBase, IConfigurable
 {
     internal const string SystemName = "Payments.PardakhtNovin";
+
+    public RouteInfo GetConfigurationRoute()
+        => new("Configure", "PardakhtNovin", new { area = "Admin" });
 
     public override bool DisplayInPaymentMethodList => false;
 

@@ -134,3 +134,48 @@ reservation and stable configuration history, admin settings, scope and
 callback validation, native order settlement + outbox transaction, real SQL
 Server/fake HTTP/approved sandbox tests. Build and tests are not executed in
 this editing environment. The hard block must remain until all gates pass.
+
+## Phase 3 — native merchant configuration
+
+The PNA provider implements IConfigurable and links to the existing native
+payment provider configuration layout. Use Admin > Configuration > Payment
+methods > Pardakht Novin Arian > Configure (route /Admin/PardakhtNovin/Configure).
+The admin view is localized in English, Persian and German per AGENTS.md.
+AdminController supplies native authentication, admin IP validation and
+antiforgery. Actions require the native PaymentMethod.Read or Update permission;
+POST also explicitly requires antiforgery and HTTPS. Store scope comes from the
+native admin store selector; all-stores scope cannot save credentials, and
+single-store installations use their sole store's actual ID.
+
+Native reuse audit: inspected OfflinePayment/Controllers/OfflinePaymentController,
+its GenericConfigure view, Web/Areas/Admin/Views/Shared/Layouts/_ConfigureProvider,
+StoreScopeViewComponent, Core/Platform/Configuration/Services/SettingFactory,
+SettingService, SettingQueryExtensions, PermissionAttribute and AdminController.
+Use native ISettings, SettingFactory.SaveSettingsAsync and native settings hooks;
+do not add a credential table, global plaintext setting or custom settings engine.
+Unlike ordinary settings, credentials cannot inherit global values. Exact
+uncached store-specific rows are checked for consistency, and the data protection
+purpose binds the ciphertext to store, account and configuration version.
+The input is write-only, never returned to the browser. The form only accepts
+POST data; failed model state is scrubbed. Persist and share the Data Protection
+key ring securely across all app nodes; never log request bodies containing PINs.
+Native activity logging may record encrypted setting values, never plaintext PINs.
+
+To preserve reconciliation evidence, credentials may be corrected only before
+any payment attempt exists. A serializable SQL Server transaction checks the
+expected version, payment history and other store configurations before saving.
+Future intent creation must participate in the corresponding transaction and
+version checks. A single PNA merchant/store per installation is deliberately
+supported in this phase until multi-store terminal identity and historical
+credential rotation are designed. No credential deletion on module uninstall.
+No live bank connection/test button and no enable switch bypass the hard block.
+The settings readiness indicator proves local decryption only, not PSP acceptance.
+The UI is not connected to checkout, and no new schema or Core/Storefront
+changes were introduced.
+
+Verification gates: credential protection unit tests (synthetic only), admin
+ACL/HTTPS/CSRF/no-cache and write-only rendering, fresh/migrated SQL Server
+installation, stale and concurrent saves, duplicate settings, store scoping,
+history freeze and reinstall behavior. Build, tests and actual admin rendering
+are not executed in this environment. Native payment integration and durable
+callback/settlement remain deferred; no real payment is submitted.

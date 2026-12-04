@@ -1,0 +1,26 @@
+<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+    <LocaleResource Name="Fields.NewCorporationPin"><Value>کلید پذیرندگی (Corporation PIN)</Value></LocaleResource>
+    <LocaleResource Name="Fields.NewCorporationPin.Hint"><Value>کلید پذیرندگی را وارد کنید. مقدار قبلی نمایش داده نمی‌شود و تغییر آن فقط قبل از ایجاد سابقه پرداخت مجاز است.</Value></LocaleResource>
+    <LocaleResource Name="Fields.StoreId"><Value>شناسه فروشگاه</Value></LocaleResource>
+    <LocaleResource Name="Fields.StoreId.Hint"><Value>فروشگاه باید با محدوده انتخاب‌شده در مدیریت مطابقت داشته باشد.</Value></LocaleResource>
+    <LocaleResource Name="Fields.ExpectedConfigurationId"><Value>نسخه تنظیمات</Value></LocaleResource>
+    <LocaleResource Name="Fields.ExpectedConfigurationId.Hint"><Value>برای جلوگیری از ذخیره تنظیمات قدیمی.</Value></LocaleResource>
+    <LocaleResource Name="Fields.StoreName"><Value>فروشگاه</Value></LocaleResource>
+    <LocaleResource Name="Fields.StoreName.Hint"><Value>فروشگاه انتخاب‌شده.</Value></LocaleResource>
+    <LocaleResource Name="Fields.HasCredential"><Value>کلید تنظیم شده</Value></LocaleResource>
+    <LocaleResource Name="Fields.HasCredential.Hint"><Value>وجود کلید رمزنگاری‌شده قابل خواندن در سیستم.</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanSave"><Value>امکان ویرایش</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanSave.Hint"><Value>امکان تغییر تنظیمات این فروشگاه.</Value></LocaleResource>
+    <LocaleResource Name="Fields.Status"><Value>وضعیت تنظیمات</Value></LocaleResource>
+    <LocaleResource Name="Fields.Status.Hint"><Value>وضعیت تنظیمات داخلی؛ نه نتیجه تست بانک.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.CheckoutBlocked"><Value>پرداخت آنلاین این درگاه تا تکمیل اتصال بانک و اعتبارسنجی تسویه غیرفعال است.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.SelectStore"><Value>یک فروشگاه مشخص انتخاب کنید. تنظیم کلید پذیرندگی برای همه فروشگاه‌ها مجاز نیست.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.CredentialStored"><Value>کلید رمزنگاری‌شده ذخیره شده است. اعتبار آن نزد بانک هنوز آزمایش نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.CredentialMissing"><Value>کلید پذیرندگی را وارد کنید. کلید رمزنگاری‌شده قابل استفاده تنظیم نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.StaleConfiguration"><Value>فروشگاه یا نسخه تنظیمات تغییر کرده است. صفحه را دوباره بارگذاری کنید.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.InvalidCredential"><Value>کلید پذیرندگی معتبر و غیرخالی، بدون فاصله ابتدا و انتها یا نویسه کنترلی وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.PaymentHistoryExists"><Value>به دلیل وجود سابقه پرداخت، تغییر کلید مسدود است. تنظیمات قبلی برای مغایرت‌گیری باید حفظ شوند.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.OtherStoreConfigured"><Value>درگاه پرداخت نوین برای فروشگاه دیگری تنظیم شده است. این نسخه فقط یک حساب پذیرندگی در هر نصب را پشتیبانی می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.InvalidConfiguration"><Value>تنظیمات ذخیره‌شده ناسازگار است. برای بررسی با مدیر سیستم تماس بگیرید.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.UnsupportedDatabase"><Value>در این فاز تنظیم پذیرندگی فقط روی SQL Server پشتیبانی می‌شود.</Value></LocaleResource>
+</Language>

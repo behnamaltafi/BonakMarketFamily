@@ -3,7 +3,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using BonakMarket.Collections;
 using BonakMarket.Core.Identity;
+using BonakMarket.PaymentGateway.Services;
+using BonakMarket.Web.Models.DataGrid;
 using BonakMarket.Core.Security;
 using BonakMarket.Core.Stores;
 using BonakMarket.Engine.Modularity;
@@ -47,6 +50,56 @@ public sealed class PardakhtNovinController(
 
         ModelState.AddModelError(string.Empty, T("Plugins.PaymentGateway.Configuration." + result).Value);
         return View(await BuildModelAsync(cancellationToken));
+    }
+
+    /// <summary>Read-only reconciliation worklist for the selected native admin store.</summary>
+    [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Reconciliation([FromServices] IPermissionService permissions)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        ViewBag.HasStore = store != null && store.Id > 0;
+        return View(new PaymentReconciliationRowModel());
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> ReconciliationData(GridCommand command,
+        [FromServices] PaymentReconciliationQueries queries, [FromServices] IPermissionService permissions,
+        CancellationToken cancellationToken)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        if (store == null || store.Id <= 0)
+        {
+            return BadRequest();
+        }
+
+        if (command == null || !ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+
+        command.Page = Math.Clamp(command.Page, 1, 100000);
+        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
+        // Fixed ordering: oldest unresolved attempts first. Ignore client sorting/filtering.
+        cancellationToken.ThrowIfCancellationRequested();
+        var page = await queries.Candidates(store.Id, DateTime.UtcNow)
+            .OrderBy(x => x.UpdatedOnUtc).ThenBy(x => x.Id).ToPagedList(command).LoadAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var row in page)
+        {
+            row.ReasonLabel = T("Plugins.PaymentGateway.Reconciliation.Reason." + row.Reason).Value;
+        }
+
+        return Json(new GridModel<PaymentReconciliationRowModel>(page) { Total = page.TotalCount });
     }
 
     private Store GetSelectedStore()

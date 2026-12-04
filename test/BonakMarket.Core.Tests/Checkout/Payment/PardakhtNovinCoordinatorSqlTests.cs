@@ -640,6 +640,53 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             snapshot.IdempotencyKey, Ct), Is.Null);
     }
 
+    [Test]
+    public async Task Reconciliation_detects_stale_waiting_without_mutating_or_releasing_attempt()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var queries = new PaymentReconciliationQueries(db);
+        var recent = await queries.Candidates(_storeId, DateTime.UtcNow)
+            .AnyAsync(x => x.PaymentId == attempt.PublicId, Ct);
+        Assert.That(recent, Is.False);
+
+        var stale = await queries.Candidates(_storeId, DateTime.UtcNow.AddMinutes(31))
+            .SingleAsync(x => x.PaymentId == attempt.PublicId, Ct);
+        Assert.That(stale.Reason, Is.EqualTo("AwaitingReview"));
+        Assert.That(stale.HoldsReservation, Is.True);
+        Assert.That(await queries.Candidates(int.MaxValue, DateTime.UtcNow.AddHours(1))
+            .AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.False);
+        var persisted = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(persisted.Revision, Is.EqualTo(attempt.Revision));
+        Assert.That(persisted.Status, Is.EqualTo(PaymentAttemptStatus.AwaitingPayment));
+    }
+
+    [Test]
+    public async Task Reconciliation_distinguishes_amount_mismatch_and_verified_unapplied()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var row = await db.Set<PaymentAttempt>().SingleAsync(x => x.Id == attempt.Id, Ct);
+        row.BeginVerification(DateTime.UtcNow);
+        row.RecordConfirmationObservation(0, "1234", 999, false, DateTime.UtcNow);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var verifiedSnapshot = await SeedOrderAsync();
+        var verified = await SeedVerifiedAttemptAsync(verifiedSnapshot);
+        var queries = new PaymentReconciliationQueries(db);
+        var mismatch = await queries.Candidates(_storeId, DateTime.UtcNow)
+            .SingleAsync(x => x.PaymentId == attempt.PublicId, Ct);
+        Assert.That(mismatch.Reason, Is.EqualTo("AmountMismatch"));
+        Assert.That(mismatch.ConfirmationReportedAmount, Is.EqualTo(999L));
+        var notApplied = await queries.Candidates(_storeId, DateTime.UtcNow)
+            .SingleAsync(x => x.PaymentId == verified.PublicId, Ct);
+        Assert.That(notApplied.Reason, Is.EqualTo("VerifiedNotApplied"));
+        await AssertNativePendingAsync(snapshot.OrderId);
+        await AssertNativePendingAsync(verifiedSnapshot.OrderId);
+    }
+
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
     {
         var attempt = await SeedAwaitingAttemptAsync(snapshot);

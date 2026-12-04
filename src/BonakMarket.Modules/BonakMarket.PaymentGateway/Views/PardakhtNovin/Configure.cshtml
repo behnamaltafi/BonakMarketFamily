@@ -6,6 +6,8 @@
 
 @await Component.InvokeAsync("StoreScope")
 
+<div class="mb-3"><a asp-action="Reconciliation" class="btn btn-secondary">@T("Plugins.PaymentGateway.Reconciliation.Title")</a></div>
+
 <div class="alert alert-warning">
     @T("Plugins.PaymentGateway.Configuration.CheckoutBlocked")
 </div>

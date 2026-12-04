@@ -427,3 +427,44 @@ checkout clone or new front-end breaking changes.
 
 Added contract tests and SQL ownership/paging tests. Build, SQL tests,
 actual module loading and Swagger discovery are not executed here.
+
+## Phase 9 — read-only reconciliation monitoring
+
+Native Reuse Audit (target branch d1f434c):
+Requirement | Native source | Decision | Verification
+--- | --- | --- | ---
+Periodic review | dev-docs/framework/platform/scheduling.md, Messaging/Tasks/MessagingCleanupTask.cs, ERP/Tasks/ErpSynchronizationTask.cs | Reuse ITask, ITaskStore, native installation and scheduling; no worker | Host registration and task execution smoke
+Operator worklist | Messaging/Controllers/MessagingAdminController.cs, Views/MessagingAdmin/Queue.cshtml, Services/MessageAdminQueries.cs | Reuse native DataGrid, GridCommand, bounded paging and localized labels; fixed oldest-first ordering | Razor/grid smoke and SQL paging
+Access | dev-docs/framework/platform/security.md, existing PardakhtNovinController, Core/Checkout/Permissions.Checkout.cs | Native admin, explicit selected store, PaymentMethod.Read plus Order.Read, HTTPS and antiforgery on POST | Admin ACL and cross-store test
+Payment evidence | PaymentAttempt and its existing reconciliation index | Read-only query, no extra table, queue, retry or change to financial state | Fresh and migrated SQL fixtures
+
+Admin: /Admin/PardakhtNovin/Reconciliation, linked from provider settings.
+The grid exposes the existing numeric attempt identity (provisional PNA invoice
+ID), public payment ID, order ID, base amount and currency, review reason,
+bank response code/reported amount and reservation state, and UTC update time.
+No PIN, token, RRN, raw callback, customer or merchant identifiers. Store scope
+is obtained from native admin selection, never an arbitrary request store ID.
+Requires both payment-method and order read permissions. No resolution
+action, no bank calls and no manual mark-paid or release.
+
+The worklist immediately flags Unknown, verified-but-unapplied and RequiresReview.
+Operational age thresholds are 2 minutes for Initiating/Verifying, 10 minutes
+for Created and 30 minutes for AwaitingPayment (or recorded local expiry).
+These are review thresholds, not provider expiry or final status. Never
+change an in-flight revision or reservation based on age. The read-only
+native task runs every 15 minutes by default and logs only an aggregate
+unresolved count when nonzero, across this tenant's stores. It does not
+persist a separate monitoring history. Use the existing native task manager
+to pause or change schedule. Re-register task and import locale resources
+for already installed development copies through native module upgrade
+procedure; no destructive reinstall required.
+
+Public PNA REST examples do not establish an authoritative inquiry contract
+or definitive negative/final settlement semantics. No guessed inquiry,
+confirm replay, refund, retry, or automatic release is implemented. A
+future verified read-only PSP inquiry adapter must establish exact account,
+invoice, authority, amount/unit, final status and RRN before domain mutation.
+Provider remains hard-blocked. No Core, StorefrontApi, OData, ERP or Messaging
+changes, new entities or migration. SQL tests written for stale detection,
+scope, amount mismatch, verified unapplied and nonmutation; build, Razor,
+migration and SQL execution remain unverified.

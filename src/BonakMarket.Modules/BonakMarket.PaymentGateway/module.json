@@ -4,7 +4,7 @@
   "Group": "Payment",
   "SystemName": "BonakMarket.PaymentGateway",
   "FriendlyName": "Online Payment Gateway",
-  "Description": "Payment attempt foundation; no live payment methods in phase 1.",
+  "Description": "Payment attempt foundation and disabled Pardakht Novin REST adapter.",
   "Version": "6.4.0",
   "MinAppVersion": "6.4.0",
   "Order": 10,

@@ -86,3 +86,51 @@ No live bank request or test payment is authorized by this phase.
 The existing PaymentAttempt model remains the durable intent/verification
 record; adjust its provider-specific identifier mapping only if the confirmed
 contract requires it. Reuse existing native order status and messaging.
+
+## Phase 2 — provisional PNA REST adapter
+
+The user's chosen protocol is REST. The adapter implements the publicly shown
+wire contract, not an official merchant-specific integration guide:
+
+- https://github.com/shetabit/multipay/blob/master/src/Drivers/Pna/Pna.php
+  (NormalSale / confirm, CorporationPin, integer IRR, numeric string OrderId,
+  token, RRN, status 0 and repeat-confirm status 2).
+- https://wordpress.org/plugins/pars-kit/ (independent implementation listing);
+  the directory mirror lists the PNA inquiry and reversal endpoints, but their
+  request/response semantics were not confirmed. No speculative invocation.
+
+Native reuse: PaymentMethodBase and Redirection metadata, native
+IPaymentMethodFilter discovery in PaymentService.GetAllPaymentMethodFilters,
+ISettings + ISettingFactory store scope, ASP.NET Data Protection as already
+used by ERP/Services/ErpSecrets and MultiSms/Configuration/SmsGatewaySettings.
+Existing PaymentAttempt is used for the wire amount, token and intent status.
+No parallel payment service, no new entity or migration, no Core/Storefront
+changes. The provider has a hard runtime block in pre/process/post and is
+excluded from checkout even if native activation is attempted.
+
+NormalSale sends the persisted positive whole-rial amount, stable attempt ID
+as the provisional numeric order ID, trusted callback URL and description.
+Confirm sends only the stored authority, not a callback token. The result
+exposes a provisional observation of bank status, matching token and nonzero
+RRN; it never invokes RecordVerifiedPayment or MarkOrderAsPaidAsync. If an
+amount is reported it must match, but its meaning is not verified. A missing
+amount is not filled from the local order. Non-success HTTP, timeout, malformed
+JSON, conflicting fields or a provider error cannot be interpreted as definitive
+failure; the durable caller must retain the existing order reservation.
+
+Credential resolver refuses mismatched store/account/config version; only the
+native settings ciphertext is read. No admin credential write, historical
+secret rotation store, callback controller, durable coordinator, reconciliation
+job or public API is wired. The typed client is internal, with fixed PNA TLS
+URLs, no cookie, redirects, HTTP loggers or retry policy. No real bank call is
+made by this phase. The fake HTTP tests cover exact JSON, token URL safety,
+unknown responses, mismatched verification, and the native hard block.
+
+Production gates: confirm official PNA REST guide for the assigned terminal
+(including allowed token alphabet, invoice ID constraints, callback URL,
+authentication, definitive amount binding, repeated confirmation, inquiry,
+reverse and settlement semantics), complete durable coordinator with DB
+reservation and stable configuration history, admin settings, scope and
+callback validation, native order settlement + outbox transaction, real SQL
+Server/fake HTTP/approved sandbox tests. Build and tests are not executed in
+this editing environment. The hard block must remain until all gates pass.

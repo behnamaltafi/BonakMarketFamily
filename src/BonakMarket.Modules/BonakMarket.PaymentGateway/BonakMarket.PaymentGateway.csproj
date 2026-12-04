@@ -4,4 +4,9 @@
     <OutputPath>..\..\BonakMarket.Web\Modules\BonakMarket.PaymentGateway</OutputPath>
     <OutDir>$(OutputPath)</OutDir>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>BonakMarket.Core.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

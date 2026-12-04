@@ -53,8 +53,8 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
             order.CustomerCurrencyCode, order.CurrencyRate, canRetry, true,
             canRetry ? Url.Action("Details", "Order", new { id, area = "" }) : null)
         {
-            Display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate)?
-                .Payment(order.OrderTotal, order.RefundedAmount)
+            Display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate)
+                ?.Payment(order.OrderTotal, order.RefundedAmount)
         });
     }
 

@@ -39,7 +39,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var grouped = rows.ToLookup(x => x.OrderId);
         foreach (var order in page.Items)
         {
-            order.Display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate)?.Total(order.OrderTotal);
+            order.OrderTotal = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate).Amount(order.OrderTotal);
             order.PreviewProducts = grouped[order.Id].OrderBy(x => x.ProductId)
                 .Select(x => previews.GetValueOrDefault(x.ProductId) ?? new OrderProductPreviewDto(x.ProductId, null, null)).ToArray();
         }
@@ -52,7 +52,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var order = await Project(owned).FirstOrDefaultAsync(ct);
         if (order == null) return null;
         var display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate);
-        order.Display = display?.Total(order.OrderTotal);
+        order.OrderTotal = display.Amount(order.OrderTotal);
         var entity = await owned.Include(x => x.BillingAddress).ThenInclude(x => x.Country)
             .Include(x => x.BillingAddress).ThenInclude(x => x.StateProvince)
             .Include(x => x.ShippingAddress).ThenInclude(x => x.Country)
@@ -73,7 +73,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         {
             var item = previews.TryGetValue(x.ProductId, out var product)
                 ? x with { CurrentProductName = product.Name, CurrentImageUrl = product.ImageUrl } : x;
-            return item with { Display = display?.Line(item) };
+            return display.Line(item);
         }).ToList();
         order.PreviewProducts = items.Select(x => x.ProductId).Distinct().Take(4)
             .Select(x => previews.GetValueOrDefault(x) ?? new OrderProductPreviewDto(x, null, null)).ToArray();
@@ -90,7 +90,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
             entity.OrderTotal, entity.RefundedAmount, entity.CustomerCurrencyCode, entity.CurrencyRate);
         return new OrderDetailDto(order, items)
         {
-            Financials = financials with { Display = display?.Financials(financials) },
+            Financials = display.Financials(financials),
             BillingAddress = MapAddress(entity.BillingAddress), ShippingAddress = MapAddress(entity.ShippingAddress),
             ShippingMethod = entity.ShippingMethod, PaymentMethodSystemName = entity.PaymentMethodSystemName,
             CustomerComment = entity.CustomerOrderComment, Shipments = shipments

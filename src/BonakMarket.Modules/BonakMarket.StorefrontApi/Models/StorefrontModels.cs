@@ -86,9 +86,8 @@ public sealed class OrderDto
     public int Id { get; set; }
     public string OrderNumber { get; set; }
     public DateTime CreatedOnUtc { get; set; }
-    public decimal OrderTotal { get; set; }
-    /// <summary>Historical total in the currency accepted by the customer.</summary>
-    public CurrencyAmountDto? Display { get; set; }
+    /// <summary>Historical total in CustomerCurrencyCode; null if historical currency metadata is invalid.</summary>
+    public decimal? OrderTotal { get; set; }
     public int OrderStatusId { get; set; }
     public int PaymentStatusId { get; set; }
     public int ShippingStatusId { get; set; }
@@ -102,18 +101,18 @@ public sealed class OrderDto
     public OrderStatusDto ShippingStatus => OrderStatusMapping.Shipping(ShippingStatusId);
     public IReadOnlyList<OrderProductPreviewDto> PreviewProducts { get; set; } = [];
 }
-public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal UnitPriceInclTax, decimal PriceInclTax)
+public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal? UnitPriceInclTax, decimal? PriceInclTax)
 {
     public string Sku { get; init; }
     public string CurrentProductName { get; init; }
     public string CurrentImageUrl { get; init; }
     public string AttributeDescriptionHtml { get; init; }
-    public decimal UnitPriceExclTax { get; init; }
-    public decimal PriceExclTax { get; init; }
-    public decimal DiscountAmountInclTax { get; init; }
-    public decimal DiscountAmountExclTax { get; init; }
+    public decimal? UnitPriceExclTax { get; init; }
+    public decimal? PriceExclTax { get; init; }
+    public decimal? DiscountAmountInclTax { get; init; }
+    public decimal? DiscountAmountExclTax { get; init; }
     public decimal TaxRate { get; init; }
-    public OrderLineDisplayDto? Display { get; init; }
+    public string CurrencyCode { get; init; }
 }
 public sealed record OrderDetailDto(OrderDto Order, List<OrderLineDto> Items)
 {
@@ -132,10 +131,7 @@ public sealed class CouponRequest
 {
     [Required, StringLength(200)] public string Code { get; set; }
 }
-public sealed record CartTotalDto(decimal? Total, decimal DiscountAmount, string CurrencyCode)
-{
-    public CartTotalDisplayDto? Display { get; init; }
-}
+public sealed record CartTotalDto(decimal? Total, decimal DiscountAmount, string CurrencyCode);
 public sealed record CartItemDto(int Id, int ProductId, int Quantity, bool Active, int? ParentItemId);
 public sealed record PriceDto(int ProductId, string CurrencyCode, decimal FinalPrice, decimal? RegularPrice, decimal DiscountAmount)
 {
@@ -188,10 +184,10 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
     [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? BrandIds { get; set; }
     /// <summary>Filter on configured quantity-based tiers available to the current store and customer.</summary>
     public bool? HasTierPrice { get; set; }
+    /// <summary>Minimum catalog price in the current working currency.</summary>
     public decimal? MinPrice { get; set; }
+    /// <summary>Maximum catalog price in the current working currency.</summary>
     public decimal? MaxPrice { get; set; }
-    /// <summary>Interpret price bounds in the current working currency instead of the primary currency.</summary>
-    public bool UseDisplayCurrency { get; set; }
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
@@ -232,10 +228,10 @@ public sealed class ProductFacetsRequest : IValidatableObject
     [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? BrandIds { get; set; }
     /// <summary>Filter on configured quantity-based tiers available to the current store and customer.</summary>
     public bool? HasTierPrice { get; set; }
+    /// <summary>Minimum catalog price in the current working currency.</summary>
     public decimal? MinPrice { get; set; }
+    /// <summary>Maximum catalog price in the current working currency.</summary>
     public decimal? MaxPrice { get; set; }
-    /// <summary>Interpret price bounds in the current working currency instead of the primary currency.</summary>
-    public bool UseDisplayCurrency { get; set; }
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
@@ -246,7 +242,7 @@ public sealed class ProductFacetsRequest : IValidatableObject
     internal ProductSearchRequest ToSearchRequest() => new()
     {
         Search = Search, CategoryIds = CategoryIds, BrandIds = BrandIds,
-        HasTierPrice = HasTierPrice, MinPrice = MinPrice, MaxPrice = MaxPrice, UseDisplayCurrency = UseDisplayCurrency, InStock = InStock,
+        HasTierPrice = HasTierPrice, MinPrice = MinPrice, MaxPrice = MaxPrice, InStock = InStock,
         HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IncludePrice = false
     };
 }

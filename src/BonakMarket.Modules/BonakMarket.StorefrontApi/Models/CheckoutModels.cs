@@ -6,9 +6,8 @@ public sealed record CheckoutReadinessDto(bool CanStart, string[] Blockers, bool
     int? DefaultBillingAddressId, int? DefaultShippingAddressId, string BrowserCheckoutUrl, bool RequiresBrowserSession);
 public sealed record CheckoutShippingOptionDto(int Id, string Provider, string Name, string Description, decimal Rate)
 {
-    /// <summary>Primary currency of Rate; copy Rate, not Display.Amount, into ObservedRate.</summary>
+    /// <summary>Working currency of Rate; copy Rate and CurrencyCode into the shipping selection.</summary>
     public string CurrencyCode { get; init; }
-    public CurrencyAmountDto Display { get; init; }
 }
 public sealed record CheckoutPaymentMethodDto(string SystemName, bool RequiresInteraction, bool RequiresConfirmation);
 public sealed record OrderBrowserActionsDto(string InvoiceUrl, string PaymentPageUrl, bool CanRetryPayment, bool RequiresBrowserSession);

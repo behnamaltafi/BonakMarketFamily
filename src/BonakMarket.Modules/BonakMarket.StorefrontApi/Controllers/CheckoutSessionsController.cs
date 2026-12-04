@@ -143,7 +143,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             string.Equals(x.Provider, input.Provider, StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches?.Count != 1) return Error(422, "shipping_option_unavailable");
         var option = matches[0];
-        if (input.ObservedRate != option.Rate) return Error(409, "shipping_rate_changed");
+        if (!StorefrontCurrencyDisplay.MatchesShipping(currencies, option, input))
+            return Error(409, "shipping_rate_changed");
 
         var next = draft.WithShipping(option).Advance();
         await drafts.SaveAsync(next, ct);
@@ -275,8 +276,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var reviewed = await GetReview(id, input.Revision, ct);
         if (reviewed.Error != null) return reviewed.Error;
         var quote = reviewed.Review!;
-        if (quote.PayableTotal != input.ExpectedOrderTotal || quote.CurrencyCode != input.CurrencyCode ||
-            quote.CartFingerprint != input.CartFingerprint)
+        var acceptedPrimaryTotal = StorefrontCurrencyDisplay.AcceptedPrimaryTotal(currencies, quote, input);
+        if (!acceptedPrimaryTotal.HasValue)
             return Error(409, "order_total_or_cart_changed");
         if (!await processing.IsMinimumOrderPlacementIntervalValidAsync(request.Customer, stores.CurrentStore))
             return Error(409, "minimum_order_interval");
@@ -305,7 +306,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         // From here the server must finish or preserve the durable uncertain state. Client cancellation is not a retry signal.
         var payment = new ProcessPaymentRequest { CustomerId = request.Customer.Id, StoreId = request.StoreId,
             OrderGuid = id, PaymentMethodSystemName = reviewed.Draft!.Payment!.SystemName,
-            ExpectedOrderTotal = input.ExpectedOrderTotal };
+            ExpectedOrderTotal = acceptedPrimaryTotal.Value };
         try
         {
             var result = await processing.PlaceOrderAsync(payment, CancellationToken.None);

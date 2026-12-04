@@ -58,12 +58,7 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
     {
         var state = await cart.StateAsync(ct);
         if (state.Summary.CurrencyCode == null) return Error(422, "cart_validation_failed");
-        var display = state.Summary.Display;
-        return Ok(new CartTotalDto(state.Summary.EstimatedTotal, state.Summary.OrderDiscountAmount ?? 0m, state.Summary.CurrencyCode)
-        {
-            Display = display == null ? null : new CartTotalDisplayDto(display.CurrencyCode, display.EstimatedTotal,
-                display.OrderDiscountAmount ?? 0m)
-        });
+        return Ok(new CartTotalDto(state.Summary.EstimatedTotal, state.Summary.OrderDiscountAmount ?? 0m, state.Summary.CurrencyCode));
     }
 
     [HttpPost("coupon"), AllowGuestCart]

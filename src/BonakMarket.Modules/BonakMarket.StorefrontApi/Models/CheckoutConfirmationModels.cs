@@ -10,11 +10,7 @@ public sealed class PrepareCheckoutReviewRequest
 public sealed record CheckoutReviewPreparedDto(Guid SessionId, int Revision);
 
 public sealed record CheckoutReviewDto(Guid SessionId, int Revision, string CurrencyCode,
-    decimal PayableTotal, string CartFingerprint, bool CanConfirm)
-{
-    /// <summary>Customer-facing amount; confirm must still use PayableTotal and CurrencyCode.</summary>
-    public CurrencyAmountDto? Display { get; init; }
-}
+    decimal PayableTotal, string CartFingerprint, bool CanConfirm);
 
 public sealed class ConfirmCheckoutRequest
 {

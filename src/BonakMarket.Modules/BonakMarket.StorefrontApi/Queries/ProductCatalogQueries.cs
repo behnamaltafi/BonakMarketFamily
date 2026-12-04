@@ -136,8 +136,7 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
         // the result count cannot contain stale/unpublished or cross-store product IDs.
         var source = search.PrepareQuery(query, scoped);
         source = ApplyStockFilter(source, EffectiveStockFilter(filter, settings));
-        return ApplyCatalogPriceAndSort(source, filter, DateTime.UtcNow, currencies,
-            filter.UseDisplayCurrency ? work.WorkingCurrency : null);
+        return ApplyCatalogPriceAndSort(source, filter, DateTime.UtcNow, currencies, work.WorkingCurrency);
     }
 
     internal static IQueryable<Product> ApplyCatalogPriceAndSort(IQueryable<Product> source, ProductFilterRequest filter, DateTime now,
@@ -160,7 +159,7 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
             // Convert input once before constructing SQL. The stored prices and their sort order stay in base currency.
             var minPrice = filter.MinPrice;
             var maxPrice = filter.MaxPrice;
-            if (filter.UseDisplayCurrency && (minPrice.HasValue || maxPrice.HasValue))
+            if (currencies != null && displayCurrency != null)
             {
                 minPrice = ConvertBoundToBase(currencies, displayCurrency, minPrice);
                 maxPrice = ConvertBoundToBase(currencies, displayCurrency, maxPrice);
@@ -261,8 +260,7 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
                     ? x.SpecialPrice.Value : x.Price);
             range = await pricesQuery.GroupBy(x => 1)
                 .Select(g => new CatalogPriceRangeDto(g.Min(), g.Max(), priceCurrencyCode)).FirstOrDefaultAsync(ct);
-            if (filter.UseDisplayCurrency)
-                range = ConvertRangeToDisplay(currencies, work.WorkingCurrency, range);
+            range = ConvertRangeToDisplay(currencies, work.WorkingCurrency, range);
         }
         return new(total, categoryItems.Select(x => Localize(x, nameof(Category))).ToArray(),
             brandItems.Select(x => Localize(x, nameof(Manufacturer))).ToArray(), categories.Count > limit, brands.Count > limit)

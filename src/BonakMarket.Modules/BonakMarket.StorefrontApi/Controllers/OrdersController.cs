@@ -47,15 +47,12 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
         var order = await orders.FindOwnedAsync(id, ct);
         if (order == null) return Error(404, "order_not_found");
         var canRetry = await payments.CanRePostProcessPaymentAsync(order);
+        var display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate);
         return Ok(new OrderPaymentStatusDto(order.Id, OrderStatusMapping.Order(order.OrderStatusId),
             OrderStatusMapping.Payment(order.PaymentStatusId), order.PaymentStatus == BonakMarket.Core.Checkout.Payment.PaymentStatus.Paid,
-            order.PaidDateUtc, order.UpdatedOnUtc, order.OrderTotal, order.RefundedAmount,
+            order.PaidDateUtc, order.UpdatedOnUtc, display.Amount(order.OrderTotal), display.Amount(order.RefundedAmount),
             order.CustomerCurrencyCode, order.CurrencyRate, canRetry, true,
-            canRetry ? Url.Action("Details", "Order", new { id, area = "" }) : null)
-        {
-            Display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate)
-                ?.Payment(order.OrderTotal, order.RefundedAmount)
-        });
+            canRetry ? Url.Action("Details", "Order", new { id, area = "" }) : null));
     }
 
     [HttpGet("{id:int}/browser-actions")]

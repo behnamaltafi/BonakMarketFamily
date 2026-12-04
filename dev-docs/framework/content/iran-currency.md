@@ -63,3 +63,17 @@ No migration changes or changes to historical persisted amounts. The native Orde
 base-currency code, so raw amounts must not be relabeled as current IRR. Historical display is a direct snapshot-rate
 conversion without reapplying current cash-rounding settings. Native PDF can still format/round according to its
 existing rules. The two small native fixes address invoice labeling and email double conversion only.
+
+## Phase 5 — ERP and payment boundaries
+
+| Requirement | Native source | Decision | Verification |
+|---|---|---|---|
+| Incoming product/contract/stock prices | ERP/Providers/Varanegar/VaranegarProvider and VaranegarSettings; Core/Common/Domain/Money.ExchangeTo | Add explicit per-connection PriceCurrencyCode (IRR/IRT/null), raw and normalized IRR previews; no live application or migration | VaranegarProviderTests |
+| Outgoing ERP order/invoice | ERP README, ErpCatalogService and provider contracts | Not implemented in current ERP module; do not invent writes or assume unit. Require verified outgoing contract, historical base amount provenance, exact denomination, ReferenceKey and reconciliation | Blocked pending provider write implementation and contract |
+| Offline payment and refunds | OfflinePaymentProviderBase.ProcessPaymentAsync; OrderProcessingService.PlaceOrder; RefundPaymentRequest.AmountToRefund | Preserve native primary amounts; offline provider has no gateway transport. No conversion of checkout expected amounts | Existing order/payment tests pending |
+| Online gateway | Core PaymentMethodBase and native payment request/response contract; storefront native online payment disabled | No online gateway implementation in this branch. Before enabling one, follow provider-specific request/verify/refund currency rules; retain expected amount/unit and provider reference durably. Reject unrepresentable amounts, duplicate callbacks and mismatches; no client-supplied paid state | Blocked pending actual provider and test credentials |
+
+For Varanegar the supplied document does not establish a price unit. Until the merchant verifies it,
+keep PriceCurrencyCode null. All price normalization is fixed denomination conversion to IRR via native
+Money.ExchangeTo, independent of store working currency. Raw snapshots stay unchanged; no amount is
+converted twice. No payment mutation, checkout change, new gateway, or ERP write is introduced.

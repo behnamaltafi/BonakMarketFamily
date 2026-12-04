@@ -31,6 +31,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<CartAdjustments>();
         services.AddScoped<CartFacade>();
         services.AddScoped<CheckoutDraftStore>();
+        services.AddScoped<CheckoutPlacementEvidenceStore>();
         services.AddScoped<CheckoutAddressChecks>();
         services.AddScoped<CheckoutSessionState>();
         services.AddScoped<CheckoutOptions>();

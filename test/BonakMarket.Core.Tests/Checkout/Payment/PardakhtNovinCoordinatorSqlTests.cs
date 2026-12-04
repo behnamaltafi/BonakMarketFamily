@@ -687,6 +687,48 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         await AssertNativePendingAsync(verifiedSnapshot.OrderId);
     }
 
+    [Test]
+    public async Task Placement_evidence_is_scoped_durable_and_required_for_payment_snapshot()
+    {
+        var snapshot = await SeedOrderAsync();
+        await using var db = CreateContext();
+        var store = new BonakMarket.StorefrontApi.Services.CheckoutPlacementEvidenceStore(db);
+        var resolver = new PardakhtNovinPlacementResolver(db, store);
+        Assert.That(await resolver.ResolveAsync(snapshot.CustomerId, snapshot.StoreId, snapshot.OrderId,
+            snapshot.IdempotencyKey, Ct), Is.Null);
+        var receipt = new BonakMarket.StorefrontApi.Services.CheckoutPlacementEvidence(snapshot.OrderGuid,
+            snapshot.CustomerId, snapshot.StoreId, PardakhtNovinProvider.SystemName,
+            snapshot.Amount, "IRR", DateTime.UtcNow);
+
+        // Storefront's existing reservation transaction owns the evidence write.
+        await using (var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct))
+        {
+            await store.StageAsync(receipt, Ct);
+            await db.SaveChangesAsync(Ct);
+            await transaction.RollbackAsync(Ct);
+        }
+        db.ChangeTracker.Clear();
+        Assert.That(await store.ReadAsync(snapshot.CustomerId, snapshot.StoreId, snapshot.OrderGuid, Ct), Is.Null);
+
+        await using (var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct))
+        {
+            await store.StageAsync(receipt, Ct);
+            await db.SaveChangesAsync(Ct);
+            await transaction.CommitAsync(Ct);
+        }
+        db.ChangeTracker.Clear();
+        Assert.That(await resolver.ResolveAsync(snapshot.CustomerId, snapshot.StoreId, snapshot.OrderId,
+            snapshot.IdempotencyKey, Ct), Is.EqualTo(snapshot));
+        Assert.That(await resolver.ResolveAsync(int.MaxValue, snapshot.StoreId, snapshot.OrderId,
+            snapshot.IdempotencyKey, Ct), Is.Null);
+        Assert.That(await store.ReadAsync(snapshot.CustomerId, int.MaxValue, snapshot.OrderGuid, Ct), Is.Null);
+
+        await using (var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct))
+        {
+            Assert.ThrowsAsync<InvalidOperationException>(async () => await store.StageAsync(receipt, Ct));
+        }
+    }
+
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
     {
         var attempt = await SeedAwaitingAttemptAsync(snapshot);

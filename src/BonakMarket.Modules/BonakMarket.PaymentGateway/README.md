@@ -468,3 +468,34 @@ Provider remains hard-blocked. No Core, StorefrontApi, OData, ERP or Messaging
 changes, new entities or migration. SQL tests written for stale detection,
 scope, amount mismatch, verified unapplied and nonmutation; build, Razor,
 migration and SQL execution remain unverified.
+
+## Phase 10 — native checkout placement evidence and payment handoff boundary
+
+Native Reuse Audit (target branch ad647f6):
+Requirement | Native source | Decision | Gap / verification
+--- | --- | --- | ---
+Accepted amount and currency | StorefrontApi/Controllers/CheckoutSessionsController.GetReview/Confirm; Core/Checkout/Orders/Services/OrderProcessingService.PlaceOrder; ProcessPaymentRequest.ExpectedOrderTotal; Money.Currency | Preserve native calculation and accepted amount guard; use actual calculated Money denomination | Core final amount guard checks amount, not denomination; live provider must also validate actual base currency inside native placement
+Durable evidence | StorefrontApi/Services/CheckoutAttempt, CheckoutDraftStore; Core/Common/Domain/GenericAttribute, EntityWithAttributes | Stage a versioned per-order-GUID evidence record in existing GenericAttribute, in the same serializable reservation transaction | Latest attempt is overwritten on subsequent checkout; permanent per-order accepted quote is missing. No new table. Rollback, scope and duplicate tests.
+Order to payment handoff | native ApplyStandardFilter; PaymentGateway/PardakhtNovinAttemptPolicy and coordinator | Resolve committed owned pending order and exact original evidence into existing snapshot | Reject old orders without evidence, altered amount, changed owner/provider/currency, paid orders. Unit and SQL tests.
+Checkout eligibility and bank start | StorefrontApi/Services/OfflineCheckoutEligibility/Policy; Native PaymentMethodBase | Keep exact offline allowlist and hard PNA block | Do not permit a production order or bank charge until PNA contract, final currency guard, callback, settlement/concurrency and delivery gates pass.
+
+Narrow StorefrontApi change: its existing confirm reservation now stages an
+immutable-per-session accepted quote receipt before PlaceOrderAsync. This also
+records evidence for currently supported offline orders, so a later provider
+cannot infer historical currency from a mutable customer display setting.
+The record is scoped to native customer and store with order GUID in its key,
+uses the existing GenericAttribute store, and is not exposed as a DTO. It is
+evidence of an accepted quote, not proof that an order was committed or paid.
+No automatic expiry/backfill; abandoned/rejected reservations can retain
+evidence and must never authorize initiation without a matching committed order.
+Stage requires the existing serializable transaction; duplicates or malformed
+records fail closed. Admin/native writers with generic attribute access remain
+trusted; retention and tamper review are required before production.
+The new PNA resolver uses native owned order query, exact provider, evidence and
+existing payable policy. It is registered but not wired to the public POST;
+that endpoint still returns 503 for new attempts. No network request, new
+provider activation or change to offline eligibility. Native final amount
+is recalculated before provider processing; actual primary-currency identity
+at that boundary still needs to be enforced before the online allowlist can
+be extended. No Core/OData/Messaging/ERP edits, new tables or migrations.
+Build, real placement/SQL tests and online activation remain unverified.

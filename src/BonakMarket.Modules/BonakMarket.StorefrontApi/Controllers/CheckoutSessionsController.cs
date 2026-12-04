@@ -37,7 +37,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     IOrderCalculationService calculations, IOrderProcessingService processing, IStoreContext stores,
     ICurrencyService currencies, IEventPublisher events, ILogger<CheckoutSessionsController> logger,
     CheckoutDraftStore drafts, CheckoutSessionState sessionState, CheckoutOptions checkoutOptions,
-    CheckoutAddressChecks addressChecks, OfflineCheckoutEligibility offlineEligibility) : StorefrontController
+    CheckoutAddressChecks addressChecks, OfflineCheckoutEligibility offlineEligibility,
+    CheckoutPlacementEvidenceStore placementEvidence) : StorefrontController
 {
     private const int RevisionConflict = 409;
     private const string AttemptKey = "BonakMarket.Storefront.OrderAttempt.v1";
@@ -298,6 +299,11 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
                 db.GenericAttributes.Add(row);
             }
             else row.Value = JsonSerializer.Serialize(attempt);
+            // Preserve the accepted native quote under its own order GUID. The latest
+            // attempt may be replaced by a later checkout; its evidence must not be.
+            await placementEvidence.StageAsync(new CheckoutPlacementEvidence(id, request.Customer.Id,
+                request.StoreId, reviewed.Draft!.Payment!.SystemName, quote.PayableTotal,
+                quote.CurrencyCode, DateTime.UtcNow), ct);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
@@ -406,7 +412,12 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         }
         var total = await calculations.GetShoppingCartTotalAsync(native, new ShoppingCartTotalOptions { UseRequestCache = false });
         if (total.Total == null) return new(Error: Error(422, "checkout_total_unavailable"));
-        return new(draft, new CheckoutReviewDto(id, draft.Revision, currencies.PrimaryCurrency.CurrencyCode,
+        // Use the denomination attached to the actual calculated Money, not the
+        // customer's display currency or an independently inferred current setting.
+        var baseCurrencyCode = total.Total.Value.Currency?.CurrencyCode;
+        if (string.IsNullOrWhiteSpace(baseCurrencyCode) || baseCurrencyCode != currencies.PrimaryCurrency?.CurrencyCode)
+            return new(Error: Error(409, "checkout_currency_changed"));
+        return new(draft, new CheckoutReviewDto(id, draft.Revision, baseCurrencyCode,
             total.Total.Value.Amount, draft.PreparedCartFingerprint, true));
     }
 

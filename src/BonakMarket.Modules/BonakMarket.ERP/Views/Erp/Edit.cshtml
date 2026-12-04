@@ -1,40 +1,157 @@
 @model ConnectionModel
 @{ Layout = "_ConfigureModule"; }
-<h3>ERP connection</h3>
+<partial name="_ErpNavigation" />
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h4 class="mb-0">@T("Plugins.ERP.Admin.Connection")</h4>
+    <a asp-action="Index" class="btn btn-outline-secondary">@T("Plugins.ERP.Admin.Connections")</a>
+</div>
 <form asp-action="Edit" method="post" autocomplete="off">
-    <div asp-validation-summary="All"></div>
+    <div asp-validation-summary="All" class="text-danger"></div>
     <input asp-for="Id" type="hidden" />
     <input asp-for="ConfigurationVersion" type="hidden" />
-    <div class="mb-3"><label asp-for="CompanyCode"></label><input asp-for="CompanyCode" class="form-control" /></div>
-    <div class="mb-3"><label asp-for="SourceCode">Stable source code</label><input asp-for="SourceCode" class="form-control" /><small>Same code only for connections to the same external product identity namespace. Immutable after creation.</small></div>
-    <div class="mb-3"><label asp-for="Code"></label><input asp-for="Code" class="form-control" /></div>
-    <div class="mb-3"><label asp-for="Name"></label><input asp-for="Name" class="form-control" /></div>
-    <div class="mb-3"><label asp-for="Provider"></label><select asp-for="Provider" class="form-control">
-    @foreach (var p in Model.Providers) { <option value="@p">@p</option> }
-    </select></div>
-    <div class="mb-3"><label asp-for="BaseUrl"></label><input asp-for="BaseUrl" class="form-control" /></div>
-    <div class="mb-3"><label asp-for="ProviderSettingsJson">Provider settings (non-secret JSON)</label><textarea asp-for="ProviderSettingsJson" rows="9" class="form-control"></textarea></div>
-    <div class="mb-3"><label asp-for="AuthenticationType"></label><select asp-for="AuthenticationType" class="form-control">
-    @foreach (var a in Model.AuthenticationTypes) { <option value="@a">@a</option> }
-    </select></div>
-    <div class="mb-3">
-        <label asp-for="AuthenticationSettingsJson">Authentication options (non-secret JSON)</label>
-        <textarea asp-for="AuthenticationSettingsJson" rows="8" class="form-control"></textarea>
-        <small>For VaranegarLogin, set AccYear and CenterId to the ERP connection's positive integer values. RememberMe defaults to false. Enter credentials separately below.</small>
+    <div class="card mb-3">
+        <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.Admin.General")</h5></div>
+        <div class="card-body adminContent">
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="CompanyCode">@T("Plugins.ERP.Admin.CompanyCode")</label></div>
+                <div class="adminData">
+                    <input asp-for="CompanyCode" class="form-control"  />
+                    <span asp-validation-for="CompanyCode" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="SourceCode">@T("Plugins.ERP.Admin.SourceCode")</label></div>
+                <div class="adminData">
+                    <input asp-for="SourceCode" class="form-control" dir="ltr" />
+                    <span asp-validation-for="SourceCode" class="text-danger"></span>
+                    <small class="form-text text-muted">@T("Plugins.ERP.Admin.SourceHint")</small>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="Code">@T("Plugins.ERP.Admin.Code")</label></div>
+                <div class="adminData">
+                    <input asp-for="Code" class="form-control" dir="ltr" />
+                    <span asp-validation-for="Code" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="Name">@T("Plugins.ERP.Admin.Name")</label></div>
+                <div class="adminData">
+                    <input asp-for="Name" class="form-control"  />
+                    <span asp-validation-for="Name" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="Provider">@T("Plugins.ERP.Admin.Provider")</label></div>
+                <div class="adminData">
+                    <select asp-for="Provider" class="form-control">@foreach (var p in Model.Providers) { <option value="@p">@p</option> }</select>
+                    <span asp-validation-for="Provider" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="BaseUrl">@T("Plugins.ERP.Admin.BaseUrl")</label></div>
+                <div class="adminData">
+                    <input asp-for="BaseUrl" class="form-control" dir="ltr" />
+                    <span asp-validation-for="BaseUrl" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="TimeoutSeconds">@T("Plugins.ERP.Admin.TimeoutSeconds")</label></div>
+                <div class="adminData">
+                    <input asp-for="TimeoutSeconds" class="form-control" type="number" min="1" max="120" />
+                    <span asp-validation-for="TimeoutSeconds" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="Enabled">@T("Plugins.ERP.Admin.Enabled")</label></div>
+                <div class="adminData">
+                    <input asp-for="Enabled" />
+                    <span asp-validation-for="Enabled" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
     </div>
-    <div class="mb-3"><label for="NewUsername">Username</label><input id="NewUsername" name="NewUsername" class="form-control" autocomplete="off" /></div>
-    <div class="mb-3"><label for="NewPassword">Password</label><input id="NewPassword" name="NewPassword" type="password" class="form-control" autocomplete="new-password" /></div>
-    <small>Enter both fields to replace credentials. Configured: @Model.HasCredentials. Legacy payload: @Model.LegacyLoginPayload.</small>
-    <div class="mb-3"><input asp-for="ClearCredentials" /><label asp-for="ClearCredentials"></label></div>
-    <div class="mb-3"><label asp-for="TimeoutSeconds"></label><input asp-for="TimeoutSeconds" class="form-control" /></div>
-    <div class="mb-3"><input asp-for="Enabled" /><label asp-for="Enabled"></label></div>
-    <button type="submit" class="btn btn-primary">Save</button>
+    <div class="card mb-3">
+        <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.Admin.Authentication")</h5></div>
+        <div class="card-body adminContent">
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="AuthenticationType">@T("Plugins.ERP.Admin.AuthenticationType")</label></div>
+                <div class="adminData">
+                    <select asp-for="AuthenticationType" class="form-control">@foreach (var a in Model.AuthenticationTypes) { <option value="@a">@a</option> }</select>
+                    <span asp-validation-for="AuthenticationType" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="AuthenticationSettingsJson">@T("Plugins.ERP.Admin.AuthenticationSettingsJson")</label></div>
+                <div class="adminData">
+                    <textarea asp-for="AuthenticationSettingsJson" rows="8" class="form-control text-monospace" dir="ltr"></textarea>
+                    <span asp-validation-for="AuthenticationSettingsJson" class="text-danger"></span>
+                    <small class="form-text text-muted">@T("Plugins.ERP.Admin.AuthenticationHint")</small>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="NewUsername">@T("Plugins.ERP.Admin.NewUsername")</label></div>
+                <div class="adminData">
+                    <input id="NewUsername" name="NewUsername" class="form-control" autocomplete="off" dir="ltr" />
+                    <span asp-validation-for="NewUsername" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="NewPassword">@T("Plugins.ERP.Admin.NewPassword")</label></div>
+                <div class="adminData">
+                    <input id="NewPassword" name="NewPassword" type="password" class="form-control" autocomplete="new-password" dir="ltr" />
+                    <span asp-validation-for="NewPassword" class="text-danger"></span>
+                    <small class="form-text text-muted">@T("Plugins.ERP.Admin.CredentialsHint")</small>
+                </div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="ClearCredentials">@T("Plugins.ERP.Admin.ClearCredentials")</label></div>
+                <div class="adminData">
+                    <input asp-for="ClearCredentials" />
+                    <span asp-validation-for="ClearCredentials" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="adminRow"><div class="adminTitle"></div><div class="adminData">
+                <span class="badge @(Model.HasCredentials ? "badge-success" : "badge-secondary")">@T(Model.HasCredentials ? "Plugins.ERP.Admin.CredentialsConfigured" : "Plugins.ERP.Admin.CredentialsMissing")</span>
+                @if (Model.LegacyLoginPayload) { <span class="badge badge-warning">@T("Plugins.ERP.Admin.LegacyCredentials")</span> }
+            </div></div>
+        </div>
+    </div>
+    <div class="card mb-3">
+        <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.Admin.ProviderOptions")</h5></div>
+        <div class="card-body adminContent">
+            <div class="adminRow">
+                <div class="adminTitle"><label asp-for="ProviderSettingsJson">@T("Plugins.ERP.Admin.ProviderSettingsJson")</label></div>
+                <div class="adminData">
+                    <textarea asp-for="ProviderSettingsJson" rows="9" class="form-control text-monospace" dir="ltr"></textarea>
+                    <span asp-validation-for="ProviderSettingsJson" class="text-danger"></span>
+                    <small class="form-text text-muted">@T("Plugins.ERP.Admin.ProviderHint")</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap mb-4">
+        <button type="submit" class="btn btn-primary"><icon name="check" /> @T("Admin.Common.Save")</button>
+    </div>
 </form>
 @if (Model.Id > 0)
 {
-    <form asp-action="TestConnection" method="post" target="_blank" class="mt-3">
-        <input type="hidden" name="id" value="@Model.Id" />
-        <select name="operation"><option>Products</option><option>Prices</option><option>Inventory</option><option>Categories</option><option>Warehouses</option><option>Customers</option></select>
-        <button type="submit" class="btn btn-secondary">Test saved connection (read only)</button>
-    </form>
+    <div class="card">
+        <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.Admin.TestConnection")</h5></div>
+        <div class="card-body">
+            <form asp-action="TestConnection" method="post" target="_blank">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <div class="form-row align-items-end">
+                    <div class="form-group col-md-6">
+                        <label for="test-operation">@T("Plugins.ERP.CustomerMappings.Operation")</label>
+                        <select id="test-operation" name="operation" class="form-control">
+                            @foreach (var op in new[] { "Products", "Prices", "Inventory", "Categories", "Warehouses", "Customers" })
+                            { <option value="@op">@T("Plugins.ERP.Admin.Operation." + op)</option> }
+                        </select>
+                    </div>
+                    <div class="form-group col-md-auto"><button type="submit" class="btn btn-secondary">@T("Plugins.ERP.Admin.TestConnection")</button></div>
+                </div>
+            </form>
+        </div>
+    </div>
 }

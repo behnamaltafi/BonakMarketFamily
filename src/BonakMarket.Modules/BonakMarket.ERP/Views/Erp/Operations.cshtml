@@ -1,26 +1,71 @@
 @model OperationsModel
 @{ Layout = "_ConfigureModule"; }
-<h3>ERP operations</h3>
-<p>One connection per company and operation. Product staging uses its configured schedule. The native ERP scheduler also processes due customer lookup retries; it never creates customers. Customer route preview verifies connectivity without returning personal data. Customer writes are disabled by default and have no admin HTTP action.</p>
-<form asp-action="RegisterSchedule" method="post"><button class="btn btn-secondary" type="submit">Register native scheduler</button></form>
-<form asp-action="SaveOperation" method="post" class="my-3">
-    <label>Company code</label><input name="CompanyCode" required />
-    <label>Operation</label><select name="Operation">@foreach (var op in Model.Operations) { <option>@op</option> }</select>
-    <label>Connection</label><select name="ConnectionId">@foreach (var c in Model.Connections) { <option value="@c.Id">@c.CompanyCode / @c.Name</option> }</select>
-    <label><input type="checkbox" name="Enabled" value="true" /> Enabled</label>
-    <label><input type="checkbox" name="ScheduleEnabled" value="true" /> Schedule products</label>
-    <label>Interval (minutes)</label><input type="number" name="IntervalMinutes" value="60" min="1" max="10080" />
-    <label>Batch size</label><input type="number" name="BatchSize" value="100" min="1" max="100" />
-    <button class="btn btn-primary" type="submit">Save / replace route</button>
-</form>
-<table class="table">
-<thead><tr><th>Company</th><th>Operation</th><th>Connection</th><th>Enabled</th><th>Scheduled</th><th>Next offset</th><th>Last complete (UTC)</th><th></th></tr></thead>
-<tbody>
-@foreach (var r in Model.Routes)
-{
-    <tr><td>@r.CompanyCode</td><td>@r.Operation</td><td>@r.ConnectionId</td><td>@r.Enabled</td><td>@r.ScheduleEnabled</td><td>@r.NextOffset</td><td>@r.LastSucceededUtc</td>
-    <td><form asp-action="PreviewOperation" method="post" target="_blank">
-    <input type="hidden" name="companyCode" value="@r.CompanyCode" /><input type="hidden" name="operation" value="@r.Operation" />
-    <button type="submit" class="btn btn-secondary">Preview route</button></form></td></tr>
-}
-</tbody></table>
+<partial name="_ErpNavigation" />
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h4 class="mb-2">@T("Plugins.ERP.Admin.Operations")</h4>
+    <form asp-action="RegisterSchedule" method="post" class="mb-2"><button class="btn btn-secondary" type="submit">@T("Plugins.ERP.Admin.RegisterScheduler")</button></form>
+</div>
+<p class="text-muted">@T("Plugins.ERP.Admin.OperationsHint")</p>
+<div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.Admin.SaveRoute")</h5></div>
+    <div class="card-body">
+        <form asp-action="SaveOperation" method="post">
+            <div class="form-row">
+                <div class="form-group col-lg-4 col-md-6">
+                    <label for="route-company">@T("Plugins.ERP.CustomerMappings.Company")</label>
+                    <select id="route-company" name="CompanyCode" class="form-control" required>
+                        <option value="">@T("Plugins.ERP.Admin.SelectCompany")</option>
+                        @foreach (var company in Model.Connections.Select(x => x.CompanyCode).Distinct().OrderBy(x => x))
+                        { <option value="@company">@company</option> }
+                    </select>
+                </div>
+                <div class="form-group col-lg-4 col-md-6">
+                    <label for="route-operation">@T("Plugins.ERP.CustomerMappings.Operation")</label>
+                    <select id="route-operation" name="Operation" class="form-control">
+                        @foreach (var op in Model.Operations) { <option value="@op">@T("Plugins.ERP.Admin.Operation." + op)</option> }
+                    </select>
+                </div>
+                <div class="form-group col-lg-4 col-md-6">
+                    <label for="route-connection">@T("Plugins.ERP.Admin.Connection")</label>
+                    <select id="route-connection" name="ConnectionId" class="form-control" required>
+                        <option value="">@T("Plugins.ERP.Admin.SelectConnection")</option>
+                        @foreach (var c in Model.Connections) { <option value="@c.Id">@c.CompanyCode / @c.Name</option> }
+                    </select>
+                </div>
+                <div class="form-group col-md-6">
+                    <label for="route-interval">@T("Plugins.ERP.Admin.Interval")</label>
+                    <input id="route-interval" class="form-control" type="number" name="IntervalMinutes" value="60" min="1" max="10080" />
+                </div>
+                <div class="form-group col-md-6">
+                    <label for="route-batch">@T("Plugins.ERP.Admin.BatchSize")</label>
+                    <input id="route-batch" class="form-control" type="number" name="BatchSize" value="100" min="1" max="100" />
+                </div>
+            </div>
+            <div class="form-group"><label><input type="checkbox" name="Enabled" value="true" /> @T("Plugins.ERP.Admin.Enabled")</label></div>
+            <div class="form-group"><label><input type="checkbox" name="ScheduleEnabled" value="true" /> @T("Plugins.ERP.Admin.ScheduleProducts")</label></div>
+            <button class="btn btn-primary" type="submit">@T("Plugins.ERP.Admin.SaveRoute")</button>
+        </form>
+    </div>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>@T("Plugins.ERP.CustomerMappings.Company")</th><th>@T("Plugins.ERP.CustomerMappings.Operation")</th><th>@T("Plugins.ERP.Admin.Connection")</th><th>@T("Plugins.ERP.CustomerMappings.Status")</th><th>@T("Plugins.ERP.Admin.Scheduled")</th><th>@T("Plugins.ERP.Admin.NextOffset")</th><th>@T("Plugins.ERP.Admin.LastComplete")</th><th>@T("Plugins.ERP.Admin.Actions")</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Routes)
+            {
+                <tr><td>@r.CompanyCode</td><td>@T("Plugins.ERP.Admin.Operation." + r.Operation)</td>
+                    <td>@(Model.Connections.FirstOrDefault(c => c.Id == r.ConnectionId)?.Name ?? r.ConnectionId.ToString())</td>
+                    <td><span class="badge @(r.Enabled ? "badge-success" : "badge-secondary")">@T(r.Enabled ? "Plugins.ERP.Admin.Enabled" : "Plugins.ERP.Admin.Disabled")</span></td>
+                    <td><span class="badge @(r.ScheduleEnabled ? "badge-info" : "badge-secondary")">@T(r.ScheduleEnabled ? "Plugins.ERP.Admin.Enabled" : "Plugins.ERP.Admin.Disabled")</span></td>
+                    <td>@r.NextOffset</td><td class="text-nowrap">@(r.LastSucceededUtc?.ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                    <td><form asp-action="PreviewOperation" method="post" target="_blank">
+                        <input type="hidden" name="companyCode" value="@r.CompanyCode" /><input type="hidden" name="operation" value="@r.Operation" />
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">@T("Plugins.ERP.Admin.PreviewRoute")</button>
+                    </form></td></tr>
+            }
+            @if (Model.Routes.Count == 0) { <tr><td colspan="8" class="text-center text-muted py-4">@T("Plugins.ERP.Admin.Empty")</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

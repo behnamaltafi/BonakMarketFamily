@@ -1,0 +1,415 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using FluentMigrator.Infrastructure;
+using FluentMigrator.Runner;
+using FluentMigrator.Runner.Conventions;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using NUnit.Framework;
+using BonakMarket.Core.Checkout.Orders;
+using BonakMarket.Core.Checkout.Payment;
+using BonakMarket.Core.Common;
+using BonakMarket.Core.Data;
+using BonakMarket.Core.Identity;
+using BonakMarket.Core.Stores;
+using BonakMarket.Data;
+using BonakMarket.Data.Providers;
+using BonakMarket.Engine;
+using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
+
+namespace BonakMarket.Core.Tests.Checkout.Payment;
+
+/// <summary>Local-only fresh and migrated SQL Server verification with fake bank responses.</summary>
+[TestFixture(false)]
+[TestFixture(true)]
+[Category("Payment.SqlServer")]
+[NonParallelizable]
+public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTestBase
+{
+    private static readonly CancellationToken Ct = CancellationToken.None;
+    private const string Pin = "synthetic-pna-pin";
+    private readonly IDataProtectionProvider _protection = new EphemeralDataProtectionProvider();
+    private DataSettings _previousSettings;
+    private string _database;
+    private string _masterConnection;
+    private string _connection;
+    private bool _ownsDatabase;
+    private int _storeId;
+
+    [OneTimeSetUp]
+    public async Task SetUpDatabaseAsync()
+    {
+        var connection = Environment.GetEnvironmentVariable("BONAK_PAYMENT_TEST_SQLSERVER");
+        if (string.IsNullOrWhiteSpace(connection))
+        {
+            Assert.Ignore("Set BONAK_PAYMENT_TEST_SQLSERVER to an isolated local SQL Server connection string.");
+        }
+
+        var builder = new SqlConnectionStringBuilder(connection);
+        var host = builder.DataSource.ToLowerInvariant();
+        if (host.StartsWith("tcp:", StringComparison.Ordinal))
+        {
+            host = host[4..];
+        }
+
+        host = host.Split(',', '\\')[0];
+        if (host is not ("localhost" or "127.0.0.1" or "." or "(local)" or "(localdb)"))
+        {
+            Assert.Fail("Payment integration tests accept local SQL Server only.");
+        }
+
+        _database = "BonakPaymentTest_" + Guid.NewGuid().ToString("N");
+        builder.InitialCatalog = "master";
+        builder.AttachDBFilename = string.Empty;
+        builder.Pooling = false;
+        builder.Enlist = false;
+        builder.MultipleActiveResultSets = false;
+        _masterConnection = builder.ConnectionString;
+        builder.InitialCatalog = _database;
+        _connection = builder.ConnectionString;
+        _previousSettings = DataSettings.Instance;
+
+        try
+        {
+            await using (var sql = new SqlConnection(_masterConnection))
+            {
+                await sql.OpenAsync(Ct);
+                await using var command = sql.CreateCommand();
+                command.CommandText = $"CREATE DATABASE [{_database}]";
+                await command.ExecuteNonQueryAsync(Ct);
+                _ownsDatabase = true;
+            }
+
+            var factory = DbFactory.Load("sqlserver", new DefaultTypeScanner());
+            DataSettings.Instance = new DataSettings
+            {
+                AppVersion = BonakMarketVersion.Version,
+                ConnectionString = _connection,
+                TenantName = "PaymentTest",
+                DbFactory = factory
+            };
+            await using (var db = CreateContext(!migrated))
+            {
+                Assert.That(await db.Database.EnsureCreatedAsync(Ct), Is.True);
+            }
+
+            if (migrated)
+            {
+                ApplyPaymentMigration();
+            }
+
+            await using var seed = CreateContext();
+            var now = DateTime.UtcNow;
+            var currency = new Currency { Name = "Rial", CurrencyCode = "IRR", Rate = 1m,
+                Published = true, CreatedOnUtc = now, UpdatedOnUtc = now };
+            seed.Currencies.Add(currency);
+            await seed.SaveChangesAsync(Ct);
+            var store = new Store { Name = "Test store", Url = "https://store.example.test/",
+                SslEnabled = true, DefaultCurrencyId = currency.Id, PrimaryExchangeRateCurrencyId = currency.Id };
+            seed.Set<Store>().Add(store);
+            await seed.SaveChangesAsync(Ct);
+            _storeId = store.Id;
+
+            var configuration = new PardakhtNovinConfigurationService(seed, _protection);
+            var result = await configuration.SaveAsync(_storeId, Guid.Empty, Pin, Ct);
+            Assert.That(result, Is.EqualTo(PardakhtNovinConfigurationStatus.Saved));
+        }
+        catch
+        {
+            await DropDatabaseAsync();
+            throw;
+        }
+    }
+
+    [OneTimeTearDown]
+    public async Task DropDatabaseAsync()
+    {
+        try
+        {
+            if (_ownsDatabase)
+            {
+                if (!_database.StartsWith("BonakPaymentTest_", StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("Refusing to delete a non-test database.");
+                }
+
+                await using var sql = new SqlConnection(_masterConnection);
+                await sql.OpenAsync(Ct);
+                await using var command = sql.CreateCommand();
+                command.CommandText = $"ALTER DATABASE [{_database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{_database}]";
+                await command.ExecuteNonQueryAsync(Ct);
+                _ownsDatabase = false;
+            }
+        }
+        finally
+        {
+            if (_previousSettings != null)
+            {
+                DataSettings.Instance = _previousSettings;
+            }
+        }
+    }
+
+    [Test]
+    public async Task Committed_claim_precedes_network_and_repeat_does_not_send()
+    {
+        var snapshot = await SeedOrderAsync();
+        await using var db = CreateContext();
+        using var handler = new FakeBank(async cancellationToken =>
+        {
+            Assert.That(db.Database.CurrentTransaction, Is.Null);
+            var row = await ReadAttemptAsync(snapshot.OrderId);
+            Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Initiating));
+            Assert.That(row.HoldsOrderReservation, Is.True);
+            return TokenResponse();
+        });
+        using var http = new HttpClient(handler);
+        var service = Coordinator(db, http);
+
+        var result = await service.StartAsync(snapshot, Ct);
+        Assert.That(result.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.AwaitingPayment));
+        Assert.That(result.RedirectUrl, Is.Not.Null);
+        var persisted = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(persisted.PublicId, Is.EqualTo(result.PaymentId));
+        Assert.That(persisted.Status, Is.EqualTo(PaymentAttemptStatus.AwaitingPayment));
+        Assert.That(persisted.Authority, Is.EqualTo("token-" + snapshot.OrderId));
+        Assert.That(persisted.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
+
+        var retry = await service.StartAsync(snapshot, Ct);
+        Assert.That(retry.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.ExistingAttempt));
+        Assert.That(retry.PaymentId, Is.EqualTo(result.PaymentId));
+        Assert.That(retry.RedirectUrl, Is.Null);
+        Assert.That(handler.Calls, Is.EqualTo(1));
+        await AssertNativePendingAsync(snapshot.OrderId);
+
+        HttpResponseMessage TokenResponse() => Reply($$"""{"status":0,"token":"token-{{snapshot.OrderId}}"}""");
+    }
+
+    [Test]
+    public async Task Unknown_response_holds_order_and_blocks_all_resubmission()
+    {
+        var snapshot = await SeedOrderAsync();
+        await using var db = CreateContext();
+        using var handler = new FakeBank(_ => Task.FromResult(Reply("{}", HttpStatusCode.ServiceUnavailable)));
+        using var http = new HttpClient(handler);
+        var service = Coordinator(db, http);
+
+        var result = await service.StartAsync(snapshot, Ct);
+        Assert.That(result.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.RequiresReconciliation));
+        Assert.That(result.RedirectUrl, Is.Null);
+        var row = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(row.HoldsOrderReservation, Is.True);
+        Assert.That(row.Authority, Is.Null);
+
+        var repeated = await service.StartAsync(snapshot, Ct);
+        var other = await service.StartAsync(snapshot with { IdempotencyKey = Guid.NewGuid() }, Ct);
+        Assert.That(repeated.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.RequiresReconciliation));
+        Assert.That(other.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.ReservationConflict));
+        Assert.That(handler.Calls, Is.EqualTo(1));
+        await AssertNativePendingAsync(snapshot.OrderId);
+    }
+
+    [Test]
+    public async Task Concurrent_context_cannot_submit_same_or_different_key_while_first_is_in_bank()
+    {
+        var snapshot = await SeedOrderAsync();
+        await using var firstDb = CreateContext();
+        await using var secondDb = CreateContext();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var handler = new FakeBank(async cancellationToken =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
+            return Reply($$"""{"status":0,"token":"token-{{snapshot.OrderId}}"}""");
+        });
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+        var first = Coordinator(firstDb, http).StartAsync(snapshot, Ct);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var service = Coordinator(secondDb, http);
+            var repeated = await service.StartAsync(snapshot, Ct);
+            var other = await service.StartAsync(snapshot with { IdempotencyKey = Guid.NewGuid() }, Ct);
+            Assert.That(repeated.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.RequiresReconciliation));
+            Assert.That(other.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.ReservationConflict));
+        }
+        finally
+        {
+            release.TrySetResult();
+            await first;
+        }
+
+        Assert.That(handler.Calls, Is.EqualTo(1));
+        Assert.That((await ReadAttemptAsync(snapshot.OrderId)).Status, Is.EqualTo(PaymentAttemptStatus.AwaitingPayment));
+    }
+
+    [Test]
+    public async Task Wrong_owner_store_amount_and_native_method_do_not_create_attempt()
+    {
+        var snapshot = await SeedOrderAsync();
+        await using var db = CreateContext();
+        using var handler = new FakeBank(_ => Task.FromResult(Reply("{}")));
+        using var http = new HttpClient(handler);
+        var service = Coordinator(db, http);
+
+        foreach (var wrong in new[] { snapshot with { CustomerId = int.MaxValue },
+            snapshot with { StoreId = int.MaxValue }, snapshot with { Amount = 999m } })
+        {
+            Assert.That((await service.StartAsync(wrong, Ct)).Outcome, Is.EqualTo(PardakhtNovinStartOutcome.OrderNotPayable));
+        }
+
+        await db.Set<Order>().Where(x => x.Id == snapshot.OrderId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.PaymentMethodSystemName, "Payments.Prepayment"), Ct);
+        Assert.That((await service.StartAsync(snapshot, Ct)).Outcome, Is.EqualTo(PardakhtNovinStartOutcome.OrderNotPayable));
+        Assert.That(await db.Set<PaymentAttempt>().AnyAsync(x => x.OrderId == snapshot.OrderId, Ct), Is.False);
+        Assert.That(handler.Calls, Is.Zero);
+    }
+
+    [Test]
+    public async Task Changed_order_during_bank_call_preserves_authority_but_never_returns_redirect()
+    {
+        var snapshot = await SeedOrderAsync();
+        await using var db = CreateContext();
+        using var handler = new FakeBank(async cancellationToken =>
+        {
+            await using var edit = CreateContext();
+            await edit.Set<Order>().Where(x => x.Id == snapshot.OrderId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.OrderTotal, 2000m), cancellationToken);
+            return Reply($$"""{"status":0,"token":"token-{{snapshot.OrderId}}"}""");
+        });
+        using var http = new HttpClient(handler);
+        var result = await Coordinator(db, http).StartAsync(snapshot, Ct);
+        Assert.That(result.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.RequiresReconciliation));
+        Assert.That(result.RedirectUrl, Is.Null);
+        var row = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(row.Authority, Is.Not.Null);
+        Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(row.HoldsOrderReservation, Is.True);
+        Assert.That(handler.Calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Database_unique_reservation_blocks_direct_duplicate()
+    {
+        var snapshot = await SeedOrderAsync();
+        await using var db = CreateContext();
+        var config = await new PardakhtNovinConfigurationService(db, _protection).ReadAsync(_storeId, Ct);
+        PaymentAttempt Attempt() => new(snapshot.OrderId, _storeId, PardakhtNovinProvider.SystemName,
+            config.MerchantAccountId, config.MerchantConfigurationId, Guid.NewGuid(), snapshot.Amount,
+            "IRR", PaymentAmountUnit.Rial, DateTime.UtcNow);
+
+        db.Set<PaymentAttempt>().Add(Attempt());
+        await db.SaveChangesAsync(Ct);
+        db.Set<PaymentAttempt>().Add(Attempt());
+        Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync(Ct));
+    }
+
+    [Test]
+    public async Task Active_database_transaction_is_rejected_before_any_bank_request()
+    {
+        var snapshot = await SeedOrderAsync();
+        await using var db = CreateContext();
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        using var handler = new FakeBank(_ => Task.FromResult(Reply("{}")));
+        using var http = new HttpClient(handler);
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await Coordinator(db, http).StartAsync(snapshot, Ct));
+        Assert.That(handler.Calls, Is.Zero);
+    }
+
+    private SmartDbContext CreateContext(bool includePayment = true)
+    {
+        var builder = new DbContextOptionsBuilder<SmartDbContext>().UseDbFactory(factory =>
+        {
+            factory.AddModelAssembly(typeof(SmartDbContext).Assembly);
+            if (includePayment)
+            {
+                factory.AddModelAssembly(typeof(PaymentAttempt).Assembly);
+            }
+        });
+        return new SmartDbContext((DbContextOptions<SmartDbContext>)builder.Options);
+    }
+
+    private void ApplyPaymentMigration()
+    {
+        using var services = new ServiceCollection()
+            .AddFluentMigratorCore()
+            .ConfigureRunner(r => r.AddSqlServer().WithGlobalConnectionString(_connection)
+                .ScanIn(typeof(PaymentAttempt).Assembly).For.Migrations())
+            .BuildServiceProvider();
+        using var scope = services.CreateScope();
+        var runner = (MigrationRunner)scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
+        var conventions = scope.ServiceProvider.GetRequiredService<IMigrationRunnerConventions>();
+        var versions = scope.ServiceProvider.GetRequiredService<IVersionLoader>();
+        versions.LoadVersionInfo();
+        var migration = new BonakMarket.PaymentGateway.Migrations.Initial();
+        runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(migration), true);
+        versions.LoadVersionInfo();
+        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(1));
+    }
+
+    private async Task<PardakhtNovinOrderSnapshot> SeedOrderAsync()
+    {
+        await using var db = CreateContext();
+        var suffix = Guid.NewGuid().ToString("N");
+        var customer = new Customer { Active = true, Username = "pna-" + suffix,
+            Email = suffix + "@example.test", CreatedOnUtc = DateTime.UtcNow, LastActivityDateUtc = DateTime.UtcNow };
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync(Ct);
+        var order = new Order { CustomerId = customer.Id, StoreId = _storeId,
+            OrderGuid = Guid.NewGuid(), OrderTotal = 1000m, OrderStatus = OrderStatus.Pending,
+            PaymentStatus = PaymentStatus.Pending, PaymentMethodSystemName = PardakhtNovinProvider.SystemName,
+            CustomerCurrencyCode = "IRT", CurrencyRate = 0.1m,
+            CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow };
+        db.Set<Order>().Add(order);
+        await db.SaveChangesAsync(Ct);
+        return new(order.Id, order.OrderGuid, customer.Id, _storeId, order.OrderTotal, "IRR", Guid.NewGuid());
+    }
+
+    private PardakhtNovinPaymentCoordinator Coordinator(SmartDbContext db, HttpClient http)
+    {
+        var payments = new Mock<IPaymentService>();
+        payments.Setup(x => x.IsPaymentProviderEnabledAsync(PardakhtNovinProvider.SystemName, It.IsAny<int>())).ReturnsAsync(true);
+        var configurations = new PardakhtNovinConfigurationService(db, _protection);
+        return new(db, payments.Object, configurations, new PardakhtNovinCredentialResolver(configurations, _protection),
+            new PardakhtNovinClient(http));
+    }
+
+    private async Task<PaymentAttempt> ReadAttemptAsync(int orderId)
+    {
+        await using var db = CreateContext();
+        return await db.Set<PaymentAttempt>().AsNoTracking().SingleAsync(x => x.OrderId == orderId, Ct);
+    }
+
+    private async Task AssertNativePendingAsync(int orderId)
+    {
+        await using var db = CreateContext();
+        var order = await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == orderId, Ct);
+        Assert.That(order.PaymentStatus, Is.EqualTo(PaymentStatus.Pending));
+    }
+
+    private static HttpResponseMessage Reply(string body, HttpStatusCode status = HttpStatusCode.OK)
+        => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    private sealed class FakeBank(Func<CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+    {
+        private int _calls;
+        public int Calls => Volatile.Read(ref _calls);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _calls);
+            return respond(cancellationToken);
+        }
+    }
+}

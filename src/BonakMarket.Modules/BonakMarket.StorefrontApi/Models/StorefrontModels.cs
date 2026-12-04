@@ -129,7 +129,10 @@ public sealed class CouponRequest
 {
     [Required, StringLength(200)] public string Code { get; set; }
 }
-public sealed record CartTotalDto(decimal? Total, decimal DiscountAmount, string CurrencyCode);
+public sealed record CartTotalDto(decimal? Total, decimal DiscountAmount, string CurrencyCode)
+{
+    public CartTotalDisplayDto? Display { get; init; }
+}
 public sealed record CartItemDto(int Id, int ProductId, int Quantity, bool Active, int? ParentItemId);
 public sealed record PriceDto(int ProductId, string CurrencyCode, decimal FinalPrice, decimal? RegularPrice, decimal DiscountAmount)
 {

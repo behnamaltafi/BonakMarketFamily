@@ -36,3 +36,12 @@ Checkout.canStart is a preflight signal for current active lines, guild, permiss
 checkout attributes, addresses, payment and final prices still require validation in checkout.
 No Core, OData, web MVC, new tables or packages. Contract tests and Swagger tests added; execute integration
 tests with SQL Server, real native price/tax/shipping and permissions before release.
+
+### Display currency
+
+The existing monetary fields remain in the native primary currency. For customer-facing rendering prefer
+`items[].pricing.display`, `summary.display`, `appliedGiftCards[].display` and `GET /cart/total`'s
+`display`. Wishlist line pricing uses the same display projection. Each contains its own currencyCode.
+With IRR base and IRT working currency, 1500001 rial is 150000.1 toman. No client-side division is needed.
+Null amounts stay null, price permissions remain authoritative, and cart revisions include the displayed
+state (a currency/rate change can invalidate a draft). Do not use display amounts as payment inputs.

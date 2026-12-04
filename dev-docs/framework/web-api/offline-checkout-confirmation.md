@@ -31,3 +31,11 @@ attempt. A pending unresolved attempt blocks new API confirmations across drafts
 no persisted order requires operator investigation; do not clear the record automatically. The draft lock does not
 serialize unrelated browser/cart writes. Fingerprints and the accepted-total Core guard reduce stale data risk but
 do not guarantee atomic coordination with all cart mutations. Keep the feature off until verified. No new Core or OData edits.
+
+### Currency display and confirmation
+
+Render `review.display.amount` and `review.display.currencyCode` to the customer, while submitting
+the original `review.payableTotal` and `review.currencyCode` in the confirmation request unchanged.
+For IRR/IRT, an example review contains payableTotal 1500001, currencyCode IRR, and display
+{currencyCode: IRT, amount: 150000.1}. Native order total validation, durable attempts, payment
+requests and the cart fingerprint still use the base amount. The display is never an authorization.

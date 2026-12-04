@@ -124,7 +124,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!CheckoutSessionState.AddressesComplete(draft, native)) return Error(422, "checkout_addresses_required");
         var options = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
         if (options == null) return Error(422, "shipping_unavailable");
-        return Ok(options);
+        return Ok(options.Select(x => StorefrontCurrencyDisplay.Shipping(currencies, x)).ToList());
     }
 
     [HttpPut("{id:guid}/shipping-method")]
@@ -245,7 +245,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             return Error(409, "checkout_attempt_requires_reconciliation");
         var reviewed = await GetReview(id, null, ct);
         if (reviewed.Error != null) return reviewed.Error;
-        return Ok(reviewed.Review);
+        return Ok(StorefrontCurrencyDisplay.Review(currencies, reviewed.Review!));
     }
 
     // The order GUID is the draft GUID. Durable reservation is written before invoking Native placement.
@@ -428,6 +428,13 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         return new(draft, state, await NativeCart());
     }
 
-    private Task<CheckoutSessionDto> ToDto(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct) =>
-        sessionState.ToDto(draft, state, native, ct, () => Url.RouteUrl("Checkout") ?? Url.Content("~/checkout") ?? "/checkout");
+    private async Task<CheckoutSessionDto> ToDto(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct)
+    {
+        var dto = await sessionState.ToDto(draft, state, native, ct,
+            () => Url.RouteUrl("Checkout") ?? Url.Content("~/checkout") ?? "/checkout");
+        return dto.ShippingMethod == null ? dto : dto with
+        {
+            ShippingMethod = StorefrontCurrencyDisplay.Shipping(currencies, dto.ShippingMethod)
+        };
+    }
 }

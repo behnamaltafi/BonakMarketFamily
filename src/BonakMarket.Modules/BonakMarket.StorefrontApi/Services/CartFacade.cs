@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core;
 using BonakMarket.Core.Identity;
+using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Catalog.Attributes;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Checkout.Cart;
@@ -12,7 +13,7 @@ namespace BonakMarket.StorefrontApi.Services;
 
 // An application adapter, not a second cart engine. All cart writes go through the native service.
 public sealed class CartFacade(SmartDbContext db, IShoppingCartService cart,
-    IProductAttributeMaterializer attributes, StorefrontRequestContext request, IWorkContext work,
+    IProductAttributeMaterializer attributes, StorefrontRequestContext request, ICurrencyService currencies,
     ShoppingCartSettings settings, CartStateReader reader, CartAdjustments adjustments)
 {
 
@@ -81,7 +82,7 @@ public sealed class CartFacade(SmartDbContext db, IShoppingCartService cart,
         {
             Customer = request.Customer, StoreId = request.StoreId, CartType = target,
             Product = item.Item.Product, RawAttributes = item.Item.RawAttributes,
-            CustomerEnteredPrice = new(item.Item.CustomerEnteredPrice, work.WorkingCurrency),
+            CustomerEnteredPrice = new(item.Item.CustomerEnteredPrice, currencies.PrimaryCurrency),
             Quantity = item.Item.Quantity, BundleItem = item.Item.BundleItem,
             ChildItems = item.ChildItems.Select(x => x.Item).ToList(),
             AutomaticallyAddRequiredProducts = item.Item.Product.RequireOtherProducts &&

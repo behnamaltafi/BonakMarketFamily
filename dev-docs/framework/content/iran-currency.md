@@ -34,3 +34,17 @@ This change is limited to seed configuration and conservative existing-database 
 Storefront list, detail, native quote and retail metadata already return working-currency values and must not be converted a second time. New frontend clients should set useDisplayCurrency=true consistently on list, facets and frequently-purchased requests. Omitting it retains the existing base-currency filter contract. The facets range is still catalog/special price before taxes and customer/tier discounts, not a quote. Sorting remains equivalent for a positive exchange rate. OData raw price fields remain base currency for integration clients; customer-facing calculated prices should use the Storefront API. Cart, checkout, order history, ERP and payment remain outside this phase.
 
 Tests are added but must be executed in a .NET 10 environment before merge.
+
+## Phase 3 — cart and checkout
+
+| Requirement | Native source | Decision | Verification |
+|---|---|---|---|
+| Cart lines, discounts, tax, shipping, credit, gift cards and rewards | OrderCalculationService.GetShoppingCartSubtotalAsync/GetShoppingCartTotalAsync; CartStateReader; ICurrencyService.ConvertToWorkingCurrency | Thin transport projection; keep native primary amounts and add display objects. Do not recalculate totals, round amounts a second time, or expose hidden prices | StorefrontCurrencyDisplayTests; native cart integration pending |
+| Shipping quotes and selected method | ShippingService.GetShippingOptionsAsync; CheckoutOptions.QuoteShipping; CheckoutSessionsController.SetShipping | Display projection on responses only; observedRate, persisted draft rate and provider comparison stay primary | Projection tests; shipping integration pending |
+| Final review and confirmation | CheckoutSessionsController.GetReview/Confirm; native ProcessPaymentRequest.ExpectedOrderTotal | Add display to review GET only; exact accepted base total, fingerprint, idempotency, order placement and payment remain unchanged | Projection tests; offline confirmation integration pending |
+| Transfer between wishlist and cart | ShoppingCartService.CopyAsync and MigrateCartAsync | Use primary currency for stored CustomerEnteredPrice as native migration does | Transfer integration pending |
+
+The additive display contract preserves existing clients; updated clients must render the display object
+and submit the original primary amount for checkout preconditions. Currency rounding is owned by native
+calculation; the API does not introduce display rounding or duplicate tax/discount rules. Display fields
+are nullable where native amounts are unknown or withheld. No database or Core changes in this phase.

@@ -3,7 +3,10 @@ namespace BonakMarket.StorefrontApi.Models;
 
 public sealed record CartVariantDto(int VariantAttributeId, string? AttributeName, int ValueId, string ValueName);
 public sealed record CartLinePricingDto(string CurrencyCode, decimal UnitPrice, decimal? RegularUnitPrice,
-    decimal LineTotal, decimal DiscountAmount, bool TaxInclusive);
+    decimal LineTotal, decimal DiscountAmount, bool TaxInclusive)
+{
+    public CartLineDisplayDto? Display { get; init; }
+}
 public sealed record CartLineActionsDto(bool CanUpdateQuantity, bool CanRemove, bool CanTransfer);
 public sealed record CartLineDto(int Id, int ProductId, int Quantity, bool Active, int? ParentItemId,
     string? Name, string? Sku, string? ImageUrl, int? MinimumQuantity, int? MaximumQuantity,
@@ -16,8 +19,14 @@ public sealed record CartSummaryDto(int ItemCount, int TotalQuantity, int Active
     decimal? SubTotal, decimal? SubTotalDiscountAmount, decimal? SubTotalAfterDiscount,
     decimal? OrderDiscountAmount, decimal? ShippingAmount, decimal? TaxAmount, bool? TaxInclusive,
     decimal? GiftCardAmount, decimal? RewardPointsAmount, int? RedeemedRewardPoints, decimal? CreditBalanceAmount,
-    decimal? EstimatedTotal, decimal? PayableTotal);
-public sealed record CartGiftCardDto(int Id, string MaskedCode, decimal? UsableAmount, decimal? AppliedAmount);
+    decimal? EstimatedTotal, decimal? PayableTotal)
+{
+    public CartSummaryDisplayDto? Display { get; init; }
+}
+public sealed record CartGiftCardDto(int Id, string MaskedCode, decimal? UsableAmount, decimal? AppliedAmount)
+{
+    public CartGiftCardDisplayDto? Display { get; init; }
+}
 public sealed record CartCheckoutDto(bool CanStart, bool ShippingRequired, IReadOnlyList<string> Blockers);
 public sealed record CartStateDto(string Revision, IReadOnlyList<CartLineDto> Items, CartSummaryDto Summary,
     string? AppliedCoupon, IReadOnlyList<CartGiftCardDto> AppliedGiftCards, bool UseRewardPoints,

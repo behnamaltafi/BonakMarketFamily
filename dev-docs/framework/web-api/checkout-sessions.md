@@ -36,3 +36,10 @@ browser checkout URL starts native checkout and does not automatically import dr
 Final confirmation must revalidate cart, addresses, provider rate/payment eligibility, checkout attributes,
 terms/waivers, final totals, and order idempotency using native services.
 No Core/OData/MVC changes. Contract/Swagger test sources added; build and SQL-backed tests not run.
+
+### Currency
+
+Shipping-option responses (both checkout routes and selected shipping method on a session) expose
+`currencyCode` for the native base `rate` and a `display` object with the working currency and amount.
+Send the original `rate` as `observedRate`, never the display amount. CartPreview retains its base
+fields and display projection. Display conversions are not stored in draft selections.

@@ -150,7 +150,8 @@ public partial class MessageModelProvider
                 taxRates = new SortedDictionary<decimal, decimal>();
                 foreach (var tr in order.TaxRatesDictionary)
                 {
-                    taxRates.Add(tr.Key, tr.Value * order.CurrencyRate);
+                    // FormatPrice applies the historical order rate when creating the tax-rate model.
+                    taxRates.Add(tr.Key, tr.Value);
                 }
 
                 displayTaxRates = taxSettings.DisplayTaxRates && taxRates.Count > 0;

@@ -51,7 +51,11 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
             OrderStatusMapping.Payment(order.PaymentStatusId), order.PaymentStatus == BonakMarket.Core.Checkout.Payment.PaymentStatus.Paid,
             order.PaidDateUtc, order.UpdatedOnUtc, order.OrderTotal, order.RefundedAmount,
             order.CustomerCurrencyCode, order.CurrencyRate, canRetry, true,
-            canRetry ? Url.Action("Details", "Order", new { id, area = "" }) : null));
+            canRetry ? Url.Action("Details", "Order", new { id, area = "" }) : null)
+        {
+            Display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate)?
+                .Payment(order.OrderTotal, order.RefundedAmount)
+        });
     }
 
     [HttpGet("{id:int}/browser-actions")]

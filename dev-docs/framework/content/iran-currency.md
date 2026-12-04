@@ -48,3 +48,18 @@ The additive display contract preserves existing clients; updated clients must r
 and submit the original primary amount for checkout preconditions. Currency rounding is owned by native
 calculation; the API does not introduce display rounding or duplicate tax/discount rules. Display fields
 are nullable where native amounts are unknown or withheld. No database or Core changes in this phase.
+
+## Phase 4 — historical orders and invoices
+
+| Requirement | Native source | Decision | Verification |
+|---|---|---|---|
+| List, details, line amounts and refunds | OrderProcessingService.PlaceOrder stores CustomerCurrencyCode/CurrencyRate; Money.Exchange (also used by ConvertToExchangeRate); StorefrontApi/Queries/OrderQueries | Add numeric display projection after SQL paging. Use a code-only Currency because no formatting is needed; no DB lookup or current rates. Preserve raw amounts; null if historical metadata invalid | OrderCurrencyDisplayTests; owned-order integration pending |
+| Payment status | StorefrontApi/Controllers/OrdersController.PaymentStatus | Add historical display of total/refunded, no payment or refund mutations | Projection tests; integration pending |
+| Native print and PDF | Web/Controllers/OrderHelper.PrepareOrderDetailsModelAsync and GeneratePdfAsync; OrderService.GetOrderTotalInCustomerCurrencyAsync | Reuse existing historical conversion; fallback to stored currency code when definition removed, never silently relabel as working currency | Browser/PDF smoke pending |
+| Order email | Core/Platform/Messaging/Services/MessageModelProvider.OrderParts and MessageModelHelper.FormatPrice | Remove redundant tax-rate conversion; FormatPrice already applies historical rate | Email smoke with itemized tax rates pending |
+| Returns and admin | ReturnsController quantity-only contract; Admin/OrderController primary-currency totals/refunds | Preserve native mutation and amount contracts; actual refunded amount exposed via order display | Regression smoke pending |
+
+No migration changes or changes to historical persisted amounts. The native Order does not persist its historical
+base-currency code, so raw amounts must not be relabeled as current IRR. Historical display is a direct snapshot-rate
+conversion without reapplying current cash-rounding settings. Native PDF can still format/round according to its
+existing rules. The two small native fixes address invoice labeling and email double conversion only.

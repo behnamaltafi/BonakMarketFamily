@@ -30,3 +30,14 @@ provider processing, and provider-specific idempotency/reconciliation for uncert
 supported provider's callback/redirect and form/confirmation requirements. Do not expose an unrestricted
 payment retry or client-supplied paid status. Native PDF helper is in BonakMarket.Web, not a module service.
 No Core, OData, Web, package or migration changes in this commit. Contract/Swagger tests added but not run.
+
+## Historical display currency
+
+The existing raw financial fields retain their original semantics. Use `order.display` (list and detail),
+`items[].display`, `financials.display` and `payment-status.display` for customer-facing amounts.
+Each display uses the stored CustomerCurrencyCode and CurrencyRate at purchase, not today's store currency.
+A missing code or nonpositive rate yields null display; do not guess the historical base currency.
+For example, 1500001 stored with IRT and rate 0.1 displays 150000.1 IRT. A historical USD order remains USD.
+The numeric projection does not reapply today's rounding settings, and is not an authorization for a refund.
+The native browser/PDF invoice continues to use its existing presentation and cash-rounding rules.
+Return requests remain quantity-only; actual refunded amounts come from order financials and payment status.

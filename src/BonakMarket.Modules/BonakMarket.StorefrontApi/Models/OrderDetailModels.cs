@@ -9,7 +9,10 @@ public sealed record OrderFinancialsDto(decimal SubtotalInclTax, decimal Subtota
     decimal SubtotalDiscountInclTax, decimal SubtotalDiscountExclTax,
     decimal ShippingInclTax, decimal ShippingExclTax, decimal PaymentFeeInclTax, decimal PaymentFeeExclTax,
     decimal Tax, decimal OrderDiscount, decimal CreditBalance, decimal GiftCardAmount,
-    decimal Rounding, decimal Total, decimal RefundedAmount, string? CustomerCurrencyCode, decimal CurrencyRate);
+    decimal Rounding, decimal Total, decimal RefundedAmount, string? CustomerCurrencyCode, decimal CurrencyRate)
+{
+    public OrderFinancialsDisplayDto? Display { get; init; }
+}
 
 public sealed record OrderAddressDto(int Id, string? FirstName, string? LastName, string? Company,
     string? Country, string? StateProvince, string? City, string? Address1, string? Address2,
@@ -23,4 +26,7 @@ public sealed record OrderActionsDto(bool CanReorder, bool CanCancel, bool CanRe
 public sealed record OrderPaymentStatusDto(int OrderId, OrderStatusDto OrderStatus, OrderStatusDto PaymentStatus,
     bool IsPaid, DateTime? PaidDateUtc, DateTime UpdatedOnUtc, decimal OrderTotal, decimal RefundedAmount,
     string? CustomerCurrencyCode, decimal CurrencyRate, bool CanRetryPayment,
-    bool RequiresBrowserSession, string? BrowserPaymentUrl);
+    bool RequiresBrowserSession, string? BrowserPaymentUrl)
+{
+    public OrderPaymentDisplayDto? Display { get; init; }
+}

@@ -87,6 +87,8 @@ public sealed class OrderDto
     public string OrderNumber { get; set; }
     public DateTime CreatedOnUtc { get; set; }
     public decimal OrderTotal { get; set; }
+    /// <summary>Historical total in the currency accepted by the customer.</summary>
+    public CurrencyAmountDto? Display { get; set; }
     public int OrderStatusId { get; set; }
     public int PaymentStatusId { get; set; }
     public int ShippingStatusId { get; set; }
@@ -111,6 +113,7 @@ public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal U
     public decimal DiscountAmountInclTax { get; init; }
     public decimal DiscountAmountExclTax { get; init; }
     public decimal TaxRate { get; init; }
+    public OrderLineDisplayDto? Display { get; init; }
 }
 public sealed record OrderDetailDto(OrderDto Order, List<OrderLineDto> Items)
 {

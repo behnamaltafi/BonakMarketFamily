@@ -179,3 +179,57 @@ installation, stale and concurrent saves, duplicate settings, store scoping,
 history freeze and reinstall behavior. Build, tests and actual admin rendering
 are not executed in this environment. Native payment integration and durable
 callback/settlement remain deferred; no real payment is submitted.
+
+## Phase 4 — durable initiation coordinator
+
+Internal PardakhtNovinPaymentCoordinator orchestrates one bank NormalSale
+request per persisted PaymentAttempt. It is not registered in Startup and
+has no MVC/API caller. The native provider hard block remains unchanged.
+
+Native reuse: read Core/Checkout/Orders/Domain/Order, OrderExtensions,
+OrderQueryExtensions, OrderProcessingService.PlaceOrder, IPaymentService,
+ICurrencyService, Store.GetBaseUri, StorefrontApi/CheckoutSessionsController
+and ERP/Services/ErpCustomerMappingService. Reuse native order scope, status,
+selected provider, actual OrderTotal, native provider activation, native
+store origin and existing PNA configuration and REST adapter. No new
+financial calculation, entity, table, settings or Core/Storefront changes.
+
+The input snapshot must be created by the future trusted placement integration
+from the committed OrderGuid/customer/store/accepted base-currency total.
+Do not bind it from a request, infer historical denomination from the current
+currency setting or use Order.CustomerCurrencyCode as the base currency.
+Existing orders lacking a trusted placement snapshot cannot be initiated.
+
+1. In a separate clean SQL Server scope, check native provider activation.
+2. Serializable reservation: read the owned order and same-key attempt, check
+   the payable order and existing reservation, load exact merchant settings,
+   and persist Created. Unique indexes enforce order/key and active ownership.
+3. Separate serializable claim: re-read scoped order, attempt and merchant
+   version; resolve the credential and native HTTPS callback origin; persist
+   Initiating and commit. Revision and unique constraints prevent double claims.
+4. Only the successful claimant sends one NormalSale HTTP request, without a
+   database transaction. A lost commit response or failed claim must not send.
+5. In a new short transaction, record the returned authority and verify the
+   claimed revision. Publish no redirect until the result is committed.
+   If the order has changed or been cancelled, retain the authority and
+   reservation in Unknown. An ambiguous/error response also becomes Unknown.
+   Cancellation uses a bounded independent cleanup token. If persistence fails,
+   the durable Initiating state blocks another request.
+6. Same-key retries return the existing outcome without a new bank call.
+   Different keys cannot bypass a held reservation. No token expiry or negative
+   bank code is guessed. No replay URL is returned because its lifetime is not
+   confirmed; the future callback/status/reconciliation flow must address this.
+
+The SQL transaction locks do not synchronize all native admin order mutations
+during HTTP. Final settlement must recheck the native order and coordinate
+native admin/OData writes before activation. A Created attempt can be resumed
+only with its identical trusted snapshot and key. Deadlock/constraint/commit
+errors propagate; callers may query/retry the SAME key but must never retry
+an ambiguous bank write. An abandoned or uncertain attempt cannot be released
+automatically. Neither Confirm nor native Paid nor outbox events are invoked.
+
+Added policy and opt-in SQL Server integration tests; use a local isolated SQL
+Server via BONAK_PAYMENT_TEST_SQLSERVER (fresh and migrated schema). No real
+PSP is contacted by tests. Build/test execution and real provider contract
+remain unverified. The next phase is callback correlation and durable confirm
+observation, followed by verified settlement and public checkout integration.

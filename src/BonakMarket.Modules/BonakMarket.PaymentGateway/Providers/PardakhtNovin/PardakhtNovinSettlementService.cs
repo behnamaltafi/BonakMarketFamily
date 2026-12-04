@@ -29,7 +29,7 @@ internal sealed class PardakhtNovinSettlementService(
 
         if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer" ||
             db.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null ||
-            db.SuppressCommit || db.ChangeTracker.HasChanges() ||
+            db.ChangeTracker.HasChanges() ||
             db.ChangeTracker.Entries<PaymentAttempt>().Any() || db.ChangeTracker.Entries<Order>().Any())
         {
             throw new InvalidOperationException("Settlement requires an independent clean SQL Server unit of work.");
@@ -85,6 +85,12 @@ internal sealed class PardakhtNovinSettlementService(
                 // lose the verified bank payment. Keep it available for reconciliation.
                 attempt.MarkRequiresReview(DateTime.UtcNow);
                 await db.SaveChangesAsync(cancellationToken);
+                if (!await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(x => x.Id == attempt.Id &&
+                    x.Revision == attempt.Revision && x.ApplicationStatus == PaymentApplicationStatus.RequiresReview,
+                    cancellationToken))
+                {
+                    throw new InvalidOperationException("Review status was not persisted in the settlement transaction.");
+                }
                 await transaction.CommitAsync(cancellationToken);
                 return PardakhtNovinSettlementOutcome.RequiresReview;
             }
@@ -110,6 +116,20 @@ internal sealed class PardakhtNovinSettlementService(
             // network call is made here. All DB writes commit together or are rolled back.
             // Nontransactional native event consumers remain an activation blocker.
             await db.SaveChangesAsync(CancellationToken.None);
+            // Confirm both rows were actually saved in this scope (e.g. a native
+            // deferred SaveChanges must not produce a false successful outcome).
+            var persistedAttempt = await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(
+                x => x.Id == attempt.Id && x.Revision == attempt.Revision &&
+                    x.ApplicationStatus == PaymentApplicationStatus.Applied, CancellationToken.None);
+            var persistedOrder = await db.Set<Order>().AsNoTracking().AnyAsync(
+                x => x.Id == order.Id && x.PaymentStatusId == (int)PaymentStatus.Paid &&
+                    x.PaidDateUtc != null && x.CaptureTransactionId == attempt.ReferenceId &&
+                    x.AuthorizationTransactionId == attempt.Authority, CancellationToken.None);
+            if (!persistedAttempt || !persistedOrder)
+            {
+                throw new InvalidOperationException("The native order and payment attempt were not persisted together.");
+            }
+
             await transaction.CommitAsync(CancellationToken.None);
             return PardakhtNovinSettlementOutcome.Applied;
         }

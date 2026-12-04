@@ -1,6 +1,8 @@
 using System;
 using System.Data;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -72,6 +74,127 @@ internal sealed class PardakhtNovinPaymentCoordinator(
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
+
+    /// <summary>
+    /// Correlates a provisional callback and claims one bank confirmation. The store ID must
+    /// be resolved by a trusted server entry point, never from a callback field. No payment
+    /// success is inferred from browser data. Not exposed as a public endpoint in this phase.
+    /// </summary>
+    internal async Task<PardakhtNovinCallbackOutcome> ConfirmCallbackAsync(int trustedStoreId, Guid paymentId,
+        string callbackToken, CancellationToken cancellationToken)
+    {
+        RequireIndependentUnitOfWork();
+        if (trustedStoreId <= 0 || paymentId == Guid.Empty || !PardakhtNovinClient.IsSafeToken(callbackToken))
+        {
+            return PardakhtNovinCallbackOutcome.InvalidCorrelation;
+        }
+
+        var claim = await ClaimConfirmationAsync(trustedStoreId, paymentId, callbackToken, cancellationToken);
+        if (claim.Outcome.HasValue)
+        {
+            return claim.Outcome.Value;
+        }
+
+        // No DB transaction spans Confirm. The same stored authority is sent, not callback data.
+        // Do not reissue Confirm after a lost response: its idempotency is not contractually verified.
+        PardakhtNovinConfirmationResult observation = null;
+        PardakhtNovinCallbackOutcome outcome = PardakhtNovinCallbackOutcome.RequiresReconciliation;
+        try
+        {
+            observation = await client.ConfirmAsync(claim.Attempt, claim.Pin, cancellationToken);
+        }
+        finally
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            outcome = await PersistConfirmationAsync(claim.Attempt, observation, cleanup.Token);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return outcome;
+    }
+
+    private async Task<(PaymentAttempt Attempt, string Pin, PardakhtNovinCallbackOutcome? Outcome)> ClaimConfirmationAsync(
+        int storeId, Guid paymentId, string callbackToken, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var attempt = await ReadCallbackAttemptAsync(storeId, paymentId, cancellationToken);
+        if (attempt == null || !PardakhtNovinClient.IsSafeToken(attempt.Authority) ||
+            !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(attempt.Authority), Encoding.UTF8.GetBytes(callbackToken)))
+        {
+            return (null, null, PardakhtNovinCallbackOutcome.InvalidCorrelation);
+        }
+
+        if (attempt.Status == PaymentAttemptStatus.Succeeded)
+        {
+            return (null, null, PardakhtNovinCallbackOutcome.AlreadyVerified);
+        }
+
+        if (attempt.ConfirmationStartedOnUtc.HasValue || attempt.Status == PaymentAttemptStatus.Verifying ||
+            attempt.ConfirmationObservedOnUtc.HasValue)
+        {
+            return (null, null, attempt.ConfirmationMatchesRequest == true
+                ? PardakhtNovinCallbackOutcome.ConfirmationObserved
+                : PardakhtNovinCallbackOutcome.RequiresReconciliation);
+        }
+
+        if (!attempt.HoldsOrderReservation ||
+            attempt.Status is not (PaymentAttemptStatus.AwaitingPayment or PaymentAttemptStatus.Unknown))
+        {
+            return (null, null, PardakhtNovinCallbackOutcome.NotReady);
+        }
+
+        // Confirm may be necessary even after a native order is cancelled/edited or the provider
+        // is disabled. Observe the money movement; never settle the order here.
+        // Credential resolver fails closed if the exact original account/version is missing.
+        var pin = await credentials.ResolveAsync(attempt, cancellationToken);
+        try
+        {
+            db.Attach(attempt);
+            attempt.BeginVerification(DateTime.UtcNow);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return (attempt, pin, null);
+        }
+        finally
+        {
+            db.Entry(attempt).State = EntityState.Detached;
+        }
+    }
+
+    private async Task<PardakhtNovinCallbackOutcome> PersistConfirmationAsync(PaymentAttempt claimed,
+        PardakhtNovinConfirmationResult observation, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var attempt = await ReadCallbackAttemptAsync(claimed.StoreId, claimed.PublicId, cancellationToken);
+        if (attempt == null || attempt.Revision != claimed.Revision ||
+            attempt.Status != PaymentAttemptStatus.Verifying || !attempt.HoldsOrderReservation ||
+            attempt.ConfirmationObservedOnUtc.HasValue)
+        {
+            return PardakhtNovinCallbackOutcome.RequiresReconciliation;
+        }
+
+        try
+        {
+            db.Attach(attempt);
+            // Even a matching bank status/RRN is not enough until the amount-binding
+            // and final settlement contract is confirmed. Store evidence, leave Unknown.
+            attempt.RecordConfirmationObservation(observation?.BankStatus, observation?.ReferenceId,
+                observation?.ReportedAmount, observation?.HasMatchingConfirmation, DateTime.UtcNow);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return observation?.HasMatchingConfirmation == true
+                ? PardakhtNovinCallbackOutcome.ConfirmationObserved
+                : PardakhtNovinCallbackOutcome.RequiresReconciliation;
+        }
+        finally
+        {
+            db.Entry(attempt).State = EntityState.Detached;
+        }
+    }
+
+    private Task<PaymentAttempt> ReadCallbackAttemptAsync(int storeId, Guid paymentId, CancellationToken cancellationToken)
+        => db.Set<PaymentAttempt>().AsNoTracking().SingleOrDefaultAsync(x => x.PublicId == paymentId &&
+            x.StoreId == storeId && x.ProviderSystemName == PardakhtNovinProvider.SystemName, cancellationToken);
 
     private async Task<(PaymentAttempt Attempt, PardakhtNovinStartResult Result)> ReserveAsync(
         PardakhtNovinOrderSnapshot snapshot, CancellationToken cancellationToken)

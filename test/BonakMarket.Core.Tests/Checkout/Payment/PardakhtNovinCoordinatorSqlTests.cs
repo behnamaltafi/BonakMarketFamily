@@ -327,6 +327,113 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(handler.Calls, Is.Zero);
     }
 
+    [Test]
+    public async Task Valid_callback_records_observation_and_never_marks_native_paid()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        using var handler = new FakeBank(async cancellationToken =>
+        {
+            Assert.That(db.Database.CurrentTransaction, Is.Null);
+            var row = await ReadAttemptAsync(snapshot.OrderId);
+            Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
+            Assert.That(row.ConfirmationStartedOnUtc, Is.Not.Null);
+            return Reply($"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012","amount":1000}""");
+        });
+        using var http = new HttpClient(handler);
+        var coordinator = Coordinator(db, http);
+
+        var outcome = await coordinator.ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct);
+        Assert.That(outcome, Is.EqualTo(PardakhtNovinCallbackOutcome.ConfirmationObserved));
+        var row = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(row.ConfirmationReferenceId, Is.EqualTo("123456789012"));
+        Assert.That(row.ConfirmationReportedAmount, Is.EqualTo(1000L));
+        Assert.That(row.ReferenceId, Is.Null);
+        Assert.That(row.VerifiedOnUtc, Is.Null);
+        Assert.That(row.HoldsOrderReservation, Is.True);
+        Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
+
+        Assert.That(await coordinator.ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct),
+            Is.EqualTo(PardakhtNovinCallbackOutcome.ConfirmationObserved));
+        Assert.That(handler.Calls, Is.EqualTo(1));
+        await AssertNativePendingAsync(snapshot.OrderId);
+    }
+
+    [Test]
+    public async Task Invalid_callback_cannot_initiate_bank_confirmation()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        using var handler = new FakeBank(_ => Task.FromResult(Reply("{}")));
+        using var http = new HttpClient(handler);
+        var coordinator = Coordinator(db, http);
+
+        Assert.That(await coordinator.ConfirmCallbackAsync(_storeId, attempt.PublicId, "wrong-token", Ct),
+            Is.EqualTo(PardakhtNovinCallbackOutcome.InvalidCorrelation));
+        Assert.That(await coordinator.ConfirmCallbackAsync(int.MaxValue, attempt.PublicId, attempt.Authority, Ct),
+            Is.EqualTo(PardakhtNovinCallbackOutcome.InvalidCorrelation));
+        Assert.That(await coordinator.ConfirmCallbackAsync(_storeId, Guid.NewGuid(), attempt.Authority, Ct),
+            Is.EqualTo(PardakhtNovinCallbackOutcome.InvalidCorrelation));
+        Assert.That(handler.Calls, Is.Zero);
+        Assert.That((await ReadAttemptAsync(snapshot.OrderId)).Status, Is.EqualTo(PaymentAttemptStatus.AwaitingPayment));
+    }
+
+    [Test]
+    public async Task Concurrent_and_failed_confirm_never_replay_bank_call()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var firstDb = CreateContext();
+        await using var secondDb = CreateContext();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var handler = new FakeBank(async cancellationToken =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
+            return Reply("{}", HttpStatusCode.ServiceUnavailable);
+        });
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+        var first = Coordinator(firstDb, http).ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(await Coordinator(secondDb, http).ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct),
+                Is.EqualTo(PardakhtNovinCallbackOutcome.RequiresReconciliation));
+        }
+        finally
+        {
+            release.TrySetResult();
+            Assert.That(await first, Is.EqualTo(PardakhtNovinCallbackOutcome.RequiresReconciliation));
+        }
+
+        Assert.That(await Coordinator(secondDb, http).ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct),
+            Is.EqualTo(PardakhtNovinCallbackOutcome.RequiresReconciliation));
+        var row = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(row.ConfirmationObservedOnUtc, Is.Not.Null);
+        Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(row.HoldsOrderReservation, Is.True);
+        Assert.That(handler.Calls, Is.EqualTo(1));
+        await AssertNativePendingAsync(snapshot.OrderId);
+    }
+
+    private async Task<PaymentAttempt> SeedAwaitingAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
+    {
+        await using var db = CreateContext();
+        var config = await new PardakhtNovinConfigurationService(db, _protection).ReadAsync(_storeId, Ct);
+        var attempt = new PaymentAttempt(snapshot.OrderId, _storeId, PardakhtNovinProvider.SystemName,
+            config.MerchantAccountId, config.MerchantConfigurationId, snapshot.IdempotencyKey, snapshot.Amount,
+            "IRR", PaymentAmountUnit.Rial, DateTime.UtcNow);
+        attempt.BeginInitiation(DateTime.UtcNow);
+        attempt.RecordAuthority("token-" + snapshot.OrderId, null, DateTime.UtcNow);
+        db.Set<PaymentAttempt>().Add(attempt);
+        await db.SaveChangesAsync(Ct);
+        return attempt;
+    }
+
     private SmartDbContext CreateContext(bool includePayment = true)
     {
         var builder = new DbContextOptionsBuilder<SmartDbContext>().UseDbFactory(factory =>
@@ -354,8 +461,10 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         versions.LoadVersionInfo();
         var migration = new BonakMarket.PaymentGateway.Migrations.Initial();
         runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(migration), true);
+        var confirmation = new BonakMarket.PaymentGateway.Migrations.ConfirmationObservation();
+        runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(confirmation), true);
         versions.LoadVersionInfo();
-        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(1));
+        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(2));
     }
 
     private async Task<PardakhtNovinOrderSnapshot> SeedOrderAsync()

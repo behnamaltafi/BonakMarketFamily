@@ -118,6 +118,53 @@ public class PaymentAttemptTests
     }
 
     [Test]
+    public void Confirmation_observation_never_applies_or_releases_payment()
+    {
+        var attempt = Awaiting();
+        attempt.BeginVerification(Now);
+        attempt.RecordConfirmationObservation(0, "1234", 1000, true, Now.AddMinutes(1));
+
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(attempt.ConfirmationStartedOnUtc, Is.EqualTo(Now));
+        Assert.That(attempt.ConfirmationReferenceId, Is.EqualTo("1234"));
+        Assert.That(attempt.ConfirmationReportedAmount, Is.EqualTo(1000L));
+        Assert.That(attempt.ConfirmationMatchesRequest, Is.True);
+        Assert.That(attempt.ReferenceId, Is.Null);
+        Assert.That(attempt.VerifiedOnUtc, Is.Null);
+        Assert.That(attempt.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
+        Assert.That(attempt.HoldsOrderReservation, Is.True);
+        Assert.Throws<InvalidOperationException>(() => attempt.BeginVerification(Now));
+        Assert.Throws<InvalidOperationException>(() => attempt.RecordAuthority("authority", null, Now));
+        Assert.Throws<InvalidOperationException>(() => attempt.MarkApplied(Now));
+    }
+
+    [Test]
+    public void Confirmation_amount_mismatch_is_preserved_as_unverified_evidence()
+    {
+        var attempt = Awaiting();
+        attempt.BeginVerification(Now);
+        Assert.Throws<ArgumentException>(() =>
+            attempt.RecordConfirmationObservation(0, "1234", 999, true, Now));
+        attempt.RecordConfirmationObservation(0, "1234", 999, false, Now);
+        Assert.That(attempt.ConfirmationReportedAmount, Is.EqualTo(999L));
+        Assert.That(attempt.ConfirmationMatchesRequest, Is.False);
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.Throws<InvalidOperationException>(() =>
+            attempt.RecordConfirmationObservation(0, "1234", 1000, true, Now));
+    }
+
+    [Test]
+    public void Lost_confirmation_response_cannot_reopen_claim()
+    {
+        var attempt = Awaiting();
+        attempt.BeginVerification(Now);
+        attempt.RecordConfirmationObservation(null, null, null, null, Now);
+        Assert.That(attempt.ConfirmationObservedOnUtc, Is.EqualTo(Now));
+        Assert.That(attempt.HoldsOrderReservation, Is.True);
+        Assert.Throws<InvalidOperationException>(() => attempt.BeginVerification(Now));
+    }
+
+    [Test]
     public void Mutating_transition_changes_concurrency_revision()
     {
         var attempt = Create();

@@ -94,7 +94,7 @@ internal sealed class PardakhtNovinClient(HttpClient http)
         if (TryReadIdentifier(root, "amount", out string reported))
         {
             if (!long.TryParse(reported, NumberStyles.None, CultureInfo.InvariantCulture, out long value) ||
-                value <= 0 || value != attempt.GatewayAmount)
+                value <= 0)
             {
                 return new(status);
             }
@@ -105,7 +105,7 @@ internal sealed class PardakhtNovinClient(HttpClient http)
             return new(status);
         }
 
-        return new(status, rrn, amount);
+        return new(status, rrn, amount, matchesRequest: !amount.HasValue || amount.Value == attempt.GatewayAmount);
     }
 
     private async Task<JsonDocument> PostAsync<T>(string endpoint, T payload, CancellationToken cancellationToken)
@@ -212,7 +212,7 @@ internal sealed class PardakhtNovinClient(HttpClient http)
         return !string.IsNullOrWhiteSpace(value) && value.Length <= 256;
     }
 
-    private static bool IsSafeToken(string token)
+    internal static bool IsSafeToken(string token)
     {
         if (string.IsNullOrEmpty(token) || token.Length > 256 || token is "." or "..")
         {

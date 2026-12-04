@@ -233,3 +233,52 @@ Server via BONAK_PAYMENT_TEST_SQLSERVER (fresh and migrated schema). No real
 PSP is contacted by tests. Build/test execution and real provider contract
 remain unverified. The next phase is callback correlation and durable confirm
 observation, followed by verified settlement and public checkout integration.
+
+## Phase 5 — callback correlation and durable confirm observation
+
+Reuses the existing PNA coordinator, REST client, credential resolver,
+PaymentAttempt and native SmartDbContext; no second payment service or new
+table. Adds nullable confirmation-claim/observation columns to the existing
+PaymentAttempt through a forward-only migration guarded per column (fresh
+model creation and upgraded schema). No default value invents financial
+evidence. The existing VerifiedOnUtc and ReferenceId are reserved for genuinely
+verified evidence, not provisional confirmation responses.
+
+- A callback token is untrusted. The provisional parser accepts one token
+  only; duplicate names/values (including case aliases) and invalid token
+  formats are rejected. Ignore callback amount, success flag and RRN. A future
+  controller must use one documented transport (never merge query and form),
+  enforce body limits, no request logging, HTTPS and native trusted store
+  resolution. It must not expose internal outcomes, tokens or ownership.
+- ConfirmCallbackAsync correlates the persisted public ID, trusted store,
+  exact provider and stored authority (constant-time byte comparison). It
+  does not accept a replacement token or customer-supplied merchant account.
+- A serializable transaction claims Verifying and records
+  ConfirmationStartedOnUtc before HTTP. Only one claim can send Confirm;
+  repeated callbacks, crashed claims and timeouts cannot replay it. No bank
+  call if commit fails or credential scope/version cannot be resolved.
+- Record status, correlated RRN and actual positive reported amount (including
+  mismatches) independently in a new transaction. No amount synthesized from
+  the order. The matching flag is wire consistency, not proof of payment.
+  Even status 0/2 with a matching token and amount remains Unknown; the order
+  reservation is held, native order remains unchanged. Missing/ambiguous or
+  nonmatching evidence requires reconciliation. No fabricated negative code
+  releases the reservation.
+- Observe correlated payments even when the provider is subsequently disabled
+  or native order edited/cancelled; a later settlement phase must check those
+  conditions and native admin races. An already verified payment is never
+  downgraded by another callback. Confirmation observations must not be used
+  as uniquely accepted settlement references.
+- No controller or public callback route, DI registration of the coordinator,
+  automatic retry, payment activation, Paid or outbox write is added here.
+  The public sample does not establish whether pre-payment/cancel callbacks
+  may arrive or whether a Confirm call is safe for them. A public callback
+  could otherwise consume the one claim prematurely. Confirm the contracted
+  callback semantics, inquiry and amount binding before wiring the route.
+  Legacy unclaimed attempts in Unknown/Verifying from earlier versions need
+  review before any live enablement; there have been no live calls in this
+  development flow. Production activation remains blocked.
+
+Added domain, callback parser and local-only SQL Server tests for observation,
+replay and invalid correlation; updated the existing fresh/migrated fixtures.
+Build, migration execution and tests remain unverified in this environment.

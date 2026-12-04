@@ -81,6 +81,15 @@ public sealed class PaymentAttempt : BaseEntity
     public DateTime UpdatedOnUtc { get; private set; }
     public DateTime? ExpiresOnUtc { get; private set; }
     public DateTime? VerifiedOnUtc { get; private set; }
+
+    /// <summary>Durable claim for the first confirmation request, never cleared by a timeout.</summary>
+    public DateTime? ConfirmationStartedOnUtc { get; private set; }
+    public DateTime? ConfirmationObservedOnUtc { get; private set; }
+    public int? ConfirmationResponseStatus { get; private set; }
+    [MaxLength(256)] public string ConfirmationReferenceId { get; private set; }
+    public long? ConfirmationReportedAmount { get; private set; }
+    /// <summary>Wire response consistency only; not proof of settlement or verified amount binding.</summary>
+    public bool? ConfirmationMatchesRequest { get; private set; }
     [ConcurrencyCheck] public Guid Revision { get; private set; }
 
     /// <summary>Records durable intent before any outbound request; persist before contacting the provider.</summary>
@@ -100,6 +109,11 @@ public sealed class PaymentAttempt : BaseEntity
             EnsureUtc(expiresOnUtc.Value);
         }
 
+        if (ConfirmationStartedOnUtc.HasValue)
+        {
+            throw new InvalidOperationException("The authority cannot be reopened after confirmation was claimed.");
+        }
+
         var value = Required(authority, 256);
         if (Authority != null && !string.Equals(Authority, value, StringComparison.Ordinal))
         {
@@ -115,12 +129,46 @@ public sealed class PaymentAttempt : BaseEntity
     public void BeginVerification(DateTime utcNow)
     {
         RequireStatus(PaymentAttemptStatus.AwaitingPayment, PaymentAttemptStatus.Unknown);
-        if (Authority == null)
+        EnsureUtc(utcNow);
+        if (Authority == null || !HoldsOrderReservation || ConfirmationStartedOnUtc.HasValue)
         {
-            throw new InvalidOperationException("Resolve the authority before verification.");
+            throw new InvalidOperationException("Confirmation requires an existing reserved authority and a new claim.");
         }
 
+        ConfirmationStartedOnUtc = utcNow;
         MoveTo(PaymentAttemptStatus.Verifying, utcNow);
+    }
+
+    /// <summary>Records a single server-side confirmation observation, without declaring payment success.</summary>
+    public void RecordConfirmationObservation(int? responseStatus, string observedReferenceId,
+        long? reportedAmount, bool? matchesRequest, DateTime utcNow)
+    {
+        RequireStatus(PaymentAttemptStatus.Verifying);
+        EnsureUtc(utcNow);
+        if (!ConfirmationStartedOnUtc.HasValue || ConfirmationObservedOnUtc.HasValue || !HoldsOrderReservation)
+        {
+            throw new InvalidOperationException("A committed unobserved confirmation claim is required.");
+        }
+
+        if (observedReferenceId != null)
+        {
+            Required(observedReferenceId, 256);
+        }
+
+        if (reportedAmount is <= 0 ||
+            (matchesRequest == true && (observedReferenceId == null ||
+                (reportedAmount.HasValue && reportedAmount.Value != GatewayAmount))) ||
+            (matchesRequest == null && (responseStatus.HasValue || observedReferenceId != null || reportedAmount.HasValue)))
+        {
+            throw new ArgumentException("Inconsistent confirmation observation.");
+        }
+
+        ConfirmationObservedOnUtc = utcNow;
+        ConfirmationResponseStatus = responseStatus;
+        ConfirmationReferenceId = observedReferenceId;
+        ConfirmationReportedAmount = reportedAmount;
+        ConfirmationMatchesRequest = matchesRequest;
+        MoveTo(PaymentAttemptStatus.Unknown, utcNow);
     }
 
     /// <summary>Preserves the reservation when a provider outcome cannot be established.</summary>

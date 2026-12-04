@@ -1,0 +1,12 @@
+{
+  "$schema": "../module.schema.json",
+  "Author": "BonakMarket",
+  "Group": "Payment",
+  "SystemName": "BonakMarket.PaymentGateway",
+  "FriendlyName": "Online Payment Gateway",
+  "Description": "Payment attempt foundation; no live payment methods in phase 1.",
+  "Version": "6.4.0",
+  "MinAppVersion": "6.4.0",
+  "Order": 10,
+  "ResourceRootKey": "Plugins.PaymentGateway"
+}

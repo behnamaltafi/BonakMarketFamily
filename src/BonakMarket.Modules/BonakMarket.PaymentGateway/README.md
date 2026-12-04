@@ -1,0 +1,61 @@
+# Payment Gateway — phase 1 foundation
+
+Status: implementation in progress; not production-ready. No payment provider, callback,
+HTTP client, payment start endpoint, or settlement service is registered. Do not deploy
+this phase independently. Native orders and existing offline checkout are unchanged.
+
+## Native Reuse Audit (develop be776eee852c0d6b41c20c1c81b7ac2c99917421)
+
+Read root AGENTS.md, dev-docs/framework/commerce/creating-a-payment-provider.md,
+framework/platform/database-migrations.md, framework/web-api/native-reuse-audit.md,
+offline-checkout-confirmation.md and order-details-and-payment-status.md, and
+compose/modules/examples/creating-a-domain-entity.md.
+
+| Requirement | Native source (under src/) | Decision and gap | Verification |
+|---|---|---|---|
+| Payment provider | BonakMarket.Core/Checkout/Payment/Service/PaymentMethodBase.cs, PaymentService.cs; BonakMarket.Modules/BonakMarket.OfflinePayment/Providers/OfflinePaymentProviderBase.cs | Reuse PaymentMethodBase, Redirection type, Pending during native placement; create bank intent only after committed order. No native PayPal module on develop. | Future native provider integration; no network during PlaceOrder. |
+| Provider settings, activation, ordering, ACL, store mapping | BonakMarket.Web/Areas/Admin/Controllers/PaymentController.cs; Areas/Admin/Views/Payment; Core/Checkout/Payment/Configuration/PaymentSettings.cs | Reuse native admin and provider metadata; no parallel settings or payment method table. Keep new provider disabled until credential and environment checks pass. | Native permission/activation/store tests. |
+| Order ownership and checkout confirmation | StorefrontApi/Security/StorefrontScope.cs; Controllers/CheckoutSessionsController.cs; Services/OfflineCheckoutEligibility.cs, OfflineCheckoutPolicy.cs, CheckoutAttempt.cs; Core/Checkout/Orders/Services/OrderProcessingService.PlaceOrder.cs | Reuse customer/store scope, existing serializable confirmation reservation, OrderGuid unique index and exact expected total guard. Existing confirmation explicitly allows only audited offline providers and is disabled by default; no widening in this phase. | OfflineCheckoutContractTests, OrderPlacementSafetyTests; future checkout online allowlist and real SQL Server concurrent placement tests. |
+| Amount and currency | Core/Checkout/Orders/Domain/Order.cs; OrderProcessingService.PlaceOrder.cs; StorefrontApi/Controllers/OrdersController.cs | Native OrderTotal is primary-currency decimal; CustomerCurrencyCode is NOT the denomination of stored totals. Snapshot trusted IRR denomination at order placement, validate unchanged total and immutable merchant config before sending. No assumption about historical order currency. Explicit integer rial/toman conversion; reject fractional conversion or overflow. | PaymentAttemptTests; historical currency change and exact quote tests. |
+| Attempt persistence | Order.cs has AuthorizationTransactionId/Code and CaptureTransactionId but no attempt history; StorefrontApi/Services/CheckoutAttempt.cs is for checkout placement, not payment attempts | New PaymentAttempt only for provider intent, verification and application; no duplicate Order/Customer/settings. EF configuration for fresh installations, FluentMigrator for existing SQL Server installations. | Relational fresh/migrated parity and unique reservation tests required before runtime use. |
+| Bank success vs order settlement | Core/Checkout/Orders/Services/OrderProcessingService.Payment.cs MarkOrderAsPaidAsync; Core/Checkout/Orders/Events/OrderEvents.cs | Reuse native order service, never set Paid directly. It saves via CheckOrderStatusAsync and publishes OrderPaidEvent; it is NOT automatically atomic with arbitrary module writes. Inspect side effects and prove settlement transaction boundary before implementation. | Fault injection, duplicate callbacks, cancellation and native admin races. |
+| Durable downstream messaging | Messaging/Contracts/IOutboxPublisher.cs; Messaging/Services/OutboxPublisher.cs; ERP/README.customer-purchase.md | Existing outbox stages into scoped SmartDbContext; no new outbox. Enqueue deterministic event once, do not duplicate native OrderPaidEvent. ERP preparation is independent, not proof of purchase eligibility. Integration deferred until transaction/event ordering is verified. | Commit/rollback and idempotent downstream consumption tests. |
+| Customer-facing security | StorefrontApi/Controllers/OrdersController.cs reads native status; WebApi/Controllers/Checkout/OrdersController.cs has Permission(Order.Update) for native mutations; Web/Controllers/OrderController.cs RePostPayment | Reuse existing status endpoint and explicit scope. Never expose OData writes, provider secrets, raw callback, or merchant reference. Audit real OData authorization and native repost/admin concurrent writers before online enablement. | JWT cross-customer/store, OData anonymous/customer denial, redirect allowlist and callback replay tests. |
+
+## Phase 1 contract
+
+- One attempt per order + idempotency key. A repeat with a different provider or
+  merchant configuration is a conflict, not a new bank request.
+- Persist Created then Initiating before any HTTP request. Unknown holds the same
+  order reservation, including if authority was never returned. Local expiry,
+  browser cancel, transport failure and timeouts cannot release the reservation.
+- A single active reservation covers verified-but-not-applied payments as well.
+  Release only after an authoritative definitive negative provider result.
+  Successful on-bank payments after definitive failure remain recorded as
+  RequiresReview, even when another attempt holds the reservation.
+- Authority and reference uniqueness is scoped to provider and **stable merchant
+  account identity**, not a credential rotation. MerchantConfigurationId is an
+  immutable version handle; a real versioned secure settings strategy is required
+  before live provider work. Do not store credentials on PaymentAttempt.
+- Reconcile with authenticated provider evidence, not callback fields. If the
+  provider verifies a supplied amount without echoing it, prove the provider's
+  binding contract in the adapter; never fabricate verification evidence.
+- Keep the order reservation after a primary bank success and application. The
+  separate applied uniqueness constraint permits recording additional actual
+  bank payments without accepting two settlements. Review-only attempts cannot
+  be automatically applied.
+- Revision is an optimistic concurrency token, not a distributed lock. Relational
+  unique indexes and a durable conditional update/transaction are mandatory
+  before any bank write. Never replay ambiguous outbound requests.
+
+## Deployment and next gates
+
+This is a non-operational foundation. Mapping and migration target SQL Server
+using the repository's existing filtered-index conventions. Other database
+providers are not verified; do not activate on them. Migration Down deliberately
+preserves financial history. Existing and fresh schemas, SQL Server constraints,
+module discovery, C# compilation, and tests are unverified in this editing
+environment. The next phase must add secure provider configuration and a
+disabled-by-default native provider, then validate actual gateway documentation
+and real sandbox behavior before exposing checkout. No automatic failover,
+refund, or ERP write in phase 1. No Core, Web, OData, CI, or existing module edits.

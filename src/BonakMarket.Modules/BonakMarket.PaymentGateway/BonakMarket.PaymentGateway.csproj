@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <Product>BonakMarket Payment Gateway</Product>
+    <OutputPath>..\..\BonakMarket.Web\Modules\BonakMarket.PaymentGateway</OutputPath>
+    <OutDir>$(OutputPath)</OutDir>
+  </PropertyGroup>
+</Project>

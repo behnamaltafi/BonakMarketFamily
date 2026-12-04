@@ -331,3 +331,50 @@ rollback after native SaveChanges, repeated application and conflict handling.
 The mock does not verify the actual native service or external consumer
 effects. Build, SQL migrations and tests have not run in this environment.
 No real bank calls or financial writes were performed.
+
+## Phase 7 — transactional payment applied outbox
+
+Native Reuse Audit (target branch 2418b78):
+Requirement | Native source | Decision | Verification
+--- | --- | --- | ---
+Transactional event | Messaging/Contracts/IOutboxPublisher.cs, Services/OutboxPublisher.cs, Messaging/README.md | Reuse scoped publisher; enqueue after native payment succeeds and before the outer settlement commit | SQL rollback, unique message conflict, read-back
+Identity and delivery | Messaging/Domain/OutboxMessage.cs, Services/LocalMessageTransport.cs, MessageHandlerRegistry.cs, MessageHandlerInvoker.cs | Reuse unique MessageId and local inbox fan-out; no new queue or worker | Stable envelope unit tests and actual local transport SQL test with test subscription
+Native order events | Core/Checkout/Orders/Services/OrderProcessingService.Payment.cs, BonakMarket/Events/EventPublisher.cs, dev-docs/framework/platform/events.md | Preserve native MarkOrderAsPaidAsync and its OrderPaidEvent; durable payment.applied is a distinct fact, not a second invocation | Mock native call once; real native side-effect audit still pending
+Module dependency | module.schema.json, BonakMarket.Build/BonakMarket.Module.props, dev-docs/compose/modules/deploying-modules.md | Explicit project reference and DependsOn Messaging | Build and host module resolution required
+
+The settlement service now requires the existing scoped IOutboxPublisher.
+After native settlement, stage payment.applied v1 in the same outer SQL
+transaction, save, and read back the order, attempt and exact pending event
+before committing. The event identity is the attempt PublicId, reserved
+exclusively for this event type; the native unique index prevents duplicates.
+AlreadyApplied does not publish again. Legacy applied rows without an event
+are not silently backfilled; reconcile separately if needed.
+
+Payload is restricted to public payment ID, native order ID and original
+OrderGuid, store ID, exact integer base amount and IRR currency code. No
+bank token, RRN, PIN, customer ID, or merchant credentials. Use the existing
+local destination, store scope and order partition. The original native
+OrderPaidEvent is not replayed by this module.
+
+No business subscriber is registered yet. Messaging intentionally rejects
+unregistered types/versions rather than silently dropping them. Register
+real downstream subscriptions (ERP, notifications, or other agreed business
+consumer) consistently before enabling the payment flow; no dummy success
+handler. The integration test exercises existing local transport using a
+test-only subscription. External ERP/SMS effects require their own durable
+idempotency and reconciliation strategy; do not make those calls in the
+local handler transaction.
+
+This phase does NOT solve native pre-commit event dispatch: EventPublisher
+can invoke ordinary and fire-and-forget consumers before the settlement SQL
+commit. Also, native admin/OData stale order writes are not fenced by the
+module. These must be resolved/audited with permission before live use.
+No global publisher replacement, no Core/OData/ERP/Messaging edits, no new
+migration or table. The settlement and callback coordinator remain
+unregistered and the native provider remains hard-blocked.
+
+Tests authored for both fresh and payment-upgraded SQL schema (Messaging
+schema provisioned via native model in both variants), including real outbox
+publisher, commit/rollback, idempotency, conflict, private payload and local
+transport. Build, migration/test execution and module dependency resolution
+are not verified in this environment.

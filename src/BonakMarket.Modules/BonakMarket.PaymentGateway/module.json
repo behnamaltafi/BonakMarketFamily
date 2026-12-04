@@ -8,5 +8,8 @@
   "Version": "6.4.0",
   "MinAppVersion": "6.4.0",
   "Order": 10,
-  "ResourceRootKey": "Plugins.PaymentGateway"
+  "ResourceRootKey": "Plugins.PaymentGateway",
+  "DependsOn": [
+    "BonakMarket.Messaging"
+  ]
 }

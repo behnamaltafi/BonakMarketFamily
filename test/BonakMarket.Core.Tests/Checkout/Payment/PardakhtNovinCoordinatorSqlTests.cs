@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentMigrator.Infrastructure;
@@ -25,6 +26,11 @@ using BonakMarket.Data;
 using BonakMarket.Data.Providers;
 using BonakMarket.Engine;
 using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Contracts;
+using BonakMarket.PaymentGateway.Services;
+using BonakMarket.Messaging.Contracts;
+using BonakMarket.Messaging.Domain;
+using BonakMarket.Messaging.Services;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 
 namespace BonakMarket.Core.Tests.Checkout.Payment;
@@ -454,6 +460,19 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(order.PaymentStatus, Is.EqualTo(PaymentStatus.Paid));
         Assert.That(order.CaptureTransactionId, Is.EqualTo(attempt.ReferenceId));
         Assert.That(order.AuthorizationTransactionId, Is.EqualTo(attempt.Authority));
+
+        var messages = await db.Set<OutboxMessage>().AsNoTracking()
+            .Where(x => x.MessageId == attempt.PublicId).ToListAsync(Ct);
+        Assert.That(messages.Count, Is.EqualTo(1));
+        var message = messages.Single();
+        Assert.That(message.Status, Is.EqualTo(OutboxStatus.Pending));
+        Assert.That(message.MessageType, Is.EqualTo(PaymentAppliedMessage.MessageType));
+        Assert.That(message.MessageVersion, Is.EqualTo(PaymentAppliedMessage.Version));
+        Assert.That(message.Destination, Is.EqualTo(MessageDestinations.Local));
+        Assert.That(message.StoreId, Is.EqualTo(_storeId));
+        var payload = JsonSerializer.Deserialize<PaymentAppliedMessage>(message.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.That(payload, Is.EqualTo(new PaymentAppliedMessage(attempt.PublicId, snapshot.OrderId,
+            snapshot.OrderGuid, _storeId, 1000, "IRR")));
     }
 
     [Test]
@@ -469,6 +488,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Succeeded));
         Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
         Assert.That(db.ChangeTracker.HasChanges(), Is.False);
+        Assert.That(await db.Set<OutboxMessage>().AnyAsync(x => x.MessageId == attempt.PublicId, Ct), Is.False);
         await AssertNativePendingAsync(snapshot.OrderId);
     }
 
@@ -488,6 +508,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, Ct),
             Is.EqualTo(PardakhtNovinSettlementOutcome.NotVerified));
         native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Never);
+        Assert.That(await db.Set<OutboxMessage>().AnyAsync(x => x.MessageId == attempt.PublicId, Ct), Is.False);
         await AssertNativePendingAsync(snapshot.OrderId);
     }
 
@@ -520,6 +541,68 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.RequiresReview));
         Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Succeeded));
         Assert.That(row.HoldsOrderReservation, Is.True);
+        Assert.That(await db.Set<OutboxMessage>().AnyAsync(x => x.MessageId == attempt.PublicId, Ct), Is.False);
+    }
+
+    [Test]
+    public async Task Outbox_identity_conflict_rolls_back_native_settlement()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedVerifiedAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        // Pre-existing incompatible identity simulates a collision or inconsistent history.
+        new OutboxPublisher(db).Enqueue(new MessageEnvelope
+        {
+            MessageId = attempt.PublicId, MessageType = "test.conflict", Source = "tests", Payload = "{}"
+        }, MessageDestinations.Local);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var native = NativeSettlement(db);
+        Assert.ThrowsAsync<DbUpdateException>(async () =>
+            await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, Ct));
+        var persisted = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(persisted.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
+        await AssertNativePendingAsync(snapshot.OrderId);
+        Assert.That(await db.Set<OutboxMessage>().CountAsync(x => x.MessageId == attempt.PublicId, Ct), Is.EqualTo(1));
+        Assert.That(await db.Set<OutboxMessage>().AnyAsync(x => x.MessageId == attempt.PublicId &&
+            x.MessageType == PaymentAppliedMessage.MessageType, Ct), Is.False);
+    }
+
+    [Test]
+    public async Task Committed_payment_event_can_be_dispatched_by_existing_local_transport()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedVerifiedAttemptAsync(snapshot);
+        await using (var db = CreateContext())
+        {
+            Assert.That(await Settlement(db, NativeSettlement(db)).ApplyAsync(_storeId, attempt.PublicId, Ct),
+                Is.EqualTo(PardakhtNovinSettlementOutcome.Applied));
+        }
+
+        await using var delivery = CreateContext();
+        var id = await delivery.Set<OutboxMessage>().Where(x => x.MessageId == attempt.PublicId)
+            .Select(x => x.Id).SingleAsync(Ct);
+        var lockId = Guid.NewGuid();
+        var until = DateTime.UtcNow.AddMinutes(5);
+        // Same test claim setup as Messaging's LocalDeliverySqlServerTests.
+        await delivery.Set<OutboxMessage>().Where(x => x.Id == id).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Status, OutboxStatus.Processing)
+            .SetProperty(x => x.LockId, (Guid?)lockId)
+            .SetProperty(x => x.LockedUntilUtc, (DateTime?)until)
+            .SetProperty(x => x.AttemptCount, 1), Ct);
+        var registry = new MessageHandlerRegistry(new[]
+        {
+            new MessageHandlerRegistration(PaymentAppliedMessage.MessageType, PaymentAppliedMessage.Version, "test.payment")
+        });
+        var transport = new LocalMessageTransport(delivery, registry, new InboxStager(delivery));
+        Assert.That(await transport.DispatchAsync(id, lockId, Ct), Is.True);
+        Assert.That(await transport.DispatchAsync(id, lockId, Ct), Is.False);
+        var inbox = await delivery.Set<InboxMessage>().AsNoTracking().SingleAsync(
+            x => x.MessageId == attempt.PublicId && x.ConsumerName == "test.payment", Ct);
+        Assert.That(inbox.Status, Is.EqualTo(InboxStatus.Received));
+        Assert.That(await delivery.Set<OutboxMessage>().AnyAsync(x => x.Id == id &&
+            x.Status == OutboxStatus.Published, Ct), Is.True);
     }
 
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
@@ -558,7 +641,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     {
         var currencies = new Mock<ICurrencyService>();
         currencies.SetupGet(x => x.PrimaryCurrency).Returns(new Currency { CurrencyCode = currencyCode });
-        return new(db, native.Object, currencies.Object);
+        return new(db, native.Object, currencies.Object, new OutboxPublisher(db));
     }
 
     private SmartDbContext CreateContext(bool includePayment = true)
@@ -566,6 +649,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var builder = new DbContextOptionsBuilder<SmartDbContext>().UseDbFactory(factory =>
         {
             factory.AddModelAssembly(typeof(SmartDbContext).Assembly);
+            factory.AddModelAssembly(typeof(OutboxMessage).Assembly);
             if (includePayment)
             {
                 factory.AddModelAssembly(typeof(PaymentAttempt).Assembly);

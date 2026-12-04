@@ -59,3 +59,30 @@ environment. The next phase must add secure provider configuration and a
 disabled-by-default native provider, then validate actual gateway documentation
 and real sandbox behavior before exposing checkout. No automatic failover,
 refund, or ERP write in phase 1. No Core, Web, OData, CI, or existing module edits.
+
+## First live provider: Pardakht Novin Arian (Eghtesad Novin)
+
+The merchant already has an Eghtesad Novin gateway. Implement this provider
+before Zarinpal or any other gateway, under the proposed system name
+Payments.PardakhtNovin, using the native PaymentMethodBase and native settings.
+Keep the provider unavailable until its exact contracted protocol is confirmed.
+
+Public integration examples refer to both SOAP merchantService and REST IPG
+interfaces. They are discovery leads, not an authoritative contract for this
+merchant. Obtain the current PSP integration guide and/or WSDL/OpenAPI for the
+assigned terminal. Confirm token request, browser handoff (GET or form POST),
+callback fields, authenticated confirmation, status inquiry, reversal, final
+success codes, repeated confirmation semantics, invoice identifier constraints,
+amount denomination and time limits. Do not mix protocols or infer success from
+callback data. Confirm whether a separate settlement operation is required.
+
+Only sanitized documentation and sample payloads are needed for development.
+Never commit terminal credentials, passwords, keys, card data or live payment
+tokens. Configure actual credentials through the project's secure settings
+mechanism when available. Resolve callback and gateway origins on the server,
+use TLS, disallow unexpected redirects, and never retry ambiguous bank writes.
+No live bank request or test payment is authorized by this phase.
+
+The existing PaymentAttempt model remains the durable intent/verification
+record; adjust its provider-specific identifier mapping only if the confirmed
+contract requires it. Reuse existing native order status and messaging.

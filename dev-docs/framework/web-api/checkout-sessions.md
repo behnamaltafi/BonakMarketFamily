@@ -6,7 +6,7 @@ Base: /api/storefront/v1/checkout/sessions. Customer JWT or existing cookie+CSRF
 - GET /sessions/current or /sessions/{id}: resume on another device; expired/stale drafts are returned with blockers.
 - PUT /sessions/{id}/addresses: {"revision":1,"billingAddressId":12,"shippingAddressId":12}
 - GET /sessions/{id}/shipping-options: native provider options for selected owned shipping address.
-- PUT /sessions/{id}/shipping-method: {"revision":2,"shippingMethodId":1,"provider":"...","observedRate":10000}
+- PUT /sessions/{id}/shipping-method: {"revision":2,"shippingMethodId":1,"provider":"...","observedRate":10000,"currencyCode":"IRT"}
 - GET /sessions/{id}/payment-methods: provisional native provider list.
 - PUT /sessions/{id}/payment-method: {"revision":3,"systemName":"..."}.
 
@@ -39,7 +39,7 @@ No Core/OData/MVC changes. Contract/Swagger test sources added; build and SQL-ba
 
 ### Currency
 
-Shipping-option responses (both checkout routes and selected shipping method on a session) expose
-`currencyCode` for the native base `rate` and a `display` object with the working currency and amount.
-Send the original `rate` as `observedRate`, never the display amount. CartPreview retains its base
-fields and display projection. Display conversions are not stored in draft selections.
+Shipping responses and selected shipping methods return rate and currencyCode in the working currency.
+Send both rate (as observedRate) and currencyCode unchanged. The server compares with the freshly
+converted native quote, and persists the original provider rate in primary currency. CartPreview
+amounts are also in the working currency. No client-side currency conversion.

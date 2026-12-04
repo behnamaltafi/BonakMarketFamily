@@ -41,7 +41,7 @@ public sealed class HomeCatalogSqlServerTests
         service.SetupGet(x => x.PrimaryCurrency).Returns(rial);
         service.SetupGet(x => x.PrimaryExchangeCurrency).Returns(rial);
         var filter = new ProductSearchRequest { MinPrice = 100000m, MaxPrice = 150000.1m,
-            UseDisplayCurrency = true, Sort = CatalogSort.PriceAsc };
+            Sort = CatalogSort.PriceAsc };
         var sql = ProductCatalogQueries.ApplyCatalogPriceAndSort(db.Set<Product>(), filter,
             DateTime.UtcNow, service.Object, toman).Select(x => x.Id).ToQueryString();
         Assert.That(sql, Does.Contain("WHERE"));

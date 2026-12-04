@@ -39,9 +39,8 @@ tests with SQL Server, real native price/tax/shipping and permissions before rel
 
 ### Display currency
 
-The existing monetary fields remain in the native primary currency. For customer-facing rendering prefer
-`items[].pricing.display`, `summary.display`, `appliedGiftCards[].display` and `GET /cart/total`'s
-`display`. Wishlist line pricing uses the same display projection. Each contains its own currencyCode.
-With IRR base and IRT working currency, 1500001 rial is 150000.1 toman. No client-side division is needed.
-Null amounts stay null, price permissions remain authoritative, and cart revisions include the displayed
-state (a currency/rate change can invalidate a draft). Do not use display amounts as payment inputs.
+All customer monetary fields are in the current working currency, with their currencyCode.
+The native calculation pipeline still uses primary currency. With IRR base and IRT working currency,
+1500001 rial is returned as 150000.1 toman in the ordinary amount fields. No nested display object
+or client-side conversion. Null amounts and price visibility are preserved. Cart revisions include
+the customer representation; currency changes may invalidate a draft.

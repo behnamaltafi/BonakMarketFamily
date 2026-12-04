@@ -51,5 +51,5 @@ public class CartStateContractTests
     [Test]
     public void Gift_card_response_does_not_expose_full_coupon_code()
         => Assert.That(typeof(CartGiftCardDto).GetProperties().Select(x => x.Name),
-            Is.EquivalentTo(new[] { "Id", "MaskedCode", "UsableAmount", "AppliedAmount", "Display" }));
+            Is.EquivalentTo(new[] { "Id", "MaskedCode", "UsableAmount", "AppliedAmount", "CurrencyCode" }));
 }

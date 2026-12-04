@@ -9,9 +9,8 @@ historical fields; currentProductName/currentImageUrl are explicitly live catalo
 not visible. Render attributeDescriptionHtml in a sanitized renderer. No sensitive payment credentials,
 authorization references or internal order notes are returned.
 
-Amounts are stored native base-currency values, not converted to the customer currency. CustomerCurrencyCode
-and CurrencyRate are historical conversion metadata, not the denomination of base amounts. A historic base
-currency code is not persisted by the native Order entity; do not assume it equals today's shop currency.
+Amounts are returned in the historical CustomerCurrencyCode, using the stored CurrencyRate. CurrencyRate
+is informational only; do not convert the returned amounts again. Stored database amounts are unchanged.
 Financials are a breakdown, not a client recomputation instruction. Status codes are stable; titles are
 English fallback labels for client localization.
 
@@ -33,11 +32,10 @@ No Core, OData, Web, package or migration changes in this commit. Contract/Swagg
 
 ## Historical display currency
 
-The existing raw financial fields retain their original semantics. Use `order.display` (list and detail),
-`items[].display`, `financials.display` and `payment-status.display` for customer-facing amounts.
-Each display uses the stored CustomerCurrencyCode and CurrencyRate at purchase, not today's store currency.
-A missing code or nonpositive rate yields null display; do not guess the historical base currency.
-For example, 1500001 stored with IRT and rate 0.1 displays 150000.1 IRT. A historical USD order remains USD.
-The numeric projection does not reapply today's rounding settings, and is not an authorization for a refund.
-The native browser/PDF invoice continues to use its existing presentation and cash-rounding rules.
-Return requests remain quantity-only; actual refunded amounts come from order financials and payment status.
+Order totals, lines, financial breakdown and payment status use their ordinary monetary fields
+in the currency at purchase time. Missing historical currency metadata yields null amounts.
+A historical USD order remains USD. No nested display object and no conversion by the client.
+The native browser/PDF invoice retains its existing presentation and cash-rounding rules.
+Return requests remain quantity-only; refunded amounts come from order financials and payment status.
+Reward history linked to an owned order uses its historical currency; unlinked entries use the
+working currency, based on the native primary amount. Each history entry includes currencyCode.

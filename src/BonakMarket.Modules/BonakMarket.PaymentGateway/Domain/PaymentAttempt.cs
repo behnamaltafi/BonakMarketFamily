@@ -60,6 +60,9 @@ public sealed class PaymentAttempt : BaseEntity
     public Guid PublicId { get; private set; }
     public int OrderId { get; private set; }
     public int StoreId { get; private set; }
+    /// <summary>Original native order identity. Null on legacy attempts; never infer it from a later order.</summary>
+    public Guid? OriginalOrderGuid { get; private set; }
+    public int? OriginalCustomerId { get; private set; }
     [Required, MaxLength(128)] public string ProviderSystemName { get; private set; }
     /// <summary>Stable non-secret account identity across credential rotations.</summary>
     public Guid MerchantAccountId { get; private set; }
@@ -91,6 +94,22 @@ public sealed class PaymentAttempt : BaseEntity
     /// <summary>Wire response consistency only; not proof of settlement or verified amount binding.</summary>
     public bool? ConfirmationMatchesRequest { get; private set; }
     [ConcurrencyCheck] public Guid Revision { get; private set; }
+
+    /// <summary>Binds trusted placement identity before a bank request is claimed.</summary>
+    internal void BindOrderIdentity(Guid orderGuid, int customerId, DateTime utcNow)
+    {
+        RequireStatus(PaymentAttemptStatus.Created);
+        EnsureUtc(utcNow);
+        if (orderGuid == Guid.Empty || customerId <= 0 ||
+            OriginalOrderGuid.HasValue || OriginalCustomerId.HasValue)
+        {
+            throw new InvalidOperationException("The original order identity must be bound exactly once.");
+        }
+
+        OriginalOrderGuid = orderGuid;
+        OriginalCustomerId = customerId;
+        Touch(utcNow);
+    }
 
     /// <summary>Records durable intent before any outbound request; persist before contacting the provider.</summary>
     public void BeginInitiation(DateTime utcNow)

@@ -21,10 +21,14 @@ internal static class PardakhtNovinAttemptPolicy
             order.OrderStatus == OrderStatus.Pending && order.PaymentStatus == PaymentStatus.Pending &&
             order.PaidDateUtc == null && order.RefundedAmount == 0 &&
             string.IsNullOrEmpty(order.AuthorizationTransactionId) &&
-            string.IsNullOrEmpty(order.CaptureTransactionId) && order.OrderTotal == snapshot.Amount;
+            string.IsNullOrEmpty(order.CaptureTransactionId) &&
+            string.IsNullOrEmpty(order.AuthorizationTransactionCode) &&
+            string.IsNullOrEmpty(order.SubscriptionTransactionId) && order.PaymentReferenceHashCode == null &&
+            order.OrderTotal == snapshot.Amount;
 
     internal static bool MatchesAttempt(PaymentAttempt attempt, PardakhtNovinOrderSnapshot snapshot)
         => IsValidSnapshot(snapshot) && attempt != null && attempt.OrderId == snapshot.OrderId &&
+            attempt.OriginalOrderGuid == snapshot.OrderGuid && attempt.OriginalCustomerId == snapshot.CustomerId &&
             attempt.StoreId == snapshot.StoreId && attempt.ProviderSystemName == PardakhtNovinProvider.SystemName &&
             attempt.IdempotencyKey == snapshot.IdempotencyKey && attempt.Amount == snapshot.Amount &&
             attempt.CurrencyCode == snapshot.BaseCurrencyCode && attempt.GatewayAmountUnit == PaymentAmountUnit.Rial;

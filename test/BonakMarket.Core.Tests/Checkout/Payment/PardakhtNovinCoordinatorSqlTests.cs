@@ -17,6 +17,7 @@ using NUnit.Framework;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Common;
+using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Stores;
@@ -427,11 +428,137 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var attempt = new PaymentAttempt(snapshot.OrderId, _storeId, PardakhtNovinProvider.SystemName,
             config.MerchantAccountId, config.MerchantConfigurationId, snapshot.IdempotencyKey, snapshot.Amount,
             "IRR", PaymentAmountUnit.Rial, DateTime.UtcNow);
+        attempt.BindOrderIdentity(snapshot.OrderGuid, snapshot.CustomerId, DateTime.UtcNow);
         attempt.BeginInitiation(DateTime.UtcNow);
         attempt.RecordAuthority("token-" + snapshot.OrderId, null, DateTime.UtcNow);
         db.Set<PaymentAttempt>().Add(attempt);
         await db.SaveChangesAsync(Ct);
         return attempt;
+    }
+
+    [Test]
+    public async Task Verified_settlement_uses_native_service_once_and_persists_reference()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedVerifiedAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var native = NativeSettlement(db);
+        var service = Settlement(db, native);
+        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, Ct), Is.EqualTo(PardakhtNovinSettlementOutcome.Applied));
+        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, Ct), Is.EqualTo(PardakhtNovinSettlementOutcome.AlreadyApplied));
+        native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Once);
+
+        var row = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.Applied));
+        var order = await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == snapshot.OrderId, Ct);
+        Assert.That(order.PaymentStatus, Is.EqualTo(PaymentStatus.Paid));
+        Assert.That(order.CaptureTransactionId, Is.EqualTo(attempt.ReferenceId));
+        Assert.That(order.AuthorizationTransactionId, Is.EqualTo(attempt.Authority));
+    }
+
+    [Test]
+    public async Task Native_failure_after_save_rolls_back_order_and_attempt()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedVerifiedAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var native = NativeSettlement(db, failAfterSave: true);
+        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, Ct));
+        var row = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Succeeded));
+        Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
+        Assert.That(db.ChangeTracker.HasChanges(), Is.False);
+        await AssertNativePendingAsync(snapshot.OrderId);
+    }
+
+    [Test]
+    public async Task Provisional_confirm_does_not_call_native_settlement()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var row = await db.Set<PaymentAttempt>().SingleAsync(x => x.Id == attempt.Id, Ct);
+        row.BeginVerification(DateTime.UtcNow);
+        row.RecordConfirmationObservation(0, "1234", 1000, true, DateTime.UtcNow);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var native = NativeSettlement(db);
+        Assert.That(await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, Ct),
+            Is.EqualTo(PardakhtNovinSettlementOutcome.NotVerified));
+        native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Never);
+        await AssertNativePendingAsync(snapshot.OrderId);
+    }
+
+    [TestCase("amount")]
+    [TestCase("cancelled")]
+    [TestCase("already-paid")]
+    [TestCase("order-guid")]
+    [TestCase("currency")]
+    public async Task Verified_payment_with_native_conflict_is_retained_for_review(string conflict)
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedVerifiedAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var order = await db.Set<Order>().SingleAsync(x => x.Id == snapshot.OrderId, Ct);
+        switch (conflict)
+        {
+            case "amount": order.OrderTotal = 2000m; break;
+            case "cancelled": order.OrderStatus = OrderStatus.Cancelled; break;
+            case "already-paid": order.PaymentStatus = PaymentStatus.Paid; order.PaidDateUtc = DateTime.UtcNow; break;
+            case "order-guid": order.OrderGuid = Guid.NewGuid(); break;
+        }
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var native = NativeSettlement(db);
+        Assert.That(await Settlement(db, native, conflict == "currency" ? "IRT" : "IRR")
+            .ApplyAsync(_storeId, attempt.PublicId, Ct), Is.EqualTo(PardakhtNovinSettlementOutcome.RequiresReview));
+        native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Never);
+        var row = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.RequiresReview));
+        Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Succeeded));
+        Assert.That(row.HoldsOrderReservation, Is.True);
+    }
+
+    private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
+    {
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var row = await db.Set<PaymentAttempt>().SingleAsync(x => x.Id == attempt.Id, Ct);
+        row.BeginVerification(DateTime.UtcNow);
+        // Synthetic authoritative evidence: NOT produced by the provisional REST adapter.
+        row.RecordVerifiedPayment(row.Authority, "ref-" + row.Id, row.GatewayAmount, PaymentAmountUnit.Rial, DateTime.UtcNow);
+        await db.SaveChangesAsync(Ct);
+        return row;
+    }
+
+    private static Mock<IOrderProcessingService> NativeSettlement(SmartDbContext db, bool failAfterSave = false)
+    {
+        // Test the transaction boundary with a mocked native service that performs a real
+        // SaveChanges. This does not claim coverage of real native event consumers.
+        var native = new Mock<IOrderProcessingService>(MockBehavior.Strict);
+        native.Setup(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>())).Returns(async (Order order) =>
+        {
+            Assert.That(db.Database.CurrentTransaction, Is.Not.Null);
+            order.PaymentStatus = PaymentStatus.Paid;
+            order.PaidDateUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(Ct);
+            if (failAfterSave)
+            {
+                throw new InvalidOperationException("synthetic native failure");
+            }
+        });
+        return native;
+    }
+
+    private static PardakhtNovinSettlementService Settlement(SmartDbContext db,
+        Mock<IOrderProcessingService> native, string currencyCode = "IRR")
+    {
+        var currencies = new Mock<ICurrencyService>();
+        currencies.SetupGet(x => x.PrimaryCurrency).Returns(new Currency { CurrencyCode = currencyCode });
+        return new(db, native.Object, currencies.Object);
     }
 
     private SmartDbContext CreateContext(bool includePayment = true)
@@ -463,8 +590,10 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(migration), true);
         var confirmation = new BonakMarket.PaymentGateway.Migrations.ConfirmationObservation();
         runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(confirmation), true);
+        var identity = new BonakMarket.PaymentGateway.Migrations.OriginalOrderIdentity();
+        runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(identity), true);
         versions.LoadVersionInfo();
-        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(2));
+        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(3));
     }
 
     private async Task<PardakhtNovinOrderSnapshot> SeedOrderAsync()

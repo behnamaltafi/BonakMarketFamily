@@ -282,3 +282,52 @@ verified evidence, not provisional confirmation responses.
 Added domain, callback parser and local-only SQL Server tests for observation,
 replay and invalid correlation; updated the existing fresh/migrated fixtures.
 Build, migration execution and tests remain unverified in this environment.
+
+## Phase 6 — native order settlement boundary (not activated)
+
+Native reuse audit: inspected OrderProcessingService.Payment.MarkOrderAsPaidAsync,
+OrderProcessingService.CheckOrderStatusAsync/SetOrderStatusAsync, DbContextScope,
+Order.cs native reference fields, ICurrencyService, EventPublisher,
+CreateAttachmentsConsumer, admin OrderController and OData OrdersController.
+The existing native MarkOrderAsPaidAsync changes PaidDateUtc and PaymentStatus,
+runs order-status transitions, notes, reward points, gift cards, queued messages
+and publishes OrderPaidEvent. Do not duplicate those behaviors.
+
+PardakhtNovinSettlementService only consumes an already independently verified
+PaymentAttempt (Succeeded, VerifiedOnUtc, authoritative ReferenceId, original
+authority and exact IRR amount). The provisional Confirm adapter still leaves
+Unknown; it cannot reach this path. No new table, payment engine or direct
+Paid assignment. Two nullable fields on the existing attempt bind original
+OrderGuid and CustomerId at reservation. Legacy rows remain null and cannot
+be automatically settled; no backfill from mutable orders. The forward-only
+migration checks each column for fresh-install compatibility.
+
+The internal service checks the trusted store, native order identity, amount,
+base currency, payment method and native unpaid state in an independent
+serializable SQL Server transaction. Conflicting paid/cancelled/edited orders,
+missing original identity, changed base currency and duplicate references
+remain verified but require reconciliation. It never refunds or overwrites
+an already-paid order. The existing native AuthorizationTransactionId receives
+the token and CaptureTransactionId receives the verified RRN. It stages
+Applied and calls MarkOrderAsPaidAsync exactly once on the same scoped
+SmartDbContext; native SaveChanges calls and the final SaveChanges are within
+the outer transaction. The existing filtered unique applied index remains
+the database guard. Do not publish a second OrderPaidEvent. Retrying an
+already applied attempt returns the historical result, not a second payment.
+
+IMPORTANT: native admin and OData writers can currently load a stale order
+before this transaction and update it afterward; the serializable module
+transaction alone does not close that race. The native EventPublisher can
+execute subscribers before commit, including fire-and-forget consumers;
+external effects cannot be undone by SQL rollback. The real same-scope
+resolution, consumer inventory, post-commit/outbox semantics and stale
+native-writer concurrency must be audited and tested before production.
+The settlement service remains unregistered, no endpoint invokes it, and
+the provider hard block remains. Outbox integration is a separate phase;
+no parallel outbox or duplicate native event introduced here.
+
+SQL fixtures cover fresh and migrated tables, mock native service invocation,
+rollback after native SaveChanges, repeated application and conflict handling.
+The mock does not verify the actual native service or external consumer
+effects. Build, SQL migrations and tests have not run in this environment.
+No real bank calls or financial writes were performed.

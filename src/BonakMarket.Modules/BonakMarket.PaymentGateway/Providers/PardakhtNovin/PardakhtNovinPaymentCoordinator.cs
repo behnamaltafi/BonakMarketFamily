@@ -248,6 +248,7 @@ internal sealed class PardakhtNovinPaymentCoordinator(
         var attempt = new PaymentAttempt(order.Id, order.StoreId, PardakhtNovinProvider.SystemName,
             config.MerchantAccountId, config.MerchantConfigurationId, snapshot.IdempotencyKey,
             order.OrderTotal, snapshot.BaseCurrencyCode, PaymentAmountUnit.Rial, DateTime.UtcNow);
+        attempt.BindOrderIdentity(order.OrderGuid, order.CustomerId, DateTime.UtcNow);
 
         try
         {

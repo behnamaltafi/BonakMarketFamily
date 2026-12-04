@@ -165,6 +165,19 @@ public class PaymentAttemptTests
     }
 
     [Test]
+    public void Original_order_identity_is_bound_once_before_initiation()
+    {
+        var attempt = Create();
+        var orderGuid = Guid.NewGuid();
+        attempt.BindOrderIdentity(orderGuid, 7, Now);
+        Assert.That(attempt.OriginalOrderGuid, Is.EqualTo(orderGuid));
+        Assert.That(attempt.OriginalCustomerId, Is.EqualTo(7));
+        Assert.Throws<InvalidOperationException>(() => attempt.BindOrderIdentity(Guid.NewGuid(), 8, Now));
+        attempt.BeginInitiation(Now);
+        Assert.Throws<InvalidOperationException>(() => attempt.BindOrderIdentity(orderGuid, 7, Now));
+    }
+
+    [Test]
     public void Mutating_transition_changes_concurrency_revision()
     {
         var attempt = Create();

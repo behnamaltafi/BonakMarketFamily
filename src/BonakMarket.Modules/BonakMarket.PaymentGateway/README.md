@@ -378,3 +378,52 @@ schema provisioned via native model in both variants), including real outbox
 publisher, commit/rollback, idempotency, conflict, private payload and local
 transport. Build, migration/test execution and module dependency resolution
 are not verified in this environment.
+
+## Phase 8 — Storefront payment API contract (guarded)
+
+Native Reuse Audit (target branch 22ba918):
+Requirement | Native source | Decision | Verification
+--- | --- | --- | ---
+JWT only, HTTPS, customer/store and permissions | StorefrontApi/Controllers/StorefrontController.cs, Security/StorefrontAuthorizationFilter.cs, Permissions.cs; Identity/Security/CustomerApiBearerMiddleware.cs | Inherit the native Storefront controller and filter, use canonical routes and existing Orders/Checkout permissions; explicit HTTPS check | Contract tests, actual host bearer/guest/cookie smoke still required
+Order ownership | StorefrontApi/Security/StorefrontScope.cs and Queries/OrderQueries.cs; Core/Checkout/Orders/Extensions/OrderQueryExtensions.cs | Reuse native ApplyStandardFilter and join original bound ownership with current nondeleted order | SQL scope and changed order identity tests
+Paging and status | StorefrontApi/Models/StorefrontModels.cs, Queries/NativePaging.cs, Services/OrderStatusMapping.cs | Reuse PageRequest/PageDto, native ToPagedList (NativePaging is internal) and OrderStatusMapping.Payment | SQL page and response tests
+API documentation | StorefrontApi/Swagger/StorefrontSwaggerConfiguration.cs and StorefrontOperationFilter.cs | Inherit storefront group and path conventions | Contract tests and real Swagger smoke
+Placement and eligibility | dev-docs/framework/web-api/checkout-sessions.md, offline-checkout-confirmation.md, order-details-and-payment-status.md; StorefrontApi/Controllers/CheckoutSessionsController.cs, Services/OfflineCheckoutEligibility.cs | Preserve existing offline-only confirmation; no trusted online placement snapshot or verified bank contract yet | No online placement or bank invocation in this phase
+
+Routes (customer JWT, current store, HTTPS):
+- GET /api/storefront/v1/orders/{orderId}/payments?page=1&pageSize=20:
+  native paging; 404 for nonexistent/inaccessible order.
+- GET /api/storefront/v1/payments/{paymentId}: public GUID; 404 for
+  nonexistent/inaccessible attempts.
+- POST /api/storefront/v1/orders/{orderId}/payments: requires nonempty UUID
+  Idempotency-Key header; no body. Returns an existing owned same-key payment
+  only; 503 online_payment_unavailable otherwise. It cannot create an attempt
+  or contact the bank. 400 for invalid key, 404 for inaccessible order.
+  Never switch keys to bypass a reservation.
+
+DTO contains payment ID, order ID, provider, original integer IRR amount,
+currency, stable attempt/application codes, native order payment status,
+isOrderPaid (native exactly Paid), reconciliation indicator, timestamps and
+nullable redirectUrl. RedirectUrl is always null until safe issuance is
+enabled; a successful bank attempt is not equivalent to a paid order. Legacy
+attempts without bound original ownership are excluded. No credentials,
+RRN, authority, merchant IDs, idempotency key or customer IDs returned.
+GET operations never initiate, confirm or mutate; use existing native
+/orders/{id}/payment-status for fulfillment and refund state.
+
+The controller lives in PaymentGateway and depends on StorefrontApi via native
+module dependency metadata; no changes to StorefrontApi/Core/OData, no
+circular dependency, no new entity or migration. The existing native online
+provider hard block, unregistered bank coordinator/settlement service and
+absence of public callback remain. This is intentionally a read/recovery
+API contract, not live checkout. To enable initiation, the existing
+checkout review/confirmation flow must be extended with explicit approval
+and persist the trusted original IRR placement snapshot (not the latest
+mutable draft or current currency). Then wire provider-specific eligibility,
+post-placement initiation, safe redirect, callback and reconciliation only
+after official PNA semantics, native event/concurrency gates, real consumer
+subscriptions and integration tests are verified. No speculative online
+checkout clone or new front-end breaking changes.
+
+Added contract tests and SQL ownership/paging tests. Build, SQL tests,
+actual module loading and Swagger discovery are not executed here.

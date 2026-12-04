@@ -1,0 +1,108 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using BonakMarket;
+using BonakMarket.Collections;
+using BonakMarket.Core.Checkout.Orders;
+using BonakMarket.Core.Checkout.Payment;
+using BonakMarket.Core.Data;
+using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Models;
+using BonakMarket.StorefrontApi.Models;
+using BonakMarket.StorefrontApi.Services;
+
+namespace BonakMarket.PaymentGateway.Services;
+
+/// <summary>Read-only customer-scoped payment history using the native order and paging infrastructure.</summary>
+public sealed class StorefrontPaymentQueries(SmartDbContext db)
+{
+    internal IQueryable<Order> OwnedOrders(int customerId, int storeId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customerId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
+        return db.Set<Order>().AsNoTracking().Where(x => !x.Deleted)
+            .ApplyStandardFilter(customerId, storeId);
+    }
+
+    private IQueryable<PaymentReadRow> OwnedAttempts(int customerId, int storeId)
+        => from attempt in db.Set<PaymentAttempt>().AsNoTracking()
+           join order in OwnedOrders(customerId, storeId) on attempt.OrderId equals order.Id
+           where attempt.StoreId == storeId && attempt.OriginalCustomerId == customerId &&
+               attempt.OriginalOrderGuid == order.OrderGuid
+           select new PaymentReadRow(attempt.PublicId, attempt.OrderId, attempt.ProviderSystemName,
+               attempt.Amount, attempt.CurrencyCode, attempt.Status, attempt.ApplicationStatus,
+               order.PaymentStatusId, attempt.HoldsOrderReservation, attempt.CreatedOnUtc, attempt.UpdatedOnUtc);
+
+    internal Task<bool> OrderExistsAsync(int customerId, int storeId, int orderId, CancellationToken ct)
+        => OwnedOrders(customerId, storeId).AnyAsync(x => x.Id == orderId, ct);
+
+    internal async Task<PageDto<StorefrontPaymentDto>> ListAsync(int customerId, int storeId,
+        int orderId, PageRequest paging, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(paging);
+        // Reuse the storefront request limits and the same underlying native ToPagedList.
+        var page = await OwnedAttempts(customerId, storeId).Where(x => x.OrderId == orderId)
+            .OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.PaymentId)
+            .ToPagedList(paging.Page - 1, paging.PageSize).LoadAsync(cancelToken: ct);
+        return new PageDto<StorefrontPaymentDto>(page.Select(Map).ToList(),
+            page.PageNumber, page.PageSize, page.TotalCount, page.TotalPages);
+    }
+
+    internal async Task<StorefrontPaymentDto> FindAsync(int customerId, int storeId, Guid paymentId,
+        CancellationToken ct)
+    {
+        var row = await OwnedAttempts(customerId, storeId).SingleOrDefaultAsync(
+            x => x.PaymentId == paymentId, ct);
+        return row == null ? null : Map(row);
+    }
+
+    internal async Task<StorefrontPaymentDto> FindExistingAsync(int customerId, int storeId,
+        int orderId, Guid key, CancellationToken ct)
+    {
+        // Do not expose the idempotency key in any response. Recheck ownership in the
+        // final projection so a changed/deleted order cannot disclose its old payment.
+        var ids = db.Set<PaymentAttempt>().AsNoTracking()
+            .Where(x => x.OrderId == orderId && x.StoreId == storeId && x.IdempotencyKey == key)
+            .Select(x => x.PublicId);
+        var row = await OwnedAttempts(customerId, storeId).SingleOrDefaultAsync(
+            x => x.OrderId == orderId && ids.Contains(x.PaymentId), ct);
+        return row == null ? null : Map(row);
+    }
+
+    private static StorefrontPaymentDto Map(PaymentReadRow row)
+        => new(row.PaymentId, row.OrderId, row.Provider, row.Amount, row.CurrencyCode,
+            row.Status switch
+            {
+                PaymentAttemptStatus.Created => "created",
+                PaymentAttemptStatus.Initiating => "initiating",
+                PaymentAttemptStatus.AwaitingPayment => "awaiting_payment",
+                PaymentAttemptStatus.Verifying => "verifying",
+                PaymentAttemptStatus.Succeeded => "succeeded",
+                PaymentAttemptStatus.Failed => "failed",
+                PaymentAttemptStatus.Cancelled => "cancelled",
+                PaymentAttemptStatus.Expired => "expired",
+                _ => "unknown"
+            },
+            row.ApplicationStatus switch
+            {
+                PaymentApplicationStatus.NotApplied => "not_applied",
+                PaymentApplicationStatus.Applied => "applied",
+                PaymentApplicationStatus.RequiresReview => "requires_review",
+                _ => "unknown"
+            },
+            OrderStatusMapping.Payment(row.NativePaymentStatus),
+            row.NativePaymentStatus == (int)PaymentStatus.Paid,
+            row.ApplicationStatus == PaymentApplicationStatus.RequiresReview ||
+                row.Status is PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Initiating or PaymentAttemptStatus.Verifying ||
+                (row.Status == PaymentAttemptStatus.Succeeded && row.ApplicationStatus != PaymentApplicationStatus.Applied),
+            row.CreatedOnUtc, row.UpdatedOnUtc,
+            // No replay or redirect URL until the provider contract is verified and
+            // payment initiation is explicitly enabled.
+            null);
+
+    private sealed record PaymentReadRow(Guid PaymentId, int OrderId, string Provider, long Amount,
+        string CurrencyCode, PaymentAttemptStatus Status, PaymentApplicationStatus ApplicationStatus,
+        int NativePaymentStatus, bool HoldsReservation, DateTime CreatedOnUtc, DateTime UpdatedOnUtc);
+}

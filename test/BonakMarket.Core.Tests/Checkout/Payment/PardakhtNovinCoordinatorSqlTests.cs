@@ -605,6 +605,41 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             x.Status == OutboxStatus.Published, Ct), Is.True);
     }
 
+    [Test]
+    public async Task Storefront_payment_reads_require_original_and_current_order_ownership()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedVerifiedAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var queries = new StorefrontPaymentQueries(db);
+        var payment = await queries.FindAsync(snapshot.CustomerId, _storeId, attempt.PublicId, Ct);
+        Assert.That(payment.PaymentId, Is.EqualTo(attempt.PublicId));
+        Assert.That(payment.Amount, Is.EqualTo(1000L));
+        Assert.That(payment.CurrencyCode, Is.EqualTo("IRR"));
+        Assert.That(payment.Status, Is.EqualTo("succeeded"));
+        Assert.That(payment.ApplicationStatus, Is.EqualTo("not_applied"));
+        Assert.That(payment.IsOrderPaid, Is.False);
+        Assert.That(payment.RequiresReconciliation, Is.True);
+        Assert.That(payment.RedirectUrl, Is.Null);
+
+        Assert.That(await queries.FindAsync(int.MaxValue, _storeId, attempt.PublicId, Ct), Is.Null);
+        Assert.That(await queries.FindAsync(snapshot.CustomerId, int.MaxValue, attempt.PublicId, Ct), Is.Null);
+        Assert.That(await queries.FindExistingAsync(snapshot.CustomerId, _storeId, snapshot.OrderId,
+            Guid.NewGuid(), Ct), Is.Null);
+        Assert.That(await queries.FindExistingAsync(snapshot.CustomerId, _storeId, snapshot.OrderId,
+            snapshot.IdempotencyKey, Ct), Is.EqualTo(payment));
+        var page = await queries.ListAsync(snapshot.CustomerId, _storeId, snapshot.OrderId,
+            new BonakMarket.StorefrontApi.Models.PageRequest { Page = 1, PageSize = 1 }, Ct);
+        Assert.That(page.TotalCount, Is.EqualTo(1));
+        Assert.That(page.Items.Single(), Is.EqualTo(payment));
+
+        await db.Set<Order>().Where(x => x.Id == snapshot.OrderId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.OrderGuid, Guid.NewGuid()), Ct);
+        Assert.That(await queries.FindAsync(snapshot.CustomerId, _storeId, attempt.PublicId, Ct), Is.Null);
+        Assert.That(await queries.FindExistingAsync(snapshot.CustomerId, _storeId, snapshot.OrderId,
+            snapshot.IdempotencyKey, Ct), Is.Null);
+    }
+
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
     {
         var attempt = await SeedAwaitingAttemptAsync(snapshot);

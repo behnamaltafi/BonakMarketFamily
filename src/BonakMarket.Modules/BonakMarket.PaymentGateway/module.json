@@ -10,6 +10,7 @@
   "Order": 10,
   "ResourceRootKey": "Plugins.PaymentGateway",
   "DependsOn": [
-    "BonakMarket.Messaging"
+    "BonakMarket.Messaging",
+    "BonakMarket.StorefrontApi"
   ]
 }

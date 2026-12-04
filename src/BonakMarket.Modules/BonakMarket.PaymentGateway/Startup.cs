@@ -8,6 +8,7 @@ using BonakMarket.Data.Providers;
 using BonakMarket.Engine;
 using BonakMarket.Engine.Builders;
 using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Services;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 
 namespace BonakMarket.PaymentGateway;
@@ -25,6 +26,7 @@ internal sealed class Startup : StarterBase
             () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<PardakhtNovinConfigurationService>();
         services.AddScoped<PardakhtNovinCredentialResolver>();
+        services.AddScoped<StorefrontPaymentQueries>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, PaymentModelConfigurer>();
     }
 

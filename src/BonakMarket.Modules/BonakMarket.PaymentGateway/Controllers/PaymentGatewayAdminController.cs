@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,7 @@ using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Models;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 using BonakMarket.PaymentGateway.Services;
 using BonakMarket.Web.Controllers;
 using BonakMarket.Web.Models.DataGrid;
@@ -22,14 +24,14 @@ namespace BonakMarket.PaymentGateway.Controllers;
 [RequireHttps]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationService pna,
-    ZarinpalConfigurationService zarinpal, IPaymentService payments, IPermissionService permissions) : AdminController
+    ZarinpalConfigurationService zarinpal, BehpardakhtConfigurationService behpardakht, IPaymentService payments, IPermissionService permissions) : AdminController
 {
     private const string ResourcePrefix = "Plugins.PaymentGateway.";
 
     [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
     public async Task<IActionResult> Configure(string provider = "pna", CancellationToken ct = default)
     {
-        if (provider is not ("pna" or "zarinpal"))
+        if (provider is not ("pna" or "zarinpal" or "behpardakht"))
         {
             return NotFound();
         }
@@ -46,7 +48,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return Forbid();
         }
 
-        if (provider is not ("pna" or "zarinpal"))
+        if (provider is not ("pna" or "zarinpal" or "behpardakht"))
         {
             return NotFound();
         }
@@ -56,7 +58,11 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return BadRequest();
         }
 
-        var credential = input.Credential;
+        var credential = provider == "behpardakht"
+            ? JsonSerializer.Serialize(new BehpardakhtCredentials { TerminalId = input.TerminalId,
+                UserName = input.MerchantUserName, Password = input.Credential })
+            : input.Credential;
+        input.MerchantUserName = null;
         input.Credential = null;
         bool valid = ModelState.IsValid;
         ModelState.Clear(); // Never echo submitted credentials or binding values.
@@ -68,7 +74,12 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         }
         else
         {
-            var credentialStore = provider == "pna" ? pna.CredentialStore : zarinpal.CredentialStore;
+            var credentialStore = provider switch
+            {
+                "pna" => pna.CredentialStore,
+                "zarinpal" => zarinpal.CredentialStore,
+                _ => behpardakht.CredentialStore
+            };
             result = await credentialStore.SaveAsync(store.Id, input.ExpectedConfigurationId, credential, ct);
         }
 
@@ -78,7 +89,9 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return RedirectToAction(nameof(Configure), new { provider });
         }
 
-        var resource = result == MerchantConfigurationStatus.InvalidCredential && provider == "zarinpal"
+        var resource = result == MerchantConfigurationStatus.InvalidCredential && provider == "behpardakht"
+            ? ResourcePrefix + "Dashboard.InvalidBehpardakhtCredentials"
+            : result == MerchantConfigurationStatus.InvalidCredential && provider == "zarinpal"
             ? ResourcePrefix + "Dashboard.InvalidMerchantId"
             : ResourcePrefix + "Configuration." + result;
         ModelState.AddModelError(string.Empty, T(resource).Value);
@@ -94,7 +107,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return Forbid();
         }
 
-        if (provider is not ("all" or "pna" or "zarinpal"))
+        if (provider is not ("all" or "pna" or "zarinpal" or "behpardakht"))
         {
             return NotFound();
         }
@@ -115,7 +128,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         }
 
         var store = GetSelectedStore();
-        if (store == null || store.Id <= 0 || provider is not ("all" or "pna" or "zarinpal") ||
+        if (store == null || store.Id <= 0 || provider is not ("all" or "pna" or "zarinpal" or "behpardakht") ||
             command == null || !ModelState.IsValid)
         {
             return BadRequest();
@@ -167,7 +180,9 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             await BuildCardAsync("pna", PardakhtNovinProvider.SystemName, "NewCorporationPin",
                 pna.CredentialStore, model.StoreId, canEdit, ct),
             await BuildCardAsync("zarinpal", ZarinpalProvider.SystemName, "NewMerchantId",
-                zarinpal.CredentialStore, model.StoreId, canEdit, ct)
+                zarinpal.CredentialStore, model.StoreId, canEdit, ct),
+            await BuildCardAsync("behpardakht", BehpardakhtProvider.SystemName, "MerchantPassword",
+                behpardakht.CredentialStore, model.StoreId, canEdit, ct)
         ];
         return model;
     }

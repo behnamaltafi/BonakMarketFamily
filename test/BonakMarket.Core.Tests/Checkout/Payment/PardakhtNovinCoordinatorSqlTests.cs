@@ -754,6 +754,22 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That((await zarinpal.ReadAsync(int.MaxValue, Ct)).ConfigurationId, Is.EqualTo(Guid.Empty));
     }
 
+    [Test]
+    public async Task Admin_history_filters_by_provider_and_store_without_mutating_attempts()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        var queries = new PaymentHistoryQueries(db);
+        var row = await queries.Rows(_storeId, "pna").SingleAsync(x => x.PaymentId == attempt.PublicId, Ct);
+        Assert.That(row.Provider, Is.EqualTo("pna"));
+        Assert.That(row.Amount, Is.EqualTo(1000L));
+        Assert.That(row.Status, Is.EqualTo((int)PaymentAttemptStatus.AwaitingPayment));
+        Assert.That(await queries.Rows(_storeId, "zarinpal").AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.False);
+        Assert.That(await queries.Rows(int.MaxValue, "all").AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.False);
+        Assert.That((await ReadAttemptAsync(snapshot.OrderId)).Revision, Is.EqualTo(attempt.Revision));
+    }
+
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
     {
         var attempt = await SeedAwaitingAttemptAsync(snapshot);

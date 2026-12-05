@@ -90,4 +90,37 @@
     <LocaleResource Name="Plugins.FriendlyName.BonakMarket.PaymentGateway" AppendRootKey="false"><Value>Online-Zahlungsanbieter</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.Payments.PardakhtNovin" AppendRootKey="false"><Value>Eghtesad Novin (Pardakht Novin)</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.Payments.Zarinpal" AppendRootKey="false"><Value>Zarinpal</Value></LocaleResource>
+    <LocaleResource Name="History.Title"><Value>Zahlungsverlauf</Value></LocaleResource>
+    <LocaleResource Name="History.Intro"><Value>Alle gespeicherten Zahlungsversuche, auch fehlgeschlagene und ungeklärte. Eine Bankbestätigung ist nicht gleich der Bestellzuordnung.</Value></LocaleResource>
+    <LocaleResource Name="History.All"><Value>Alle Anbieter</Value></LocaleResource>
+    <LocaleResource Name="History.PaymentId"><Value>Zahlungs-ID</Value></LocaleResource>
+    <LocaleResource Name="History.PaymentId.Hint"><Value>Zahlungs-ID</Value></LocaleResource>
+    <LocaleResource Name="History.OrderId"><Value>Bestell-ID</Value></LocaleResource>
+    <LocaleResource Name="History.OrderId.Hint"><Value>Bestell-ID</Value></LocaleResource>
+    <LocaleResource Name="History.Provider"><Value>Anbieter</Value></LocaleResource>
+    <LocaleResource Name="History.Provider.Hint"><Value>Anbieter</Value></LocaleResource>
+    <LocaleResource Name="History.Amount"><Value>Betrag (Basiswährung)</Value></LocaleResource>
+    <LocaleResource Name="History.Amount.Hint"><Value>Betrag (Basiswährung)</Value></LocaleResource>
+    <LocaleResource Name="History.CurrencyCode"><Value>Währung</Value></LocaleResource>
+    <LocaleResource Name="History.CurrencyCode.Hint"><Value>Währung</Value></LocaleResource>
+    <LocaleResource Name="History.Status"><Value>Bankstatus</Value></LocaleResource>
+    <LocaleResource Name="History.Status.Hint"><Value>Bankstatus</Value></LocaleResource>
+    <LocaleResource Name="History.ApplicationStatus"><Value>Bestellzuordnung</Value></LocaleResource>
+    <LocaleResource Name="History.ApplicationStatus.Hint"><Value>Bestellzuordnung</Value></LocaleResource>
+    <LocaleResource Name="History.CreatedOnUtc"><Value>Erstellt (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.CreatedOnUtc.Hint"><Value>Erstellt (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.UpdatedOnUtc"><Value>Aktualisiert (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.UpdatedOnUtc.Hint"><Value>Aktualisiert (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Created"><Value>Erstellt</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Initiating"><Value>Wird gestartet</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.AwaitingPayment"><Value>Zahlung ausstehend</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Verifying"><Value>Wird geprüft</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Unknown"><Value>Unbekannt</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Succeeded"><Value>Verifiziert</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Failed"><Value>Fehlgeschlagen</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Cancelled"><Value>Storniert</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Expired"><Value>Abgelaufen</Value></LocaleResource>
+    <LocaleResource Name="History.Application.NotApplied"><Value>Nicht zugeordnet</Value></LocaleResource>
+    <LocaleResource Name="History.Application.RequiresReview"><Value>Prüfung erforderlich</Value></LocaleResource>
+    <LocaleResource Name="History.Application.Applied"><Value>Zugeordnet</Value></LocaleResource>
 </Language>

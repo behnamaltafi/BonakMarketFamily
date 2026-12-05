@@ -16,6 +16,9 @@
         </a>
         @if (Model.CanReconcile)
         {
+            <a asp-action="History" asp-route-provider="all" class="btn btn-outline-secondary mr-2 mb-2">
+                @T("Plugins.PaymentGateway.History.Title")
+            </a>
             <a asp-controller="PardakhtNovin" asp-action="Reconciliation" asp-area="Admin" class="btn btn-outline-secondary mr-2 mb-2">
                 @T("Plugins.PaymentGateway.Reconciliation.Title")
             </a>

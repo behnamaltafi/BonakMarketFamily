@@ -90,4 +90,37 @@
     <LocaleResource Name="Plugins.FriendlyName.BonakMarket.PaymentGateway" AppendRootKey="false"><Value>Online payment gateways</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.Payments.PardakhtNovin" AppendRootKey="false"><Value>Eghtesad Novin (Pardakht Novin)</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.Payments.Zarinpal" AppendRootKey="false"><Value>Zarinpal</Value></LocaleResource>
+    <LocaleResource Name="History.Title"><Value>Payment history</Value></LocaleResource>
+    <LocaleResource Name="History.Intro"><Value>All recorded payment attempts, including unsuccessful and unresolved attempts. A successful bank outcome is distinct from application to the order.</Value></LocaleResource>
+    <LocaleResource Name="History.All"><Value>All gateways</Value></LocaleResource>
+    <LocaleResource Name="History.PaymentId"><Value>Payment ID</Value></LocaleResource>
+    <LocaleResource Name="History.PaymentId.Hint"><Value>Payment ID</Value></LocaleResource>
+    <LocaleResource Name="History.OrderId"><Value>Order ID</Value></LocaleResource>
+    <LocaleResource Name="History.OrderId.Hint"><Value>Order ID</Value></LocaleResource>
+    <LocaleResource Name="History.Provider"><Value>Gateway</Value></LocaleResource>
+    <LocaleResource Name="History.Provider.Hint"><Value>Gateway</Value></LocaleResource>
+    <LocaleResource Name="History.Amount"><Value>Amount (base currency)</Value></LocaleResource>
+    <LocaleResource Name="History.Amount.Hint"><Value>Amount (base currency)</Value></LocaleResource>
+    <LocaleResource Name="History.CurrencyCode"><Value>Currency</Value></LocaleResource>
+    <LocaleResource Name="History.CurrencyCode.Hint"><Value>Currency</Value></LocaleResource>
+    <LocaleResource Name="History.Status"><Value>Bank attempt state</Value></LocaleResource>
+    <LocaleResource Name="History.Status.Hint"><Value>Bank attempt state</Value></LocaleResource>
+    <LocaleResource Name="History.ApplicationStatus"><Value>Order application</Value></LocaleResource>
+    <LocaleResource Name="History.ApplicationStatus.Hint"><Value>Order application</Value></LocaleResource>
+    <LocaleResource Name="History.CreatedOnUtc"><Value>Created (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.CreatedOnUtc.Hint"><Value>Created (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.UpdatedOnUtc"><Value>Updated (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.UpdatedOnUtc.Hint"><Value>Updated (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Created"><Value>Created</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Initiating"><Value>Initiating</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.AwaitingPayment"><Value>Awaiting payment</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Verifying"><Value>Verifying</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Unknown"><Value>Unknown</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Succeeded"><Value>Verified</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Failed"><Value>Failed</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Cancelled"><Value>Cancelled</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Expired"><Value>Expired</Value></LocaleResource>
+    <LocaleResource Name="History.Application.NotApplied"><Value>Not applied</Value></LocaleResource>
+    <LocaleResource Name="History.Application.RequiresReview"><Value>Requires review</Value></LocaleResource>
+    <LocaleResource Name="History.Application.Applied"><Value>Applied</Value></LocaleResource>
 </Language>

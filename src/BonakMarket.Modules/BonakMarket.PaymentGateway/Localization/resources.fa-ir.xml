@@ -90,4 +90,37 @@
     <LocaleResource Name="Plugins.FriendlyName.BonakMarket.PaymentGateway" AppendRootKey="false"><Value>درگاه‌های پرداخت آنلاین</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.Payments.PardakhtNovin" AppendRootKey="false"><Value>اقتصاد نوین (پرداخت نوین آرین)</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.Payments.Zarinpal" AppendRootKey="false"><Value>زرین‌پال</Value></LocaleResource>
+    <LocaleResource Name="History.Title"><Value>تاریخچه تراکنش‌های پرداخت</Value></LocaleResource>
+    <LocaleResource Name="History.Intro"><Value>تمام تلاش‌های پرداخت ثبت‌شده، شامل ناموفق‌ها و موارد نامشخص. تأیید بانکی با ثبت تسویه سفارش متفاوت است.</Value></LocaleResource>
+    <LocaleResource Name="History.All"><Value>همه درگاه‌ها</Value></LocaleResource>
+    <LocaleResource Name="History.PaymentId"><Value>شناسه پرداخت</Value></LocaleResource>
+    <LocaleResource Name="History.PaymentId.Hint"><Value>شناسه پرداخت</Value></LocaleResource>
+    <LocaleResource Name="History.OrderId"><Value>شناسه سفارش</Value></LocaleResource>
+    <LocaleResource Name="History.OrderId.Hint"><Value>شناسه سفارش</Value></LocaleResource>
+    <LocaleResource Name="History.Provider"><Value>درگاه</Value></LocaleResource>
+    <LocaleResource Name="History.Provider.Hint"><Value>درگاه</Value></LocaleResource>
+    <LocaleResource Name="History.Amount"><Value>مبلغ (ارز پایه)</Value></LocaleResource>
+    <LocaleResource Name="History.Amount.Hint"><Value>مبلغ (ارز پایه)</Value></LocaleResource>
+    <LocaleResource Name="History.CurrencyCode"><Value>ارز</Value></LocaleResource>
+    <LocaleResource Name="History.CurrencyCode.Hint"><Value>ارز</Value></LocaleResource>
+    <LocaleResource Name="History.Status"><Value>وضعیت تراکنش بانکی</Value></LocaleResource>
+    <LocaleResource Name="History.Status.Hint"><Value>وضعیت تراکنش بانکی</Value></LocaleResource>
+    <LocaleResource Name="History.ApplicationStatus"><Value>وضعیت تسویه سفارش</Value></LocaleResource>
+    <LocaleResource Name="History.ApplicationStatus.Hint"><Value>وضعیت تسویه سفارش</Value></LocaleResource>
+    <LocaleResource Name="History.CreatedOnUtc"><Value>زمان ایجاد (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.CreatedOnUtc.Hint"><Value>زمان ایجاد (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.UpdatedOnUtc"><Value>آخرین تغییر (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.UpdatedOnUtc.Hint"><Value>آخرین تغییر (UTC)</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Created"><Value>ایجاد شده</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Initiating"><Value>در حال شروع</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.AwaitingPayment"><Value>در انتظار پرداخت</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Verifying"><Value>در حال تأیید</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Unknown"><Value>نامشخص</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Succeeded"><Value>تأیید بانکی</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Failed"><Value>ناموفق</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Cancelled"><Value>لغو شده</Value></LocaleResource>
+    <LocaleResource Name="History.Attempt.Expired"><Value>منقضی شده</Value></LocaleResource>
+    <LocaleResource Name="History.Application.NotApplied"><Value>تسویه نشده</Value></LocaleResource>
+    <LocaleResource Name="History.Application.RequiresReview"><Value>نیازمند بررسی</Value></LocaleResource>
+    <LocaleResource Name="History.Application.Applied"><Value>تسویه شده</Value></LocaleResource>
 </Language>

@@ -1,0 +1,55 @@
+@using BonakMarket.Web.TagHelpers.Admin
+@model PaymentHistoryRowModel
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    ViewBag.Title = T("Plugins.PaymentGateway.History.Title").Value;
+    string provider = ViewBag.ProviderFilter;
+}
+
+<div class="section-header">
+    <div class="title"><icon name="list" /> @ViewBag.Title</div>
+    <div class="options">
+        <a asp-action="Configure" class="btn btn-secondary">@T("Plugins.PaymentGateway.Reconciliation.Back")</a>
+        <a asp-controller="PardakhtNovin" asp-action="Reconciliation" class="btn btn-outline-secondary">@T("Plugins.PaymentGateway.Reconciliation.Title")</a>
+        <a asp-action="History" asp-route-provider="@provider" class="btn btn-secondary"><icon name="refresh" /> @T("Plugins.PaymentGateway.Reconciliation.Refresh")</a>
+    </div>
+</div>
+
+@await Component.InvokeAsync("StoreScope")
+<p class="text-muted">@T("Plugins.PaymentGateway.History.Intro")</p>
+<ul class="nav nav-tabs mb-3">
+    @foreach (var key in new[] { "all", "pna", "zarinpal" })
+    {
+        <li class="nav-item">
+            <a class="nav-link @(key == provider ? "active" : "")" asp-action="History" asp-route-provider="@key"
+               aria-current="@(key == provider ? "page" : null)">
+                @T(key == "all" ? "Plugins.PaymentGateway.History.All" : "Plugins.PaymentGateway.Dashboard.Provider." + key)
+            </a>
+        </li>
+    }
+</ul>
+
+@if (ViewBag.HasStore == true)
+{
+    <datagrid id="payment-history" allow-resize="true" version="2">
+        <datasource read="@Url.Action("HistoryData", new { provider })" />
+        <paging position="Bottom" show-size-chooser="true" />
+        <sorting enabled="false" />
+        <columns>
+            <column for="Id" />
+            <column for="OrderId" />
+            <column for="PaymentId" />
+            <column for="ProviderLabel" />
+            <column for="Amount" />
+            <column for="CurrencyCode" />
+            <column for="StatusLabel" />
+            <column for="ApplicationStatusLabel" />
+            <column for="CreatedOnUtc" />
+            <column for="UpdatedOnUtc" />
+        </columns>
+    </datagrid>
+}
+else
+{
+    <div class="alert alert-info">@T("Plugins.PaymentGateway.Configuration.SelectStore")</div>
+}

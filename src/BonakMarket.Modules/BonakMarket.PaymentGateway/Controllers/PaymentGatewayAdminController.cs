@@ -3,15 +3,18 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using BonakMarket.Collections;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Security;
 using BonakMarket.Core.Stores;
+using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Models;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
 using BonakMarket.PaymentGateway.Services;
 using BonakMarket.Web.Controllers;
+using BonakMarket.Web.Models.DataGrid;
 
 namespace BonakMarket.PaymentGateway.Controllers;
 
@@ -48,6 +51,11 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return NotFound();
         }
 
+        if (input == null)
+        {
+            return BadRequest();
+        }
+
         var credential = input.Credential;
         input.Credential = null;
         bool valid = ModelState.IsValid;
@@ -75,6 +83,59 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             : ResourcePrefix + "Configuration." + result;
         ModelState.AddModelError(string.Empty, T(resource).Value);
         return View(nameof(Configure), await BuildModelAsync(provider, ct));
+    }
+
+    /// <summary>Shows all attempts for a selected provider and the selected native admin store.</summary>
+    [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> History(string provider = "all")
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+
+        if (provider is not ("all" or "pna" or "zarinpal"))
+        {
+            return NotFound();
+        }
+
+        ViewBag.ProviderFilter = provider;
+        ViewBag.HasStore = GetSelectedStore()?.Id > 0;
+        return View(new PaymentHistoryRowModel());
+    }
+
+    /// <summary>Returns a bounded, safe history projection. No bank or order mutation occurs.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> HistoryData(GridCommand command, string provider,
+        [FromServices] PaymentHistoryQueries queries, CancellationToken ct)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        if (store == null || store.Id <= 0 || provider is not ("all" or "pna" or "zarinpal") ||
+            command == null || !ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+
+        command.Page = Math.Clamp(command.Page, 1, 100000);
+        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
+        ct.ThrowIfCancellationRequested();
+        var page = await queries.Rows(store.Id, provider).OrderByDescending(x => x.CreatedOnUtc)
+            .ThenByDescending(x => x.Id).ToPagedList(command).LoadAsync();
+        ct.ThrowIfCancellationRequested();
+        foreach (var row in page)
+        {
+            row.ProviderLabel = T(ResourcePrefix + "Dashboard.Provider." + row.Provider).Value;
+            row.StatusLabel = T(ResourcePrefix + "History.Attempt." + (PaymentAttemptStatus)row.Status).Value;
+            row.ApplicationStatusLabel = T(ResourcePrefix + "History.Application." +
+                (PaymentApplicationStatus)row.ApplicationStatus).Value;
+        }
+
+        return Json(new GridModel<PaymentHistoryRowModel>(page) { Total = page.TotalCount });
     }
 
     private Store GetSelectedStore()

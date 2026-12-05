@@ -534,3 +534,20 @@ already-installed copies. No real bank call is made.
 
 Build and Razor/SQL execution remain unverified: the editing environment has
 no .NET SDK and local Git network access fails. Tests are authored, not run.
+
+Follow-up review: the main BonakMarket.sln did not include PaymentGateway
+even though the Core test project referenced it. The native deployment guide
+and Nuke Build.cs build the solution for module artifacts. Add PaymentGateway
+under the existing Modules solution folder with the same Debug,
+DebugNoRazorCompile and Release configuration mapping as Messaging; no CI
+script, output directory or packaging change. Check actual solution build.
+
+The unified dashboard also links to /Admin/PaymentGatewayAdmin/History,
+a read-only native DataGrid history for all recorded attempts (all, PNA,
+or Zarinpal provider filter). It shows bank and order application states
+separately, exact base amount, and timestamps, scoped to the selected store.
+Like reconciliation, it requires both payment-method and order read permissions;
+POST grid requests use native antiforgery, bounded page size and fixed ordering.
+Uses the existing PaymentAttempt entity only; no new storage or bank requests.
+Reconciliation remains PNA-specific until Zarinpal processing is implemented.
+Added SQL history query test; execution and UI smoke remain unverified.

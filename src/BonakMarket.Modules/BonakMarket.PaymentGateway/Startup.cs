@@ -28,6 +28,13 @@ internal sealed class Startup : StarterBase
             () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<PardakhtNovinConfigurationService>();
         services.AddScoped<ZarinpalConfigurationService>();
+        services.AddScoped<ZarinpalCredentialResolver>();
+        services.AddHttpClient<ZarinpalClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.MaxResponseContentBufferSize = 65536;
+        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
+            () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<BehpardakhtConfigurationService>();
         services.AddScoped<BehpardakhtCredentialResolver>();
         services.AddHttpClient<BehpardakhtClient>(client =>

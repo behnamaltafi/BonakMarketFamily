@@ -131,4 +131,6 @@
     <LocaleResource Name="Fields.MerchantPassword"><Value>Merchant password</Value></LocaleResource>
     <LocaleResource Name="Fields.MerchantPassword.Hint"><Value>The previously stored password is never displayed.</Value></LocaleResource>
     <LocaleResource Name="Dashboard.InvalidBehpardakhtCredentials"><Value>Invalid Behpardakht merchant credentials.</Value></LocaleResource>
+    <LocaleResource Name="Reconciliation.Provider"><Value>Gateway</Value></LocaleResource>
+    <LocaleResource Name="Reconciliation.Provider.Hint"><Value>Gateway</Value></LocaleResource>
 </Language>

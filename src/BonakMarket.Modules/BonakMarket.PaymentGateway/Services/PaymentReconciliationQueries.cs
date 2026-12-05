@@ -5,13 +5,15 @@ using BonakMarket.Core.Data;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Models;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
+using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 namespace BonakMarket.PaymentGateway.Services;
 
-/// <summary>Read-only detection of unresolved PNA attempts; age is never proof of bank failure.</summary>
+/// <summary>Read-only detection of unresolved online payment attempts; age is never proof of bank failure.</summary>
 public sealed class PaymentReconciliationQueries(SmartDbContext db)
 {
-    internal IQueryable<PaymentReconciliationRowModel> Candidates(int? storeId, DateTime utcNow)
+    internal IQueryable<PaymentReconciliationRowModel> Candidates(int? storeId, DateTime utcNow, string provider = "all")
     {
         if (utcNow.Kind != DateTimeKind.Utc || storeId is <= 0)
         {
@@ -23,7 +25,20 @@ public sealed class PaymentReconciliationQueries(SmartDbContext db)
         var createdCutoff = utcNow.AddMinutes(-10);
         var awaitingCutoff = utcNow.AddMinutes(-30);
         var query = db.Set<PaymentAttempt>().AsNoTracking()
-            .Where(x => x.ProviderSystemName == PardakhtNovinProvider.SystemName);
+            .Where(x => x.ProviderSystemName == PardakhtNovinProvider.SystemName ||
+                x.ProviderSystemName == ZarinpalProvider.SystemName ||
+                x.ProviderSystemName == BehpardakhtProvider.SystemName);
+        if (provider != "all")
+        {
+            string systemName = provider switch
+            {
+                "pna" => PardakhtNovinProvider.SystemName,
+                "zarinpal" => ZarinpalProvider.SystemName,
+                "behpardakht" => BehpardakhtProvider.SystemName,
+                _ => throw new ArgumentException("Unsupported provider filter.", nameof(provider))
+            };
+            query = query.Where(x => x.ProviderSystemName == systemName);
+        }
         if (storeId.HasValue)
         {
             query = query.Where(x => x.StoreId == storeId.Value);
@@ -41,6 +56,8 @@ public sealed class PaymentReconciliationQueries(SmartDbContext db)
             .Select(x => new PaymentReconciliationRowModel
             {
                 Id = x.Id, PaymentId = x.PublicId, OrderId = x.OrderId,
+                Provider = x.ProviderSystemName == PardakhtNovinProvider.SystemName ? "pna" :
+                    x.ProviderSystemName == ZarinpalProvider.SystemName ? "zarinpal" : "behpardakht",
                 Amount = x.Amount, CurrencyCode = x.CurrencyCode, UpdatedOnUtc = x.UpdatedOnUtc,
                 ConfirmationResponseStatus = x.ConfirmationResponseStatus,
                 ConfirmationReportedAmount = x.ConfirmationReportedAmount,

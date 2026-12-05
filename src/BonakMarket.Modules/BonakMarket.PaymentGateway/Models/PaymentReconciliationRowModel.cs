@@ -11,6 +11,10 @@ public sealed class PaymentReconciliationRowModel : EntityModelBase
     public Guid PaymentId { get; set; }
     [LocalizedDisplay("*OrderId")]
     public int OrderId { get; set; }
+    [LocalizedDisplay("*Provider")]
+    public string Provider { get; set; }
+    [LocalizedDisplay("*Provider")]
+    public string ProviderLabel { get; set; }
     [LocalizedDisplay("*Amount")]
     public long Amount { get; set; }
     [LocalizedDisplay("*CurrencyCode")]

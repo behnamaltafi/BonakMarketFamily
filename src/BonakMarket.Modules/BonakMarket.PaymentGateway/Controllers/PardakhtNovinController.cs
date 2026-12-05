@@ -53,14 +53,20 @@ public sealed class PardakhtNovinController(
 
     /// <summary>Read-only reconciliation worklist for the selected native admin store.</summary>
     [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
-    public async Task<IActionResult> Reconciliation([FromServices] IPermissionService permissions)
+    public async Task<IActionResult> Reconciliation([FromServices] IPermissionService permissions, string provider = "all")
     {
         if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
         {
             return Forbid();
         }
 
+        if (provider is not ("all" or "pna" or "zarinpal" or "behpardakht"))
+        {
+            return NotFound();
+        }
+
         var store = GetSelectedStore();
+        ViewBag.ProviderFilter = provider;
         ViewBag.HasStore = store != null && store.Id > 0;
         return View(new PaymentReconciliationRowModel());
     }
@@ -68,7 +74,7 @@ public sealed class PardakhtNovinController(
     [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
     public async Task<IActionResult> ReconciliationData(GridCommand command,
         [FromServices] PaymentReconciliationQueries queries, [FromServices] IPermissionService permissions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string provider = "all")
     {
         if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
         {
@@ -81,7 +87,7 @@ public sealed class PardakhtNovinController(
             return BadRequest();
         }
 
-        if (command == null || !ModelState.IsValid)
+        if (command == null || !ModelState.IsValid || provider is not ("all" or "pna" or "zarinpal" or "behpardakht"))
         {
             return BadRequest();
         }
@@ -90,11 +96,12 @@ public sealed class PardakhtNovinController(
         command.PageSize = Math.Clamp(command.PageSize, 1, 100);
         // Fixed ordering: oldest unresolved attempts first. Ignore client sorting/filtering.
         cancellationToken.ThrowIfCancellationRequested();
-        var page = await queries.Candidates(store.Id, DateTime.UtcNow)
+        var page = await queries.Candidates(store.Id, DateTime.UtcNow, provider)
             .OrderBy(x => x.UpdatedOnUtc).ThenBy(x => x.Id).ToPagedList(command).LoadAsync();
         cancellationToken.ThrowIfCancellationRequested();
         foreach (var row in page)
         {
+            row.ProviderLabel = T("Plugins.PaymentGateway.Dashboard.Provider." + row.Provider).Value;
             row.ReasonLabel = T("Plugins.PaymentGateway.Reconciliation.Reason." + row.Reason).Value;
         }
 

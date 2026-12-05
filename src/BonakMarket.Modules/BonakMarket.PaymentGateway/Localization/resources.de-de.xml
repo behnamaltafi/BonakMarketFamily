@@ -131,4 +131,6 @@
     <LocaleResource Name="Fields.MerchantPassword"><Value>Händler-Passwort</Value></LocaleResource>
     <LocaleResource Name="Fields.MerchantPassword.Hint"><Value>Das gespeicherte Passwort wird nicht angezeigt.</Value></LocaleResource>
     <LocaleResource Name="Dashboard.InvalidBehpardakhtCredentials"><Value>Ungültige Zugangsdaten.</Value></LocaleResource>
+    <LocaleResource Name="Reconciliation.Provider"><Value>Zahlungsanbieter</Value></LocaleResource>
+    <LocaleResource Name="Reconciliation.Provider.Hint"><Value>Zahlungsanbieter</Value></LocaleResource>
 </Language>

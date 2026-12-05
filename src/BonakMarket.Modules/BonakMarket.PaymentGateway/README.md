@@ -499,3 +499,38 @@ is recalculated before provider processing; actual primary-currency identity
 at that boundary still needs to be enforced before the online allowlist can
 be extended. No Core/OData/Messaging/ERP edits, new tables or migrations.
 Build, real placement/SQL tests and online activation remain unverified.
+
+## Phase 11 — unified gateway administration and Zarinpal configuration
+
+Native Reuse Audit (target 76a7d1b):
+Requirement | Source | Decision | Verification
+--- | --- | --- | ---
+Unified dashboard | MultiSms/AdminMenu.cs, Module.cs, Views/MultiSms/Configure.cshtml; Web/Areas/Admin/Views/Shared/Layouts/_ConfigureModule.cshtml | Native menu and module configuration, server-rendered accessible provider tabs, responsive cards, independent forms; no front-end framework | Real Razor, RTL, keyboard and POST smoke
+Native activation/order | Core/Checkout/Payment/Service/IPaymentService.cs, Web/Areas/Admin/Controllers/PaymentController.cs | Show native enabled state and link to Payment/Providers; no parallel enabled flag, fee, priority or automatic failover | Actual admin provider discovery and hard-block tests
+Credentials | PaymentGateway/Providers/PardakhtNovin/PardakhtNovinConfigurationService, Core/Platform/Configuration/Services/SettingFactory.cs, SettingQueryExtensions.cs | Extract existing exact-store persistence/serialization/history and version checks into one shared MerchantCredentialStore; preserve PNA setting keys and protection purpose, separate Zarinpal keys/purpose | PNA regression, two-provider coexistence and protection tests
+Access | dev-docs/framework/platform/security.md, AdminController, previous PNA configuration | Read/Update permissions, server-side selected store, HTTPS, no-store, antiforgery, write-only inputs; no query-string secrets | Host ACL, stale form and no secret echo tests
+Provider | dev-docs/framework/platform/modularity-and-providers.md, creating-a-payment-provider.md; existing PNA provider and filter; public Zarinpal SDK/examples | Native Payments.Zarinpal identity and configuration only; validate canonical 36-character merchant UUID; no REST calls yet | Format tests, native hard-block test
+
+Admin entry: /Admin/PaymentGatewayAdmin/Configure (provider=pna or zarinpal).
+Both native provider Configure links and the module configuration action lead
+to this page. The old PNA Configure GET redirects to the unified view; the
+legacy POST is retained for stale forms. Reconciliation remains available
+through its existing controller. Individual settings are not bundled into
+a single cross-provider update. Each provider has a separate merchant identity,
+configuration version and ciphertext, and one configured store per installation;
+existing PNA settings need no migration. The existing payment history freeze
+applies per provider. No secret is rendered or returned by the new model.
+Native activation state is distinct from credential readiness and actual
+availability. Both providers remain excluded and hard-blocked.
+
+Only PNA CorporationPin and Zarinpal Merchant ID are accepted in this phase.
+No guessed endpoints, test payment, arbitrary callback URL, sandbox toggle,
+automatic routing, or direct live activation. Amount unit and callback are
+server-controlled, not admin-entered URLs/amount conversions. Zarinpal
+REST adapter, credential resolver for bank calls, and final contract remain
+future implementation. No Core, StorefrontApi, SMS, ERP, OData, schema or
+CI modifications. Existing localization imports require resource refresh for
+already-installed copies. No real bank call is made.
+
+Build and Razor/SQL execution remain unverified: the editing environment has
+no .NET SDK and local Git network access fails. Tests are authored, not run.

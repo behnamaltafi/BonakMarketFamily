@@ -1,0 +1,158 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using BonakMarket.Core.Checkout.Payment;
+using BonakMarket.Core.Identity;
+using BonakMarket.Core.Security;
+using BonakMarket.Core.Stores;
+using BonakMarket.PaymentGateway.Models;
+using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
+using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Services;
+using BonakMarket.Web.Controllers;
+
+namespace BonakMarket.PaymentGateway.Controllers;
+
+/// <summary>Unified store-scoped configuration, using native permissions and provider activation state.</summary>
+[RequireHttps]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationService pna,
+    ZarinpalConfigurationService zarinpal, IPaymentService payments, IPermissionService permissions) : AdminController
+{
+    private const string ResourcePrefix = "Plugins.PaymentGateway.";
+
+    [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Configure(string provider = "pna", CancellationToken ct = default)
+    {
+        if (provider is not ("pna" or "zarinpal"))
+        {
+            return NotFound();
+        }
+
+        return View(await BuildModelAsync(provider, ct));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> Save([FromQuery] string provider,
+        [FromForm] PaymentGatewayCredentialInputModel input, CancellationToken ct)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Configuration.PaymentMethod.Read))
+        {
+            return Forbid();
+        }
+
+        if (provider is not ("pna" or "zarinpal"))
+        {
+            return NotFound();
+        }
+
+        var credential = input.Credential;
+        input.Credential = null;
+        bool valid = ModelState.IsValid;
+        ModelState.Clear(); // Never echo submitted credentials or binding values.
+        var store = GetSelectedStore();
+        MerchantConfigurationStatus result;
+        if (!valid || store == null || store.Id <= 0 || store.Id != input.StoreId)
+        {
+            result = MerchantConfigurationStatus.StaleConfiguration;
+        }
+        else
+        {
+            var credentialStore = provider == "pna" ? pna.CredentialStore : zarinpal.CredentialStore;
+            result = await credentialStore.SaveAsync(store.Id, input.ExpectedConfigurationId, credential, ct);
+        }
+
+        if (result == MerchantConfigurationStatus.Saved)
+        {
+            NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
+            return RedirectToAction(nameof(Configure), new { provider });
+        }
+
+        var resource = result == MerchantConfigurationStatus.InvalidCredential && provider == "zarinpal"
+            ? ResourcePrefix + "Dashboard.InvalidMerchantId"
+            : ResourcePrefix + "Configuration." + result;
+        ModelState.AddModelError(string.Empty, T(resource).Value);
+        return View(nameof(Configure), await BuildModelAsync(provider, ct));
+    }
+
+    private Store GetSelectedStore()
+    {
+        var stores = Services.StoreContext.GetAllStores();
+        if (stores.Count == 1)
+        {
+            return stores.First();
+        }
+
+        int storeId = Services.WorkContext.CurrentCustomer.GenericAttributes.AdminAreaStoreScopeConfiguration;
+        return storeId > 0 ? stores.FirstOrDefault(x => x.Id == storeId) : null;
+    }
+
+    private async Task<PaymentGatewayAdminModel> BuildModelAsync(string provider, CancellationToken ct)
+    {
+        var store = GetSelectedStore();
+        var model = new PaymentGatewayAdminModel
+        {
+            SelectedProvider = provider,
+            StoreId = store?.Id ?? 0,
+            StoreName = store?.Name,
+            CanReconcile = await permissions.AuthorizeAsync(Permissions.Order.Read)
+        };
+        bool canEdit = await permissions.AuthorizeAsync(Permissions.Configuration.PaymentMethod.Update);
+
+        model.Providers =
+        [
+            await BuildCardAsync("pna", PardakhtNovinProvider.SystemName, "NewCorporationPin",
+                pna.CredentialStore, model.StoreId, canEdit, ct),
+            await BuildCardAsync("zarinpal", ZarinpalProvider.SystemName, "NewMerchantId",
+                zarinpal.CredentialStore, model.StoreId, canEdit, ct)
+        ];
+        return model;
+    }
+
+    private async Task<GatewayConfigurationCardModel> BuildCardAsync(string key, string systemName,
+        string credentialResource, MerchantCredentialStore credentialStore, int storeId, bool canEdit, CancellationToken ct)
+    {
+        var card = new GatewayConfigurationCardModel
+        {
+            ProviderKey = key,
+            ProviderNameResourceKey = ResourcePrefix + "Dashboard.Provider." + key,
+            CredentialResourceKey = ResourcePrefix + "Fields." + credentialResource,
+            StatusResourceKey = ResourcePrefix + "Configuration.SelectStore"
+        };
+
+        if (storeId <= 0)
+        {
+            return card;
+        }
+
+        card.NativeEnabled = await payments.IsPaymentProviderEnabledAsync(systemName, storeId);
+        try
+        {
+            var state = await credentialStore.ReadAsync(storeId, ct);
+            card.ExpectedConfigurationId = state.ConfigurationId;
+            card.HasCredential = credentialStore.IsConfigured(state, storeId);
+            if (await credentialStore.HasPaymentHistoryAsync(storeId, ct))
+            {
+                card.StatusResourceKey = ResourcePrefix + "Configuration.PaymentHistoryExists";
+            }
+            else if (await credentialStore.HasOtherStoreConfigurationAsync(storeId, ct))
+            {
+                card.StatusResourceKey = ResourcePrefix + "Configuration.OtherStoreConfigured";
+            }
+            else
+            {
+                card.CanSave = canEdit;
+                card.StatusResourceKey = ResourcePrefix + "Configuration." +
+                    (card.HasCredential ? "CredentialStored" : "CredentialMissing");
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            card.StatusResourceKey = ResourcePrefix + "Configuration.InvalidConfiguration";
+        }
+
+        return card;
+    }
+}

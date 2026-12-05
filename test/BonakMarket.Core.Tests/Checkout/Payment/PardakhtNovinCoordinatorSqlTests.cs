@@ -128,7 +128,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
 
             var configuration = new PardakhtNovinConfigurationService(seed, _protection);
             var result = await configuration.SaveAsync(_storeId, Guid.Empty, Pin, Ct);
-            Assert.That(result, Is.EqualTo(PardakhtNovinConfigurationStatus.Saved));
+            Assert.That(result, Is.EqualTo(MerchantConfigurationStatus.Saved));
         }
         catch
         {
@@ -727,6 +727,31 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         {
             Assert.ThrowsAsync<InvalidOperationException>(async () => await store.StageAsync(receipt, Ct));
         }
+    }
+
+    [Test]
+    public async Task Independent_gateway_credentials_can_coexist_without_exposing_plaintext()
+    {
+        const string merchant = "d860dc5c-788b-48e1-abf5-5e3636cffc4a";
+        await using var db = CreateContext();
+        var zarinpal = new BonakMarket.PaymentGateway.Providers.Zarinpal.ZarinpalConfigurationService(db, _protection).CredentialStore;
+        var pna = new PardakhtNovinConfigurationService(db, _protection);
+        var before = await pna.ReadAsync(_storeId, Ct);
+        var state = await zarinpal.ReadAsync(_storeId, Ct);
+
+        Assert.That(await zarinpal.SaveAsync(_storeId, state.ConfigurationId, "bad", Ct),
+            Is.EqualTo(MerchantConfigurationStatus.InvalidCredential));
+        Assert.That(await zarinpal.SaveAsync(_storeId, state.ConfigurationId, merchant, Ct),
+            Is.EqualTo(MerchantConfigurationStatus.Saved));
+        var stored = await zarinpal.ReadAsync(_storeId, Ct);
+        Assert.That(stored.Ciphertext, Is.Not.EqualTo(merchant));
+        Assert.That(zarinpal.IsConfigured(stored, _storeId), Is.True);
+        Assert.That(await zarinpal.SaveAsync(_storeId, state.ConfigurationId, merchant, Ct),
+            Is.EqualTo(MerchantConfigurationStatus.StaleConfiguration));
+        var after = await pna.ReadAsync(_storeId, Ct);
+        Assert.That(after.MerchantConfigurationId, Is.EqualTo(before.MerchantConfigurationId));
+        Assert.That(after.EncryptedCorporationPin, Is.EqualTo(before.EncryptedCorporationPin));
+        Assert.That((await zarinpal.ReadAsync(int.MaxValue, Ct)).ConfigurationId, Is.EqualTo(Guid.Empty));
     }
 
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)

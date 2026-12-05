@@ -1,6 +1,6 @@
-namespace BonakMarket.PaymentGateway.Providers.PardakhtNovin;
+namespace BonakMarket.PaymentGateway.Services;
 
-internal enum PardakhtNovinConfigurationStatus
+internal enum MerchantConfigurationStatus
 {
     Saved,
     InvalidCredential,

@@ -9,7 +9,7 @@
 <div class="section-header">
     <div class="title"><icon name="list" /> @ViewBag.Title</div>
     <div class="options">
-        <a asp-action="Configure" class="btn btn-secondary">@T("Plugins.PaymentGateway.Reconciliation.Back")</a>
+        <a asp-controller="PaymentGatewayAdmin" asp-action="Configure" asp-route-provider="pna" class="btn btn-secondary">@T("Plugins.PaymentGateway.Reconciliation.Back")</a>
         <a asp-action="Reconciliation" class="btn btn-secondary"><icon name="refresh" /> @T("Plugins.PaymentGateway.Reconciliation.Refresh")</a>
     </div>
 </div>

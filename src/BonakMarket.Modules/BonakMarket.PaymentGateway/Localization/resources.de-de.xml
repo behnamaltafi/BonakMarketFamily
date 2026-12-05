@@ -20,7 +20,7 @@
     <LocaleResource Name="Configuration.StaleConfiguration"><Value>Shop oder Konfiguration wurde geändert. Laden Sie die Seite neu.</Value></LocaleResource>
     <LocaleResource Name="Configuration.InvalidCredential"><Value>Geben Sie gültige Zugangsdaten ohne umgebende Leerzeichen oder Steuerzeichen ein.</Value></LocaleResource>
     <LocaleResource Name="Configuration.PaymentHistoryExists"><Value>Änderungen sind aufgrund vorhandener Zahlungen gesperrt. Historische Daten müssen erhalten bleiben.</Value></LocaleResource>
-    <LocaleResource Name="Configuration.OtherStoreConfigured"><Value>Ein anderer Shop ist bereits eingerichtet. Diese Version unterstützt ein Händlerkonto pro Installation.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.OtherStoreConfigured"><Value>Dieser Anbieter ist bereits für einen anderen Shop konfiguriert. Pro Installation wird ein Händlerkonto je Anbieter unterstützt.</Value></LocaleResource>
     <LocaleResource Name="Configuration.InvalidConfiguration"><Value>Die gespeicherte Konfiguration ist inkonsistent. Wenden Sie sich an die Administration.</Value></LocaleResource>
     <LocaleResource Name="Configuration.UnsupportedDatabase"><Value>In dieser Phase wird nur SQL Server unterstützt.</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Title"><Value>Zahlungsabgleich</Value></LocaleResource>
@@ -55,4 +55,39 @@
     <LocaleResource Name="Reconciliation.Reason.StaleConfirmation"><Value>Bestätigung nicht abgeschlossen</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Reason.StaleReservation"><Value>Nicht beanspruchte Reservierung</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Reason.AwaitingReview"><Value>Lange ausstehende Zahlung</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Title"><Value>Online-Zahlungsanbieter</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Intro"><Value>Verwalten Sie jeden Anbieter getrennt für den ausgewählten Shop. Gespeicherte Zugangsdaten aktivieren keine Live-Zahlungen.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NativeMethods"><Value>Zahlungsarten und Reihenfolge</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Blocked"><Value>Live-Zahlungen sind deaktiviert</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.BlockedHint"><Value>Bankprotokoll, Checkout und Abrechnung müssen noch geprüft werden. Die native Aktivierung allein genügt nicht.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.pna"><Value>Eghtesad Novin (Pardakht Novin)</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.zarinpal"><Value>Zarinpal</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Configured"><Value>Zugangsdaten gespeichert</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NotConfigured"><Value>Nicht konfiguriert</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Enabled"><Value>In nativen Einstellungen aktiviert</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Disabled"><Value>In nativen Einstellungen deaktiviert</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.ConfigureProvider"><Value>Anbieter konfigurieren</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Credentials"><Value>Händler-Zugangsdaten</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.ReadOnly"><Value>Änderungen sind für diesen Shop oder Ihre Berechtigung nicht möglich.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.SafetyTitle"><Value>Sicherheit</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.SecretHint"><Value>Zugangsdaten werden verschlüsselt, nie erneut angezeigt und nach Zahlungshistorie nicht geändert. Speichern ist kein Verbindungstest.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NoFailover"><Value>Verwenden Sie die native Reihenfolge. Wechseln Sie bei ungeklärten Zahlungen nicht automatisch den Anbieter.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.InvalidMerchantId"><Value>Geben Sie eine gültige 36-stellige Merchant-ID (UUID) ein.</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderKey"><Value>Anbieter</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderKey.Hint"><Value>Anbieter</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderName"><Value>Anbietername</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderName.Hint"><Value>Anbietername</Value></LocaleResource>
+    <LocaleResource Name="Fields.Credential"><Value>Zugangsdaten</Value></LocaleResource>
+    <LocaleResource Name="Fields.Credential.Hint"><Value>Zugangsdaten</Value></LocaleResource>
+    <LocaleResource Name="Fields.NativeEnabled"><Value>Native Aktivierung</Value></LocaleResource>
+    <LocaleResource Name="Fields.NativeEnabled.Hint"><Value>Native Aktivierung</Value></LocaleResource>
+    <LocaleResource Name="Fields.Providers"><Value>Anbieter</Value></LocaleResource>
+    <LocaleResource Name="Fields.Providers.Hint"><Value>Anbieter</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanReconcile"><Value>Zugriff auf Abgleich</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanReconcile.Hint"><Value>Zugriff auf Abgleich</Value></LocaleResource>
+    <LocaleResource Name="Fields.NewMerchantId"><Value>Merchant-ID</Value></LocaleResource>
+    <LocaleResource Name="Fields.NewMerchantId.Hint"><Value>Geben Sie die 36-stellige Merchant-ID aus dem Zarinpal-Dashboard ein. Sie wird verschlüsselt und nicht zurückgegeben.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.PaymentGateway" AppendRootKey="false"><Value>Online-Zahlungsanbieter</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.Payments.PardakhtNovin" AppendRootKey="false"><Value>Eghtesad Novin (Pardakht Novin)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.Payments.Zarinpal" AppendRootKey="false"><Value>Zarinpal</Value></LocaleResource>
 </Language>

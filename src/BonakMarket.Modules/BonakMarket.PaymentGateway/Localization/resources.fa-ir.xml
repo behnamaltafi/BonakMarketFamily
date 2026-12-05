@@ -20,7 +20,7 @@
     <LocaleResource Name="Configuration.StaleConfiguration"><Value>فروشگاه یا نسخه تنظیمات تغییر کرده است. صفحه را دوباره بارگذاری کنید.</Value></LocaleResource>
     <LocaleResource Name="Configuration.InvalidCredential"><Value>کلید پذیرندگی معتبر و غیرخالی، بدون فاصله ابتدا و انتها یا نویسه کنترلی وارد کنید.</Value></LocaleResource>
     <LocaleResource Name="Configuration.PaymentHistoryExists"><Value>به دلیل وجود سابقه پرداخت، تغییر کلید مسدود است. تنظیمات قبلی برای مغایرت‌گیری باید حفظ شوند.</Value></LocaleResource>
-    <LocaleResource Name="Configuration.OtherStoreConfigured"><Value>درگاه پرداخت نوین برای فروشگاه دیگری تنظیم شده است. این نسخه فقط یک حساب پذیرندگی در هر نصب را پشتیبانی می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.OtherStoreConfigured"><Value>این درگاه قبلاً برای فروشگاه دیگری تنظیم شده است. در هر نصب یک حساب پذیرندگی برای هر درگاه پشتیبانی می‌شود.</Value></LocaleResource>
     <LocaleResource Name="Configuration.InvalidConfiguration"><Value>تنظیمات ذخیره‌شده ناسازگار است. برای بررسی با مدیر سیستم تماس بگیرید.</Value></LocaleResource>
     <LocaleResource Name="Configuration.UnsupportedDatabase"><Value>در این فاز تنظیم پذیرندگی فقط روی SQL Server پشتیبانی می‌شود.</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Title"><Value>مغایرت‌گیری پرداخت‌ها</Value></LocaleResource>
@@ -55,4 +55,39 @@
     <LocaleResource Name="Reconciliation.Reason.StaleConfirmation"><Value>تأیید پرداخت تکمیل نشده</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Reason.StaleReservation"><Value>رزرو بدون شروع پرداخت</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Reason.AwaitingReview"><Value>انتظار طولانی پرداخت</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Title"><Value>درگاه‌های پرداخت آنلاین</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Intro"><Value>تنظیمات هر درگاه را به‌صورت مستقل برای فروشگاه انتخاب‌شده مدیریت کنید. ذخیره اطلاعات پذیرندگی به معنی فعال شدن پرداخت واقعی نیست.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NativeMethods"><Value>روش‌های پرداخت و اولویت نمایش</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Blocked"><Value>پرداخت واقعی غیرفعال است</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.BlockedHint"><Value>تا تأیید قرارداد بانک و فرایند ثبت سفارش و تسویه، فعال‌سازی در تنظیمات اصلی نیز پرداخت واقعی را مجاز نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.pna"><Value>اقتصاد نوین (پرداخت نوین آرین)</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.zarinpal"><Value>زرین‌پال</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Configured"><Value>اطلاعات ذخیره شده</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NotConfigured"><Value>تنظیم نشده</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Enabled"><Value>فعال در تنظیمات اصلی</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Disabled"><Value>غیرفعال در تنظیمات اصلی</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.ConfigureProvider"><Value>تنظیم درگاه</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Credentials"><Value>اطلاعات پذیرندگی</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.ReadOnly"><Value>ویرایش اطلاعات برای این فروشگاه یا سطح دسترسی شما ممکن نیست.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.SafetyTitle"><Value>امنیت پذیرندگی و پرداخت</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.SecretHint"><Value>اطلاعات پذیرندگی رمزنگاری می‌شوند، دوباره نمایش داده نمی‌شوند و پس از ایجاد سابقه پرداخت قابل تغییر نیستند. ذخیره اطلاعات به معنای تست اتصال نیست.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NoFailover"><Value>ترتیب نمایش از روش‌های پرداخت اصلی مدیریت می‌شود. در صورت نامشخص بودن نتیجه تراکنش، تغییر خودکار درگاه مجاز نیست.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.InvalidMerchantId"><Value>شناسه پذیرندگی معتبر و غیرصفر ۳۶ کاراکتری (UUID) وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderKey"><Value>درگاه</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderKey.Hint"><Value>درگاه</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderName"><Value>نام درگاه</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderName.Hint"><Value>نام درگاه</Value></LocaleResource>
+    <LocaleResource Name="Fields.Credential"><Value>اطلاعات پذیرندگی</Value></LocaleResource>
+    <LocaleResource Name="Fields.Credential.Hint"><Value>اطلاعات پذیرندگی</Value></LocaleResource>
+    <LocaleResource Name="Fields.NativeEnabled"><Value>وضعیت فعال‌سازی اصلی</Value></LocaleResource>
+    <LocaleResource Name="Fields.NativeEnabled.Hint"><Value>وضعیت فعال‌سازی اصلی</Value></LocaleResource>
+    <LocaleResource Name="Fields.Providers"><Value>درگاه‌ها</Value></LocaleResource>
+    <LocaleResource Name="Fields.Providers.Hint"><Value>درگاه‌ها</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanReconcile"><Value>دسترسی مغایرت‌گیری</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanReconcile.Hint"><Value>دسترسی مغایرت‌گیری</Value></LocaleResource>
+    <LocaleResource Name="Fields.NewMerchantId"><Value>شناسه پذیرندگی (Merchant ID)</Value></LocaleResource>
+    <LocaleResource Name="Fields.NewMerchantId.Hint"><Value>شناسه ۳۶ کاراکتری پذیرندگی را از پنل زرین‌پال وارد کنید. مقدار رمزنگاری می‌شود و به مرورگر بازگردانده نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.PaymentGateway" AppendRootKey="false"><Value>درگاه‌های پرداخت آنلاین</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.Payments.PardakhtNovin" AppendRootKey="false"><Value>اقتصاد نوین (پرداخت نوین آرین)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.Payments.Zarinpal" AppendRootKey="false"><Value>زرین‌پال</Value></LocaleResource>
 </Language>

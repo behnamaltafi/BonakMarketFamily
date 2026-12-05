@@ -16,7 +16,7 @@ public sealed class PardakhtNovinProvider : PaymentMethodBase, IConfigurable
     internal const string SystemName = "Payments.PardakhtNovin";
 
     public RouteInfo GetConfigurationRoute()
-        => new("Configure", "PardakhtNovin", new { area = "Admin" });
+        => new("Configure", "PaymentGatewayAdmin", new { area = "Admin", provider = "pna" });
 
     public override bool DisplayInPaymentMethodList => false;
 

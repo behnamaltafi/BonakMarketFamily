@@ -9,7 +9,6 @@ using BonakMarket.PaymentGateway.Services;
 using BonakMarket.Web.Models.DataGrid;
 using BonakMarket.Core.Security;
 using BonakMarket.Core.Stores;
-using BonakMarket.Engine.Modularity;
 using BonakMarket.PaymentGateway.Models;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.Web.Controllers;
@@ -20,11 +19,11 @@ namespace BonakMarket.PaymentGateway.Controllers;
 [RequireHttps]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PardakhtNovinController(
-    IProviderManager providerManager, PardakhtNovinConfigurationService configurations) : AdminController
+    PardakhtNovinConfigurationService configurations) : AdminController
 {
     [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
-    public async Task<IActionResult> Configure(CancellationToken cancellationToken)
-        => View(await BuildModelAsync(cancellationToken));
+    public IActionResult Configure()
+        => RedirectToAction("Configure", "PaymentGatewayAdmin", new { area = "Admin", provider = "pna" });
 
     [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
     public async Task<IActionResult> Configure([FromForm] PardakhtNovinConfigurationModel model, CancellationToken cancellationToken)
@@ -38,18 +37,18 @@ public sealed class PardakhtNovinController(
         var store = GetSelectedStore();
         if (!valid || store == null || model.StoreId != store.Id)
         {
-            ModelState.AddModelError(string.Empty, T("Plugins.PaymentGateway.Configuration.StaleConfiguration").Value);
-            return View(await BuildModelAsync(cancellationToken));
+            NotifyError(T("Plugins.PaymentGateway.Configuration.StaleConfiguration"));
+            return RedirectToAction(nameof(Configure));
         }
 
         var result = await configurations.SaveAsync(store.Id, model.ExpectedConfigurationId, pin, cancellationToken);
-        if (result == PardakhtNovinConfigurationStatus.Saved)
+        if (result == MerchantConfigurationStatus.Saved)
         {
             return RedirectToAction(nameof(Configure));
         }
 
-        ModelState.AddModelError(string.Empty, T("Plugins.PaymentGateway.Configuration." + result).Value);
-        return View(await BuildModelAsync(cancellationToken));
+        NotifyError(T("Plugins.PaymentGateway.Configuration." + result));
+        return RedirectToAction(nameof(Configure));
     }
 
     /// <summary>Read-only reconciliation worklist for the selected native admin store.</summary>
@@ -114,45 +113,4 @@ public sealed class PardakhtNovinController(
         return storeId > 0 ? allStores.FirstOrDefault(x => x.Id == storeId) : null;
     }
 
-    private async Task<PardakhtNovinConfigurationModel> BuildModelAsync(CancellationToken cancellationToken)
-    {
-        ViewBag.Provider = providerManager.GetProvider(PardakhtNovinProvider.SystemName).Metadata;
-        var store = GetSelectedStore();
-        if (store == null || store.Id <= 0)
-        {
-            return new PardakhtNovinConfigurationModel
-            {
-                StatusResourceKey = "Plugins.PaymentGateway.Configuration.SelectStore"
-            };
-        }
-
-        var model = new PardakhtNovinConfigurationModel { StoreId = store.Id, StoreName = store.Name };
-        try
-        {
-            var config = await configurations.ReadAsync(store.Id, cancellationToken);
-            model.ExpectedConfigurationId = config.MerchantConfigurationId;
-            model.HasCredential = configurations.IsConfigured(config, store.Id);
-            if (await configurations.HasPaymentHistoryAsync(store.Id, cancellationToken))
-            {
-                model.StatusResourceKey = "Plugins.PaymentGateway.Configuration.PaymentHistoryExists";
-                return model;
-            }
-            if (await configurations.HasOtherStoreConfigurationAsync(store.Id, cancellationToken))
-            {
-                model.StatusResourceKey = "Plugins.PaymentGateway.Configuration.OtherStoreConfigured";
-                return model;
-            }
-
-            model.CanSave = true;
-            model.StatusResourceKey = model.HasCredential
-                ? "Plugins.PaymentGateway.Configuration.CredentialStored"
-                : "Plugins.PaymentGateway.Configuration.CredentialMissing";
-            return model;
-        }
-        catch (InvalidOperationException)
-        {
-            model.StatusResourceKey = "Plugins.PaymentGateway.Configuration.InvalidConfiguration";
-            return model;
-        }
-    }
 }

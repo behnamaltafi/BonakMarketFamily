@@ -20,7 +20,7 @@
     <LocaleResource Name="Configuration.StaleConfiguration"><Value>The selected store or configuration changed. Reload and enter the credential again.</Value></LocaleResource>
     <LocaleResource Name="Configuration.InvalidCredential"><Value>Enter a valid nonempty merchant credential without surrounding spaces or control characters.</Value></LocaleResource>
     <LocaleResource Name="Configuration.PaymentHistoryExists"><Value>Credential changes are blocked because this store has payment history. Historical configuration must be retained for reconciliation.</Value></LocaleResource>
-    <LocaleResource Name="Configuration.OtherStoreConfigured"><Value>Another store already has PNA configuration. This version supports one PNA merchant account per installation.</Value></LocaleResource>
+    <LocaleResource Name="Configuration.OtherStoreConfigured"><Value>This provider is already configured for another store. Only one merchant account per provider is supported per installation.</Value></LocaleResource>
     <LocaleResource Name="Configuration.InvalidConfiguration"><Value>The stored configuration is inconsistent. Contact the administrator for reconciliation.</Value></LocaleResource>
     <LocaleResource Name="Configuration.UnsupportedDatabase"><Value>Merchant configuration is supported only with SQL Server in this phase.</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Title"><Value>Payment reconciliation</Value></LocaleResource>
@@ -55,4 +55,39 @@
     <LocaleResource Name="Reconciliation.Reason.StaleConfirmation"><Value>Confirmation has not completed</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Reason.StaleReservation"><Value>Unclaimed reservation</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Reason.AwaitingReview"><Value>Payment has been awaiting review</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Title"><Value>Online payment gateways</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Intro"><Value>Manage each gateway separately for the selected store. Saved credentials do not enable live payments.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NativeMethods"><Value>Payment methods and priority</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Blocked"><Value>Live payments are disabled</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.BlockedHint"><Value>Bank protocol and checkout/settlement validation are still required. Native activation alone cannot enable payment.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.pna"><Value>Eghtesad Novin (Pardakht Novin)</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.zarinpal"><Value>Zarinpal</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Configured"><Value>Credential stored</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NotConfigured"><Value>Not configured</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Enabled"><Value>Enabled in native settings</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Disabled"><Value>Disabled in native settings</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.ConfigureProvider"><Value>Configure gateway</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Credentials"><Value>Merchant credentials</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.ReadOnly"><Value>Credential changes are unavailable for this store or your permissions.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.SafetyTitle"><Value>Credential and payment safety</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.SecretHint"><Value>Credentials are encrypted, never shown again and cannot be changed after payment history exists. A saved credential is not a connection test.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.NoFailover"><Value>Use native payment method ordering. Do not switch gateways automatically while a payment is unresolved.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.InvalidMerchantId"><Value>Enter a valid nonempty 36-character Merchant ID (UUID).</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderKey"><Value>Provider</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderKey.Hint"><Value>Provider</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderName"><Value>Gateway name</Value></LocaleResource>
+    <LocaleResource Name="Fields.ProviderName.Hint"><Value>Gateway name</Value></LocaleResource>
+    <LocaleResource Name="Fields.Credential"><Value>Credential</Value></LocaleResource>
+    <LocaleResource Name="Fields.Credential.Hint"><Value>Credential</Value></LocaleResource>
+    <LocaleResource Name="Fields.NativeEnabled"><Value>Native activation</Value></LocaleResource>
+    <LocaleResource Name="Fields.NativeEnabled.Hint"><Value>Native activation</Value></LocaleResource>
+    <LocaleResource Name="Fields.Providers"><Value>Gateways</Value></LocaleResource>
+    <LocaleResource Name="Fields.Providers.Hint"><Value>Gateways</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanReconcile"><Value>Reconciliation access</Value></LocaleResource>
+    <LocaleResource Name="Fields.CanReconcile.Hint"><Value>Reconciliation access</Value></LocaleResource>
+    <LocaleResource Name="Fields.NewMerchantId"><Value>Merchant ID</Value></LocaleResource>
+    <LocaleResource Name="Fields.NewMerchantId.Hint"><Value>Enter the 36-character Merchant ID from your Zarinpal dashboard. It is encrypted and never returned to the browser.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.PaymentGateway" AppendRootKey="false"><Value>Online payment gateways</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.Payments.PardakhtNovin" AppendRootKey="false"><Value>Eghtesad Novin (Pardakht Novin)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.Payments.Zarinpal" AppendRootKey="false"><Value>Zarinpal</Value></LocaleResource>
 </Language>

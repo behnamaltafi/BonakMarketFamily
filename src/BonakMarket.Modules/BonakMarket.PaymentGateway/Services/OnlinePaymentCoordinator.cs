@@ -151,7 +151,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         {
             db.Attach(attempt);
             attempt.BeginVerification(DateTime.UtcNow, correlation.CandidateReference);
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(attempt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return (attempt, credential, null);
         }
@@ -180,7 +180,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
             // and final settlement contract is confirmed. Store evidence, leave Unknown.
             attempt.RecordConfirmationObservation(observation?.BankStatus, observation?.ReferenceId,
                 observation?.ReportedAmount, observation?.HasMatchingConfirmation, DateTime.UtcNow);
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(attempt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return observation?.HasMatchingConfirmation == true
                 ? OnlinePaymentCallbackOutcome.ConfirmationObserved
@@ -253,7 +253,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         try
         {
             attempts.Add(attempt);
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(attempt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return (attempt, null);
         }
@@ -299,7 +299,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         {
             db.Attach(attempt);
             attempt.BeginInitiation(DateTime.UtcNow);
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(attempt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return (attempt, credential, callbackUrl, null);
         }
@@ -338,7 +338,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
                 attempt.MarkUnknown(DateTime.UtcNow);
             }
 
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAttemptAsync(attempt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             // Never disclose a redirect until the authority is durably persisted.
@@ -349,6 +349,19 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         finally
         {
             db.Entry(attempt).State = EntityState.Detached;
+        }
+    }
+
+    // Native SaveChanges can be deferred by a surrounding unit of work. Never issue
+    // a PSP call or disclose a token unless the claimed revision actually reached SQL.
+    private async Task SaveAttemptAsync(PaymentAttempt attempt, CancellationToken ct)
+    {
+        await db.SaveChangesAsync(ct);
+        if (!await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(x =>
+            x.PublicId == attempt.PublicId && x.Revision == attempt.Revision && x.Status == attempt.Status &&
+            x.HoldsOrderReservation == attempt.HoldsOrderReservation && x.Authority == attempt.Authority, ct))
+        {
+            throw new InvalidOperationException("Payment attempt was not persisted in the current transaction.");
         }
     }
 

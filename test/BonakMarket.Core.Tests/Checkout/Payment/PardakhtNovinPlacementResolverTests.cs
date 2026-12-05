@@ -4,6 +4,7 @@ using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.StorefrontApi.Services;
+using BonakMarket.PaymentGateway.Services;
 
 namespace BonakMarket.Core.Tests.Checkout.Payment;
 
@@ -27,7 +28,7 @@ public sealed class PardakhtNovinPlacementResolverTests
     {
         var order = NativeOrder();
         var key = Guid.NewGuid();
-        var result = PardakhtNovinPlacementResolver.CreateSnapshot(order, Evidence(order), key);
+        var result = OnlinePaymentPlacementResolver.CreateSnapshot(order, Evidence(order), key);
         Assert.That(result, Is.Not.Null);
         Assert.That(result.BaseCurrencyCode, Is.EqualTo("IRR"));
         Assert.That(result.Amount, Is.EqualTo(1000m));
@@ -45,10 +46,10 @@ public sealed class PardakhtNovinPlacementResolverTests
             receipt with { AcceptedTotal = 999m }, receipt with { BaseCurrencyCode = "IRT" },
             receipt with { PaymentMethodSystemName = "Payments.Prepayment" } })
         {
-            Assert.That(PardakhtNovinPlacementResolver.CreateSnapshot(order, invalid, key), Is.Null);
+            Assert.That(OnlinePaymentPlacementResolver.CreateSnapshot(order, invalid, key), Is.Null);
         }
 
         order.PaymentStatus = PaymentStatus.Paid;
-        Assert.That(PardakhtNovinPlacementResolver.CreateSnapshot(order, receipt, key), Is.Null);
+        Assert.That(OnlinePaymentPlacementResolver.CreateSnapshot(order, receipt, key), Is.Null);
     }
 }

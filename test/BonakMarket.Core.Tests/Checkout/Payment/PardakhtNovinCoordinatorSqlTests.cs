@@ -185,8 +185,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var service = Coordinator(db, http);
 
         var result = await service.StartAsync(snapshot, Ct);
-        Assert.That(result.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.AwaitingPayment));
-        Assert.That(result.RedirectUrl, Is.Not.Null);
+        Assert.That(result.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.AwaitingPayment));
+        Assert.That(result.Handoff?.Url, Is.Not.Null);
         var persisted = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(persisted.PublicId, Is.EqualTo(result.PaymentId));
         Assert.That(persisted.Status, Is.EqualTo(PaymentAttemptStatus.AwaitingPayment));
@@ -194,9 +194,9 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(persisted.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
 
         var retry = await service.StartAsync(snapshot, Ct);
-        Assert.That(retry.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.ExistingAttempt));
+        Assert.That(retry.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.ExistingAttempt));
         Assert.That(retry.PaymentId, Is.EqualTo(result.PaymentId));
-        Assert.That(retry.RedirectUrl, Is.Null);
+        Assert.That(retry.Handoff?.Url, Is.Null);
         Assert.That(handler.Calls, Is.EqualTo(1));
         await AssertNativePendingAsync(snapshot.OrderId);
 
@@ -213,8 +213,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var service = Coordinator(db, http);
 
         var result = await service.StartAsync(snapshot, Ct);
-        Assert.That(result.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.RequiresReconciliation));
-        Assert.That(result.RedirectUrl, Is.Null);
+        Assert.That(result.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.RequiresReconciliation));
+        Assert.That(result.Handoff?.Url, Is.Null);
         var row = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
         Assert.That(row.HoldsOrderReservation, Is.True);
@@ -222,8 +222,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
 
         var repeated = await service.StartAsync(snapshot, Ct);
         var other = await service.StartAsync(snapshot with { IdempotencyKey = Guid.NewGuid() }, Ct);
-        Assert.That(repeated.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.RequiresReconciliation));
-        Assert.That(other.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.ReservationConflict));
+        Assert.That(repeated.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.RequiresReconciliation));
+        Assert.That(other.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.ReservationConflict));
         Assert.That(handler.Calls, Is.EqualTo(1));
         await AssertNativePendingAsync(snapshot.OrderId);
     }
@@ -250,8 +250,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             var service = Coordinator(secondDb, http);
             var repeated = await service.StartAsync(snapshot, Ct);
             var other = await service.StartAsync(snapshot with { IdempotencyKey = Guid.NewGuid() }, Ct);
-            Assert.That(repeated.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.RequiresReconciliation));
-            Assert.That(other.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.ReservationConflict));
+            Assert.That(repeated.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.RequiresReconciliation));
+            Assert.That(other.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.ReservationConflict));
         }
         finally
         {
@@ -275,12 +275,12 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         foreach (var wrong in new[] { snapshot with { CustomerId = int.MaxValue },
             snapshot with { StoreId = int.MaxValue }, snapshot with { Amount = 999m } })
         {
-            Assert.That((await service.StartAsync(wrong, Ct)).Outcome, Is.EqualTo(PardakhtNovinStartOutcome.OrderNotPayable));
+            Assert.That((await service.StartAsync(wrong, Ct)).Outcome, Is.EqualTo(OnlinePaymentStartOutcome.OrderNotPayable));
         }
 
         await db.Set<Order>().Where(x => x.Id == snapshot.OrderId)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.PaymentMethodSystemName, "Payments.Prepayment"), Ct);
-        Assert.That((await service.StartAsync(snapshot, Ct)).Outcome, Is.EqualTo(PardakhtNovinStartOutcome.OrderNotPayable));
+        Assert.That((await service.StartAsync(snapshot, Ct)).Outcome, Is.EqualTo(OnlinePaymentStartOutcome.OrderNotPayable));
         Assert.That(await db.Set<PaymentAttempt>().AnyAsync(x => x.OrderId == snapshot.OrderId, Ct), Is.False);
         Assert.That(handler.Calls, Is.Zero);
     }
@@ -299,8 +299,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         });
         using var http = new HttpClient(handler);
         var result = await Coordinator(db, http).StartAsync(snapshot, Ct);
-        Assert.That(result.Outcome, Is.EqualTo(PardakhtNovinStartOutcome.RequiresReconciliation));
-        Assert.That(result.RedirectUrl, Is.Null);
+        Assert.That(result.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.RequiresReconciliation));
+        Assert.That(result.Handoff?.Url, Is.Null);
         var row = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(row.Authority, Is.Not.Null);
         Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
@@ -354,7 +354,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var coordinator = Coordinator(db, http);
 
         var outcome = await coordinator.ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct);
-        Assert.That(outcome, Is.EqualTo(PardakhtNovinCallbackOutcome.ConfirmationObserved));
+        Assert.That(outcome, Is.EqualTo(OnlinePaymentCallbackOutcome.ConfirmationObserved));
         var row = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
         Assert.That(row.ConfirmationReferenceId, Is.EqualTo("123456789012"));
@@ -365,7 +365,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
 
         Assert.That(await coordinator.ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct),
-            Is.EqualTo(PardakhtNovinCallbackOutcome.ConfirmationObserved));
+            Is.EqualTo(OnlinePaymentCallbackOutcome.ConfirmationObserved));
         Assert.That(handler.Calls, Is.EqualTo(1));
         await AssertNativePendingAsync(snapshot.OrderId);
     }
@@ -381,11 +381,11 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var coordinator = Coordinator(db, http);
 
         Assert.That(await coordinator.ConfirmCallbackAsync(_storeId, attempt.PublicId, "wrong-token", Ct),
-            Is.EqualTo(PardakhtNovinCallbackOutcome.InvalidCorrelation));
+            Is.EqualTo(OnlinePaymentCallbackOutcome.InvalidCorrelation));
         Assert.That(await coordinator.ConfirmCallbackAsync(int.MaxValue, attempt.PublicId, attempt.Authority, Ct),
-            Is.EqualTo(PardakhtNovinCallbackOutcome.InvalidCorrelation));
+            Is.EqualTo(OnlinePaymentCallbackOutcome.InvalidCorrelation));
         Assert.That(await coordinator.ConfirmCallbackAsync(_storeId, Guid.NewGuid(), attempt.Authority, Ct),
-            Is.EqualTo(PardakhtNovinCallbackOutcome.InvalidCorrelation));
+            Is.EqualTo(OnlinePaymentCallbackOutcome.InvalidCorrelation));
         Assert.That(handler.Calls, Is.Zero);
         Assert.That((await ReadAttemptAsync(snapshot.OrderId)).Status, Is.EqualTo(PaymentAttemptStatus.AwaitingPayment));
     }
@@ -411,16 +411,16 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.That(await Coordinator(secondDb, http).ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct),
-                Is.EqualTo(PardakhtNovinCallbackOutcome.RequiresReconciliation));
+                Is.EqualTo(OnlinePaymentCallbackOutcome.RequiresReconciliation));
         }
         finally
         {
             release.TrySetResult();
-            Assert.That(await first, Is.EqualTo(PardakhtNovinCallbackOutcome.RequiresReconciliation));
+            Assert.That(await first, Is.EqualTo(OnlinePaymentCallbackOutcome.RequiresReconciliation));
         }
 
         Assert.That(await Coordinator(secondDb, http).ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct),
-            Is.EqualTo(PardakhtNovinCallbackOutcome.RequiresReconciliation));
+            Is.EqualTo(OnlinePaymentCallbackOutcome.RequiresReconciliation));
         var row = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(row.ConfirmationObservedOnUtc, Is.Not.Null);
         Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
@@ -429,7 +429,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         await AssertNativePendingAsync(snapshot.OrderId);
     }
 
-    private async Task<PaymentAttempt> SeedAwaitingAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
+    private async Task<PaymentAttempt> SeedAwaitingAttemptAsync(OnlinePaymentSnapshot snapshot)
     {
         await using var db = CreateContext();
         var config = await new PardakhtNovinConfigurationService(db, _protection).ReadAsync(_storeId, Ct);
@@ -452,8 +452,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         await using var db = CreateContext();
         var native = NativeSettlement(db);
         var service = Settlement(db, native);
-        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, Ct), Is.EqualTo(PardakhtNovinSettlementOutcome.Applied));
-        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, Ct), Is.EqualTo(PardakhtNovinSettlementOutcome.AlreadyApplied));
+        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct), Is.EqualTo(OnlinePaymentSettlementOutcome.Applied));
+        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct), Is.EqualTo(OnlinePaymentSettlementOutcome.AlreadyApplied));
         native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Once);
 
         var row = await ReadAttemptAsync(snapshot.OrderId);
@@ -485,7 +485,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         await using var db = CreateContext();
         var native = NativeSettlement(db, failAfterSave: true);
         Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, Ct));
+            await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct));
         var row = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Succeeded));
         Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
@@ -507,8 +507,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         db.ChangeTracker.Clear();
 
         var native = NativeSettlement(db);
-        Assert.That(await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, Ct),
-            Is.EqualTo(PardakhtNovinSettlementOutcome.NotVerified));
+        Assert.That(await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct),
+            Is.EqualTo(OnlinePaymentSettlementOutcome.NotVerified));
         native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Never);
         Assert.That(await db.Set<OutboxMessage>().AnyAsync(x => x.MessageId == attempt.PublicId, Ct), Is.False);
         await AssertNativePendingAsync(snapshot.OrderId);
@@ -537,7 +537,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
 
         var native = NativeSettlement(db);
         Assert.That(await Settlement(db, native, conflict == "currency" ? "IRT" : "IRR")
-            .ApplyAsync(_storeId, attempt.PublicId, Ct), Is.EqualTo(PardakhtNovinSettlementOutcome.RequiresReview));
+            .ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct), Is.EqualTo(OnlinePaymentSettlementOutcome.RequiresReview));
         native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Never);
         var row = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(row.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.RequiresReview));
@@ -562,7 +562,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
 
         var native = NativeSettlement(db);
         Assert.ThrowsAsync<DbUpdateException>(async () =>
-            await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, Ct));
+            await Settlement(db, native).ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct));
         var persisted = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(persisted.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
         await AssertNativePendingAsync(snapshot.OrderId);
@@ -578,8 +578,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var attempt = await SeedVerifiedAttemptAsync(snapshot);
         await using (var db = CreateContext())
         {
-            Assert.That(await Settlement(db, NativeSettlement(db)).ApplyAsync(_storeId, attempt.PublicId, Ct),
-                Is.EqualTo(PardakhtNovinSettlementOutcome.Applied));
+            Assert.That(await Settlement(db, NativeSettlement(db)).ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct),
+                Is.EqualTo(OnlinePaymentSettlementOutcome.Applied));
         }
 
         await using var delivery = CreateContext();
@@ -695,7 +695,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var snapshot = await SeedOrderAsync();
         await using var db = CreateContext();
         var store = new BonakMarket.StorefrontApi.Services.CheckoutPlacementEvidenceStore(db);
-        var resolver = new PardakhtNovinPlacementResolver(db, store);
+        var resolver = new OnlinePaymentPlacementResolver(db, store);
         Assert.That(await resolver.ResolveAsync(snapshot.CustomerId, snapshot.StoreId, snapshot.OrderId,
             snapshot.IdempotencyKey, Ct), Is.Null);
         var receipt = new BonakMarket.StorefrontApi.Services.CheckoutPlacementEvidence(snapshot.OrderGuid,
@@ -966,7 +966,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(await db.Set<OutboxMessage>().AsNoTracking().CountAsync(x => x.MessageId == attempt.PublicId, Ct), Is.EqualTo(1));
     }
 
-    private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
+    private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(OnlinePaymentSnapshot snapshot)
     {
         var attempt = await SeedAwaitingAttemptAsync(snapshot);
         await using var db = CreateContext();
@@ -997,7 +997,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         return native;
     }
 
-    private static PardakhtNovinSettlementService Settlement(SmartDbContext db,
+    private static OnlinePaymentSettlementService Settlement(SmartDbContext db,
         Mock<IOrderProcessingService> native, string currencyCode = "IRR")
     {
         var currencies = new Mock<ICurrencyService>();
@@ -1043,7 +1043,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(4));
     }
 
-    private async Task<PardakhtNovinOrderSnapshot> SeedOrderAsync(string provider = PardakhtNovinProvider.SystemName, int? storeId = null)
+    private async Task<OnlinePaymentSnapshot> SeedOrderAsync(string provider = PardakhtNovinProvider.SystemName, int? storeId = null)
     {
         await using var db = CreateContext();
         var suffix = Guid.NewGuid().ToString("N");
@@ -1058,16 +1058,16 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow };
         db.Set<Order>().Add(order);
         await db.SaveChangesAsync(Ct);
-        return new(order.Id, order.OrderGuid, customer.Id, order.StoreId, order.OrderTotal, "IRR", Guid.NewGuid());
+        return new(order.Id, order.OrderGuid, customer.Id, order.StoreId, order.OrderTotal, "IRR", Guid.NewGuid(), provider);
     }
 
-    private PardakhtNovinPaymentCoordinator Coordinator(SmartDbContext db, HttpClient http)
+    private OnlinePaymentCoordinator<string, string> Coordinator(SmartDbContext db, HttpClient http)
     {
         var payments = new Mock<IPaymentService>();
         payments.Setup(x => x.IsPaymentProviderEnabledAsync(PardakhtNovinProvider.SystemName, It.IsAny<int>())).ReturnsAsync(true);
         var configurations = new PardakhtNovinConfigurationService(db, _protection);
-        return new(db, payments.Object, configurations, new PardakhtNovinCredentialResolver(configurations, _protection),
-            new PardakhtNovinClient(http));
+        return new(db, payments.Object, OnlinePaymentAdapters.PardakhtNovin(configurations,
+            new PardakhtNovinCredentialResolver(configurations, _protection), new PardakhtNovinClient(http)));
     }
 
     private async Task<PaymentAttempt> ReadAttemptAsync(int orderId)

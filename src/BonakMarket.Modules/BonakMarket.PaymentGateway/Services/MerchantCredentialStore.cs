@@ -74,6 +74,26 @@ internal sealed class MerchantCredentialStore(
         }
     }
 
+    internal async Task<string> ResolveAsync(PaymentAttempt attempt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        if (attempt.ProviderSystemName != providerSystemName || attempt.StoreId <= 0)
+        {
+            throw new InvalidOperationException("Invalid payment provider or store.");
+        }
+
+        var state = await ReadAsync(attempt.StoreId, ct);
+        if (state.AccountId != attempt.MerchantAccountId ||
+            state.ConfigurationId != attempt.MerchantConfigurationId ||
+            string.IsNullOrWhiteSpace(state.Ciphertext))
+        {
+            throw new InvalidOperationException("Original merchant configuration is not available.");
+        }
+
+        var value = protector(attempt.StoreId, state.AccountId, state.ConfigurationId).Unprotect(state.Ciphertext);
+        return validate(value) ? value : throw new InvalidOperationException("Invalid merchant configuration.");
+    }
+
     internal async Task<MerchantConfigurationStatus> SaveAsync(int storeId, Guid expectedConfigurationId,
         string credential, CancellationToken ct)
     {

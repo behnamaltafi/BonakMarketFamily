@@ -21,32 +21,16 @@ internal sealed class Startup : StarterBase
     public override void ConfigureServices(IServiceCollection services, IApplicationContext appContext)
     {
         // No retry policy, redirects, cookies or HTTP logging for bank credentials and tokens.
-        services.AddHttpClient<PardakhtNovinClient>(client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(20);
-            client.MaxResponseContentBufferSize = 65536;
-        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
-            () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        AddBankClient<PardakhtNovinClient>(services);
         services.AddScoped<PardakhtNovinConfigurationService>();
         services.AddScoped<ZarinpalConfigurationService>();
         services.AddScoped<ZarinpalCredentialResolver>();
-        services.AddHttpClient<ZarinpalClient>(client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(20);
-            client.MaxResponseContentBufferSize = 65536;
-        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
-            () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        AddBankClient<ZarinpalClient>(services);
         services.AddScoped<BehpardakhtConfigurationService>();
         services.AddScoped<BehpardakhtCredentialResolver>();
-        services.AddHttpClient<BehpardakhtClient>(client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(20);
-            client.MaxResponseContentBufferSize = 65536;
-        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
-            () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        AddBankClient<BehpardakhtClient>(services);
         services.AddScoped<PardakhtNovinCredentialResolver>();
         services.AddScoped<StorefrontPaymentQueries>();
-        services.AddScoped<PardakhtNovinPlacementResolver>();
         services.AddScoped<OnlinePaymentPlacementResolver>();
         // Internal lifecycle only. No route or native provider can initiate a live charge.
         services.AddScoped(sp => new OnlinePaymentCoordinator<string, string>(
@@ -67,6 +51,16 @@ internal sealed class Startup : StarterBase
         services.AddScoped<PaymentReconciliationQueries>();
         services.AddScoped<PaymentHistoryQueries>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, PaymentModelConfigurer>();
+    }
+
+    private static void AddBankClient<TClient>(IServiceCollection services) where TClient : class
+    {
+        services.AddHttpClient<TClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.MaxResponseContentBufferSize = 65536;
+        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
+            () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
     }
 
     private sealed class PaymentModelConfigurer : IDbContextConfigurationSource<SmartDbContext>

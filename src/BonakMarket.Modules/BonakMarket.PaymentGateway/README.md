@@ -551,3 +551,15 @@ POST grid requests use native antiforgery, bounded page size and fixed ordering.
 Uses the existing PaymentAttempt entity only; no new storage or bank requests.
 Reconciliation remains PNA-specific until Zarinpal processing is implemented.
 Added SQL history query test; execution and UI smoke remain unverified.
+
+## Phase 12 — Behpardakht Mellat (guarded)
+
+Native Reuse Audit:
+Requirement | Native source | Decision | Verification
+--- | --- | --- | ---
+Provider discovery | PaymentMethodBase, IConfigurable, existing ZarinpalProvider | New native identity, reuse availability filter | Credential/provider tests
+Merchant settings | MerchantCredentialStore, native SettingFactory | Reuse exact-store encrypted versioned bundle and history freeze | Credential scope tests; SQL integration pending
+Admin and history | PaymentGatewayAdminController, Configure/History views, PaymentHistoryQueries | Extend existing tabs and filters, no new admin system | Razor and permission smoke pending
+Bank transport | existing PNA adapter, PaymentAttempt | Provisional SOAP wire adapter, no parallel payment table or worker | Merchant WSDL and mocked transport tests pending
+
+Terminal ID, username and password are saved together as a protected native setting. SOAP request, verify, settle and inquiry methods are isolated and unregistered; raw response is not proof of settlement. Public legacy contract references: https://github.com/navidkianoosh/behpardakht and https://github.com/mavinoo/BankMellat. Confirm current merchant-specific WSDL, SOAP binding, time zone, return codes, reference binding and exact amount semantics before any activation. A browser POST handoff with RefId, durable verification/settlement evidence, callback validation and inquiry recovery are not wired. No bank calls, automatic retry or fallback, checkout activation, new migrations or Core changes. Existing shared payment activation gates remain. Build and tests not executed in this environment.

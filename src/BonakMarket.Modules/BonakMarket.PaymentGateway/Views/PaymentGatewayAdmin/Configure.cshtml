@@ -41,7 +41,7 @@ else
     <div class="row mb-3">
         @foreach (var card in Model.Providers)
         {
-            <div class="col-md-6 mb-3">
+            <div class="col-md-4 mb-3">
                 <div class="card h-100 @(card.ProviderKey == Model.SelectedProvider ? "border-primary" : "")">
                     <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
@@ -93,10 +93,23 @@ else
                           method="post" asp-antiforgery="true" autocomplete="off">
                         <input type="hidden" name="StoreId" value="@Model.StoreId" />
                         <input type="hidden" name="ExpectedConfigurationId" value="@selected.ExpectedConfigurationId" />
+                        @if (selected.ProviderKey == "behpardakht")
+                        {
+                            <div class="form-group">
+                                <label for="TerminalId">@T("Plugins.PaymentGateway.Fields.TerminalId")</label>
+                                <input id="TerminalId" name="TerminalId" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="19" dir="ltr" class="form-control" required autocomplete="off" />
+                                <small class="form-text text-muted">@T("Plugins.PaymentGateway.Fields.TerminalId.Hint")</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="MerchantUserName">@T("Plugins.PaymentGateway.Fields.MerchantUserName")</label>
+                                <input id="MerchantUserName" name="MerchantUserName" type="text" maxlength="256" dir="ltr" class="form-control" required autocomplete="off" />
+                                <small class="form-text text-muted">@T("Plugins.PaymentGateway.Fields.MerchantUserName.Hint")</small>
+                            </div>
+                        }
                         <div class="form-group">
                             <label for="Credential">@T(selected.CredentialResourceKey)</label>
                             <input id="Credential" name="Credential" type="password" dir="ltr"
-                                   maxlength="@(selected.ProviderKey == "zarinpal" ? 36 : 1024)"
+                                   maxlength="@(selected.ProviderKey == "zarinpal" ? 36 : selected.ProviderKey == "behpardakht" ? 256 : 1024)"
                                    autocomplete="new-password" value="" class="form-control" required
                                    aria-describedby="credential-hint" />
                             <small id="credential-hint" class="form-text text-muted">@T(selected.CredentialResourceKey + ".Hint")</small>

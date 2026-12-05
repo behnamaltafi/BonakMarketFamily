@@ -32,6 +32,8 @@ using BonakMarket.Messaging.Contracts;
 using BonakMarket.Messaging.Domain;
 using BonakMarket.Messaging.Services;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
+using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 namespace BonakMarket.Core.Tests.Checkout.Payment;
 
@@ -770,6 +772,82 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That((await ReadAttemptAsync(snapshot.OrderId)).Revision, Is.EqualTo(attempt.Revision));
     }
 
+
+    [Test]
+    public async Task Behpardakht_shared_workflow_persists_form_handoff_and_callback_claim()
+    {
+        var native = await SeedOrderAsync(BehpardakhtProvider.SystemName);
+        var snapshot = new OnlinePaymentSnapshot(native.OrderId, native.OrderGuid, native.CustomerId,
+            native.StoreId, native.Amount, native.BaseCurrencyCode, native.IdempotencyKey, BehpardakhtProvider.SystemName);
+        await using (var seed = CreateContext())
+        {
+            var settings = new BehpardakhtConfigurationService(seed, _protection);
+            var secret = JsonSerializer.Serialize(new BehpardakhtCredentials
+            {
+                TerminalId = 123, UserName = "synthetic-user", Password = "synthetic-password"
+            });
+            Assert.That(await settings.CredentialStore.SaveAsync(_storeId, Guid.Empty, secret, Ct),
+                Is.EqualTo(MerchantConfigurationStatus.Saved));
+        }
+
+        string Response(string operation, string value)
+            => $"<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><b:{operation}Response xmlns:b=\"http://interfaces.core.sw.bps.com/\"><return>{value}</return></b:{operation}Response></s:Body></s:Envelope>";
+
+        await using var db = CreateContext();
+        var configurations = new BehpardakhtConfigurationService(db, _protection);
+        var payments = new Mock<IPaymentService>(MockBehavior.Strict);
+        payments.Setup(x => x.IsPaymentProviderEnabledAsync(BehpardakhtProvider.SystemName, _storeId)).ReturnsAsync(true);
+        using var saleHandler = new FakeBank(async ct =>
+        {
+            var row = await ReadAttemptAsync(snapshot.OrderId);
+            Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Initiating));
+            Assert.That(db.Database.CurrentTransaction, Is.Null);
+            return Reply(Response("bpPayRequest", "0,AbC123"));
+        });
+        using var saleHttp = new HttpClient(saleHandler);
+        var sale = new OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput>(db, payments.Object,
+            OnlinePaymentAdapters.Behpardakht(configurations, new(configurations, _protection), new(saleHttp)));
+
+        var result = await sale.StartAsync(snapshot, Ct);
+        Assert.That(result.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.AwaitingPayment));
+        Assert.That(result.Handoff.Method, Is.EqualTo("POST"));
+        Assert.That(result.Handoff.FormRefId, Is.EqualTo("AbC123"));
+        Assert.That((await sale.StartAsync(snapshot, Ct)).Handoff, Is.Null);
+        Assert.That(saleHandler.Calls, Is.EqualTo(1));
+        var attempt = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(attempt.Authority, Is.EqualTo("AbC123"));
+
+        using var verifyHandler = new FakeBank(async ct =>
+        {
+            var row = await ReadAttemptAsync(snapshot.OrderId);
+            Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
+            Assert.That(row.ConfirmationCandidateReferenceId, Is.EqualTo("456"));
+            Assert.That(db.Database.CurrentTransaction, Is.Null);
+            return Reply(Response("bpVerifySettleRequest", "0"));
+        });
+        using var verifyHttp = new HttpClient(verifyHandler);
+        var confirm = new OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput>(db, payments.Object,
+            OnlinePaymentAdapters.Behpardakht(configurations, new(configurations, _protection), new(verifyHttp)));
+        var callback = new BehpardakhtCallbackInput("AbC123", "0",
+            attempt.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), "456");
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, callback, Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.RequiresReconciliation));
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, callback, Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.RequiresReconciliation));
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId,
+            callback with { SaleReferenceId = "457" }, Ct), Is.EqualTo(OnlinePaymentCallbackOutcome.InvalidCorrelation));
+        Assert.That(verifyHandler.Calls, Is.EqualTo(1));
+        var final = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(final.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(final.ConfirmationResponseStatus, Is.EqualTo(0));
+        Assert.That(final.ConfirmationReferenceId, Is.Null);
+        Assert.That(final.ReferenceId, Is.Null);
+        Assert.That(final.HoldsOrderReservation, Is.True);
+        Assert.That(await new PaymentReconciliationQueries(db).Candidates(_storeId, DateTime.UtcNow, "behpardakht")
+            .AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.True);
+        await AssertNativePendingAsync(snapshot.OrderId);
+    }
+
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
     {
         var attempt = await SeedAwaitingAttemptAsync(snapshot);
@@ -841,11 +919,13 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(confirmation), true);
         var identity = new BonakMarket.PaymentGateway.Migrations.OriginalOrderIdentity();
         runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(identity), true);
+        var candidate = new BonakMarket.PaymentGateway.Migrations.ConfirmationCandidateReference();
+        runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(candidate), true);
         versions.LoadVersionInfo();
-        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(3));
+        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(4));
     }
 
-    private async Task<PardakhtNovinOrderSnapshot> SeedOrderAsync()
+    private async Task<PardakhtNovinOrderSnapshot> SeedOrderAsync(string provider = PardakhtNovinProvider.SystemName)
     {
         await using var db = CreateContext();
         var suffix = Guid.NewGuid().ToString("N");
@@ -855,7 +935,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         await db.SaveChangesAsync(Ct);
         var order = new Order { CustomerId = customer.Id, StoreId = _storeId,
             OrderGuid = Guid.NewGuid(), OrderTotal = 1000m, OrderStatus = OrderStatus.Pending,
-            PaymentStatus = PaymentStatus.Pending, PaymentMethodSystemName = PardakhtNovinProvider.SystemName,
+            PaymentStatus = PaymentStatus.Pending, PaymentMethodSystemName = provider,
             CustomerCurrencyCode = "IRT", CurrencyRate = 0.1m,
             CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow };
         db.Set<Order>().Add(order);

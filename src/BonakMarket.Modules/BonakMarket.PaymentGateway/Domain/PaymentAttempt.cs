@@ -87,6 +87,8 @@ public sealed class PaymentAttempt : BaseEntity
 
     /// <summary>Durable claim for the first confirmation request, never cleared by a timeout.</summary>
     public DateTime? ConfirmationStartedOnUtc { get; private set; }
+    /// <summary>Untrusted correlated callback reference captured before any bank confirmation call.</summary>
+    [MaxLength(256)] public string ConfirmationCandidateReferenceId { get; private set; }
     public DateTime? ConfirmationObservedOnUtc { get; private set; }
     public int? ConfirmationResponseStatus { get; private set; }
     [MaxLength(256)] public string ConfirmationReferenceId { get; private set; }
@@ -146,6 +148,9 @@ public sealed class PaymentAttempt : BaseEntity
 
     /// <summary>Reserves the verification transition for an established authority.</summary>
     public void BeginVerification(DateTime utcNow)
+        => BeginVerification(utcNow, null);
+
+    internal void BeginVerification(DateTime utcNow, string candidateReferenceId)
     {
         RequireStatus(PaymentAttemptStatus.AwaitingPayment, PaymentAttemptStatus.Unknown);
         EnsureUtc(utcNow);
@@ -154,6 +159,7 @@ public sealed class PaymentAttempt : BaseEntity
             throw new InvalidOperationException("Confirmation requires an existing reserved authority and a new claim.");
         }
 
+        ConfirmationCandidateReferenceId = candidateReferenceId == null ? null : Required(candidateReferenceId, 256);
         ConfirmationStartedOnUtc = utcNow;
         MoveTo(PaymentAttemptStatus.Verifying, utcNow);
     }

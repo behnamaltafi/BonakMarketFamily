@@ -82,7 +82,8 @@ internal sealed class BehpardakhtClient(HttpClient http)
     {
         ValidateAttempt(attempt, credentials, PaymentAttemptStatus.Verifying);
         if (!attempt.ConfirmationStartedOnUtc.HasValue || attempt.ConfirmationObservedOnUtc.HasValue ||
-            callback == null || !callback.TryMatch(attempt, out long reference))
+            callback == null || !callback.TryMatch(attempt, out long reference) ||
+            attempt.ConfirmationCandidateReferenceId != reference.ToString(CultureInfo.InvariantCulture))
         {
             throw new InvalidOperationException("A claimed and correlated payment is required.");
         }

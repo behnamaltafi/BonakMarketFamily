@@ -35,7 +35,7 @@ public sealed class BehpardakhtClientTests
     {
         var attempt = Attempt();
         attempt.RecordAuthority("AbC123", null, Now);
-        attempt.BeginVerification(Now);
+        attempt.BeginVerification(Now, "456");
         return attempt;
     }
 

@@ -1,0 +1,67 @@
+using System;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
+using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
+
+namespace BonakMarket.PaymentGateway.Services;
+
+/// <summary>Only provider wire details vary; all reservation, replay and transaction handling is shared.</summary>
+internal static class OnlinePaymentAdapters
+{
+    internal static OnlinePaymentAdapter<string, string> PardakhtNovin(
+        PardakhtNovinConfigurationService settings, PardakhtNovinCredentialResolver credentials, PardakhtNovinClient client)
+        => new(PardakhtNovinProvider.SystemName, settings.CredentialStore, credentials.ResolveAsync,
+            async (attempt, pin, callback, ct) =>
+            {
+                var response = await client.RequestAsync(attempt, pin, callback, ct);
+                return response.HasToken ? new(response.Token, new(response.RedirectUrl)) : null;
+            },
+            (attempt, token) => (PardakhtNovinClient.IsSafeToken(token) &&
+                PardakhtNovinClient.IsSafeToken(attempt.Authority) &&
+                CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(attempt.Authority),
+                    Encoding.UTF8.GetBytes(token)), null),
+            async (attempt, pin, _, ct) =>
+            {
+                var response = await client.ConfirmAsync(attempt, pin, ct);
+                return new(response.BankStatus, response.ReferenceId, response.ReportedAmount,
+                    response.HasMatchingConfirmation);
+            });
+
+    internal static OnlinePaymentAdapter<string, ZarinpalCallbackInput> Zarinpal(
+        ZarinpalConfigurationService settings, ZarinpalCredentialResolver credentials, ZarinpalClient client)
+        => new(ZarinpalProvider.SystemName, settings.CredentialStore, credentials.ResolveAsync,
+            async (attempt, merchant, callback, ct) =>
+            {
+                var response = await client.RequestAsync(attempt, merchant, callback, ct);
+                return response.Authority != null && response.RedirectUrl != null
+                    ? new(response.Authority, new(response.RedirectUrl)) : null;
+            },
+            (attempt, callback) => (callback?.TryMatch(attempt) == true, null),
+            async (attempt, merchant, _, ct) =>
+            {
+                var response = await client.VerifyAsync(attempt, merchant, ct);
+                return new(response.Status, response.ReferenceId, null, response.HasMatchingReference);
+            });
+
+    internal static OnlinePaymentAdapter<BehpardakhtCredentials, BehpardakhtCallbackInput> Behpardakht(
+        BehpardakhtConfigurationService settings, BehpardakhtCredentialResolver credentials, BehpardakhtClient client)
+        => new(BehpardakhtProvider.SystemName, settings.CredentialStore, credentials.ResolveAsync,
+            async (attempt, credential, callback, ct) =>
+            {
+                var response = await client.RequestAsync(attempt, credential, callback, DateTimeOffset.UtcNow, ct);
+                return response.RefId != null
+                    ? new(response.RefId, new(BehpardakhtSaleResult.PaymentFormAction, response.RefId)) : null;
+            },
+            (attempt, callback) => callback != null && callback.TryMatch(attempt, out long reference)
+                ? (true, reference.ToString(CultureInfo.InvariantCulture)) : (false, null),
+            async (attempt, credential, callback, ct) =>
+            {
+                var status = await client.VerifySettleAsync(attempt, credential, callback, ct);
+                // The SOAP code does not echo the amount or reference. Preserve the code
+                // separately from the untrusted callback candidate; never promote it.
+                return new(status);
+            });
+}

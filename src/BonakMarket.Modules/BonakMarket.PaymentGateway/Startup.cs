@@ -46,6 +46,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<PardakhtNovinCredentialResolver>();
         services.AddScoped<StorefrontPaymentQueries>();
         services.AddScoped<PardakhtNovinPlacementResolver>();
+        services.AddScoped<OnlinePaymentPlacementResolver>();
         services.AddScoped<PaymentReconciliationQueries>();
         services.AddScoped<PaymentHistoryQueries>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, PaymentModelConfigurer>();

@@ -1,12 +1,10 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
-using BonakMarket;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Data;
 using BonakMarket.StorefrontApi.Services;
+using BonakMarket.PaymentGateway.Services;
 
 namespace BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 
@@ -19,36 +17,10 @@ internal sealed class PardakhtNovinPlacementResolver(
 {
     internal async Task<PardakhtNovinOrderSnapshot> ResolveAsync(int customerId, int storeId,
         int orderId, Guid idempotencyKey, CancellationToken ct)
-    {
-        if (customerId <= 0 || storeId <= 0 || orderId <= 0 || idempotencyKey == Guid.Empty)
-        {
-            throw new ArgumentException("Owned order scope and idempotency key are required.");
-        }
-
-        var order = await db.Set<Order>().AsNoTracking().ApplyStandardFilter(customerId, storeId)
-            .SingleOrDefaultAsync(x => x.Id == orderId && !x.Deleted, ct);
-        if (order == null || order.PaymentMethodSystemName != PardakhtNovinProvider.SystemName)
-        {
-            return null;
-        }
-
-        var original = await evidence.ReadAsync(customerId, storeId, order.OrderGuid, ct);
-        return CreateSnapshot(order, original, idempotencyKey);
-    }
+        => PardakhtNovinOrderSnapshot.FromOnline(await new OnlinePaymentPlacementResolver(db, evidence)
+            .ResolveAsync(customerId, storeId, orderId, idempotencyKey, ct));
 
     internal static PardakhtNovinOrderSnapshot CreateSnapshot(Order order, CheckoutPlacementEvidence evidence,
         Guid idempotencyKey)
-    {
-        if (order == null || evidence == null || evidence.OrderGuid != order.OrderGuid ||
-            evidence.CustomerId != order.CustomerId || evidence.StoreId != order.StoreId ||
-            evidence.PaymentMethodSystemName != PardakhtNovinProvider.SystemName ||
-            evidence.AcceptedTotal != order.OrderTotal)
-        {
-            return null;
-        }
-
-        var snapshot = new PardakhtNovinOrderSnapshot(order.Id, evidence.OrderGuid, evidence.CustomerId,
-            evidence.StoreId, evidence.AcceptedTotal, evidence.BaseCurrencyCode, idempotencyKey);
-        return PardakhtNovinAttemptPolicy.IsPayable(order, snapshot) ? snapshot : null;
-    }
+        => PardakhtNovinOrderSnapshot.FromOnline(OnlinePaymentPlacementResolver.CreateSnapshot(order, evidence, idempotencyKey));
 }

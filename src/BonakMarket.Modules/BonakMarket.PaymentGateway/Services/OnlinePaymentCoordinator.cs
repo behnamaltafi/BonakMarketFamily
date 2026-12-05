@@ -117,6 +117,13 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
             return (null, default, OnlinePaymentCallbackOutcome.InvalidCorrelation);
         }
 
+        // A correlated unsuccessful browser return is not evidence that a charge cannot
+        // occur. Render the neutral result without touching the reservation or PSP.
+        if (adapter.IsUnsuccessfulBrowserReturn?.Invoke(attempt, callback) == true)
+        {
+            return (null, default, OnlinePaymentCallbackOutcome.UnsuccessfulBrowserReturn);
+        }
+
         var correlation = adapter.Correlate(attempt, callback);
         if (!correlation.Matches || (attempt.ConfirmationStartedOnUtc.HasValue &&
             !string.Equals(attempt.ConfirmationCandidateReferenceId, correlation.CandidateReference, StringComparison.Ordinal)))

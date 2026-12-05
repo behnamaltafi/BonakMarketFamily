@@ -29,13 +29,17 @@ internal sealed record BehpardakhtCallbackInput(string RefId, string ResCode, st
     internal bool TryMatch(PaymentAttempt attempt, out long reference)
     {
         reference = 0;
-        return attempt != null && attempt.ProviderSystemName == BehpardakhtProvider.SystemName &&
-            attempt.Id > 0 && attempt.HoldsOrderReservation && ResCode == "0" &&
-            BehpardakhtClient.IsSafeRefId(RefId) &&
-            string.Equals(RefId, attempt.Authority, StringComparison.Ordinal) &&
-            string.Equals(SaleOrderId, attempt.Id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal) &&
+        return MatchesIdentity(attempt) && attempt.HoldsOrderReservation && ResCode == "0" &&
             SaleReferenceId?.Length <= 19 &&
             long.TryParse(SaleReferenceId, NumberStyles.None, CultureInfo.InvariantCulture, out reference) &&
             reference > 0;
     }
+
+    internal bool IsUnsuccessfulReturn(PaymentAttempt attempt)
+        => MatchesIdentity(attempt) && int.TryParse(ResCode, NumberStyles.None, CultureInfo.InvariantCulture, out int code) && code != 0;
+
+    private bool MatchesIdentity(PaymentAttempt attempt)
+        => attempt != null && attempt.ProviderSystemName == BehpardakhtProvider.SystemName && attempt.Id > 0 &&
+            BehpardakhtClient.IsSafeRefId(RefId) && string.Equals(RefId, attempt.Authority, StringComparison.Ordinal) &&
+            string.Equals(SaleOrderId, attempt.Id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 }

@@ -12,8 +12,8 @@ namespace BonakMarket.PaymentGateway.Services;
 internal static class OnlinePaymentAdapters
 {
     internal static OnlinePaymentAdapter<string, string> PardakhtNovin(
-        PardakhtNovinConfigurationService settings, PardakhtNovinCredentialResolver credentials, PardakhtNovinClient client)
-        => new(PardakhtNovinProvider.SystemName, settings.CredentialStore, credentials.ResolveAsync,
+        PardakhtNovinConfigurationService settings, PardakhtNovinClient client)
+        => new(PardakhtNovinProvider.SystemName, settings.CredentialStore, settings.CredentialStore.ResolveAsync,
             async (attempt, pin, callback, ct) =>
             {
                 var response = await client.RequestAsync(attempt, pin, callback, ct);
@@ -31,8 +31,8 @@ internal static class OnlinePaymentAdapters
             });
 
     internal static OnlinePaymentAdapter<string, ZarinpalCallbackInput> Zarinpal(
-        ZarinpalConfigurationService settings, ZarinpalCredentialResolver credentials, ZarinpalClient client)
-        => new(ZarinpalProvider.SystemName, settings.CredentialStore, credentials.ResolveAsync,
+        ZarinpalConfigurationService settings, ZarinpalClient client)
+        => new(ZarinpalProvider.SystemName, settings.CredentialStore, settings.CredentialStore.ResolveAsync,
             async (attempt, merchant, callback, ct) =>
             {
                 var response = await client.RequestAsync(attempt, merchant, callback, ct);
@@ -44,11 +44,14 @@ internal static class OnlinePaymentAdapters
             {
                 var response = await client.VerifyAsync(attempt, merchant, ct);
                 return new(response.Status, response.ReferenceId, null, response.HasMatchingReference);
-            });
+            },
+            (attempt, callback) => callback?.IsUnsuccessfulReturn(attempt) == true);
 
     internal static OnlinePaymentAdapter<BehpardakhtCredentials, BehpardakhtCallbackInput> Behpardakht(
-        BehpardakhtConfigurationService settings, BehpardakhtCredentialResolver credentials, BehpardakhtClient client)
-        => new(BehpardakhtProvider.SystemName, settings.CredentialStore, credentials.ResolveAsync,
+        BehpardakhtConfigurationService settings, BehpardakhtClient client)
+        => new(BehpardakhtProvider.SystemName, settings.CredentialStore,
+            async (attempt, ct) => BehpardakhtCredentialProtection.Parse(await settings.CredentialStore.ResolveAsync(attempt, ct))
+                ?? throw new InvalidOperationException("Invalid terminal configuration."),
             async (attempt, credential, callback, ct) =>
             {
                 var response = await client.RequestAsync(attempt, credential, callback, DateTimeOffset.UtcNow, ct);
@@ -63,5 +66,6 @@ internal static class OnlinePaymentAdapters
                 // The SOAP code does not echo the amount or reference. Preserve the code
                 // separately from the untrusted callback candidate; never promote it.
                 return new(status);
-            });
+            },
+            (attempt, callback) => callback?.IsUnsuccessfulReturn(attempt) == true);
 }

@@ -12,4 +12,5 @@ internal sealed record OnlinePaymentAdapter<TCredential, TCallback>(
     Func<PaymentAttempt, CancellationToken, Task<TCredential>> ResolveCredential,
     Func<PaymentAttempt, TCredential, Uri, CancellationToken, Task<OnlinePaymentSaleObservation>> Request,
     Func<PaymentAttempt, TCallback, (bool Matches, string CandidateReference)> Correlate,
-    Func<PaymentAttempt, TCredential, TCallback, CancellationToken, Task<OnlinePaymentConfirmationObservation>> Confirm);
+    Func<PaymentAttempt, TCredential, TCallback, CancellationToken, Task<OnlinePaymentConfirmationObservation>> Confirm,
+    Func<PaymentAttempt, TCallback, bool> IsUnsuccessfulBrowserReturn = null);

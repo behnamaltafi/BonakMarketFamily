@@ -51,7 +51,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return Forbid();
         }
 
-        if (provider is not ("pna" or "zarinpal" or "behpardakht"))
+        if (!PaymentGatewayCatalog.IsProvider(provider))
         {
             return NotFound();
         }
@@ -79,9 +79,10 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         {
             var credentialStore = provider switch
             {
-                "pna" => pna.CredentialStore,
-                "zarinpal" => zarinpal.CredentialStore,
-                _ => behpardakht.CredentialStore
+                PaymentGatewayCatalog.PardakhtNovin => pna.CredentialStore,
+                PaymentGatewayCatalog.Zarinpal => zarinpal.CredentialStore,
+                PaymentGatewayCatalog.Behpardakht => behpardakht.CredentialStore,
+                _ => throw new ArgumentException("Unsupported payment provider.", nameof(provider))
             };
             result = await credentialStore.SaveAsync(store.Id, input.ExpectedConfigurationId, credential, ct);
         }
@@ -270,11 +271,11 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
 
         model.Providers =
         [
-            await BuildCardAsync("pna", PardakhtNovinProvider.SystemName, "NewCorporationPin",
+            await BuildCardAsync(PaymentGatewayCatalog.PardakhtNovin, PardakhtNovinProvider.SystemName, "NewCorporationPin",
                 pna.CredentialStore, model.StoreId, canEdit, ct),
-            await BuildCardAsync("zarinpal", ZarinpalProvider.SystemName, "NewMerchantId",
+            await BuildCardAsync(PaymentGatewayCatalog.Zarinpal, ZarinpalProvider.SystemName, "NewMerchantId",
                 zarinpal.CredentialStore, model.StoreId, canEdit, ct),
-            await BuildCardAsync("behpardakht", BehpardakhtProvider.SystemName, "MerchantPassword",
+            await BuildCardAsync(PaymentGatewayCatalog.Behpardakht, BehpardakhtProvider.SystemName, "MerchantPassword",
                 behpardakht.CredentialStore, model.StoreId, canEdit, ct)
         ];
         return model;

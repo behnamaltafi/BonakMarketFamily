@@ -28,6 +28,7 @@ using BonakMarket.Engine;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Contracts;
 using BonakMarket.PaymentGateway.Services;
+using BonakMarket.PaymentGateway.Models;
 using BonakMarket.Messaging.Contracts;
 using BonakMarket.Messaging.Domain;
 using BonakMarket.Messaging.Services;
@@ -129,7 +130,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             _storeId = store.Id;
 
             var configuration = new PardakhtNovinConfigurationService(seed, _protection);
-            var result = await configuration.SaveAsync(_storeId, Guid.Empty, Pin, Ct);
+            var result = await configuration.CredentialStore.SaveAsync(_storeId, Guid.Empty, Pin, Ct);
             Assert.That(result, Is.EqualTo(MerchantConfigurationStatus.Saved));
         }
         catch
@@ -313,9 +314,9 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     {
         var snapshot = await SeedOrderAsync();
         await using var db = CreateContext();
-        var config = await new PardakhtNovinConfigurationService(db, _protection).ReadAsync(_storeId, Ct);
+        var config = await new PardakhtNovinConfigurationService(db, _protection).CredentialStore.ReadAsync(_storeId, Ct);
         PaymentAttempt Attempt() => new(snapshot.OrderId, _storeId, PardakhtNovinProvider.SystemName,
-            config.MerchantAccountId, config.MerchantConfigurationId, Guid.NewGuid(), snapshot.Amount,
+            config.AccountId, config.ConfigurationId, Guid.NewGuid(), snapshot.Amount,
             "IRR", PaymentAmountUnit.Rial, DateTime.UtcNow);
 
         db.Set<PaymentAttempt>().Add(Attempt());
@@ -432,9 +433,9 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     private async Task<PaymentAttempt> SeedAwaitingAttemptAsync(OnlinePaymentSnapshot snapshot)
     {
         await using var db = CreateContext();
-        var config = await new PardakhtNovinConfigurationService(db, _protection).ReadAsync(_storeId, Ct);
+        var config = await new PardakhtNovinConfigurationService(db, _protection).CredentialStore.ReadAsync(_storeId, Ct);
         var attempt = new PaymentAttempt(snapshot.OrderId, _storeId, PardakhtNovinProvider.SystemName,
-            config.MerchantAccountId, config.MerchantConfigurationId, snapshot.IdempotencyKey, snapshot.Amount,
+            config.AccountId, config.ConfigurationId, snapshot.IdempotencyKey, snapshot.Amount,
             "IRR", PaymentAmountUnit.Rial, DateTime.UtcNow);
         attempt.BindOrderIdentity(snapshot.OrderGuid, snapshot.CustomerId, DateTime.UtcNow);
         attempt.BeginInitiation(DateTime.UtcNow);
@@ -737,7 +738,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         const string merchant = "d860dc5c-788b-48e1-abf5-5e3636cffc4a";
         await using var db = CreateContext();
         var zarinpal = new BonakMarket.PaymentGateway.Providers.Zarinpal.ZarinpalConfigurationService(db, _protection).CredentialStore;
-        var pna = new PardakhtNovinConfigurationService(db, _protection);
+        var pna = new PardakhtNovinConfigurationService(db, _protection).CredentialStore;
         var before = await pna.ReadAsync(_storeId, Ct);
         var state = await zarinpal.ReadAsync(_storeId, Ct);
 
@@ -751,8 +752,8 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(await zarinpal.SaveAsync(_storeId, state.ConfigurationId, merchant, Ct),
             Is.EqualTo(MerchantConfigurationStatus.StaleConfiguration));
         var after = await pna.ReadAsync(_storeId, Ct);
-        Assert.That(after.MerchantConfigurationId, Is.EqualTo(before.MerchantConfigurationId));
-        Assert.That(after.EncryptedCorporationPin, Is.EqualTo(before.EncryptedCorporationPin));
+        Assert.That(after.ConfigurationId, Is.EqualTo(before.ConfigurationId));
+        Assert.That(after.Ciphertext, Is.EqualTo(before.Ciphertext));
         Assert.That((await zarinpal.ReadAsync(int.MaxValue, Ct)).ConfigurationId, Is.EqualTo(Guid.Empty));
 
         var order = await SeedOrderAsync(ZarinpalProvider.SystemName);
@@ -777,7 +778,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         });
         using var saleHttp = new HttpClient(saleHandler);
         var coordinator = new OnlinePaymentCoordinator<string, ZarinpalCallbackInput>(flowDb, payments.Object,
-            OnlinePaymentAdapters.Zarinpal(configs, new(configs, _protection), new(saleHttp)));
+            OnlinePaymentAdapters.Zarinpal(configs, new(saleHttp)));
         var started = await coordinator.StartAsync(snapshot, Ct);
         Assert.That(started.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.AwaitingPayment));
         Assert.That(started.Handoff.Method, Is.EqualTo("GET"));
@@ -795,9 +796,11 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         });
         using var verifyHttp = new HttpClient(verifyHandler);
         var confirm = new OnlinePaymentCoordinator<string, ZarinpalCallbackInput>(flowDb, payments.Object,
-            OnlinePaymentAdapters.Zarinpal(configs, new(configs, _protection), new(verifyHttp)));
+            OnlinePaymentAdapters.Zarinpal(configs, new(verifyHttp)));
         Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, new(authority, "NOK"), Ct),
-            Is.EqualTo(OnlinePaymentCallbackOutcome.InvalidCorrelation));
+            Is.EqualTo(OnlinePaymentCallbackOutcome.UnsuccessfulBrowserReturn));
+        Assert.That(verifyHandler.Calls, Is.Zero);
+        Assert.That((await ReadAttemptAsync(snapshot.OrderId)).HoldsOrderReservation, Is.True);
         Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, new(authority, "OK"), Ct),
             Is.EqualTo(OnlinePaymentCallbackOutcome.ConfirmationObserved));
         Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, new(authority, "OK"), Ct),
@@ -827,6 +830,16 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(row.Status, Is.EqualTo((int)PaymentAttemptStatus.AwaitingPayment));
         Assert.That(await queries.Rows(_storeId, "zarinpal").AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.False);
         Assert.That(await queries.Rows(int.MaxValue, "all").AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.False);
+        var filter = new PaymentHistoryFilterModel { OrderId = snapshot.OrderId, PaymentId = attempt.PublicId,
+            Status = (int)PaymentAttemptStatus.AwaitingPayment, FromUtc = attempt.CreatedOnUtc.AddMinutes(-1),
+            ToUtc = attempt.CreatedOnUtc.AddMinutes(1) };
+        Assert.That(await queries.Rows(_storeId, "all", filter).CountAsync(Ct), Is.EqualTo(1));
+        filter.OrderId = int.MaxValue;
+        Assert.That(await queries.Rows(_storeId, "all", filter).AnyAsync(Ct), Is.False);
+        var detail = await queries.DetailsAsync(_storeId, attempt.PublicId, Ct);
+        Assert.That(detail.ReferenceId, Is.Null);
+        Assert.That(detail.PaymentId, Is.EqualTo(attempt.PublicId));
+        Assert.That(await queries.DetailsAsync(int.MaxValue, attempt.PublicId, Ct), Is.Null);
         Assert.That((await ReadAttemptAsync(snapshot.OrderId)).Revision, Is.EqualTo(attempt.Revision));
     }
 
@@ -864,7 +877,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         });
         using var saleHttp = new HttpClient(saleHandler);
         var sale = new OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput>(db, payments.Object,
-            OnlinePaymentAdapters.Behpardakht(configurations, new(configurations, _protection), new(saleHttp)));
+            OnlinePaymentAdapters.Behpardakht(configurations, new(saleHttp)));
 
         var result = await sale.StartAsync(snapshot, Ct);
         Assert.That(result.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.AwaitingPayment));
@@ -885,7 +898,12 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         });
         using var verifyHttp = new HttpClient(verifyHandler);
         var confirm = new OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput>(db, payments.Object,
-            OnlinePaymentAdapters.Behpardakht(configurations, new(configurations, _protection), new(verifyHttp)));
+            OnlinePaymentAdapters.Behpardakht(configurations, new(verifyHttp)));
+        var cancelled = new BehpardakhtCallbackInput("AbC123", "17",
+            attempt.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), "0");
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, cancelled, Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.UnsuccessfulBrowserReturn));
+        Assert.That(verifyHandler.Calls, Is.Zero);
         var callback = new BehpardakhtCallbackInput("AbC123", "0",
             attempt.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), "456");
         Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, callback, Ct),
@@ -1066,8 +1084,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var payments = new Mock<IPaymentService>();
         payments.Setup(x => x.IsPaymentProviderEnabledAsync(PardakhtNovinProvider.SystemName, It.IsAny<int>())).ReturnsAsync(true);
         var configurations = new PardakhtNovinConfigurationService(db, _protection);
-        return new(db, payments.Object, OnlinePaymentAdapters.PardakhtNovin(configurations,
-            new PardakhtNovinCredentialResolver(configurations, _protection), new PardakhtNovinClient(http)));
+        return new(db, payments.Object, OnlinePaymentAdapters.PardakhtNovin(configurations, new PardakhtNovinClient(http)));
     }
 
     private async Task<PaymentAttempt> ReadAttemptAsync(int orderId)

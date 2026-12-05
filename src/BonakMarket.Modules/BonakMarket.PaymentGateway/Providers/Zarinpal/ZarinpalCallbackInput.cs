@@ -23,8 +23,13 @@ internal sealed record ZarinpalCallbackInput(string Authority, string Status)
         return true;
     }
 
-    internal bool TryMatch(PaymentAttempt attempt)
+    internal bool TryMatch(PaymentAttempt attempt) => Status == "OK" && MatchesIdentity(attempt);
+
+    // NOK is only a browser observation. Do not release or change the payment.
+    internal bool IsUnsuccessfulReturn(PaymentAttempt attempt) => Status == "NOK" && MatchesIdentity(attempt);
+
+    private bool MatchesIdentity(PaymentAttempt attempt)
         => attempt != null && attempt.ProviderSystemName == ZarinpalProvider.SystemName &&
-            Status == "OK" && ZarinpalClient.IsSafeAuthority(Authority) &&
+            ZarinpalClient.IsSafeAuthority(Authority) &&
             string.Equals(Authority, attempt.Authority, StringComparison.Ordinal);
 }

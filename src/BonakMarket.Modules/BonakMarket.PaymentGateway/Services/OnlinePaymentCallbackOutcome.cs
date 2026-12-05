@@ -6,5 +6,6 @@ internal enum OnlinePaymentCallbackOutcome
     NotReady,
     RequiresReconciliation,
     AlreadyVerified,
-    ConfirmationObserved
+    ConfirmationObserved,
+    UnsuccessfulBrowserReturn
 }

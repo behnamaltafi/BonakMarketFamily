@@ -43,6 +43,14 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     private const int RevisionConflict = 409;
     private const string AttemptKey = "BonakMarket.Storefront.OrderAttempt.v1";
     private bool OfflineEnabled => configuration.GetValue<bool>("StorefrontApi:EnableOfflineCheckout") && db.DataProvider.ProviderType == DbSystemType.SqlServer;
+    private bool NativeCheckoutEnabled => OfflineEnabled ||
+        (db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.AnyReleased &&
+            configuration.GetValue<bool>("StorefrontApi:EnableOnlineCheckout"));
+
+    private bool CanPlaceWith(string? systemName) => OnlineCheckoutPolicy.IsSupported(systemName)
+        ? db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.IsEnabled(configuration, systemName)
+        : OfflineEnabled;
+
     private Task<ShoppingCart> NativeCart() => carts.GetCartAsync(request.Customer, ShoppingCartType.ShoppingCart, request.StoreId);
 
     /// <summary>Creates or resumes the single current draft for this customer/store.</summary>
@@ -192,7 +200,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpPost("{id:guid}/review")]
     public async Task<ActionResult<CheckoutReviewPreparedDto>> PrepareReview(Guid id, [FromBody] PrepareCheckoutReviewRequest input, CancellationToken ct)
     {
-        if (!OfflineEnabled) return Error(409, "native_checkout_disabled");
+        if (!NativeCheckoutEnabled) return Error(409, "native_checkout_disabled");
         await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var draft = drafts.Read();
@@ -206,6 +214,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var native = loaded.Native!;
         if (!CheckoutSessionState.ShippingComplete(draft, native) || draft.Payment == null)
             return Error(422, "checkout_selection_required");
+        if (!CanPlaceWith(draft.Payment.SystemName)) return Error(409, "native_checkout_disabled");
         if (!await offlineEligibility.SupportsAsync(native, draft)) return Error(409, "checkout_requires_browser");
         var previous = await ReadAttempt(ct);
         if (previous != null && previous.Status == "started" && !await OrderExists(previous.SessionId, ct))
@@ -239,7 +248,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpGet("{id:guid}/review")]
     public async Task<ActionResult<CheckoutReviewDto>> Review(Guid id, CancellationToken ct)
     {
-        if (!OfflineEnabled) return Error(409, "native_checkout_disabled");
+        if (!NativeCheckoutEnabled) return Error(409, "native_checkout_disabled");
         var attempt = await ReadAttempt(ct);
         if (attempt?.SessionId == id) return Error(409, "checkout_attempt_exists");
         if (attempt != null && attempt.Status == "started" && !await OrderExists(attempt.SessionId, ct))
@@ -255,7 +264,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     public async Task<ActionResult<CheckoutConfirmationDto>> Confirm(Guid id, [FromBody] ConfirmCheckoutRequest input,
         [FromHeader(Name = "Idempotency-Key")] string key, CancellationToken ct)
     {
-        if (!OfflineEnabled) return Error(409, "native_checkout_disabled");
+        if (!NativeCheckoutEnabled) return Error(409, "native_checkout_disabled");
         if (!OfflineCheckoutPolicy.IsValidKey(key)) return Error(400, "invalid_idempotency_key");
         if (!input.AcceptTerms || input.ExpectedOrderTotal is null || input.ExpectedOrderTotal < 0)
             return Error(422, "checkout_confirmation_required");
@@ -311,7 +320,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         // From here the server must finish or preserve the durable uncertain state. Client cancellation is not a retry signal.
         var payment = new ProcessPaymentRequest { CustomerId = request.Customer.Id, StoreId = request.StoreId,
             OrderGuid = id, PaymentMethodSystemName = reviewed.Draft!.Payment!.SystemName,
-            ExpectedOrderTotal = input.ExpectedOrderTotal };
+            ExpectedOrderTotal = input.ExpectedOrderTotal, ExpectedOrderCurrencyCode = quote.CurrencyCode };
         try
         {
             var result = await processing.PlaceOrderAsync(payment, CancellationToken.None);
@@ -389,6 +398,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             draft.PreparedCartFingerprint != await sessionState.RawCartFingerprint(ct) || !await addressChecks.AddressesCurrent(draft, ct))
             return new(Error: Error(409, "checkout_review_stale"));
         var native = await NativeCart();
+        if (!CanPlaceWith(draft.Payment?.SystemName)) return new(Error: Error(409, "native_checkout_disabled"));
         if (!await offlineEligibility.SupportsAsync(native, draft)) return new(Error: Error(409, "checkout_requires_browser"));
         if (native.IsShippingRequired)
         {
@@ -417,6 +427,9 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var baseCurrencyCode = total.Total.Value.Currency?.CurrencyCode;
         if (string.IsNullOrWhiteSpace(baseCurrencyCode) || baseCurrencyCode != currencies.PrimaryCurrency?.CurrencyCode)
             return new(Error: Error(409, "checkout_currency_changed"));
+        if (OnlineCheckoutPolicy.IsSupported(draft.Payment?.SystemName) &&
+            !OnlineCheckoutPolicy.IsValidAmount(total.Total.Value.Amount, baseCurrencyCode))
+            return new(Error: Error(422, "online_payment_requires_whole_rial_total"));
         return new(draft, new CheckoutReviewDto(id, draft.Revision, baseCurrencyCode,
             total.Total.Value.Amount, draft.PreparedCartFingerprint, true));
     }

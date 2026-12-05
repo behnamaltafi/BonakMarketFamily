@@ -1,8 +1,10 @@
-using System.Threading.Tasks;
 using BonakMarket.Core.Checkout.Payment;
-using BonakMarket.Core.Widgets;
 using BonakMarket.Engine.Modularity;
 using BonakMarket.Http;
+using Microsoft.Extensions.Configuration;
+using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Services;
+using BonakMarket.PaymentGateway.Providers;
 
 namespace BonakMarket.PaymentGateway.Providers.Zarinpal;
 
@@ -11,25 +13,13 @@ namespace BonakMarket.PaymentGateway.Providers.Zarinpal;
 [FriendlyName("Zarinpal")]
 [Order(110)]
 [PaymentMethod(PaymentMethodType.Redirection)]
-public sealed class ZarinpalProvider : PaymentMethodBase, IConfigurable
+public sealed class ZarinpalProvider(CheckoutPlacementEvidenceStore evidence = null, IConfiguration configuration = null,
+    StorefrontRequestContext storefront = null)
+    : OnlinePaymentProviderBase(SystemName, evidence, configuration, storefront), IConfigurable
 {
-    internal const string SystemName = "Payments.Zarinpal";
+    internal const string SystemName = OnlineCheckoutPolicy.Zarinpal;
 
     public RouteInfo GetConfigurationRoute()
         => new("Configure", "PaymentGatewayAdmin", new { area = "Admin", provider = "zarinpal" });
 
-    public override bool DisplayInPaymentMethodList => false;
-    public override Widget GetPaymentInfoWidget() => null;
-
-    public override Task<PreProcessPaymentResult> PreProcessPaymentAsync(ProcessPaymentRequest request)
-        => throw Unavailable();
-
-    public override Task<ProcessPaymentResult> ProcessPaymentAsync(ProcessPaymentRequest request)
-        => throw Unavailable();
-
-    public override Task PostProcessPaymentAsync(PostProcessPaymentRequest request)
-        => throw Unavailable();
-
-    private static PaymentException Unavailable()
-        => new("Zarinpal is not available for checkout yet.", SystemName);
 }

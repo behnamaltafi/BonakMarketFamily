@@ -5,19 +5,19 @@ using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
 using BonakMarket.PaymentGateway.Providers.Behpardakht;
+using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.PaymentGateway.Services;
 
 internal static class OnlinePaymentPolicy
 {
     internal static bool IsSupported(string systemName)
-        => systemName is PardakhtNovinProvider.SystemName or ZarinpalProvider.SystemName or BehpardakhtProvider.SystemName;
+        => OnlineCheckoutPolicy.IsSupported(systemName);
 
     internal static bool IsValidSnapshot(OnlinePaymentSnapshot snapshot)
         => snapshot != null && IsSupported(snapshot.ProviderSystemName) && snapshot.OrderId > 0 && snapshot.OrderGuid != Guid.Empty &&
             snapshot.CustomerId > 0 && snapshot.StoreId > 0 && snapshot.IdempotencyKey != Guid.Empty &&
-            snapshot.BaseCurrencyCode == "IRR" && snapshot.Amount > 0 &&
-            snapshot.Amount == decimal.Truncate(snapshot.Amount) && snapshot.Amount <= long.MaxValue;
+            OnlineCheckoutPolicy.IsValidAmount(snapshot.Amount, snapshot.BaseCurrencyCode);
 
     internal static bool IsPayable(Order order, OnlinePaymentSnapshot snapshot)
         => IsValidSnapshot(snapshot) && order != null && !order.Deleted &&

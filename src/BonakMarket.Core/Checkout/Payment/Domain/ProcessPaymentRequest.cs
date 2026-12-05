@@ -40,6 +40,16 @@ public partial class ProcessPaymentRequest
         => !ExpectedOrderTotal.HasValue || ExpectedOrderTotal.Value == actualTotal;
 
     /// <summary>
+    /// Optional accepted denomination of the native total. Null preserves existing callers.
+    /// This precondition never changes the calculated currency.
+    /// </summary>
+    public string ExpectedOrderCurrencyCode { get; set; }
+
+    public bool MatchesExpectedOrderCurrency(string actualCurrencyCode)
+        => ExpectedOrderCurrencyCode == null ||
+            string.Equals(ExpectedOrderCurrencyCode, actualCurrencyCode, StringComparison.Ordinal);
+
+    /// <summary>
     /// Gets or sets an order tax total.
     /// </summary>
     public decimal OrderTax { get; set; }

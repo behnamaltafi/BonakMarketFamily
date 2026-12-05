@@ -38,6 +38,17 @@ public class OrderPlacementSafetyTests
     }
 
     [Test]
+    public void Accepted_currency_is_exact_and_optional()
+    {
+        var request = new ProcessPaymentRequest();
+        Assert.That(request.MatchesExpectedOrderCurrency("IRR"), Is.True);
+        request.ExpectedOrderCurrencyCode = "IRR";
+        Assert.That(request.MatchesExpectedOrderCurrency("IRR"), Is.True);
+        Assert.That(request.MatchesExpectedOrderCurrency("IRT"), Is.False);
+        Assert.That(request.MatchesExpectedOrderCurrency(null), Is.False);
+    }
+
+    [Test]
     public void Order_guid_model_requires_unique_index()
     {
         var index = typeof(Order).GetCustomAttributes(typeof(IndexAttribute), false)

@@ -170,7 +170,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             var rows = history.Rows(model.StoreId, PaymentGatewayCatalog.All);
             model.AttemptsLastDay = await rows.CountAsync(x => x.CreatedOnUtc >= now.AddDays(-1), ct);
             model.AppliedLastDay = await rows.CountAsync(x =>
-                x.ApplicationStatus == (int)PaymentApplicationStatus.Applied && x.UpdatedOnUtc >= now.AddDays(-1), ct);
+                x.ApplicationStatus == (int)PaymentApplicationStatus.Applied && x.CreatedOnUtc >= now.AddDays(-1), ct);
             model.AwaitingPayment = await rows.CountAsync(x => x.Status == (int)PaymentAttemptStatus.AwaitingPayment, ct);
             model.RequiresReview = await reconciliation.Candidates(model.StoreId, now).CountAsync(ct);
         }

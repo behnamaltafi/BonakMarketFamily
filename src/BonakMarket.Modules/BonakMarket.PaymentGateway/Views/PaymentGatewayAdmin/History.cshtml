@@ -9,25 +9,14 @@
 <div class="section-header">
     <div class="title"><icon name="list" /> @ViewBag.Title</div>
     <div class="options">
-        <a asp-action="Configure" class="btn btn-secondary">@T("Plugins.PaymentGateway.Reconciliation.Back")</a>
-        <a asp-controller="PardakhtNovin" asp-action="Reconciliation" class="btn btn-outline-secondary">@T("Plugins.PaymentGateway.Reconciliation.Title")</a>
         <a asp-action="History" asp-route-provider="@provider" class="btn btn-secondary"><icon name="refresh" /> @T("Plugins.PaymentGateway.Reconciliation.Refresh")</a>
     </div>
 </div>
 
+<partial name="_Navigation" />
 @await Component.InvokeAsync("StoreScope")
 <p class="text-muted">@T("Plugins.PaymentGateway.History.Intro")</p>
-<ul class="nav nav-tabs mb-3">
-    @foreach (var key in new[] { "all", "pna", "zarinpal", "behpardakht" })
-    {
-        <li class="nav-item">
-            <a class="nav-link @(key == provider ? "active" : "")" asp-action="History" asp-route-provider="@key"
-               aria-current="@(key == provider ? "page" : null)">
-                @T(key == "all" ? "Plugins.PaymentGateway.History.All" : "Plugins.PaymentGateway.Dashboard.Provider." + key)
-            </a>
-        </li>
-    }
-</ul>
+<partial name="_ProviderFilter" />
 
 @if (ViewBag.HasStore == true)
 {
@@ -35,15 +24,15 @@
         <datasource read="@Url.Action("HistoryData", new { provider })" />
         <paging position="Bottom" show-size-chooser="true" />
         <sorting enabled="false" />
+        <toolbar><toolbar-group><button datagrid-action="DataGridToolAction.ToggleSearchPanel" class="btn btn-plain btn-icon"><icon name="filter" /></button></toolbar-group></toolbar>
+        <search-panel><partial name="_Search" model="new PaymentHistoryFilterModel()" /></search-panel>
         <columns>
-            <column for="Id" />
-            <column for="OrderId" />
-            <column for="PaymentId" />
+            <column for="OrderId"><display-template><a :href="item.row.DetailsUrl">{{ item.value }}</a></display-template></column>
             <column for="ProviderLabel" />
             <column for="Amount" />
             <column for="CurrencyCode" />
-            <column for="StatusLabel" />
-            <column for="ApplicationStatusLabel" />
+            <column for="StatusLabel"><display-template><span class="badge" :class="item.row.Status == 60 ? 'badge-success' : item.row.Status == 50 ? 'badge-warning' : item.row.Status >= 70 ? 'badge-danger' : 'badge-secondary'">{{ item.value }}</span></display-template></column>
+            <column for="ApplicationStatusLabel"><display-template><span class="badge" :class="item.row.ApplicationStatus == 20 ? 'badge-success' : item.row.ApplicationStatus == 10 ? 'badge-warning' : 'badge-secondary'">{{ item.value }}</span></display-template></column>
             <column for="CreatedOnUtc" />
             <column for="UpdatedOnUtc" />
         </columns>

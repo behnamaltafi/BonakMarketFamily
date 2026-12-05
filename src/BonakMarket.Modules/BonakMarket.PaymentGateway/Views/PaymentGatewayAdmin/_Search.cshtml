@@ -1,0 +1,22 @@
+@using BonakMarket.PaymentGateway.Domain
+@model PaymentHistoryFilterModel
+<div class="form-group">
+    <smart-label asp-for="OrderId" />
+    <input asp-for="OrderId" class="form-control" min="1" />
+</div>
+<div class="form-group">
+    <smart-label asp-for="PaymentId" />
+    <input asp-for="PaymentId" class="form-control" dir="ltr" />
+</div>
+<div class="form-group">
+    <smart-label asp-for="Status" />
+    <select asp-for="Status" class="form-control">
+        <option value="">@T("Admin.Common.All")</option>
+        @foreach (var status in Enum.GetValues<PaymentAttemptStatus>())
+        {
+            <option value="@((int)status)">@T("Plugins.PaymentGateway.History.Attempt." + status)</option>
+        }
+    </select>
+</div>
+<div class="form-group"><smart-label asp-for="FromUtc" /><input asp-for="FromUtc" type="datetime-local" class="form-control" dir="ltr" /></div>
+<div class="form-group"><smart-label asp-for="ToUtc" /><input asp-for="ToUtc" type="datetime-local" class="form-control" dir="ltr" /></div>

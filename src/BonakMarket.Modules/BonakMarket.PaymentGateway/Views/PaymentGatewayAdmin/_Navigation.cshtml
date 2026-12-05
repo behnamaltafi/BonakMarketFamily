@@ -1,0 +1,13 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var canReconcile = ViewBag.CanReconcile == true;
+}
+<nav class="nav nav-tabs mb-4" aria-label="@T("Plugins.PaymentGateway.Dashboard.Title")">
+    <a class="nav-link @(action == "Index" ? "active" : "")" asp-action="Index">@T("Plugins.PaymentGateway.Dashboard.Overview")</a>
+    <a class="nav-link @(action is "Configure" or "Save" ? "active" : "")" asp-action="Configure">@T("Plugins.PaymentGateway.Dashboard.Settings")</a>
+    @if (canReconcile)
+    {
+        <a class="nav-link @(action is "History" or "Details" ? "active" : "")" asp-action="History">@T("Plugins.PaymentGateway.History.Title")</a>
+        <a class="nav-link @(action == "Reconciliation" ? "active" : "")" asp-action="Reconciliation">@T("Plugins.PaymentGateway.Reconciliation.Title")</a>
+    }
+</nav>

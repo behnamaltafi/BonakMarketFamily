@@ -848,6 +848,49 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         await AssertNativePendingAsync(snapshot.OrderId);
     }
 
+
+    [TestCase(ZarinpalProvider.SystemName)]
+    [TestCase(BehpardakhtProvider.SystemName)]
+    public async Task Verified_other_gateway_uses_same_native_settlement_and_outbox(string provider)
+    {
+        var snapshot = await SeedOrderAsync(provider);
+        string reference = snapshot.OrderId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string authority = provider == ZarinpalProvider.SystemName ? "A" + reference.PadLeft(35, '0') : "Ref" + reference;
+        var now = DateTime.UtcNow;
+        var attempt = new PaymentAttempt(snapshot.OrderId, snapshot.StoreId, provider, Guid.NewGuid(), Guid.NewGuid(),
+            snapshot.IdempotencyKey, snapshot.Amount, snapshot.BaseCurrencyCode, PaymentAmountUnit.Rial, now);
+        attempt.BindOrderIdentity(snapshot.OrderGuid, snapshot.CustomerId, now);
+        attempt.BeginInitiation(now);
+        attempt.RecordAuthority(authority, null, now);
+        attempt.BeginVerification(now, provider == BehpardakhtProvider.SystemName ? reference : null);
+        // Synthetic authoritative evidence, never manufactured by a provisional bank adapter.
+        attempt.RecordVerifiedPayment(authority, reference, attempt.GatewayAmount, PaymentAmountUnit.Rial, now);
+        await using (var seed = CreateContext())
+        {
+            seed.Set<PaymentAttempt>().Add(attempt);
+            await seed.SaveChangesAsync(Ct);
+        }
+
+        await using var db = CreateContext();
+        var native = NativeSettlement(db);
+        var currencies = new Mock<ICurrencyService>();
+        currencies.SetupGet(x => x.PrimaryCurrency).Returns(new Currency { CurrencyCode = "IRR" });
+        var service = new OnlinePaymentSettlementService(db, native.Object, currencies.Object, new OutboxPublisher(db));
+        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct),
+            Is.EqualTo(OnlinePaymentSettlementOutcome.NotFound));
+        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, provider, Ct),
+            Is.EqualTo(OnlinePaymentSettlementOutcome.Applied));
+        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, provider, Ct),
+            Is.EqualTo(OnlinePaymentSettlementOutcome.AlreadyApplied));
+        native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Once);
+
+        var order = await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == snapshot.OrderId, Ct);
+        Assert.That(order.PaymentStatus, Is.EqualTo(PaymentStatus.Paid));
+        Assert.That(order.CaptureTransactionId, Is.EqualTo(reference));
+        Assert.That((await ReadAttemptAsync(snapshot.OrderId)).ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.Applied));
+        Assert.That(await db.Set<OutboxMessage>().AsNoTracking().CountAsync(x => x.MessageId == attempt.PublicId, Ct), Is.EqualTo(1));
+    }
+
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(PardakhtNovinOrderSnapshot snapshot)
     {
         var attempt = await SeedAwaitingAttemptAsync(snapshot);

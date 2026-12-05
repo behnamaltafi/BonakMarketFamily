@@ -3,6 +3,7 @@ using System.Net.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using BonakMarket.Core.Data;
+using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Data;
 using BonakMarket.Data.Providers;
 using BonakMarket.Engine;
@@ -47,6 +48,20 @@ internal sealed class Startup : StarterBase
         services.AddScoped<StorefrontPaymentQueries>();
         services.AddScoped<PardakhtNovinPlacementResolver>();
         services.AddScoped<OnlinePaymentPlacementResolver>();
+        // Internal lifecycle only. No route or native provider can initiate a live charge.
+        services.AddScoped(sp => new OnlinePaymentCoordinator<string, string>(
+            sp.GetRequiredService<SmartDbContext>(), sp.GetRequiredService<IPaymentService>(),
+            OnlinePaymentAdapters.PardakhtNovin(sp.GetRequiredService<PardakhtNovinConfigurationService>(),
+                sp.GetRequiredService<PardakhtNovinCredentialResolver>(), sp.GetRequiredService<PardakhtNovinClient>())));
+        services.AddScoped(sp => new OnlinePaymentCoordinator<string, ZarinpalCallbackInput>(
+            sp.GetRequiredService<SmartDbContext>(), sp.GetRequiredService<IPaymentService>(),
+            OnlinePaymentAdapters.Zarinpal(sp.GetRequiredService<ZarinpalConfigurationService>(),
+                sp.GetRequiredService<ZarinpalCredentialResolver>(), sp.GetRequiredService<ZarinpalClient>())));
+        services.AddScoped(sp => new OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput>(
+            sp.GetRequiredService<SmartDbContext>(), sp.GetRequiredService<IPaymentService>(),
+            OnlinePaymentAdapters.Behpardakht(sp.GetRequiredService<BehpardakhtConfigurationService>(),
+                sp.GetRequiredService<BehpardakhtCredentialResolver>(), sp.GetRequiredService<BehpardakhtClient>())));
+        services.AddScoped<OnlinePaymentLifecycle>();
         services.AddScoped<PaymentReconciliationQueries>();
         services.AddScoped<PaymentHistoryQueries>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, PaymentModelConfigurer>();

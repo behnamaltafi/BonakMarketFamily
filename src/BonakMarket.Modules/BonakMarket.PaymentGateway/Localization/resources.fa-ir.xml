@@ -133,4 +133,5 @@
     <LocaleResource Name="Dashboard.InvalidBehpardakhtCredentials"><Value>مشخصات پذیرندگی به‌پرداخت معتبر نیست.</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Provider"><Value>درگاه پرداخت</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Provider.Hint"><Value>درگاه پرداخت</Value></LocaleResource>
+    <LocaleResource Name="Callback.ReturnMessage"><Value>این صفحه به معنی تایید پرداخت نیست. برای بررسی وضعیت سفارش، به فروشگاه یا برنامه بازگردید.</Value></LocaleResource>
 </Language>

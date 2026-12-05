@@ -90,7 +90,8 @@ public partial class OrderProcessingService : IOrderProcessingService
             }
 
             // Compare the actual recalculated Money denomination, not customer display currency.
-            if (!paymentRequest.MatchesExpectedOrderCurrency(ctx.CartTotal.Total.Value.Currency?.CurrencyCode))
+            if (paymentRequest.ExpectedOrderCurrencyCode != null &&
+                !paymentRequest.MatchesExpectedOrderCurrency(ctx.CartTotal.Total.Value.Currency?.CurrencyCode))
             {
                 ctx.Result.Errors.Add("order_currency_changed");
                 await transaction.RollbackAsync(CancellationToken.None);

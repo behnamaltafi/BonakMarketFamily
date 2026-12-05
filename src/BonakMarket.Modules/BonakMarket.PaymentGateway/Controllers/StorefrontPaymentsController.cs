@@ -90,7 +90,8 @@ public sealed class StorefrontPaymentsController(StorefrontRequestContext reques
 
             if (!result.PaymentId.HasValue) return Error(503, "payment_start_requires_reconciliation");
             var persisted = await payments.FindAsync(request.Customer.Id, request.StoreId, result.PaymentId.Value, ct);
-            if (persisted == null || persisted.OrderId != orderId)
+            if (persisted == null || persisted.OrderId != orderId ||
+                (result.Outcome == OnlinePaymentStartOutcome.RequiresReconciliation && persisted.Status == "awaiting_payment"))
                 return Error(503, "payment_start_requires_reconciliation");
 
             // Only the first successful committed start gets a browser handoff; history,

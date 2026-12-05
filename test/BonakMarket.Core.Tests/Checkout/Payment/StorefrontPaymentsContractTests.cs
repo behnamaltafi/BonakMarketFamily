@@ -12,6 +12,7 @@ using BonakMarket.StorefrontApi;
 using BonakMarket.StorefrontApi.Controllers;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Services;
 using BonakMarket.StorefrontApi.Swagger;
 
 namespace BonakMarket.Core.Tests.Checkout.Payment;
@@ -58,12 +59,17 @@ public class StorefrontPaymentsContractTests
     }
 
     [Test]
-    public void Storefront_payment_queries_are_registered_as_scoped_without_enabling_bank_coordinator()
+    public void Storefront_payment_endpoints_are_registered_but_all_bank_releases_remain_closed()
     {
         var services = new ServiceCollection();
         new BonakMarket.PaymentGateway.Startup().ConfigureServices(services, null);
         Assert.That(services.Single(x => x.ServiceType == typeof(StorefrontPaymentQueries)).Lifetime,
             Is.EqualTo(ServiceLifetime.Scoped));
-        Assert.That(services.Any(x => x.ServiceType.Name == "PardakhtNovinPaymentCoordinator"), Is.False);
+        Assert.That(services.Single(x => x.ServiceType == typeof(StorefrontPaymentEndpoints)).Lifetime,
+            Is.EqualTo(ServiceLifetime.Scoped));
+        Assert.That(services.Single(x => x.ServiceType == typeof(OnlinePaymentEndpointWorker)).Lifetime,
+            Is.EqualTo(ServiceLifetime.Scoped));
+        Assert.That(services.Any(x => x.ServiceType == typeof(OnlinePaymentSettlementService)), Is.False);
+        Assert.That(OnlineCheckoutPolicy.AnyReleased, Is.False);
     }
 }

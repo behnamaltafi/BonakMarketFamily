@@ -133,4 +133,5 @@
     <LocaleResource Name="Dashboard.InvalidBehpardakhtCredentials"><Value>Ungültige Zugangsdaten.</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Provider"><Value>Zahlungsanbieter</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Provider.Hint"><Value>Zahlungsanbieter</Value></LocaleResource>
+    <LocaleResource Name="Callback.ReturnMessage"><Value>Diese Seite bestätigt keine Zahlung. Kehren Sie zum Shop oder zur App zurück, um den Bestellstatus zu prüfen.</Value></LocaleResource>
 </Language>

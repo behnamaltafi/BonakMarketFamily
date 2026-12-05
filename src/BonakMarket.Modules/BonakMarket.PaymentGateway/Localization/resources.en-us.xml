@@ -133,4 +133,5 @@
     <LocaleResource Name="Dashboard.InvalidBehpardakhtCredentials"><Value>Invalid Behpardakht merchant credentials.</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Provider"><Value>Gateway</Value></LocaleResource>
     <LocaleResource Name="Reconciliation.Provider.Hint"><Value>Gateway</Value></LocaleResource>
+    <LocaleResource Name="Callback.ReturnMessage"><Value>Payment status is not confirmed by this page. Return to the shop or app to check your order.</Value></LocaleResource>
 </Language>

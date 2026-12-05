@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Models;
 using BonakMarket.PaymentGateway.Providers.Behpardakht;
@@ -16,6 +17,7 @@ internal static class OnlinePaymentHandoffProjection
         if (dto == null || result?.Outcome != OnlinePaymentStartOutcome.AwaitingPayment ||
             result.PaymentId != dto.PaymentId || result.Status != PaymentAttemptStatus.AwaitingPayment ||
             dto.Status != "awaiting_payment" || dto.IsOrderPaid || dto.RequiresReconciliation ||
+            dto.OrderPaymentStatus?.Id != (int)PaymentStatus.Pending ||
             result.Handoff?.Url == null)
         {
             return dto;

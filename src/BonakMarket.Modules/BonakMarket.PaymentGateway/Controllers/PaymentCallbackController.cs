@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Primitives;
+using BonakMarket.Core.Localization;
 using BonakMarket.PaymentGateway.Services;
 using BonakMarket.StorefrontApi.Services;
 
@@ -19,7 +20,7 @@ namespace BonakMarket.PaymentGateway.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [RequestSizeLimit(16384)]
 [RequestFormLimits(ValueCountLimit = 32, KeyLengthLimit = 64, ValueLengthLimit = 1024)]
-public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoints) : ControllerBase
+public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoints, ILocalizationService localization) : ControllerBase
 {
     [HttpPost("payments/callback/pardakhtnovin/{paymentId:guid}")]
     public Task<IActionResult> PardakhtNovin(Guid paymentId, CancellationToken ct)
@@ -91,7 +92,7 @@ public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoin
 
             // Fixed same-origin result page. Never echo bank status, fields, payment IDs,
             // card data or arbitrary return URLs. The authenticated API is authoritative.
-            Response.Headers.Location = (Request.PathBase + new PathString("/payments/result")).ToUriComponent();
+            Response.Headers.Location = new Uri(actual, "../../result").AbsoluteUri;
             return StatusCode(303);
         }
         catch (Exception) when (!ct.IsCancellationRequested)
@@ -106,8 +107,10 @@ public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoin
     {
         SetSecurityHeaders();
         if (!Request.IsHttps) return BadRequest();
-        return Content("Payment status is not confirmed by this page. Return to the shop or app to check your order.",
-            "text/plain; charset=utf-8");
+        const string fallback = "Payment status is not confirmed by this page. Return to the shop or app to check your order.";
+        var message = localization.GetResource("Plugins.PaymentGateway.Callback.ReturnMessage",
+            logIfNotFound: false, defaultValue: fallback);
+        return Content(message, "text/plain; charset=utf-8");
     }
 
     private void SetSecurityHeaders()

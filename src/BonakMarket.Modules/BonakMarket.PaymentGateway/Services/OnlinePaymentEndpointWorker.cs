@@ -36,7 +36,19 @@ internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db, IConfigurat
             return new(OnlinePaymentStartOutcome.ProviderDisabled);
         }
 
-        return await lifecycle.StartAsync(snapshot, ct);
+        var result = await lifecycle.StartAsync(snapshot, ct);
+        if (result.Handoff != null)
+        {
+            // Recheck the committed native order once more before the HTTP response leaves
+            // this scope. Native concurrent writers still require release-stage verification.
+            var current = await placement.ResolveAsync(customerId, storeId, orderId, key, ct);
+            if (current != snapshot)
+            {
+                return result with { Outcome = OnlinePaymentStartOutcome.RequiresReconciliation, Handoff = null };
+            }
+        }
+
+        return result;
     }
 
     internal async Task<OnlinePaymentCallbackOutcome> ObserveAsync(string provider, Guid paymentId, Uri actual,

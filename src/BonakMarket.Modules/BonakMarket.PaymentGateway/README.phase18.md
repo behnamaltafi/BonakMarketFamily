@@ -42,12 +42,14 @@
 
 While the release gate is closed, no new online checkout is eligible,
 no new bank start is sent, and public callbacks return 503. Existing owned
-payment history remains readable. No automatic release, retry, reversal,
+payment history remains readable. The result message uses native localization
+resources and is plain text; no browser storefront or external app redirect is required. No automatic release, retry, reversal,
 refund or settlement from provisional evidence is introduced.
 
 Deployment prerequisites: trusted proxy forwarded scheme/host and host
 filter configuration, correct HTTPS Store.Url/path base, no request body,
 query or Location logging for payment routes (including reverse proxy/APM),
 resource refresh where needed, integration tests through the native host,
-and merchant-specific evidence and settlement activation. No live PSP request
+and merchant-specific evidence and settlement activation. Route, handoff,
+origin, optional DTO serialization and closed-gate tests are authored but not executed. No live PSP request
 or build/test execution was performed in this environment.

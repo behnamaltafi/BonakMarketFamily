@@ -15,7 +15,7 @@ public static class OnlineCheckoutPolicy
     public static bool IsSupported(string? systemName)
         => systemName is PardakhtNovin or Zarinpal or Behpardakht;
 
-    public static bool IsSupported(string systemName, string implementation, string moduleName)
+    public static bool IsSupported(string? systemName, string? implementation, string? moduleName)
         => moduleName == ModuleName && ((systemName, implementation) switch
         {
             (PardakhtNovin, "BonakMarket.PaymentGateway.Providers.PardakhtNovin.PardakhtNovinProvider") => true,

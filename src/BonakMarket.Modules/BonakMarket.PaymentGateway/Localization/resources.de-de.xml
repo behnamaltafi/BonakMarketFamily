@@ -123,4 +123,12 @@
     <LocaleResource Name="History.Application.NotApplied"><Value>Nicht zugeordnet</Value></LocaleResource>
     <LocaleResource Name="History.Application.RequiresReview"><Value>Prüfung erforderlich</Value></LocaleResource>
     <LocaleResource Name="History.Application.Applied"><Value>Zugeordnet</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.behpardakht"><Value>Behpardakht Mellat</Value></LocaleResource>
+    <LocaleResource Name="Fields.TerminalId"><Value>Terminal-ID</Value></LocaleResource>
+    <LocaleResource Name="Fields.TerminalId.Hint"><Value>Geben Sie die positive Terminal-ID ein.</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantUserName"><Value>Händler-Benutzername</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantUserName.Hint"><Value>Geben Sie den Benutzernamen ein.</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantPassword"><Value>Händler-Passwort</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantPassword.Hint"><Value>Das gespeicherte Passwort wird nicht angezeigt.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.InvalidBehpardakhtCredentials"><Value>Ungültige Zugangsdaten.</Value></LocaleResource>
 </Language>

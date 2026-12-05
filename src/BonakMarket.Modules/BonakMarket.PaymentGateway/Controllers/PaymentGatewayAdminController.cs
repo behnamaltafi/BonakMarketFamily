@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using BonakMarket.Collections;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Identity;
@@ -31,12 +32,14 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
     [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
     public async Task<IActionResult> Configure(string provider = "pna", CancellationToken ct = default)
     {
-        if (provider is not ("pna" or "zarinpal" or "behpardakht"))
+        if (!PaymentGatewayCatalog.IsProvider(provider))
         {
             return NotFound();
         }
 
-        return View(await BuildModelAsync(provider, ct));
+        var model = await BuildModelAsync(provider, ct);
+        ViewBag.CanReconcile = model.CanReconcile;
+        return View(model);
     }
 
     [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
@@ -95,7 +98,9 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             ? ResourcePrefix + "Dashboard.InvalidMerchantId"
             : ResourcePrefix + "Configuration." + result;
         ModelState.AddModelError(string.Empty, T(resource).Value);
-        return View(nameof(Configure), await BuildModelAsync(provider, ct));
+        var model = await BuildModelAsync(provider, ct);
+        ViewBag.CanReconcile = model.CanReconcile;
+        return View(nameof(Configure), model);
     }
 
     /// <summary>Shows all attempts for a selected provider and the selected native admin store.</summary>
@@ -107,11 +112,12 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return Forbid();
         }
 
-        if (provider is not ("all" or "pna" or "zarinpal" or "behpardakht"))
+        if (!PaymentGatewayCatalog.IsFilter(provider))
         {
             return NotFound();
         }
 
+        ViewBag.CanReconcile = true;
         ViewBag.ProviderFilter = provider;
         ViewBag.HasStore = GetSelectedStore()?.Id > 0;
         return View(new PaymentHistoryRowModel());
@@ -119,7 +125,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
 
     /// <summary>Returns a bounded, safe history projection. No bank or order mutation occurs.</summary>
     [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
-    public async Task<IActionResult> HistoryData(GridCommand command, string provider,
+    public async Task<IActionResult> HistoryData(GridCommand command, PaymentHistoryFilterModel filter, string provider,
         [FromServices] PaymentHistoryQueries queries, CancellationToken ct)
     {
         if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
@@ -128,8 +134,8 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         }
 
         var store = GetSelectedStore();
-        if (store == null || store.Id <= 0 || provider is not ("all" or "pna" or "zarinpal" or "behpardakht") ||
-            command == null || !ModelState.IsValid)
+        if (store == null || store.Id <= 0 || !PaymentGatewayCatalog.IsFilter(provider) ||
+            command == null || filter == null || !filter.IsValid() || !ModelState.IsValid)
         {
             return BadRequest();
         }
@@ -137,18 +143,105 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         command.Page = Math.Clamp(command.Page, 1, 100000);
         command.PageSize = Math.Clamp(command.PageSize, 1, 100);
         ct.ThrowIfCancellationRequested();
-        var page = await queries.Rows(store.Id, provider).OrderByDescending(x => x.CreatedOnUtc)
+        var page = await queries.Rows(store.Id, provider, filter).OrderByDescending(x => x.CreatedOnUtc)
             .ThenByDescending(x => x.Id).ToPagedList(command).LoadAsync();
         ct.ThrowIfCancellationRequested();
         foreach (var row in page)
         {
-            row.ProviderLabel = T(ResourcePrefix + "Dashboard.Provider." + row.Provider).Value;
+            row.DetailsUrl = Url.Action(nameof(Details), new { paymentId = row.PaymentId });
+            row.ProviderLabel = T(PaymentGatewayCatalog.ResourceKey(row.Provider)).Value;
             row.StatusLabel = T(ResourcePrefix + "History.Attempt." + (PaymentAttemptStatus)row.Status).Value;
             row.ApplicationStatusLabel = T(ResourcePrefix + "History.Application." +
                 (PaymentApplicationStatus)row.ApplicationStatus).Value;
         }
 
         return Json(new GridModel<PaymentHistoryRowModel>(page) { Total = page.TotalCount });
+    }
+
+    [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Index([FromServices] PaymentHistoryQueries history,
+        [FromServices] PaymentReconciliationQueries reconciliation, CancellationToken ct)
+    {
+        var model = await BuildModelAsync(PaymentGatewayCatalog.PardakhtNovin, ct);
+        ViewBag.CanReconcile = model.CanReconcile;
+        if (model.StoreId > 0 && model.CanReconcile)
+        {
+            var now = DateTime.UtcNow;
+            var rows = history.Rows(model.StoreId, PaymentGatewayCatalog.All);
+            model.AttemptsLastDay = await rows.CountAsync(x => x.CreatedOnUtc >= now.AddDays(-1), ct);
+            model.AppliedLastDay = await rows.CountAsync(x =>
+                x.ApplicationStatus == (int)PaymentApplicationStatus.Applied && x.UpdatedOnUtc >= now.AddDays(-1), ct);
+            model.AwaitingPayment = await rows.CountAsync(x => x.Status == (int)PaymentAttemptStatus.AwaitingPayment, ct);
+            model.RequiresReview = await reconciliation.Candidates(model.StoreId, now).CountAsync(ct);
+        }
+        return View(model);
+    }
+
+    [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Details(Guid paymentId, [FromServices] PaymentHistoryQueries queries, CancellationToken ct)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+        var store = GetSelectedStore();
+        if (store == null || paymentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+        var model = await queries.DetailsAsync(store.Id, paymentId, ct);
+        if (model == null)
+        {
+            return NotFound();
+        }
+        ViewBag.CanReconcile = true;
+        return View(model);
+    }
+
+    [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Reconciliation(string provider = "all")
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+        if (!PaymentGatewayCatalog.IsFilter(provider))
+        {
+            return NotFound();
+        }
+        ViewBag.CanReconcile = true;
+        ViewBag.ProviderFilter = provider;
+        ViewBag.HasStore = GetSelectedStore()?.Id > 0;
+        return View(new PaymentReconciliationRowModel());
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> ReconciliationData(GridCommand command, string provider,
+        [FromServices] PaymentReconciliationQueries queries, CancellationToken ct)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+        var store = GetSelectedStore();
+        if (store == null || store.Id <= 0 || !PaymentGatewayCatalog.IsFilter(provider) ||
+            command == null || !ModelState.IsValid)
+        {
+            return BadRequest();
+        }
+        command.Page = Math.Clamp(command.Page, 1, 100000);
+        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
+        ct.ThrowIfCancellationRequested();
+        var page = await queries.Candidates(store.Id, DateTime.UtcNow, provider)
+            .OrderBy(x => x.UpdatedOnUtc).ThenBy(x => x.Id).ToPagedList(command).LoadAsync();
+        ct.ThrowIfCancellationRequested();
+        foreach (var row in page)
+        {
+            row.DetailsUrl = Url.Action(nameof(Details), new { paymentId = row.PaymentId });
+            row.ProviderLabel = T(PaymentGatewayCatalog.ResourceKey(row.Provider)).Value;
+            row.ReasonLabel = T(ResourcePrefix + "Reconciliation.Reason." + row.Reason).Value;
+        }
+        return Json(new GridModel<PaymentReconciliationRowModel>(page) { Total = page.TotalCount });
     }
 
     private Store GetSelectedStore()
@@ -193,7 +286,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         var card = new GatewayConfigurationCardModel
         {
             ProviderKey = key,
-            ProviderNameResourceKey = ResourcePrefix + "Dashboard.Provider." + key,
+            ProviderNameResourceKey = PaymentGatewayCatalog.ResourceKey(key),
             CredentialResourceKey = ResourcePrefix + "Fields." + credentialResource,
             StatusResourceKey = ResourcePrefix + "Configuration.SelectStore"
         };

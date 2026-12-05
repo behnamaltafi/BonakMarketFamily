@@ -13,16 +13,16 @@ public sealed class AdminMenu : IMenuProvider
 
     public void BuildMenu(TreeNode<MenuItem> rootNode)
     {
-        rootNode.SelectNodeById("settings")?.Append(BuildItem());
-        rootNode.SelectNodeById("modules")?.Append(BuildItem());
+        var node = rootNode.SelectNodeById("settings") ?? rootNode.SelectNodeById("modules");
+        node?.Append(BuildItem());
     }
 
     private static MenuItem BuildItem()
         => new MenuItem().ToBuilder()
             .Text("Online Payment Gateways")
             .ResKey("Plugins.PaymentGateway.Dashboard.Title")
-            .Icon("list")
+            .Icon("creditcard")
             .PermissionNames(Permissions.Configuration.PaymentMethod.Read)
-            .Action("Configure", "PaymentGatewayAdmin", new { area = "Admin" })
+            .Action("Index", "PaymentGatewayAdmin", new { area = "Admin" })
             .AsItem();
 }

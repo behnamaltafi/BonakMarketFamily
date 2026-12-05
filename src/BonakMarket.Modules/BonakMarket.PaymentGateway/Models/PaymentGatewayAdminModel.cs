@@ -15,6 +15,14 @@ public sealed class PaymentGatewayAdminModel : ModelBase
     public string SelectedProvider { get; set; }
     [LocalizedDisplay("*Providers")]
     public IReadOnlyList<GatewayConfigurationCardModel> Providers { get; set; } = [];
+    [LocalizedDisplay("*AttemptsLastDay")]
+    public int AttemptsLastDay { get; set; }
+    [LocalizedDisplay("*AppliedLastDay")]
+    public int AppliedLastDay { get; set; }
+    [LocalizedDisplay("*AwaitingPayment")]
+    public int AwaitingPayment { get; set; }
+    [LocalizedDisplay("*RequiresReview")]
+    public int RequiresReview { get; set; }
     [LocalizedDisplay("*CanReconcile")]
     public bool CanReconcile { get; set; }
 }

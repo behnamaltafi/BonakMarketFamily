@@ -50,15 +50,9 @@ internal static class OnlinePaymentPolicy
             throw new InvalidOperationException("A trusted HTTPS store origin and payment identifier are required.");
         }
 
-        string segment = providerSystemName switch
-        {
-            PardakhtNovinProvider.SystemName => "pardakhtnovin",
-            ZarinpalProvider.SystemName => "zarinpal",
-            BehpardakhtProvider.SystemName => "behpardakht",
-            _ => throw new ArgumentException("Unsupported payment provider.", nameof(providerSystemName))
-        };
+        string segment = PaymentGatewayCatalog.CallbackSegment(providerSystemName);
 
-        // Preserve the native application path. No public callback is wired yet.
+        // Preserve the native application path.
         return new Uri(storeBaseUri, "payments/callback/" + segment + "/" + paymentId.ToString("D"));
     }
 }

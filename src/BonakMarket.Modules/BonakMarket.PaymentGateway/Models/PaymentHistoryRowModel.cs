@@ -8,6 +8,8 @@ namespace BonakMarket.PaymentGateway.Models;
 public sealed class PaymentHistoryRowModel : EntityModelBase
 {
     [LocalizedDisplay("*PaymentId")]
+    public string DetailsUrl { get; set; }
+    [LocalizedDisplay("*PaymentId")]
     public Guid PaymentId { get; set; }
     [LocalizedDisplay("*OrderId")]
     public int OrderId { get; set; }

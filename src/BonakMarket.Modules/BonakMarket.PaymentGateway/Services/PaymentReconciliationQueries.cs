@@ -30,13 +30,7 @@ public sealed class PaymentReconciliationQueries(SmartDbContext db)
                 x.ProviderSystemName == BehpardakhtProvider.SystemName);
         if (provider != "all")
         {
-            string systemName = provider switch
-            {
-                "pna" => PardakhtNovinProvider.SystemName,
-                "zarinpal" => ZarinpalProvider.SystemName,
-                "behpardakht" => BehpardakhtProvider.SystemName,
-                _ => throw new ArgumentException("Unsupported provider filter.", nameof(provider))
-            };
+            string systemName = PaymentGatewayCatalog.SystemName(provider);
             query = query.Where(x => x.ProviderSystemName == systemName);
         }
         if (storeId.HasValue)
@@ -56,8 +50,8 @@ public sealed class PaymentReconciliationQueries(SmartDbContext db)
             .Select(x => new PaymentReconciliationRowModel
             {
                 Id = x.Id, PaymentId = x.PublicId, OrderId = x.OrderId,
-                Provider = x.ProviderSystemName == PardakhtNovinProvider.SystemName ? "pna" :
-                    x.ProviderSystemName == ZarinpalProvider.SystemName ? "zarinpal" : "behpardakht",
+                Provider = x.ProviderSystemName == PardakhtNovinProvider.SystemName ? PaymentGatewayCatalog.PardakhtNovin :
+                    x.ProviderSystemName == ZarinpalProvider.SystemName ? PaymentGatewayCatalog.Zarinpal : PaymentGatewayCatalog.Behpardakht,
                 Amount = x.Amount, CurrencyCode = x.CurrencyCode, UpdatedOnUtc = x.UpdatedOnUtc,
                 ConfirmationResponseStatus = x.ConfirmationResponseStatus,
                 ConfirmationReportedAmount = x.ConfirmationReportedAmount,

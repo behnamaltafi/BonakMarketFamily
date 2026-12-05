@@ -11,6 +11,7 @@ using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Services;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 namespace BonakMarket.PaymentGateway;
 
@@ -27,6 +28,7 @@ internal sealed class Startup : StarterBase
             () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<PardakhtNovinConfigurationService>();
         services.AddScoped<ZarinpalConfigurationService>();
+        services.AddScoped<BehpardakhtConfigurationService>();
         services.AddScoped<PardakhtNovinCredentialResolver>();
         services.AddScoped<StorefrontPaymentQueries>();
         services.AddScoped<PardakhtNovinPlacementResolver>();

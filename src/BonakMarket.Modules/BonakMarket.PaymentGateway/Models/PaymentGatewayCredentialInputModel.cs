@@ -13,4 +13,8 @@ public sealed class PaymentGatewayCredentialInputModel : ModelBase
     public Guid ExpectedConfigurationId { get; set; }
     [LocalizedDisplay("*Credential")]
     public string Credential { get; set; }
+    [LocalizedDisplay("*TerminalId")]
+    public long TerminalId { get; set; }
+    [LocalizedDisplay("*MerchantUserName")]
+    public string MerchantUserName { get; set; }
 }

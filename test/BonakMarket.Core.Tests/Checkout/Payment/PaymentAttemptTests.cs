@@ -178,6 +178,22 @@ public class PaymentAttemptTests
     }
 
     [Test]
+    public void Callback_candidate_is_immutable_and_never_promoted_to_verified_reference()
+    {
+        var attempt = Awaiting();
+        attempt.BeginVerification(Now, "456");
+        Assert.That(attempt.ConfirmationCandidateReferenceId, Is.EqualTo("456"));
+        Assert.That(attempt.ReferenceId, Is.Null);
+        attempt.RecordConfirmationObservation(0, null, null, false, Now);
+        Assert.That(attempt.ConfirmationCandidateReferenceId, Is.EqualTo("456"));
+        Assert.That(attempt.ConfirmationReferenceId, Is.Null);
+        Assert.That(attempt.ReferenceId, Is.Null);
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(attempt.HoldsOrderReservation, Is.True);
+        Assert.Throws<InvalidOperationException>(() => attempt.BeginVerification(Now, "457"));
+    }
+
+    [Test]
     public void Mutating_transition_changes_concurrency_revision()
     {
         var attempt = Create();

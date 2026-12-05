@@ -754,6 +754,64 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(after.MerchantConfigurationId, Is.EqualTo(before.MerchantConfigurationId));
         Assert.That(after.EncryptedCorporationPin, Is.EqualTo(before.EncryptedCorporationPin));
         Assert.That((await zarinpal.ReadAsync(int.MaxValue, Ct)).ConfigurationId, Is.EqualTo(Guid.Empty));
+
+        var order = await SeedOrderAsync(ZarinpalProvider.SystemName);
+        var snapshot = new OnlinePaymentSnapshot(order.OrderId, order.OrderGuid, order.CustomerId,
+            order.StoreId, order.Amount, order.BaseCurrencyCode, order.IdempotencyKey, ZarinpalProvider.SystemName);
+        string authority = "A" + order.OrderId.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(35, '0');
+        await using var flowDb = CreateContext();
+        var configs = new ZarinpalConfigurationService(flowDb, _protection);
+        var payments = new Mock<IPaymentService>();
+        payments.Setup(x => x.IsPaymentProviderEnabledAsync(ZarinpalProvider.SystemName, _storeId)).ReturnsAsync(true);
+        using var saleHandler = new FakeBank(async cancellationToken =>
+        {
+            var row = await ReadAttemptAsync(snapshot.OrderId);
+            Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Initiating));
+            Assert.That(row.HoldsOrderReservation, Is.True);
+            Assert.That(flowDb.Database.CurrentTransaction, Is.Null);
+            return Reply(JsonSerializer.Serialize(new
+            {
+                data = new { code = 100, authority },
+                errors = Array.Empty<int>()
+            }));
+        });
+        using var saleHttp = new HttpClient(saleHandler);
+        var coordinator = new OnlinePaymentCoordinator<string, ZarinpalCallbackInput>(flowDb, payments.Object,
+            OnlinePaymentAdapters.Zarinpal(configs, new(configs, _protection), new(saleHttp)));
+        var started = await coordinator.StartAsync(snapshot, Ct);
+        Assert.That(started.Outcome, Is.EqualTo(OnlinePaymentStartOutcome.AwaitingPayment));
+        Assert.That(started.Handoff.Method, Is.EqualTo("GET"));
+        Assert.That(started.Handoff.Url.AbsoluteUri, Is.EqualTo("https://www.zarinpal.com/pg/StartPay/" + authority));
+        Assert.That((await coordinator.StartAsync(snapshot, Ct)).Handoff, Is.Null);
+        Assert.That(saleHandler.Calls, Is.EqualTo(1));
+        var attempt = await ReadAttemptAsync(snapshot.OrderId);
+        using var verifyHandler = new FakeBank(async cancellationToken =>
+        {
+            var row = await ReadAttemptAsync(snapshot.OrderId);
+            Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
+            Assert.That(row.ConfirmationStartedOnUtc, Is.Not.Null);
+            Assert.That(flowDb.Database.CurrentTransaction, Is.Null);
+            return Reply("""{"data":{"code":101,"ref_id":123456},"errors":[]}""");
+        });
+        using var verifyHttp = new HttpClient(verifyHandler);
+        var confirm = new OnlinePaymentCoordinator<string, ZarinpalCallbackInput>(flowDb, payments.Object,
+            OnlinePaymentAdapters.Zarinpal(configs, new(configs, _protection), new(verifyHttp)));
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, new(authority, "NOK"), Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.InvalidCorrelation));
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, new(authority, "OK"), Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.ConfirmationObserved));
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, new(authority, "OK"), Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.ConfirmationObserved));
+        Assert.That(verifyHandler.Calls, Is.EqualTo(1));
+
+        var final = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(final.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(final.ConfirmationReferenceId, Is.EqualTo("123456"));
+        Assert.That(final.ReferenceId, Is.Null);
+        Assert.That(final.HoldsOrderReservation, Is.True);
+        Assert.That(await new PaymentReconciliationQueries(flowDb).Candidates(_storeId, DateTime.UtcNow, "zarinpal")
+            .AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.True);
+        await AssertNativePendingAsync(snapshot.OrderId);
     }
 
     [Test]
@@ -853,7 +911,24 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     [TestCase(BehpardakhtProvider.SystemName)]
     public async Task Verified_other_gateway_uses_same_native_settlement_and_outbox(string provider)
     {
-        var snapshot = await SeedOrderAsync(provider);
+        // Separate store prevents synthetic history from freezing a real credential test.
+        int settlementStoreId;
+        await using (var seedStore = CreateContext())
+        {
+            var originalStore = await seedStore.Set<Store>().AsNoTracking().SingleAsync(x => x.Id == _storeId, Ct);
+            var store = new Store
+            {
+                Name = "Settlement test " + Guid.NewGuid().ToString("N"),
+                Url = "https://settlement.example.test/",
+                SslEnabled = true,
+                DefaultCurrencyId = originalStore.DefaultCurrencyId,
+                PrimaryExchangeRateCurrencyId = originalStore.PrimaryExchangeRateCurrencyId
+            };
+            seedStore.Set<Store>().Add(store);
+            await seedStore.SaveChangesAsync(Ct);
+            settlementStoreId = store.Id;
+        }
+        var snapshot = await SeedOrderAsync(provider, settlementStoreId);
         string reference = snapshot.OrderId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string authority = provider == ZarinpalProvider.SystemName ? "A" + reference.PadLeft(35, '0') : "Ref" + reference;
         var now = DateTime.UtcNow;
@@ -876,11 +951,11 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var currencies = new Mock<ICurrencyService>();
         currencies.SetupGet(x => x.PrimaryCurrency).Returns(new Currency { CurrencyCode = "IRR" });
         var service = new OnlinePaymentSettlementService(db, native.Object, currencies.Object, new OutboxPublisher(db));
-        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct),
+        Assert.That(await service.ApplyAsync(settlementStoreId, attempt.PublicId, PardakhtNovinProvider.SystemName, Ct),
             Is.EqualTo(OnlinePaymentSettlementOutcome.NotFound));
-        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, provider, Ct),
+        Assert.That(await service.ApplyAsync(settlementStoreId, attempt.PublicId, provider, Ct),
             Is.EqualTo(OnlinePaymentSettlementOutcome.Applied));
-        Assert.That(await service.ApplyAsync(_storeId, attempt.PublicId, provider, Ct),
+        Assert.That(await service.ApplyAsync(settlementStoreId, attempt.PublicId, provider, Ct),
             Is.EqualTo(OnlinePaymentSettlementOutcome.AlreadyApplied));
         native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), Times.Once);
 
@@ -968,7 +1043,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(4));
     }
 
-    private async Task<PardakhtNovinOrderSnapshot> SeedOrderAsync(string provider = PardakhtNovinProvider.SystemName)
+    private async Task<PardakhtNovinOrderSnapshot> SeedOrderAsync(string provider = PardakhtNovinProvider.SystemName, int? storeId = null)
     {
         await using var db = CreateContext();
         var suffix = Guid.NewGuid().ToString("N");
@@ -976,14 +1051,14 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             Email = suffix + "@example.test", CreatedOnUtc = DateTime.UtcNow, LastActivityDateUtc = DateTime.UtcNow };
         db.Customers.Add(customer);
         await db.SaveChangesAsync(Ct);
-        var order = new Order { CustomerId = customer.Id, StoreId = _storeId,
+        var order = new Order { CustomerId = customer.Id, StoreId = storeId ?? _storeId,
             OrderGuid = Guid.NewGuid(), OrderTotal = 1000m, OrderStatus = OrderStatus.Pending,
             PaymentStatus = PaymentStatus.Pending, PaymentMethodSystemName = provider,
             CustomerCurrencyCode = "IRT", CurrencyRate = 0.1m,
             CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow };
         db.Set<Order>().Add(order);
         await db.SaveChangesAsync(Ct);
-        return new(order.Id, order.OrderGuid, customer.Id, _storeId, order.OrderTotal, "IRR", Guid.NewGuid());
+        return new(order.Id, order.OrderGuid, customer.Id, order.StoreId, order.OrderTotal, "IRR", Guid.NewGuid());
     }
 
     private PardakhtNovinPaymentCoordinator Coordinator(SmartDbContext db, HttpClient http)

@@ -1,4 +1,35 @@
-# Payment Gateway — phase 1 foundation
+# Payment Gateway
+
+## Current implementation status (phase 15)
+
+Three provider identities, encrypted native settings, provisional wire clients,
+shared durable initiation/confirmation, internal provider dispatch, read-only
+history and reconciliation, and a shared native settlement transaction exist.
+Actual online payments remain hard-blocked. No PSP observation is treated as
+verified money until its merchant-specific contract is proven. The public
+payment start API is intentionally guarded and no live callback is exposed.
+
+- [Phase 13: Zarinpal and unified reconciliation](README.phase13.md)
+- [Phase 14: Shared durable payment lifecycle](README.phase14.md)
+- [Phase 15: Shared native settlement and remaining activation gates](README.phase15.md)
+
+### Local validation
+
+From the repository root, with the .NET 10 SDK:
+
+```bash
+dotnet build BonakMarket.sln -c Release
+dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj -c Release --filter "FullyQualifiedName~Checkout.Payment"
+```
+
+Set `BONAK_PAYMENT_TEST_SQLSERVER` only to an isolated local SQL Server
+connection string to run the fresh/migrated integration fixtures. They create
+and drop uniquely named test databases and use fake PSP responses, never real
+merchant credentials. Without it, the SQL fixtures are skipped. Existing
+installations must run the module's forward-only migrations and refresh module
+localization. The build, SQL and live PSP tests remain unexecuted here.
+
+## Historical phase 1 foundation
 
 Status: implementation in progress; not production-ready. No payment provider, callback,
 HTTP client, payment start endpoint, or settlement service is registered. Do not deploy

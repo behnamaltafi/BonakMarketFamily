@@ -10,7 +10,7 @@ using BonakMarket.PaymentGateway.Providers.Behpardakht;
 namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>Internal provider dispatch, never selects a payment method from untrusted input.
-/// No public checkout or callback controller is connected until activation gates pass.</summary>
+/// HTTP callers are guarded by the per-provider release decision.</summary>
 internal sealed class OnlinePaymentLifecycle(
     OnlinePaymentCoordinator<string, string> pna,
     OnlinePaymentCoordinator<string, ZarinpalCallbackInput> zarinpal,

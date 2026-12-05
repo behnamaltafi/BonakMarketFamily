@@ -108,8 +108,7 @@ public sealed class StorefrontPaymentQueries(SmartDbContext db)
                 row.Status is PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Initiating or PaymentAttemptStatus.Verifying ||
                 (row.Status == PaymentAttemptStatus.Succeeded && row.ApplicationStatus != PaymentApplicationStatus.Applied),
             row.CreatedOnUtc, row.UpdatedOnUtc,
-            // No replay or redirect URL until the provider contract is verified and
-            // payment initiation is explicitly enabled.
+            // Never replay or expose a bank handoff on a read/history response.
             null);
 
     private sealed class PaymentReadRow

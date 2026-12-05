@@ -1,3 +1,5 @@
+#nullable enable
+
 using Microsoft.Extensions.Configuration;
 
 namespace BonakMarket.StorefrontApi.Services;

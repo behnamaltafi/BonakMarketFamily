@@ -1,17 +1,21 @@
 # Payment Gateway
 
-## Current implementation status (phase 15)
+## Current implementation status (phases 17–18)
 
 Three provider identities, encrypted native settings, provisional wire clients,
 shared durable initiation/confirmation, internal provider dispatch, read-only
 history and reconciliation, and a shared native settlement transaction exist.
 Actual online payments remain hard-blocked. No PSP observation is treated as
 verified money until its merchant-specific contract is proven. The public
-payment start API is intentionally guarded and no live callback is exposed.
+payment start API, native checkout integration and provider-specific callback
+routes are wired behind the mandatory source-level release gate. All remain
+unavailable for bank operations until phases 16 and 19 pass.
 
 - [Phase 13: Zarinpal and unified reconciliation](README.phase13.md)
 - [Phase 14: Shared durable payment lifecycle](README.phase14.md)
 - [Phase 15: Shared native settlement and remaining activation gates](README.phase15.md)
+- [Phase 17: Guarded native checkout placement](README.phase17.md)
+- [Phase 18: Payment start, browser handoff and callback](README.phase18.md)
 
 ### Local validation
 

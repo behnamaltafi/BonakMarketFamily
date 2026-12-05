@@ -12,7 +12,7 @@ using BonakMarket.PaymentGateway.Domain;
 
 namespace BonakMarket.PaymentGateway.Services;
 
-/// <summary>Shared durable online payment workflow; no public checkout or callback is wired.</summary>
+/// <summary>Shared durable online payment workflow, invoked only by guarded HTTP integration.</summary>
 internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
     SmartDbContext db, IPaymentService payments, OnlinePaymentAdapter<TCredential, TCallback> adapter)
 {

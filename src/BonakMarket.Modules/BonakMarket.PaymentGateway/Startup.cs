@@ -62,6 +62,8 @@ internal sealed class Startup : StarterBase
             OnlinePaymentAdapters.Behpardakht(sp.GetRequiredService<BehpardakhtConfigurationService>(),
                 sp.GetRequiredService<BehpardakhtCredentialResolver>(), sp.GetRequiredService<BehpardakhtClient>())));
         services.AddScoped<OnlinePaymentLifecycle>();
+        services.AddScoped<OnlinePaymentEndpointWorker>();
+        services.AddScoped<StorefrontPaymentEndpoints>();
         services.AddScoped<PaymentReconciliationQueries>();
         services.AddScoped<PaymentHistoryQueries>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, PaymentModelConfigurer>();

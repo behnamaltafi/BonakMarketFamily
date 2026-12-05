@@ -18,7 +18,7 @@
 @await Component.InvokeAsync("StoreScope")
 <p class="text-muted">@T("Plugins.PaymentGateway.History.Intro")</p>
 <ul class="nav nav-tabs mb-3">
-    @foreach (var key in new[] { "all", "pna", "zarinpal" })
+    @foreach (var key in new[] { "all", "pna", "zarinpal", "behpardakht" })
     {
         <li class="nav-item">
             <a class="nav-link @(key == provider ? "active" : "")" asp-action="History" asp-route-provider="@key"

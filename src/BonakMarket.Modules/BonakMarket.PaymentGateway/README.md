@@ -563,3 +563,25 @@ Admin and history | PaymentGatewayAdminController, Configure/History views, Paym
 Bank transport | existing PNA adapter, PaymentAttempt | Provisional SOAP wire adapter, no parallel payment table or worker | Merchant WSDL and mocked transport tests pending
 
 Terminal ID, username and password are saved together as a protected native setting. SOAP request, verify, settle and inquiry methods are isolated and unregistered; raw response is not proof of settlement. Public legacy contract references: https://github.com/navidkianoosh/behpardakht and https://github.com/mavinoo/BankMellat. Confirm current merchant-specific WSDL, SOAP binding, time zone, return codes, reference binding and exact amount semantics before any activation. A browser POST handoff with RefId, durable verification/settlement evidence, callback validation and inquiry recovery are not wired. No bank calls, automatic retry or fallback, checkout activation, new migrations or Core changes. Existing shared payment activation gates remain. Build and tests not executed in this environment.
+
+
+### Behpardakht follow-up review
+
+Use the existing provider and credential settings; no new schema. A typed,
+bounded SOAP adapter validates a persisted whole-rial, reserved attempt with
+original customer/order identity. Match callback RefId case-sensitively and
+SaleOrderId against the original numeric attempt ID before making a server
+confirmation request. SaleReferenceId is a candidate, not payment proof.
+The typed request result represents a form POST token, never a query redirect.
+Wire return codes for Verify, Settle, VerifySettle (documented in PGW Tech Doc
+v1.39, December 2025) and Inquiry are observations, not proof of final payment.
+No call is wired to native checkout or a public callback. Confirm exact
+merchant WSDL, SOAP binding, server origin, amount binding and final response
+semantics, unique invoice namespace and durable callback/settlement workflow
+before enabling. The fixed service endpoint is based on public examples.
+No automatic retries, refund or reversal. Configure registered typed client
+with bounded response, no redirects, cookies or HTTP logging; resolve only
+the original protected credential version. Added fake HTTP tests covering
+wire amount/date, XML escaping, malformed tokens, DTD rejection, HTTP failure,
+callback mismatch, unchanged reservation and no payment status mutation.
+Build and tests remain unexecuted.

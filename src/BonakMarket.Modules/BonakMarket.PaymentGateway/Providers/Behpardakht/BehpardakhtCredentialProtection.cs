@@ -1,33 +1,51 @@
 using System;
 using System.Globalization;
 using System.Text.Json;
+using System.Xml;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 internal static class BehpardakhtCredentialProtection
 {
-    internal static bool IsValidCredentials(string value)
+    internal static bool IsValidCredentials(string value) => Parse(value) != null;
+
+    internal static BehpardakhtCredentials Parse(string value)
     {
         if (string.IsNullOrEmpty(value) || value.Length > 4096)
         {
-            return false;
+            return null;
         }
         try
         {
             var credential = JsonSerializer.Deserialize<BehpardakhtCredentials>(value);
             return credential != null && credential.TerminalId > 0 &&
-                IsValidPart(credential.UserName) && IsValidPart(credential.Password);
+                IsValidPart(credential.UserName) && IsValidPart(credential.Password) ? credential : null;
         }
         catch (JsonException)
         {
-            return false;
+            return null;
         }
     }
 
     private static bool IsValidPart(string value)
-        => !string.IsNullOrWhiteSpace(value) && value.Length <= 256 &&
-            value == value.Trim() && !System.Linq.Enumerable.Any(value, char.IsControl);
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 256 ||
+            value != value.Trim() || System.Linq.Enumerable.Any(value, char.IsControl))
+        {
+            return false;
+        }
+
+        try
+        {
+            XmlConvert.VerifyXmlChars(value);
+            return true;
+        }
+        catch (XmlException)
+        {
+            return false;
+        }
+    }
 
     internal static IDataProtector ForConfiguration(IDataProtectionProvider protection, int storeId,
         Guid accountId, Guid configurationId)

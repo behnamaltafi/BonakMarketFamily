@@ -107,7 +107,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return Forbid();
         }
 
-        if (provider is not ("all" or "pna" or "zarinpal" or "behpardakht" or "behpardakht"))
+        if (provider is not ("all" or "pna" or "zarinpal" or "behpardakht"))
         {
             return NotFound();
         }
@@ -128,7 +128,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         }
 
         var store = GetSelectedStore();
-        if (store == null || store.Id <= 0 || provider is not ("all" or "pna" or "zarinpal" or "behpardakht" or "behpardakht") ||
+        if (store == null || store.Id <= 0 || provider is not ("all" or "pna" or "zarinpal" or "behpardakht") ||
             command == null || !ModelState.IsValid)
         {
             return BadRequest();

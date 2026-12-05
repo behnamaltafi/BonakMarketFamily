@@ -41,7 +41,7 @@ else
     <div class="row mb-3">
         @foreach (var card in Model.Providers)
         {
-            <div class="col-md-4 mb-3">
+            <div class="col-md-6 col-xl-4 mb-3">
                 <div class="card h-100 @(card.ProviderKey == Model.SelectedProvider ? "border-primary" : "")">
                     <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
@@ -102,7 +102,7 @@ else
                             </div>
                             <div class="form-group">
                                 <label for="MerchantUserName">@T("Plugins.PaymentGateway.Fields.MerchantUserName")</label>
-                                <input id="MerchantUserName" name="MerchantUserName" type="text" maxlength="256" dir="ltr" class="form-control" required autocomplete="off" />
+                                <input id="MerchantUserName" name="MerchantUserName" type="password" maxlength="256" dir="ltr" class="form-control" required autocomplete="new-password" value="" />
                                 <small class="form-text text-muted">@T("Plugins.PaymentGateway.Fields.MerchantUserName.Hint")</small>
                             </div>
                         }

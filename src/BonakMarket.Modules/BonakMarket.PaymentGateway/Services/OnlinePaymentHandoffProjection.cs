@@ -50,8 +50,8 @@ internal static class OnlinePaymentHandoffProjection
 
         string prefix = dto.Provider switch
         {
-            PardakhtNovinProvider.SystemName => "https://pna.shaparak.ir/mhui/home/index/",
-            ZarinpalProvider.SystemName => "https://www.zarinpal.com/pg/StartPay/",
+            PardakhtNovinProvider.SystemName => PardakhtNovinClient.PaymentUrl,
+            ZarinpalProvider.SystemName => ZarinpalClient.StartUrl,
             _ => throw new InvalidOperationException("Unsupported payment handoff.")
         };
         if (handoff.FormRefId != null || !url.AbsoluteUri.StartsWith(prefix, StringComparison.Ordinal))

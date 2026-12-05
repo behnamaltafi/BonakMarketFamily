@@ -21,6 +21,8 @@ public sealed class GatewayConfigurationCardModel : ModelBase
     public bool CanSave { get; set; }
     [LocalizedDisplay("*NativeEnabled")]
     public bool NativeEnabled { get; set; }
+    [LocalizedDisplay("*Released")]
+    public bool Released { get; set; }
     [LocalizedDisplay("*Status")]
     public string StatusResourceKey { get; set; }
 }

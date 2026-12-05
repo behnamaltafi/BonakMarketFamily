@@ -165,4 +165,6 @@
     <LocaleResource Name="History.VerifiedOnUtc.Hint"><Value>Verifiziert (UTC)</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId"><Value>Verifizierte Bankreferenz</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId.Hint"><Value>Verifizierte Bankreferenz</Value></LocaleResource>
+    <LocaleResource Name="Fields.Released"><Value>Vertrag freigegeben</Value></LocaleResource>
+    <LocaleResource Name="Fields.Released.Hint"><Value>Die Vertragsfreigabe liegt vor. Die native Aktivierung ist weiterhin erforderlich.</Value></LocaleResource>
 </Language>

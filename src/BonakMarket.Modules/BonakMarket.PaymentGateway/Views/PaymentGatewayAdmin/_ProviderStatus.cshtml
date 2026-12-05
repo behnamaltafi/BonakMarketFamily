@@ -6,6 +6,6 @@
     <span class="badge @(Model.NativeEnabled ? "badge-info" : "badge-secondary")">
         @T(Model.NativeEnabled ? "Plugins.PaymentGateway.Dashboard.Enabled" : "Plugins.PaymentGateway.Dashboard.Disabled")
     </span>
-    <span class="badge badge-warning">@T("Plugins.PaymentGateway.Dashboard.Blocked")</span>
+    <span class="badge @(Model.Released ? "badge-info" : "badge-warning")">@T(Model.Released ? "Plugins.PaymentGateway.Fields.Released" : "Plugins.PaymentGateway.Dashboard.Blocked")</span>
 </div>
 <p class="text-muted small mb-0">@T(Model.StatusResourceKey)</p>

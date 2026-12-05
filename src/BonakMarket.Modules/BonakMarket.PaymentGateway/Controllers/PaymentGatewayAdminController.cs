@@ -16,6 +16,7 @@ using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
 using BonakMarket.PaymentGateway.Providers.Behpardakht;
 using BonakMarket.PaymentGateway.Services;
+using BonakMarket.StorefrontApi.Services;
 using BonakMarket.Web.Controllers;
 using BonakMarket.Web.Models.DataGrid;
 
@@ -287,6 +288,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         var card = new GatewayConfigurationCardModel
         {
             ProviderKey = key,
+            Released = OnlineCheckoutPolicy.IsReleased(systemName),
             ProviderNameResourceKey = PaymentGatewayCatalog.ResourceKey(key),
             CredentialResourceKey = ResourcePrefix + "Fields." + credentialResource,
             StatusResourceKey = ResourcePrefix + "Configuration.SelectStore"

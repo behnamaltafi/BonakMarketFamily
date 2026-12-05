@@ -165,4 +165,6 @@
     <LocaleResource Name="History.VerifiedOnUtc.Hint"><Value>Verified (UTC)</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId"><Value>Verified bank reference</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId.Hint"><Value>Verified bank reference</Value></LocaleResource>
+    <LocaleResource Name="Fields.Released"><Value>Contract released</Value></LocaleResource>
+    <LocaleResource Name="Fields.Released.Hint"><Value>The provider contract passed the source-level release gate. Native activation is still required.</Value></LocaleResource>
 </Language>

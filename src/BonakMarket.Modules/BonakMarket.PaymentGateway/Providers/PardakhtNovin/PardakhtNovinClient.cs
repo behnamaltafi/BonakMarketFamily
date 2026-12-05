@@ -15,7 +15,7 @@ internal sealed class PardakhtNovinClient(HttpClient http)
 {
     private const string NormalSaleUrl = "https://pna.shaparak.ir/mhipg/api/Payment/NormalSale";
     private const string ConfirmUrl = "https://pna.shaparak.ir/mhipg/api/Payment/confirm";
-    private const string PaymentUrl = "https://pna.shaparak.ir/mhui/home/index/";
+    internal const string PaymentUrl = "https://pna.shaparak.ir/mhui/home/index/";
     private static readonly JsonSerializerOptions WireOptions = new()
     {
         PropertyNamingPolicy = null

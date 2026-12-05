@@ -18,71 +18,70 @@
 else
 {
     <p class="text-muted">@T("Plugins.PaymentGateway.Fields.StoreName"): <strong>@Model.StoreName</strong></p>
-<ul class="nav nav-pills mb-3" aria-label="@T("Plugins.PaymentGateway.Dashboard.Title")">
-    @foreach (var card in Model.Providers)
-    {
-        <li class="nav-item">
-            <a class="nav-link @(card.ProviderKey == Model.SelectedProvider ? "active" : "")"
-               asp-action="Configure" asp-route-provider="@card.ProviderKey"
-               aria-current="@(card.ProviderKey == Model.SelectedProvider ? "page" : null)">@T(card.ProviderNameResourceKey)</a>
-        </li>
-    }
-</ul>
+    <ul class="nav nav-pills mb-3" aria-label="@T("Plugins.PaymentGateway.Dashboard.Title")">
+        @foreach (var card in Model.Providers)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(card.ProviderKey == Model.SelectedProvider ? "active" : "")"
+                   asp-action="Configure" asp-route-provider="@card.ProviderKey"
+                   aria-current="@(card.ProviderKey == Model.SelectedProvider ? "page" : null)">@T(card.ProviderNameResourceKey)</a>
+            </li>
+        }
+    </ul>
 
-<div class="card">
-    <div class="card-header">
-        <h5 class="mb-0">@T(selected.ProviderNameResourceKey) — @T("Plugins.PaymentGateway.Dashboard.Credentials")</h5>
-    </div>
-    <div class="card-body">
-        <div asp-validation-summary="All" class="text-danger"></div>
-        <partial name="_ProviderStatus" model="selected" />
-        <div class="row">
-            <div class="col-lg-7">
-                @if (selected.CanSave)
-                {
-                    <form id="payment-credential-form" asp-action="Save" asp-route-provider="@selected.ProviderKey"
-                          method="post" asp-antiforgery="true" autocomplete="off">
-                        <input type="hidden" name="StoreId" value="@Model.StoreId" />
-                        <input type="hidden" name="ExpectedConfigurationId" value="@selected.ExpectedConfigurationId" />
-                        @if (selected.ProviderKey == "behpardakht")
-                        {
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">@T(selected.ProviderNameResourceKey) — @T("Plugins.PaymentGateway.Dashboard.Credentials")</h5>
+        </div>
+        <div class="card-body">
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <partial name="_ProviderStatus" model="selected" />
+            <div class="row">
+                <div class="col-lg-7">
+                    @if (selected.CanSave)
+                    {
+                        <form id="payment-credential-form" asp-action="Save" asp-route-provider="@selected.ProviderKey"
+                              method="post" asp-antiforgery="true" autocomplete="off">
+                            <input type="hidden" name="StoreId" value="@Model.StoreId" />
+                            <input type="hidden" name="ExpectedConfigurationId" value="@selected.ExpectedConfigurationId" />
+                            @if (selected.ProviderKey == "behpardakht")
+                            {
+                                <div class="form-group">
+                                    <label for="TerminalId">@T("Plugins.PaymentGateway.Fields.TerminalId")</label>
+                                    <input id="TerminalId" name="TerminalId" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="19" dir="ltr" class="form-control" required autocomplete="off" />
+                                    <small class="form-text text-muted">@T("Plugins.PaymentGateway.Fields.TerminalId.Hint")</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="MerchantUserName">@T("Plugins.PaymentGateway.Fields.MerchantUserName")</label>
+                                    <input id="MerchantUserName" name="MerchantUserName" type="password" maxlength="256" dir="ltr" class="form-control" required autocomplete="new-password" value="" />
+                                    <small class="form-text text-muted">@T("Plugins.PaymentGateway.Fields.MerchantUserName.Hint")</small>
+                                </div>
+                            }
                             <div class="form-group">
-                                <label for="TerminalId">@T("Plugins.PaymentGateway.Fields.TerminalId")</label>
-                                <input id="TerminalId" name="TerminalId" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="19" dir="ltr" class="form-control" required autocomplete="off" />
-                                <small class="form-text text-muted">@T("Plugins.PaymentGateway.Fields.TerminalId.Hint")</small>
+                                <label for="Credential">@T(selected.CredentialResourceKey)</label>
+                                <input id="Credential" name="Credential" type="password" dir="ltr"
+                                       maxlength="@(selected.ProviderKey == "zarinpal" ? 36 : selected.ProviderKey == "behpardakht" ? 256 : 1024)"
+                                       autocomplete="new-password" value="" class="form-control" required
+                                       aria-describedby="credential-hint" />
+                                <small id="credential-hint" class="form-text text-muted">@T(selected.CredentialResourceKey + ".Hint")</small>
                             </div>
-                            <div class="form-group">
-                                <label for="MerchantUserName">@T("Plugins.PaymentGateway.Fields.MerchantUserName")</label>
-                                <input id="MerchantUserName" name="MerchantUserName" type="password" maxlength="256" dir="ltr" class="form-control" required autocomplete="new-password" value="" />
-                                <small class="form-text text-muted">@T("Plugins.PaymentGateway.Fields.MerchantUserName.Hint")</small>
-                            </div>
-                        }
-                        <div class="form-group">
-                            <label for="Credential">@T(selected.CredentialResourceKey)</label>
-                            <input id="Credential" name="Credential" type="password" dir="ltr"
-                                   maxlength="@(selected.ProviderKey == "zarinpal" ? 36 : selected.ProviderKey == "behpardakht" ? 256 : 1024)"
-                                   autocomplete="new-password" value="" class="form-control" required
-                                   aria-describedby="credential-hint" />
-                            <small id="credential-hint" class="form-text text-muted">@T(selected.CredentialResourceKey + ".Hint")</small>
-                        </div>
-                        <button type="submit" class="btn btn-primary"><icon name="check" /> @T("Admin.Common.Save")</button>
-                    </form>
-                }
-                else
-                {
-                    <p class="text-muted mb-0">@T("Plugins.PaymentGateway.Dashboard.ReadOnly")</p>
-                }
-            </div>
-            <div class="col-lg-5 mt-3 mt-lg-0">
-                <div class="border rounded p-3 h-100">
-                    <h6>@T("Plugins.PaymentGateway.Dashboard.SafetyTitle")</h6>
-                    <p class="small text-muted">@T("Plugins.PaymentGateway.Dashboard.SecretHint")</p>
-                    <p class="small text-muted">@T("Plugins.PaymentGateway.Dashboard.NoFailover")</p>
-                    <p class="small text-muted mb-0">@T("Plugins.PaymentGateway.Dashboard.TestUnavailable")</p>
+                            <button type="submit" class="btn btn-primary"><icon name="check" /> @T("Admin.Common.Save")</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0">@T("Plugins.PaymentGateway.Dashboard.ReadOnly")</p>
+                    }
+                </div>
+                <div class="col-lg-5 mt-3 mt-lg-0">
+                    <div class="border rounded p-3 h-100">
+                        <h6>@T("Plugins.PaymentGateway.Dashboard.SafetyTitle")</h6>
+                        <p class="small text-muted">@T("Plugins.PaymentGateway.Dashboard.SecretHint")</p>
+                        <p class="small text-muted">@T("Plugins.PaymentGateway.Dashboard.NoFailover")</p>
+                        <p class="small text-muted mb-0">@T("Plugins.PaymentGateway.Dashboard.TestUnavailable")</p>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
-
 }

@@ -16,7 +16,7 @@ internal sealed class ZarinpalClient(HttpClient http)
 {
     private const string RequestUrl = "https://api.zarinpal.com/pg/v4/payment/request.json";
     private const string VerifyUrl = "https://api.zarinpal.com/pg/v4/payment/verify.json";
-    private const string StartUrl = "https://www.zarinpal.com/pg/StartPay/";
+    internal const string StartUrl = "https://www.zarinpal.com/pg/StartPay/";
 
     internal async Task<ZarinpalSaleResult> RequestAsync(PaymentAttempt attempt, string merchantId,
         Uri callbackUrl, CancellationToken ct)

@@ -165,4 +165,6 @@
     <LocaleResource Name="History.VerifiedOnUtc.Hint"><Value>تأیید قطعی (UTC)</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId"><Value>شماره مرجع تأییدشده</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId.Hint"><Value>شماره مرجع تأییدشده</Value></LocaleResource>
+    <LocaleResource Name="Fields.Released"><Value>قرارداد تأییدشده</Value></LocaleResource>
+    <LocaleResource Name="Fields.Released.Hint"><Value>قرارداد درگاه از کنترل انتشار عبور کرده است؛ فعال‌سازی نیتیو همچنان لازم است.</Value></LocaleResource>
 </Language>

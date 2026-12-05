@@ -123,4 +123,12 @@
     <LocaleResource Name="History.Application.NotApplied"><Value>تسویه نشده</Value></LocaleResource>
     <LocaleResource Name="History.Application.RequiresReview"><Value>نیازمند بررسی</Value></LocaleResource>
     <LocaleResource Name="History.Application.Applied"><Value>تسویه شده</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.behpardakht"><Value>به‌پرداخت ملت</Value></LocaleResource>
+    <LocaleResource Name="Fields.TerminalId"><Value>شماره ترمینال</Value></LocaleResource>
+    <LocaleResource Name="Fields.TerminalId.Hint"><Value>شماره ترمینال مثبت پذیرندگی را وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantUserName"><Value>نام کاربری پذیرنده</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantUserName.Hint"><Value>نام کاربری دریافتی از به‌پرداخت.</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantPassword"><Value>رمز عبور پذیرنده</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantPassword.Hint"><Value>رمز عبور قبلی نمایش داده نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.InvalidBehpardakhtCredentials"><Value>مشخصات پذیرندگی به‌پرداخت معتبر نیست.</Value></LocaleResource>
 </Language>

@@ -123,4 +123,12 @@
     <LocaleResource Name="History.Application.NotApplied"><Value>Not applied</Value></LocaleResource>
     <LocaleResource Name="History.Application.RequiresReview"><Value>Requires review</Value></LocaleResource>
     <LocaleResource Name="History.Application.Applied"><Value>Applied</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Provider.behpardakht"><Value>Behpardakht Mellat</Value></LocaleResource>
+    <LocaleResource Name="Fields.TerminalId"><Value>Terminal ID</Value></LocaleResource>
+    <LocaleResource Name="Fields.TerminalId.Hint"><Value>Enter the positive merchant terminal identifier.</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantUserName"><Value>Merchant username</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantUserName.Hint"><Value>Enter the username supplied by Behpardakht.</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantPassword"><Value>Merchant password</Value></LocaleResource>
+    <LocaleResource Name="Fields.MerchantPassword.Hint"><Value>The previously stored password is never displayed.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.InvalidBehpardakhtCredentials"><Value>Invalid Behpardakht merchant credentials.</Value></LocaleResource>
 </Language>

@@ -87,6 +87,11 @@
             <h6>@T("Admin.Orders.Fields.ShippingMethod")</h6>
             <p>@Model.ShippingMethod</p>
 
+            <div sm-if="Model.ScheduledDeliveryWindow.HasValue()">
+                <h6>@T("Admin.Orders.Fields.ScheduledDeliveryWindow")</h6>
+                <p>@Model.ScheduledDeliveryWindow</p>
+            </div>
+
             <h6>@T("Admin.Orders.Fields.ShippingStatus")</h6>
             <p>@Model.ShippingStatusString</p>
         </div>

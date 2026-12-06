@@ -95,6 +95,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
             ShippingMethod = entity.ShippingMethod, PaymentMethodSystemName = entity.PaymentMethodSystemName,
             ScheduledDeliveryStartUtc = entity.ScheduledDeliveryStartUtc.HasValue ? CheckoutDeliveryService.Utc(entity.ScheduledDeliveryStartUtc.Value) : null,
             ScheduledDeliveryEndUtc = entity.ScheduledDeliveryEndUtc.HasValue ? CheckoutDeliveryService.Utc(entity.ScheduledDeliveryEndUtc.Value) : null,
+            ScheduledDeliveryTimeZoneId = entity.ScheduledDeliveryTimeZoneId,
             CustomerComment = entity.CustomerOrderComment, Shipments = shipments
         };
     }

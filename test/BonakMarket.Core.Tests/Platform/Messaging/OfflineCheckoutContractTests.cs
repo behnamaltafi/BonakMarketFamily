@@ -8,6 +8,15 @@ namespace BonakMarket.Core.Tests.Platform.Messaging;
 [TestFixture]
 public class OfflineCheckoutContractTests
 {
+    [TestCase("Payments.CashOnDelivery", true)]
+    [TestCase("Payments.Prepayment", true)]
+    [TestCase("Payments.PardakhtNovin", false)]
+    [TestCase("Payments.Zarinpal", false)]
+    [TestCase("Payments.Behpardakht", false)]
+    [TestCase("ThirdParty.Provider", false)]
+    public void Scheduled_checkout_candidate_payment_names_are_offline_only(string name, bool expected)
+        => Assert.That(OfflineCheckoutPolicy.IsSupportedName(name), Is.EqualTo(expected));
+
     [Test]
     public void Only_known_offline_provider_implementations_are_allowed()
     {

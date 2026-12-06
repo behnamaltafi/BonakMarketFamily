@@ -91,6 +91,9 @@ public partial class OrderModel : EditOrderModel
     public string ShippingAddressGoogleMapsUrl { get; set; }
     public bool CanAddNewShipments { get; set; }
 
+    [LocalizedDisplay("*ScheduledDeliveryWindow")]
+    public string ScheduledDeliveryWindow { get; set; }
+
     [LocalizedDisplay("*AcceptThirdPartyEmailHandOver")]
     public bool AcceptThirdPartyEmailHandOver { get; set; }
 

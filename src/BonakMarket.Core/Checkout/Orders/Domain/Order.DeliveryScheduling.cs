@@ -14,12 +14,16 @@ public partial class Order
 
     /// <summary>Gets or sets the booked delivery end snapshot in UTC.</summary>
     public DateTime? ScheduledDeliveryEndUtc { get; set; }
+
+    /// <summary>Gets or sets the time zone used when the delivery window was accepted.</summary>
+    public string ScheduledDeliveryTimeZoneId { get; set; }
 }
 
 internal class OrderDeliverySchedulingMap : IEntityTypeConfiguration<Order>
 {
     public void Configure(EntityTypeBuilder<Order> builder)
     {
+        builder.Property(x => x.ScheduledDeliveryTimeZoneId).HasMaxLength(128);
         builder.HasOne<DeliverySlot>().WithMany().HasForeignKey(x => x.DeliverySlotId)
             .HasConstraintName("FK_Order_DeliverySlot").OnDelete(DeleteBehavior.Restrict);
     }

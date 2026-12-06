@@ -76,6 +76,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var native = await NativeCart();
         var draft = drafts.Read();
         if (draft == null || draft.ExpiresAt <= DateTime.UtcNow || !await addressChecks.AddressesCurrent(draft, ct) ||
+            (draft.PreparedCartFingerprint != null && !await deliveryScheduling.IsCompleteAsync(draft, ct)) ||
             (draft.PreparedCartFingerprint == null ? !draft.IsCurrent(state.Revision, DateTime.UtcNow) :
                 draft.PreparedCartFingerprint != await sessionState.RawCartFingerprint(ct) || !sessionState.NativeSelectionsMatch(draft)))
         {
@@ -567,8 +568,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
                 DeliverySelectionRequired = required,
                 DeliverySelection = selection,
                 CompletedSteps = completed,
-                CurrentStep = incomplete && dto.CurrentStep is "paymentMethod" or "review" ? "deliverySlot" : dto.CurrentStep,
-                Status = incomplete && dto.Status is "readyForReview" or "reviewPrepared" ? "inProgress" : dto.Status,
+                CurrentStep = incomplete && (dto.CurrentStep is "paymentMethod" or "review") ? "deliverySlot" : dto.CurrentStep,
+                Status = incomplete && (dto.Status is "readyForReview" or "reviewPrepared") ? "inProgress" : dto.Status,
                 ReadyForReview = !incomplete && dto.ReadyForReview,
                 CanConfirm = !incomplete && dto.CanConfirm
             };

@@ -82,6 +82,10 @@ internal static class DeliveryOrderReservation
         if (locked != 1)
             return (Unavailable, null);
 
+        now = DateTime.UtcNow;
+        if (slot.StartUtc <= now)
+            return (Unavailable, null);
+
         int claimed = await db.DeliveryReservations.Where(x => x.Id == reservation.Id &&
                 x.Version == reservation.Version && x.DeliverySlotId == slot.Id &&
                 x.CustomerId == request.CustomerId && x.OrderGuid == request.OrderGuid &&
@@ -100,6 +104,8 @@ internal static class DeliveryOrderReservation
         order.DeliverySlotId = slot.Id;
         order.ScheduledDeliveryStartUtc = slot.StartUtc;
         order.ScheduledDeliveryEndUtc = slot.EndUtc;
+        order.ScheduledDeliveryTimeZoneId = await db.DeliverySchedules.Where(x => x.Id == slot.DeliveryScheduleId)
+            .Select(x => x.TimeZoneId).SingleAsync(cancellationToken);
         return (null, reservation);
     }
 

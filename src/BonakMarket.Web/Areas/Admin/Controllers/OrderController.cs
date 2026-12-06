@@ -1945,6 +1945,24 @@ public class OrderController : AdminController
         await MapperFactory.MapAsync(order, model);
         await PrepareOrderOverviewModel(model, order);
 
+        if (order.ScheduledDeliveryStartUtc.HasValue && order.ScheduledDeliveryEndUtc.HasValue)
+        {
+            var zone = TimeZoneInfo.Utc;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(order.ScheduledDeliveryTimeZoneId))
+                    zone = TimeZoneInfo.FindSystemTimeZoneById(order.ScheduledDeliveryTimeZoneId);
+            }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                // Preserve an unambiguous UTC display if the historical time zone is unavailable.
+            }
+
+            var start = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(order.ScheduledDeliveryStartUtc.Value, DateTimeKind.Utc), zone);
+            var end = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(order.ScheduledDeliveryEndUtc.Value, DateTimeKind.Utc), zone);
+            model.ScheduledDeliveryWindow = $"{start:g} – {end:g} ({zone.Id})";
+        }
+
         if (order.AffiliateId != 0)
         {
             var affiliate = await _db.Affiliates

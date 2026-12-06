@@ -179,6 +179,11 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Thursday").Value("Thursday").Value("fa", "پنجشنبه");
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Friday").Value("Friday").Value("fa", "جمعه");
 
+        builder.AddOrUpdate("Admin.Orders.Fields.ScheduledDeliveryWindow").Value("Scheduled delivery window")
+            .Value("fa", "بازه برنامه‌ریزی‌شده تحویل")
+            .Hint("The promised delivery window captured when the order was placed, not the actual delivery date.")
+            .Hint("fa", "بازه تحویل توافق‌شده هنگام ثبت سفارش، نه زمان تحویل واقعی.");
+
         MigrateThemeResources(builder);
         MigrateDashboardResources(builder);
         MigrateSettingsResources(builder);

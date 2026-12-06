@@ -100,7 +100,10 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
 
         // A previously expired hold must be freed first. Never release a newer version
         // selected by another concurrent request, or an uncertain/confirmed allocation.
-        if (!await ReleaseAsync(draft, ct))
+        // A retry after a failed draft save can recover the same live hold by
+        // stable order GUID and slot. It cannot replace a different unknown hold.
+        if ((draft.DeliveryReservationId.HasValue || draft.DeliverySlotId.HasValue) &&
+            !await ReleaseAsync(draft, ct))
             return null;
 
         return await reservations.TryHoldAsync(request.StoreId, request.Customer.Id, policy.ShippingMethodId,

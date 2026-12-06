@@ -64,6 +64,10 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         if (allocated != 1)
             return null;
 
+        now = DateTime.UtcNow;
+        if (!DeliveryCalendar.IsBookable(schedule, slot.StartUtc, now))
+            return null;
+
         var expires = now.AddMinutes(schedule.ReservationTimeoutMinutes);
         if (expires > slot.StartUtc)
             expires = slot.StartUtc;
@@ -167,6 +171,10 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
             if (affected != 1)
                 return null;
         }
+
+        now = DateTime.UtcNow;
+        if (existing.ExpiresAtUtc <= now || !DeliveryCalendar.IsBookable(schedule, slot.StartUtc, now))
+            return null;
 
         var expires = existing.ExpiresAtUtc.Value;
         if (expires > slot.StartUtc)

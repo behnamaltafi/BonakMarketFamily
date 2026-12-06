@@ -23,6 +23,9 @@ public class DeliveryReservation : BaseEntity
     /// <summary>Gets or sets the allocation state.</summary>
     public DeliveryReservationStatus Status { get; set; } = DeliveryReservationStatus.Held;
 
+    /// <summary>Gets or sets the version used to reject stale allocation transitions.</summary>
+    public int Version { get; set; } = 1;
+
     /// <summary>Gets or sets the creation timestamp.</summary>
     public DateTime CreatedOnUtc { get; set; }
 

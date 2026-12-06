@@ -1,6 +1,6 @@
-# Delivery scheduling — implementation phase 1
+# Delivery scheduling — implementation phases 1–3 (foundation)
 
-Base: develop at 47c501f6369efbf10309dfe68567121580a9fc10. The feature is not exposed or enabled in phase 1.
+Base: develop at 47c501f6369efbf10309dfe68567121580a9fc10. The feature is not exposed or enabled.
 
 ## Native reuse audit
 
@@ -21,8 +21,15 @@ Base: develop at 47c501f6369efbf10309dfe68567121580a9fc10. The feature is not ex
 - A slot is identified by its UTC start/end and schedule. Existing booked windows must not be rewritten. Order snapshots are separate from the actual shipment timestamp.
 - Order GUID is globally unique in the reservation table; retries and future slot swaps must reuse the row. CustomerId is a logical ownership identifier, not a cascading customer FK. The reservation's order FK and the order's slot FK are restrictive to preserve history.
 - No schedule is seeded or enabled. Configuration validation and all writes must be introduced through the scheduling service. Never expose raw entity CRUD.
-- Pending payment is a protected state. The future reservation service must use conditional database updates in a transaction, and must not rely on a process-local lock.
+- Pending payment is a protected state. The reservation service uses conditional database updates in a transaction and does not rely on a process-local lock.
 
 ## Remaining work
 
-Calendar generation/validation, reservation state machine, native checkout and payment recovery, cancellation and expiry task, admin permissions/resources/UI, Storefront API, targeted relational tests. No database update or build has been executed through the connector. Review provider schema alignment before enabling the feature.
+Persisted slot generation/reconciliation, atomic slot swaps, confirmation in the native order transaction, payment protection/recovery, cancellation and expiry task, admin permissions/resources/UI, Storefront API, targeted relational tests. No database update or build has been executed through the connector. Review provider schema alignment before enabling the feature.
+
+## Implemented primitives
+
+- DeliveryCalendar builds and validates candidates, applies date overrides, excludes insufficient lead time, and converts local time to UTC. The booking horizon is 1–90 local days, reservation timeout 1–120 minutes, and ambiguous/invalid local-time boundaries are skipped. NUnit calendar cases are added but not executed.
+- DeliveryReservationService uses a fresh native context per hold/release, atomic slot counter updates, a unique order GUID and version-checked state transitions. A repeated hold does not extend expiry; switching a live hold is deliberately rejected until atomic replacement is implemented. An insert race can surface a database uniqueness conflict, with the entire transaction rolled back. Callers must re-read before retrying.
+- Only Held allocations may be released or expired by these primitives. Neither Confirmed nor PaymentPending can be released through them. Native shipping eligibility and authenticated customer/store scope must be established by the future checkout adapter; no controller exposes this service yet.
+- No database migrations have been applied. No build, calendar test, or relational concurrency test has been executed through the connector. Do not deploy or enable the feature before remaining integration and verification.

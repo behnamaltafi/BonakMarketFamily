@@ -1,0 +1,24 @@
+#nullable enable
+
+using System.Threading;
+
+namespace BonakMarket.Core.Checkout.Shipping.Scheduling;
+
+/// <summary>Allocates and releases provisional delivery capacity independently of a checkout transport.</summary>
+public interface IDeliveryReservationService
+{
+    /// <summary>
+    /// Holds capacity for an owned checkout identity and a previously validated native shipping method.
+    /// Returns null if unavailable or if another live hold exists for the identity.
+    /// </summary>
+    Task<DeliveryReservation?> TryHoldAsync(int storeId, int customerId, int shippingMethodId,
+        Guid orderGuid, int slotId, CancellationToken cancellationToken = default);
+
+    /// <summary>Releases only the specified version of an owned provisional hold.</summary>
+    Task<bool> TryReleaseHoldAsync(int storeId, int customerId, int reservationId,
+        int version, CancellationToken cancellationToken = default);
+
+    /// <summary>Releases only an expired provisional hold; never releases pending payment or confirmed capacity.</summary>
+    Task<bool> TryExpireHoldAsync(int storeId, int customerId, int reservationId,
+        int version, CancellationToken cancellationToken = default);
+}

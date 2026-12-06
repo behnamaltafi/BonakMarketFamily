@@ -10,6 +10,7 @@ using BonakMarket.Core.Identity;
 using BonakMarket.Core.Security;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.StorefrontApi.Controllers;
 
@@ -55,7 +56,8 @@ public sealed class CheckoutController(SmartDbContext db, StorefrontRequestConte
 
     [HttpGet("shipping-options")]
     [StorefrontPermission(Permissions.Catalog.DisplayPrice)]
-    public async Task<ActionResult<List<CheckoutShippingOptionDto>>> ShippingOptions(int addressId, CancellationToken ct)
+    public async Task<ActionResult<List<CheckoutShippingOptionDto>>> ShippingOptions(int addressId,
+        [FromServices] ICurrencyService currencies, CancellationToken ct)
     {
         if (await CustomerGuildPolicy.RequiresGuildAsync(db, request.Customer, ct)) return Error(422, "profile_guild_required");
         var cart = await CartAsync();
@@ -70,7 +72,8 @@ public sealed class CheckoutController(SmartDbContext db, StorefrontRequestConte
         var response = await shipping.GetShippingOptionsAsync(quote);
         if (response.ShippingOptions.Count == 0 && !response.Success) return Error(422, "shipping_unavailable");
         return Ok(response.ShippingOptions.Select(x => new CheckoutShippingOptionDto(x.ShippingMethodId,
-            x.ShippingRateComputationMethodSystemName, x.Name, x.Description, x.Rate)).ToList());
+            x.ShippingRateComputationMethodSystemName, x.Name, x.Description, x.Rate))
+            .Select(x => StorefrontCurrencyDisplay.Shipping(currencies, x)).ToList());
     }
 
     [HttpGet("payment-methods")]

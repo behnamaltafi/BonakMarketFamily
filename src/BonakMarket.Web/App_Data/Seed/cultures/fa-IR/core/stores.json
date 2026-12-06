@@ -1,7 +1,7 @@
 {
   "default": {
     "name": "فروشگاه من",
-    "defaultCurrency": "IRR",
+    "defaultCurrency": "IRT",
     "primaryExchangeRateCurrency": "IRR"
   }
 }

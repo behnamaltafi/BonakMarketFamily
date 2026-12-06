@@ -154,7 +154,7 @@ public class ManufacturerImporter : EntityImporterBase
         {
             Manufacturer manufacturer = null;
             var id = row.GetDataValue<int>(nameof(Manufacturer.Id));
-            var name = row.GetDataValue<string>(nameof(Manufacturer.Name));
+            var name = row.GetDataValue<string>(nameof(Manufacturer.Name)).NormalizePersianText();
 
             foreach (var keyName in context.KeyFieldNames)
             {
@@ -202,7 +202,10 @@ public class ManufacturerImporter : EntityImporterBase
                 row.NameChanged = true;
             }
 
-            row.SetProperty(context.Result, (x) => x.Name);
+            if (row.SetProperty(context.Result, (x) => x.Name))
+            {
+                manufacturer.Name = manufacturer.Name.NormalizePersianText();
+            }
             row.SetProperty(context.Result, (x) => x.Description);
             row.SetProperty(context.Result, (x) => x.BottomDescription);
             row.SetProperty(context.Result, (x) => x.MetaKeywords);

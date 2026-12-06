@@ -13,10 +13,10 @@ is not a bank confirmation. No payment gateway attempt API is exposed.
 2. POST /api/storefront/v1/checkout/sessions/{id}/review with {"revision":4}.
    This explicit step copies verified address/shipping/payment selections into native customer checkout state,
    unlike earlier draft-only operations. It can replace a browser's previous checkout selections.
-3. GET /sessions/{id}/review in a fresh request, which validates the native cart and returns the primary-currency
+3. GET /sessions/{id}/review in a fresh request, which validates the native cart and returns the working-currency
    payableTotal, revision and fingerprint. Show the legal/order details and accepted amount to the user.
 4. POST /sessions/{id}/confirm with Idempotency-Key (nonempty UUID) and
-   {"revision":5,"expectedOrderTotal":123,"currencyCode":"IRR","cartFingerprint":"...","acceptTerms":true}.
+   {"revision":5,"expectedOrderTotal":123,"currencyCode":"IRT","cartFingerprint":"...","acceptTerms":true}.
    Use identical key and payload on retry. Do not retry with a different key. The server invokes Native PlaceOrderAsync.
 5. GET /sessions/{id}/confirmation to recover the outcome; GET /orders/{id}/payment-status for native payment state.
    placed means an order exists, not necessarily paid. rejected requires a new draft. requiresReconciliation means
@@ -31,3 +31,12 @@ attempt. A pending unresolved attempt blocks new API confirmations across drafts
 no persisted order requires operator investigation; do not clear the record automatically. The draft lock does not
 serialize unrelated browser/cart writes. Fingerprints and the accepted-total Core guard reduce stale data risk but
 do not guarantee atomic coordination with all cart mutations. Keep the feature off until verified. No new Core or OData edits.
+
+### Currency display and confirmation
+
+Render review.payableTotal and review.currencyCode and submit them unchanged as expectedOrderTotal
+and currencyCode. For IRR/IRT, a native 1500001 rial total returns payableTotal 150000.1 and
+currencyCode IRT. The server recomputes the native primary total and verifies its converted working
+amount, currency, revision and fingerprint. Only the server-derived primary amount is passed to the
+native expected-total guard. The durable attempt retains the exact accepted client observation for
+idempotent retries. A stale or mismatched observation returns 409. No client-side conversion.

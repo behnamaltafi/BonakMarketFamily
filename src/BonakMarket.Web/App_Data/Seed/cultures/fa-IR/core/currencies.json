@@ -6,10 +6,20 @@
       "currencyCode": "IRR",
       "rate": 1,
       "displayLocale": "fa-IR",
-      "customFormatting": "",
-      "published": true,
+      "customFormatting": "#,##0 'ریال'",
+      "published": false,
       "displayOrder": 0,
       "roundNumDecimals": 0
+    },
+    {
+      "name": "تومان",
+      "currencyCode": "IRT",
+      "rate": 0.1,
+      "displayLocale": "fa-IR",
+      "customFormatting": "#,##0.# 'تومان'",
+      "published": true,
+      "displayOrder": 1,
+      "roundNumDecimals": 1
     }
   ]
 }

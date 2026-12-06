@@ -12,6 +12,12 @@ public class ProductDto
     public string? Sku { get; set; }
     public int? MediaFileId { get; set; }
     public string? ImageUrl { get; set; }
+    /// <summary>Small image of the selected product media, or null when no actual image exists.</summary>
+    public string? ThumbnailUrl { get; set; }
+    /// <summary>Product-detail sized image of the selected product media.</summary>
+    public string? LargeImageUrl { get; set; }
+    /// <summary>Stored source image, which may have been resized on upload.</summary>
+    public string? OriginalImageUrl { get; set; }
     public PriceDto? Price { get; set; }
     // Availability describes sellability, not an inventory reservation.
     public string Availability { get; set; } = "unavailable";
@@ -80,7 +86,8 @@ public sealed class OrderDto
     public int Id { get; set; }
     public string OrderNumber { get; set; }
     public DateTime CreatedOnUtc { get; set; }
-    public decimal OrderTotal { get; set; }
+    /// <summary>Historical total in CustomerCurrencyCode; null if historical currency metadata is invalid.</summary>
+    public decimal? OrderTotal { get; set; }
     public int OrderStatusId { get; set; }
     public int PaymentStatusId { get; set; }
     public int ShippingStatusId { get; set; }
@@ -94,17 +101,18 @@ public sealed class OrderDto
     public OrderStatusDto ShippingStatus => OrderStatusMapping.Shipping(ShippingStatusId);
     public IReadOnlyList<OrderProductPreviewDto> PreviewProducts { get; set; } = [];
 }
-public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal UnitPriceInclTax, decimal PriceInclTax)
+public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal? UnitPriceInclTax, decimal? PriceInclTax)
 {
     public string Sku { get; init; }
     public string CurrentProductName { get; init; }
     public string CurrentImageUrl { get; init; }
     public string AttributeDescriptionHtml { get; init; }
-    public decimal UnitPriceExclTax { get; init; }
-    public decimal PriceExclTax { get; init; }
-    public decimal DiscountAmountInclTax { get; init; }
-    public decimal DiscountAmountExclTax { get; init; }
+    public decimal? UnitPriceExclTax { get; init; }
+    public decimal? PriceExclTax { get; init; }
+    public decimal? DiscountAmountInclTax { get; init; }
+    public decimal? DiscountAmountExclTax { get; init; }
     public decimal TaxRate { get; init; }
+    public string CurrencyCode { get; init; }
 }
 public sealed record OrderDetailDto(OrderDto Order, List<OrderLineDto> Items)
 {
@@ -176,7 +184,9 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
     [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? BrandIds { get; set; }
     /// <summary>Filter on configured quantity-based tiers available to the current store and customer.</summary>
     public bool? HasTierPrice { get; set; }
+    /// <summary>Minimum catalog price in the current working currency.</summary>
     public decimal? MinPrice { get; set; }
+    /// <summary>Maximum catalog price in the current working currency.</summary>
     public decimal? MaxPrice { get; set; }
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
@@ -218,7 +228,9 @@ public sealed class ProductFacetsRequest : IValidatableObject
     [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? BrandIds { get; set; }
     /// <summary>Filter on configured quantity-based tiers available to the current store and customer.</summary>
     public bool? HasTierPrice { get; set; }
+    /// <summary>Minimum catalog price in the current working currency.</summary>
     public decimal? MinPrice { get; set; }
+    /// <summary>Maximum catalog price in the current working currency.</summary>
     public decimal? MaxPrice { get; set; }
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }

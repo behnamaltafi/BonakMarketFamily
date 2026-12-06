@@ -1,0 +1,37 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using BonakMarket.Core.Configuration;
+using BonakMarket.Messaging.Configuration;
+using BonakMarket.Messaging.Services;
+using BonakMarket.Messaging.Monitoring;
+using BonakMarket.Scheduling;
+
+namespace BonakMarket.Messaging.Tasks;
+
+/// <summary>Redacts terminal messaging content while retaining deduplication keys.</summary>
+public sealed class MessagingCleanupTask(ISettingFactory settings, MessageRetentionService retention) : ITask
+{
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
+    public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
+    {
+        var result = await retention.RunAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), cancelToken);
+        MessagingMetrics.Retention(result.OutboxRedacted, result.InboxRedacted, result.HistoryDeleted);
+        Logger.LogInformation("Messaging retention: outbox {Outbox}, inbox {Inbox}, history {History}",
+            result.OutboxRedacted, result.InboxRedacted, result.HistoryDeleted);
+    }
+
+    internal static async Task EnsureRegisteredAsync(ITaskStore store)
+    {
+        var task = await store.GetOrAddTaskAsync<MessagingCleanupTask>(x =>
+        {
+            x.Name = "Messaging retention";
+            x.CronExpression = "0 * * * *";
+            x.Enabled = true;
+            x.StopOnError = false;
+            x.RunPerMachine = false;
+        });
+        if (task.Enabled && !task.NextRunUtc.HasValue)
+            await store.CalculateFutureSchedulesAsync(new[] { task });
+    }
+}

@@ -1,0 +1,41 @@
+@model BonakMarket.ERP.Contracts.ErpCustomerProfilePreview
+@{
+    Layout = "_ConfigureModule";
+}
+<partial name="_ErpNavigation" />
+<h4>@T("Plugins.ERP.CustomerMappings.ProfilePreview")</h4>
+<a class="btn btn-outline-secondary mb-3" asp-action="Index" asp-route-companyCode="@Model.CompanyCode" asp-route-customerId="@Model.CustomerId">@T("Plugins.ERP.CustomerMappings.Title")</a>
+<div class="alert alert-info">@T("Plugins.ERP.ProfilePreview.Hint")</div>
+<div class="card card-body mb-3"><dl class="row mb-0">
+    <dt class="col-md-4">@T("Plugins.ERP.CustomerMappings.LocalId")</dt><dd class="col-md-8 text-break">@Model.CustomerId</dd>
+    <dt class="col-md-4">@T("Plugins.ERP.CustomerMappings.Company")</dt><dd class="col-md-8 text-break">@Model.CompanyCode / @Model.SourceCode</dd>
+    <dt class="col-md-4">@T("Plugins.ERP.CustomerMappings.ExternalId")</dt><dd class="col-md-8 text-break">@Model.ExternalId</dd>
+    <dt class="col-md-4">@T("Plugins.ERP.ProfilePreview.Retrieved")</dt><dd class="col-md-8 text-break">@Model.RetrievedUtc</dd>
+    <dt class="col-md-4">@T("Plugins.ERP.ProfilePreview.Completion")</dt><dd class="col-md-8 text-break">@T(Model.ProfileIncomplete ? "Plugins.ERP.ProfilePreview.Incomplete" : "Plugins.ERP.ProfilePreview.Complete")</dd>
+    @if (Model.SuggestedGuildId.HasValue)
+    {
+        <dt class="col-md-4">@T("Plugins.ERP.ProfilePreview.GuildCandidate")</dt><dd class="col-md-8 text-break">@Model.SuggestedGuildId</dd>
+    }
+</dl></div>
+<div class="card mb-3"><div class="table-responsive">
+    <table class="table table-hover mb-0">
+        <thead><tr>
+            <th>@T("Plugins.ERP.ProfilePreview.Field")</th>
+            <th>@T("Plugins.ERP.ProfilePreview.Local")</th>
+            <th>@T("Plugins.ERP.ProfilePreview.Source")</th>
+            <th>@T("Plugins.ERP.CustomerMappings.Status")</th>
+        </tr></thead>
+        <tbody>
+        @foreach (var field in Model.Fields)
+        {
+            <tr>
+                <td>@T("Plugins.ERP.ProfilePreview.Field." + field.Field)</td>
+                <td>@field.CurrentValue</td>
+                <td>@field.ErpValue</td>
+                <td><span class="badge @(field.Status.ToString() == "Unchanged" ? "badge-success" : field.Status.ToString() == "Invalid" ? "badge-danger" : field.Status.ToString() == "Suggested" ? "badge-info" : field.Status.ToString() == "NoSourceValue" ? "badge-secondary" : "badge-warning")">@T("Plugins.ERP.ProfilePreview.Status." + field.Status)</span></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div></div>
+<p class="text-muted">@T("Plugins.ERP.ProfilePreview.AddressHint")</p>

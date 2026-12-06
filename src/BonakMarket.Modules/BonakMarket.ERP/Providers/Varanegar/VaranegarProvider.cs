@@ -14,39 +14,65 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
     public void Validate(ErpConnection c)
     {
         var s = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        VaranegarPriceCurrency.Validate(s.PriceCurrencyCode);
         var root = endpoints.ValidateBase(c.BaseUrl);
         var prefix = s.ODataPrefix?.Trim('/');
-        foreach (var path in new[] { s.ProductsPath, s.PricesPath, s.InventoryPath, s.CategoriesPath, s.WarehousesPath })
+        foreach (var path in new[] { s.ProductsPath, s.PricesPath, s.InventoryPath, s.CategoriesPath, s.WarehousesPath, s.CustomersPath })
         {
             endpoints.Relative(root, path);
             endpoints.Relative(root, string.IsNullOrEmpty(prefix) ? path : prefix + "/" + path.TrimStart('/'));
         }
+        endpoints.Relative(root, s.CustomerWritePath);
     }
 
     public async Task<ErpPage<ErpProduct>> GetProductsAsync(ErpConnection c, int skip, int take, CancellationToken ct)
-        => new((await odata.ReadAsync<ProductRow>(c, ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson).ProductsPath, skip, take, ct))
-            .Select(x => new ErpProduct(Id(x.Id), Required(x.GoodsCode), Required(x.GoodsName),
-                Flag(x.NoSaleFlag), Flag(x.NoStockFlag), OptionalId(x.BrandRef), x.BrandName,
-                OptionalId(x.ManufacturerRef), x.ManufacturerName, OptionalId(x.GoodsGroupRef),
-                x.UnitName, x.PackUnitName, x.CartonType, x.DefaultBarcode ?? x.Barcode1, x.GTIN,
-                ValidPrice(x.SalePrice), ValidPrice(x.UserPrice), ValidPrice(x.ManufacturerPrice), x.Tax, x.Charge, x.ModifiedDate)).ToArray());
+    {
+        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var rows = await odata.ReadAsync<ProductRow>(c, settings.ProductsPath, skip, take, ct);
+        return new(rows.Select(x => new ErpProduct(Id(x.Id), Required(x.GoodsCode), Required(x.GoodsName),
+            Flag(x.NoSaleFlag), Flag(x.NoStockFlag), OptionalId(x.BrandRef), x.BrandName,
+            OptionalId(x.ManufacturerRef), x.ManufacturerName, OptionalId(x.GoodsGroupRef),
+            x.UnitName, x.PackUnitName, x.CartonType, x.DefaultBarcode ?? x.Barcode1, x.GTIN,
+            ValidPrice(x.SalePrice), ValidPrice(x.UserPrice), ValidPrice(x.ManufacturerPrice), x.Tax, x.Charge, x.ModifiedDate)
+        {
+            SourcePriceCurrencyCode = code,
+            RialPrices = VaranegarPriceCurrency.Normalize(code, x.SalePrice, x.UserPrice, x.ManufacturerPrice)
+        }).ToArray());
+    }
 
     public async Task<ErpPage<ErpPrice>> GetPricesAsync(ErpConnection c, int skip, int take, CancellationToken ct)
-        => new((await odata.ReadAsync<PriceRow>(c, ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson).PricesPath, skip, take, ct))
-            .Select(x => new ErpPrice(Id(x.Id), Id(x.GoodsRef), ValidPrice(x.SalePrice),
-                ValidPrice(x.UserPrice), ValidPrice(x.ManufacturerPrice), x.StartDate, x.EndDate,
-                OptionalId(x.DCRef), OptionalId(x.CustRef), OptionalId(x.CustCtgrRef), OptionalId(x.CustActRef),
-                OptionalId(x.CustLevelRef), OptionalId(x.PaymentTypeRef), OptionalId(x.PaymentUsanceRef),
-                OptionalId(x.OrderTypeRef), OptionalId(x.StateRef), OptionalId(x.CountyRef), OptionalId(x.AreaRef),
-                OptionalId(x.MainCustTypeRef), OptionalId(x.SubCustTypeRef), x.Code)).ToArray());
+    {
+        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var rows = await odata.ReadAsync<PriceRow>(c, settings.PricesPath, skip, take, ct);
+        return new(rows.Select(x => new ErpPrice(Id(x.Id), Id(x.GoodsRef), ValidPrice(x.SalePrice),
+            ValidPrice(x.UserPrice), ValidPrice(x.ManufacturerPrice), x.StartDate, x.EndDate,
+            OptionalId(x.DCRef), OptionalId(x.CustRef), OptionalId(x.CustCtgrRef), OptionalId(x.CustActRef),
+            OptionalId(x.CustLevelRef), OptionalId(x.PaymentTypeRef), OptionalId(x.PaymentUsanceRef),
+            OptionalId(x.OrderTypeRef), OptionalId(x.StateRef), OptionalId(x.CountyRef), OptionalId(x.AreaRef),
+            OptionalId(x.MainCustTypeRef), OptionalId(x.SubCustTypeRef), x.Code)
+        {
+            SourcePriceCurrencyCode = code,
+            RialPrices = VaranegarPriceCurrency.Normalize(code, x.SalePrice, x.UserPrice, x.ManufacturerPrice)
+        }).ToArray());
+    }
 
     public async Task<ErpPage<ErpStock>> GetInventoryAsync(ErpConnection c, int skip, int take, CancellationToken ct)
-        => new((await odata.ReadAsync<StockRow>(c, ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson).InventoryPath, skip, take, ct))
-            .Select(x => new ErpStock(Id(x.Id), Id(x.GoodsRef),
-                x.StockDCRef is > 0 ? x.StockDCRef.Value.ToString(CultureInfo.InvariantCulture) : x.StockDCRef == 0 ? null : throw new ErpIntegrationException("invalid_warehouse"),
-                x.OnHandQty ?? throw new ErpIntegrationException("missing_quantity"),
-                x.CartonType, x.IsBatch ?? throw new ErpIntegrationException("missing_batch_flag"),
-                ValidPrice(x.SalePrice), x.StockDCRef == 0)).ToArray());
+    {
+        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var rows = await odata.ReadAsync<StockRow>(c, settings.InventoryPath, skip, take, ct);
+        return new(rows.Select(x => new ErpStock(Id(x.Id), Id(x.GoodsRef),
+            x.StockDCRef is > 0 ? x.StockDCRef.Value.ToString(CultureInfo.InvariantCulture) : x.StockDCRef == 0 ? null : throw new ErpIntegrationException("invalid_warehouse"),
+            x.OnHandQty ?? throw new ErpIntegrationException("missing_quantity"),
+            x.CartonType, x.IsBatch ?? throw new ErpIntegrationException("missing_batch_flag"),
+            ValidPrice(x.SalePrice), x.StockDCRef == 0)
+        {
+            SourcePriceCurrencyCode = code,
+            RialPrices = VaranegarPriceCurrency.Normalize(code, x.SalePrice, null, null)
+        }).ToArray());
+    }
 
     public async Task<ErpPage<ErpCategory>> GetCategoriesAsync(ErpConnection c, int skip, int take, CancellationToken ct)
         => new((await odata.ReadAsync<CategoryRow>(c, ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson).CategoriesPath, skip, take, ct))

@@ -46,6 +46,9 @@ public class CheckoutSessionContractTests
             new List<ValidationResult>(), true), Is.False);
         input.ObservedRate = 0;
         Assert.That(Validator.TryValidateObject(input, new ValidationContext(input),
+            new List<ValidationResult>(), true), Is.False);
+        input.CurrencyCode = "IRT";
+        Assert.That(Validator.TryValidateObject(input, new ValidationContext(input),
             new List<ValidationResult>(), true), Is.True);
     }
 }

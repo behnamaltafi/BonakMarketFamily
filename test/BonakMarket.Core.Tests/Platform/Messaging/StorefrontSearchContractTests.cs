@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
 using Moq;
 using BonakMarket.Core.Catalog;
+using BonakMarket.Core.Common;
+using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Content.Media;
 using BonakMarket.Core.Content.Media.Imaging;
 using BonakMarket.Core.Catalog.Search;
@@ -35,24 +37,34 @@ public class StorefrontSearchContractTests
     {
         const string realUrl = "/media/42/product.png";
         const string fallbackUrl = "/media/0/default-image.png";
-        const int size = 400;
+        const int size = MediaSettings.ThumbnailSizeMd;
         var media = new Mock<IMediaService>(MockBehavior.Strict);
         media.Setup(x => x.GetUrl(null, It.Is<ProcessImageQuery>(q => q.MaxSize == size), null, true))
             .Returns(fallbackUrl);
         var products = new[] { new ProductDto { Id = 1 }, new ProductDto { Id = 2 },
             new ProductDto { Id = 3 }, new ProductDto { Id = 4 } };
         var pictures = new Dictionary<int, int> { [1] = 42, [3] = 43, [4] = 44 };
-        var urls = new Dictionary<int, string> { [42] = realUrl, [44] = null };
+        var urls = new Dictionary<int, ProductImageDto>
+        {
+            [42] = new(42, realUrl) { ThumbnailUrl = "thumb", LargeImageUrl = "large", OriginalImageUrl = "original" },
+            [44] = new(44, null)
+        };
 
         ProductCatalogMapper.ApplyProductImages(products, pictures, urls,
             new CatalogSettings { HideProductDefaultPictures = hideDefaultPictures }, media.Object, size);
 
         Assert.That(products[0].MediaFileId, Is.EqualTo(42));
         Assert.That(products[0].ImageUrl, Is.EqualTo(realUrl));
+        Assert.That(products[0].ThumbnailUrl, Is.EqualTo("thumb"));
+        Assert.That(products[0].LargeImageUrl, Is.EqualTo("large"));
+        Assert.That(products[0].OriginalImageUrl, Is.EqualTo("original"));
         foreach (var product in products.Skip(1))
         {
             Assert.That(product.MediaFileId, Is.Null);
             Assert.That(product.ImageUrl, Is.EqualTo(hideDefaultPictures ? null : fallbackUrl));
+            Assert.That(product.ThumbnailUrl, Is.Null);
+            Assert.That(product.LargeImageUrl, Is.Null);
+            Assert.That(product.OriginalImageUrl, Is.Null);
         }
 
         media.Verify(x => x.GetUrl(null, It.IsAny<ProcessImageQuery>(), null, true),
@@ -66,12 +78,47 @@ public class StorefrontSearchContractTests
         var product = new ProductDto { Id = 1 };
 
         ProductCatalogMapper.ApplyProductImages(new[] { product }, new Dictionary<int, int> { [1] = 42 },
-            new Dictionary<int, string> { [42] = "/media/42/product.png" },
-            new CatalogSettings(), media.Object, 400);
+            new Dictionary<int, ProductImageDto> { [42] = new(42, "/media/42/product.png") },
+            new CatalogSettings(), media.Object, MediaSettings.ThumbnailSizeMd);
 
         Assert.That(product.MediaFileId, Is.EqualTo(42));
         Assert.That(product.ImageUrl, Is.EqualTo("/media/42/product.png"));
         media.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task ProductImageVariantsReuseNativeUrlsAndLoadMetadataOnce()
+    {
+        var settings = new MediaSettings
+        {
+            ProductThumbPictureSize = 320,
+            ProductThumbPictureSizeOnProductDetailsPage = 96,
+            ProductDetailsPictureSize = 900
+        };
+        var media = new Mock<IMediaService>();
+        var files = new List<MediaFileInfo>
+        {
+            new(new MediaFile { Id = 42, Name = "product.jpg" }, media.Object, null, "catalog"),
+            new(new MediaFile { Id = 43, Name = "hidden.jpg", Hidden = true }, media.Object, null, "catalog"),
+            new(new MediaFile { Id = 44, Name = "deleted.jpg", Deleted = true }, media.Object, null, "catalog"),
+            new(new MediaFile { Id = 45, Name = "temporary.jpg", IsTransient = true }, media.Object, null, "catalog")
+        };
+        media.Setup(x => x.GetFilesByIdsAsync(It.Is<int[]>(ids => ids.SequenceEqual(new[] { 42, 43, 44, 45 })),
+            MediaLoadFlags.AsNoTracking)).ReturnsAsync(files);
+        media.Setup(x => x.GetUrl(It.IsAny<MediaFileInfo>(), It.IsAny<ProcessImageQuery>(), null, false))
+            .Returns((MediaFileInfo file, ProcessImageQuery query, string host, bool fallback) =>
+                query == null ? file.Path : $"{file.Path}?size={query.MaxSize}");
+
+        var result = await CatalogMedia.ProductImagesAsync(media.Object, new int?[] { 42, 42, 43, 44, 45, null },
+            settings.ProductThumbPictureSize, settings, CancellationToken.None);
+
+        Assert.That(result.Keys, Is.EquivalentTo(new[] { 42 }));
+        Assert.That(result[42].Url, Is.EqualTo("catalog/product.jpg?size=320"));
+        Assert.That(result[42].ThumbnailUrl, Is.EqualTo("catalog/product.jpg?size=96"));
+        Assert.That(result[42].LargeImageUrl, Is.EqualTo("catalog/product.jpg?size=900"));
+        Assert.That(result[42].OriginalImageUrl, Is.EqualTo("catalog/product.jpg"));
+        Assert.That(new[] { 320, 96, 900 }.All(settings.IsAllowedThumbnailSize), Is.True);
+        media.Verify(x => x.GetFilesByIdsAsync(It.IsAny<int[]>(), MediaLoadFlags.AsNoTracking), Times.Once);
     }
 
     [TestCase(null, null, true)]
@@ -119,6 +166,40 @@ public class StorefrontSearchContractTests
         Assert.That(action.IsDefined(typeof(PublicCatalogAttribute), true), Is.True);
         Assert.That(typeof(CatalogController).GetCustomAttribute<RouteAttribute>().Template, Is.EqualTo("api/storefront/v1/products"));
         Assert.That(action.GetCustomAttributes<HttpGetAttribute>().Select(a => a.Template).ToArray(), Is.EqualTo(new[] { route }));
+    }
+
+    [Test]
+    public void Display_currency_bounds_and_facets_use_native_conversion()
+    {
+        var rial = new Currency { Id = 1, CurrencyCode = "IRR", Rate = 1m };
+        var toman = new Currency { Id = 2, CurrencyCode = "IRT", Rate = 0.1m };
+        var service = new Mock<ICurrencyService>();
+        service.SetupGet(x => x.PrimaryCurrency).Returns(rial);
+        service.SetupGet(x => x.PrimaryExchangeCurrency).Returns(rial);
+        var products = new[]
+        {
+            new Product { Id = 1, Price = 1000000m },
+            new Product { Id = 2, Price = 1500001m },
+            new Product { Id = 3, Price = 1500002m },
+            new Product { Id = 4, Price = 1200000m, CallForPrice = true }
+        }.AsQueryable();
+
+        var filter = new ProductSearchRequest { MinPrice = 100000m, MaxPrice = 150000.1m,
+            Sort = CatalogSort.PriceAsc };
+        var ids = ProductCatalogQueries.ApplyCatalogPriceAndSort(products, filter, DateTime.UtcNow, service.Object, toman)
+            .Select(x => x.Id).ToArray();
+        Assert.That(ids, Is.EqualTo(new[] { 1, 2 }));
+
+        var range = ProductCatalogQueries.ConvertRangeToDisplay(service.Object, toman,
+            new CatalogPriceRangeDto(1000000m, 1500001m, "IRR"));
+        Assert.That(range, Is.EqualTo(new CatalogPriceRangeDto(100000m, 150000.1m, "IRT")));
+        Assert.That(ProductCatalogQueries.ConvertRangeToDisplay(service.Object, toman, null), Is.Null);
+
+        Assert.That(ProductCatalogQueries.ApplyCatalogPriceAndSort(products, filter, DateTime.UtcNow), Is.Empty);
+        filter.MinPrice = 1000000m;
+        filter.MaxPrice = 1500001m;
+        Assert.That(ProductCatalogQueries.ApplyCatalogPriceAndSort(products, filter, DateTime.UtcNow)
+            .Select(x => x.Id), Is.EqualTo(new[] { 1, 2 }));
     }
 
     [Test]
@@ -230,7 +311,7 @@ public class StorefrontSearchContractTests
     public async Task ShortOrDisabledSearchReturnsEmptyWithoutQueryingDatabase(string term, bool enabled)
     {
         // All dependencies are deliberately null: a rejected/disabled search must not touch them.
-        var facade = new CatalogFacade(null, null, null, null, null, null, null, null, null, null);
+        var facade = new CatalogFacade(null, null, null, null, null, null, null, null, null, null, new MediaSettings());
         var result = await facade.InstantSearchAsync(new InstantSearchRequest { Search = term },
             new SearchSettings { InstantSearchEnabled = enabled, InstantSearchTermMinLength = 2 },
             CancellationToken.None);
@@ -320,6 +401,8 @@ public class StorefrontSearchContractTests
     [TestCase("شير کم", "شیر کم‌چرب", SearchMode.StartsWith, true)]
     [TestCase("کم چرب", "شیر کم‌چرب", SearchMode.Contains, true)]
     [TestCase("کم چرب", "شیر کم‌چرب", SearchMode.ExactMatch, false)]
+    [TestCase("شِير كم چرب ٩۰۰", "شیر کم‌چرب 900", SearchMode.ExactMatch, true)]
+    [TestCase("مؤمن", "مومن", SearchMode.Contains, true)]
     public void PersianSimpleSearchNormalizesStoredAndInputText(string term, string name, SearchMode mode, bool expected)
     {
         var rows = new[] { new Product { Id = 1, Name = name } }.AsQueryable();

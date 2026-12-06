@@ -7,10 +7,11 @@ using BonakMarket.Core.Content.Media;
 using BonakMarket.Core.Data;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.StorefrontApi.Queries;
 
-public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext request, IMediaService media)
+public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext request, IMediaService media, MediaSettings mediaSettings)
 {
     private IQueryable<Order> Owned() => StorefrontScope.Orders(db, request.Customer, request.StoreId);
     private static IQueryable<OrderDto> Project(IQueryable<Order> query) => query.Select(x => new OrderDto
@@ -37,8 +38,11 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var previews = await CurrentProductsAsync(rows.Select(x => x.ProductId), ct);
         var grouped = rows.ToLookup(x => x.OrderId);
         foreach (var order in page.Items)
+        {
+            order.OrderTotal = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate).Amount(order.OrderTotal);
             order.PreviewProducts = grouped[order.Id].OrderBy(x => x.ProductId)
                 .Select(x => previews.GetValueOrDefault(x.ProductId) ?? new OrderProductPreviewDto(x.ProductId, null, null)).ToArray();
+        }
         return page;
     }
 
@@ -47,6 +51,8 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var owned = Owned().AsNoTracking().Where(x => x.Id == id);
         var order = await Project(owned).FirstOrDefaultAsync(ct);
         if (order == null) return null;
+        var display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate);
+        order.OrderTotal = display.Amount(order.OrderTotal);
         var entity = await owned.Include(x => x.BillingAddress).ThenInclude(x => x.Country)
             .Include(x => x.BillingAddress).ThenInclude(x => x.StateProvince)
             .Include(x => x.ShippingAddress).ThenInclude(x => x.Country)
@@ -63,8 +69,12 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
                 DiscountAmountExclTax = x.DiscountAmountExclTax, TaxRate = x.TaxRate
             }).ToListAsync(ct);
         var previews = await CurrentProductsAsync(items.Select(x => x.ProductId), ct);
-        items = items.Select(x => previews.TryGetValue(x.ProductId, out var product)
-            ? x with { CurrentProductName = product.Name, CurrentImageUrl = product.ImageUrl } : x).ToList();
+        items = items.Select(x =>
+        {
+            var item = previews.TryGetValue(x.ProductId, out var product)
+                ? x with { CurrentProductName = product.Name, CurrentImageUrl = product.ImageUrl } : x;
+            return display.Line(item);
+        }).ToList();
         order.PreviewProducts = items.Select(x => x.ProductId).Distinct().Take(4)
             .Select(x => previews.GetValueOrDefault(x) ?? new OrderProductPreviewDto(x, null, null)).ToArray();
 
@@ -72,14 +82,15 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var shipments = await db.Shipments.AsNoTracking().Where(x => ids.Contains(x.OrderId)).OrderBy(x => x.Id)
             .Select(x => new ShipmentDto(x.Id, x.OrderId, x.TrackingNumber, x.TrackingUrl, x.ShippedDateUtc, x.DeliveryDateUtc))
             .ToListAsync(ct);
+        var financials = new OrderFinancialsDto(entity.OrderSubtotalInclTax, entity.OrderSubtotalExclTax,
+            entity.OrderSubTotalDiscountInclTax, entity.OrderSubTotalDiscountExclTax,
+            entity.OrderShippingInclTax, entity.OrderShippingExclTax,
+            entity.PaymentMethodAdditionalFeeInclTax, entity.PaymentMethodAdditionalFeeExclTax,
+            entity.OrderTax, entity.OrderDiscount, entity.CreditBalance, giftAmount, entity.OrderTotalRounding,
+            entity.OrderTotal, entity.RefundedAmount, entity.CustomerCurrencyCode, entity.CurrencyRate);
         return new OrderDetailDto(order, items)
         {
-            Financials = new(entity.OrderSubtotalInclTax, entity.OrderSubtotalExclTax,
-                entity.OrderSubTotalDiscountInclTax, entity.OrderSubTotalDiscountExclTax,
-                entity.OrderShippingInclTax, entity.OrderShippingExclTax,
-                entity.PaymentMethodAdditionalFeeInclTax, entity.PaymentMethodAdditionalFeeExclTax,
-                entity.OrderTax, entity.OrderDiscount, entity.CreditBalance, giftAmount, entity.OrderTotalRounding,
-                entity.OrderTotal, entity.RefundedAmount, entity.CustomerCurrencyCode, entity.CurrencyRate),
+            Financials = display.Financials(financials),
             BillingAddress = MapAddress(entity.BillingAddress), ShippingAddress = MapAddress(entity.ShippingAddress),
             ShippingMethod = entity.ShippingMethod, PaymentMethodSystemName = entity.PaymentMethodSystemName,
             CustomerComment = entity.CustomerOrderComment, Shipments = shipments
@@ -106,7 +117,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var result = new Dictionary<int, OrderProductPreviewDto>();
         foreach (var product in products)
             result.Add(product.Id, new(product.Id, product.Name,
-                pictureIds.TryGetValue(product.Id, out var picture) ? await media.GetUrlAsync(picture, 400, doFallback: false) : null));
+                pictureIds.TryGetValue(product.Id, out var picture) ? await media.GetUrlAsync(picture, mediaSettings.ProductThumbPictureSize, doFallback: false) : null));
         return result;
     }
 

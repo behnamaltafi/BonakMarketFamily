@@ -29,6 +29,9 @@ public class DeliverySchedule : BaseEntity
     /// <summary>Gets or sets the provisional hold duration in minutes.</summary>
     public int ReservationTimeoutMinutes { get; set; } = 15;
 
+    /// <summary>Gets or sets the optimistic configuration version.</summary>
+    public int Version { get; set; } = 1;
+
     /// <summary>Gets or sets the IANA or system time zone identifier.</summary>
     public string TimeZoneId { get; set; } = "Asia/Tehran";
 }
@@ -39,6 +42,7 @@ internal class DeliveryScheduleMap : IEntityTypeConfiguration<DeliverySchedule>
     {
         builder.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).HasConstraintName("FK_DeliverySchedule_Store").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ShippingMethod>().WithMany().HasForeignKey(x => x.ShippingMethodId).HasConstraintName("FK_DeliverySchedule_ShippingMethod").OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.Version).IsConcurrencyToken();
         builder.Property(x => x.TimeZoneId).IsRequired().HasMaxLength(128);
         builder.HasIndex(x => new { x.StoreId, x.ShippingMethodId }).IsUnique().HasDatabaseName("UX_DeliverySchedule_Store_Method");
     }

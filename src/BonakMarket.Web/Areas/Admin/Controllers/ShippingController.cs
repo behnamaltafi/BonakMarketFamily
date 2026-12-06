@@ -239,6 +239,12 @@ public class ShippingController : AdminController
             return NotFound();
         }
 
+        if (await _db.DeliverySchedules.AnyAsync(x => x.ShippingMethodId == id))
+        {
+            NotifyError(T("Admin.Configuration.Shipping.Scheduling.MethodInUse"));
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         _db.ShippingMethods.Remove(shippingMethod);
 
         NotifySuccess(T("Admin.Configuration.Shipping.Methods.Deleted"));
@@ -288,6 +294,12 @@ public class ShippingController : AdminController
 
         if (ids.Any())
         {
+            if (await _db.DeliverySchedules.AnyAsync(x => ids.Contains(x.ShippingMethodId)))
+            {
+                NotifyError(T("Admin.Configuration.Shipping.Scheduling.MethodInUse"));
+                return Json(new { Success = false, Count = 0 });
+            }
+
             var shippingMethods = await _db.ShippingMethods.GetManyAsync(ids, true);
 
             _db.ShippingMethods.RemoveRange(shippingMethods);

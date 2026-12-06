@@ -126,6 +126,59 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
         builder.AddOrUpdate("Checkout.DeliverySlotUnavailable").Value("The selected delivery time is no longer available. Select another window.")
             .Value("fa", "بازه زمانی انتخاب‌شده دیگر معتبر نیست. بازه دیگری را انتخاب کنید.");
 
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.IsActive").Value("Enable delivery scheduling").Value("fa", "فعال‌سازی زمان‌بندی تحویل")
+            .Hint("Offer bookable windows for this method and store.").Hint("fa", "بازه‌های قابل رزرو برای این روش و فروشگاه ارائه شود.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.IsSelectionRequired").Value("Require a delivery window").Value("fa", "الزام انتخاب بازه تحویل")
+            .Hint("Require the customer to select a window before checkout confirmation.").Hint("fa", "مشتری قبل از تأیید سفارش باید بازه تحویل را انتخاب کند.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.MinimumLeadTimeMinutes").Value("Preparation time (minutes)").Value("fa", "حداقل زمان آماده‌سازی (دقیقه)")
+            .Hint("Earliest allowed start relative to now.").Hint("fa", "حداقل فاصله زمانی شروع بازه تا زمان فعلی.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.MaxBookingDays").Value("Booking horizon (days)").Value("fa", "حداکثر روزهای قابل رزرو")
+            .Hint("Includes today's local calendar date; 1–90 days.").Hint("fa", "شامل امروز؛ بین ۱ تا ۹۰ روز.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.ReservationTimeoutMinutes").Value("Hold expiration (minutes)").Value("fa", "مهلت رزرو موقت (دقیقه)")
+            .Hint("Capacity is held until checkout or this timeout.").Hint("fa", "ظرفیت تا ثبت سفارش یا پایان این مهلت نگهداری می‌شود.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.TimeZoneId").Value("Store time zone").Value("fa", "منطقه زمانی فروشگاه")
+            .Hint("Use a system time zone identifier such as Asia/Tehran.").Hint("fa", "شناسه منطقه زمانی مانند Asia/Tehran را وارد کنید.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.WeeklyRules").Value("Weekly delivery windows").Value("fa", "برنامه هفتگی ارسال")
+            .Hint("Add non-overlapping local windows. Use HH:mm; 24:00 is allowed only as the end.").Hint("fa", "بازه‌های بدون هم‌پوشانی تعریف کنید. ساعت به شکل HH:mm و پایان روز به شکل 24:00 وارد شود.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.Exceptions").Value("Date exceptions").Value("fa", "تعطیلات و استثناها")
+            .Hint("A closure closes the whole day. Replacement windows override the entire weekly plan for that date.").Hint("fa", "تعطیلی کل روز را می‌بندد؛ بازه‌های جایگزین برنامه هفتگی همان تاریخ را جایگزین می‌کنند.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.DayOfWeek").Value("Day of week").Value("fa", "روز هفته")
+            .Hint("Local weekday of this window.").Hint("fa", "روز هفته بر اساس زمان محلی فروشگاه.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.StartTime").Value("Start time").Value("fa", "زمان شروع")
+            .Hint("Local start in HH:mm format.").Hint("fa", "ساعت شروع محلی به شکل HH:mm.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.EndTime").Value("End time").Value("fa", "زمان پایان")
+            .Hint("Exclusive local end; 24:00 is accepted.").Hint("fa", "ساعت پایان محلی؛ 24:00 مجاز است.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.Capacity").Value("Order capacity").Value("fa", "ظرفیت سفارش")
+            .Hint("Maximum number of orders for the window.").Hint("fa", "حداکثر تعداد سفارش در این بازه.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.Date").Value("Local date").Value("fa", "تاریخ")
+            .Hint("Local calendar date of the exception.").Hint("fa", "تاریخ محلی استثنا.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Fields.IsClosed").Value("Closed all day").Value("fa", "تعطیلی کل روز")
+            .Hint("Ignore time and capacity fields when checked.").Hint("fa", "در صورت انتخاب، ساعت و ظرفیت نادیده گرفته می‌شود.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Title").Value("Delivery scheduling").Value("fa", "زمان‌بندی تحویل");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Store").Value("Store").Value("fa", "فروشگاه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.OpenStore").Value("Open store schedule").Value("fa", "نمایش برنامه فروشگاه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.AddWindow").Value("Add window").Value("fa", "افزودن بازه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.AddException").Value("Add exception").Value("fa", "افزودن استثنا");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReleaseNotice").Value("Scheduling is currently supported by native offline Storefront checkout only. Do not require scheduling for other checkout channels until they are integrated and verified.").Value("fa", "زمان‌بندی فعلاً فقط برای ثبت سفارش آفلاین در Storefront پشتیبانی می‌شود. تا تکمیل و تأیید سایر مسیرهای خرید، انتخاب بازه را برای آن‌ها الزامی نکنید.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.OfflineRequired").Value("Enable the existing SQL Server offline Storefront checkout before activating a schedule.").Value("fa", "پیش از فعال‌سازی برنامه ارسال، ثبت سفارش آفلاین Storefront روی SQL Server را فعال کنید.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Saved").Value("Delivery schedule saved.").Value("fa", "برنامه زمان‌بندی تحویل ذخیره شد.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Conflict").Value("The configuration changed. Reload the page before saving again.").Value("fa", "تنظیمات تغییر کرده است. قبل از ذخیره مجدد صفحه را بازخوانی کنید.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Invalid").Value("Check the time zone, window times, overlaps, capacity and date exceptions. A time zone cannot change while future allocations exist.").Value("fa", "منطقه زمانی، ساعت‌ها، هم‌پوشانی، ظرفیت و استثناهای تاریخ را بررسی کنید. تغییر منطقه زمانی با وجود رزرو آینده مجاز نیست.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.UpcomingSlots").Value("Upcoming delivery windows").Value("fa", "بازه‌های آینده تحویل");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.UpcomingSlotsHint").Value("Up to 100 upcoming persisted windows. Existing reservations are preserved when the schedule changes.").Value("fa", "حداکثر ۱۰۰ بازه آینده ذخیره‌شده؛ هنگام تغییر برنامه رزروهای موجود حفظ می‌شوند.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Allocated").Value("Allocated").Value("fa", "تخصیص‌یافته");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Remaining").Value("Remaining").Value("fa", "باقی‌مانده");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Active").Value("Active").Value("fa", "فعال");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Inactive").Value("Inactive").Value("fa", "غیرفعال");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.MethodInUse").Value("The shipping method has a delivery schedule. Disable the schedule instead of deleting its history.").Value("fa", "این روش ارسال دارای برنامه زمان‌بندی است؛ برای حفظ سوابق، برنامه را غیرفعال کنید.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Saturday").Value("Saturday").Value("fa", "شنبه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Sunday").Value("Sunday").Value("fa", "یکشنبه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Monday").Value("Monday").Value("fa", "دوشنبه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Tuesday").Value("Tuesday").Value("fa", "سه‌شنبه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Wednesday").Value("Wednesday").Value("fa", "چهارشنبه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Thursday").Value("Thursday").Value("fa", "پنجشنبه");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Days.Friday").Value("Friday").Value("fa", "جمعه");
+
         MigrateThemeResources(builder);
         MigrateDashboardResources(builder);
         MigrateSettingsResources(builder);

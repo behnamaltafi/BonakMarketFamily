@@ -1,0 +1,148 @@
+@using BonakMarket.Admin.Models.Shipping
+@model DeliveryScheduleEditModel
+
+@{
+    const string key = "Admin.Configuration.Shipping.Scheduling.";
+    ViewBag.Title = T(key + "Title").Value;
+    TimeZoneInfo zone;
+    try
+    {
+        zone = TimeZoneInfo.FindSystemTimeZoneById(Model.TimeZoneId);
+    }
+    catch
+    {
+        zone = TimeZoneInfo.Utc;
+    }
+    string LocalDate(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone).ToString("g");
+}
+
+<div class="section-header">
+    <div class="title">
+        <a sm-backto asp-controller="Shipping" asp-action="Edit" asp-route-id="@Model.ShippingMethodId"></a>
+        <span>@ViewBag.Title - @Model.MethodName</span>
+    </div>
+</div>
+
+<form method="get" asp-action="Edit" class="form-inline mb-3">
+    <input type="hidden" name="shippingMethodId" value="@Model.ShippingMethodId" />
+    <label for="store-selector" class="mr-2">@T(key + "Store")</label>
+    <select id="store-selector" name="storeId" asp-items="Model.StoreChoices" class="form-control mr-2"></select>
+    <button class="btn btn-secondary" type="submit">@T(key + "OpenStore")</button>
+</form>
+
+<div class="alert alert-warning">@T(key + "ReleaseNotice")</div>
+
+<form method="post" asp-action="Edit">
+    <div asp-validation-summary="All"></div>
+    <input asp-for="StoreId" type="hidden" />
+    <input asp-for="ShippingMethodId" type="hidden" />
+    <input asp-for="Version" type="hidden" />
+
+    <div class="card mb-3">
+        <div class="card-header">@T("Admin.Common.General")</div>
+        <div class="card-body">
+            @foreach (var name in new[] { nameof(Model.IsActive), nameof(Model.IsSelectionRequired),
+                nameof(Model.MinimumLeadTimeMinutes), nameof(Model.MaxBookingDays),
+                nameof(Model.ReservationTimeoutMinutes), nameof(Model.TimeZoneId) })
+            {
+                <div class="form-group">
+                    @Html.Label(name, T(key + "Fields." + name).Value)
+                    @Html.Editor(name)
+                    <small class="form-text text-muted">@T(key + "Fields." + name + ".Hint")</small>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>@T(key + "Fields.WeeklyRules")</strong>
+            <button type="submit" name="command" value="add-weekly" formnovalidate class="btn btn-secondary btn-sm">@T(key + "AddWindow")</button>
+        </div>
+        <div class="card-body table-responsive">
+            <p class="text-muted">@T(key + "Fields.WeeklyRules.Hint")</p>
+            <table class="table table-sm">
+                <thead><tr>
+                    <th>@T(key + "Fields.DayOfWeek")</th><th>@T(key + "Fields.StartTime")</th>
+                    <th>@T(key + "Fields.EndTime")</th><th>@T(key + "Fields.Capacity")</th><th></th>
+                </tr></thead>
+                <tbody>
+                    @for (int i = 0; i < Model.WeeklyRules.Count; i++)
+                    {
+                        <tr>
+                            <td>
+                                <select asp-for="WeeklyRules[i].DayOfWeek" class="form-control">
+                                    @foreach (var day in Enum.GetValues<DayOfWeek>().OrderBy(x => ((int)x + 1) % 7))
+                                    {
+                                        <option value="@day">@T(key + "Days." + day)</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><input asp-for="WeeklyRules[i].StartTime" class="form-control" dir="ltr" /></td>
+                            <td><input asp-for="WeeklyRules[i].EndTime" class="form-control" dir="ltr" /></td>
+                            <td><input asp-for="WeeklyRules[i].Capacity" class="form-control" /></td>
+                            <td><button type="submit" name="command" value="remove-weekly:@i" formnovalidate class="btn btn-light btn-sm">@T("Admin.Common.Delete")</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>@T(key + "Fields.Exceptions")</strong>
+            <button type="submit" name="command" value="add-exception" formnovalidate class="btn btn-secondary btn-sm">@T(key + "AddException")</button>
+        </div>
+        <div class="card-body table-responsive">
+            <p class="text-muted">@T(key + "Fields.Exceptions.Hint")</p>
+            <table class="table table-sm">
+                <thead><tr>
+                    <th>@T(key + "Fields.Date")</th><th>@T(key + "Fields.IsClosed")</th>
+                    <th>@T(key + "Fields.StartTime")</th><th>@T(key + "Fields.EndTime")</th>
+                    <th>@T(key + "Fields.Capacity")</th><th></th>
+                </tr></thead>
+                <tbody>
+                    @for (int i = 0; i < Model.Exceptions.Count; i++)
+                    {
+                        <tr>
+                            <td><editor asp-for="Exceptions[i].Date" /></td>
+                            <td><input asp-for="Exceptions[i].IsClosed" /></td>
+                            <td><input asp-for="Exceptions[i].StartTime" class="form-control" dir="ltr" /></td>
+                            <td><input asp-for="Exceptions[i].EndTime" class="form-control" dir="ltr" /></td>
+                            <td><input asp-for="Exceptions[i].Capacity" class="form-control" /></td>
+                            <td><button type="submit" name="command" value="remove-exception:@i" formnovalidate class="btn btn-light btn-sm">@T("Admin.Common.Delete")</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <button type="submit" name="command" value="save" class="btn btn-primary">
+        <icon name="check" /> @T("Admin.Common.Save")
+    </button>
+</form>
+
+<div class="card mt-4">
+    <div class="card-header">@T(key + "UpcomingSlots")</div>
+    <div class="card-body table-responsive">
+        <p class="text-muted">@T(key + "UpcomingSlotsHint")</p>
+        <table class="table table-sm">
+            <thead><tr><th>@T(key + "Fields.StartTime")</th><th>@T(key + "Fields.EndTime")</th>
+                <th>@T(key + "Fields.Capacity")</th><th>@T(key + "Allocated")</th>
+                <th>@T(key + "Remaining")</th><th>@T(key + "Fields.IsActive")</th></tr></thead>
+            <tbody>
+                @foreach (var slot in Model.Slots)
+                {
+                    <tr>
+                        <td>@LocalDate(slot.StartUtc)</td><td>@LocalDate(slot.EndUtc)</td>
+                        <td>@slot.Capacity</td><td>@slot.AllocatedCount</td>
+                        <td>@(slot.IsActive ? Math.Max(0, slot.Capacity - slot.AllocatedCount) : 0)</td>
+                        <td>@(slot.IsActive ? T(key + "Active") : T(key + "Inactive"))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

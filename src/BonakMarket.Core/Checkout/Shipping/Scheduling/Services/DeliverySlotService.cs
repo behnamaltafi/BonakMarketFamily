@@ -25,7 +25,17 @@ public sealed class DeliverySlotService(IDbContextFactory<SmartDbContext> dbFact
         if (schedule == null)
             return Array.Empty<DeliverySlot>();
 
-        var now = DateTime.UtcNow;
+        var result = await ReconcileAsync(db, schedule, DateTime.UtcNow, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    internal static async Task<IReadOnlyList<DeliverySlot>> ReconcileAsync(SmartDbContext db,
+        DeliverySchedule schedule, DateTime now, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction == null)
+            throw new InvalidOperationException("Slot reconciliation requires a transaction.");
+
         var weekly = await db.DeliveryWeeklyRules.AsNoTracking()
             .Where(x => x.DeliveryScheduleId == schedule.Id && x.IsActive).ToListAsync(cancellationToken);
         var exceptions = await db.DeliveryScheduleExceptions.AsNoTracking()
@@ -38,8 +48,6 @@ public sealed class DeliverySlotService(IDbContextFactory<SmartDbContext> dbFact
         var slots = DeliverySlotReconciler.Apply(existing, candidates);
         db.DeliverySlots.AddRange(slots.Where(x => x.Id == 0));
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
         return slots.OrderBy(x => x.StartUtc).ToList();
     }
 }

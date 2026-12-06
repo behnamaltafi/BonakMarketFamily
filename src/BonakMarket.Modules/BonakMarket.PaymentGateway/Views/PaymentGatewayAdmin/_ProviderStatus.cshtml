@@ -1,0 +1,11 @@
+@model GatewayConfigurationCardModel
+<div class="d-flex flex-wrap gap-2 mb-2">
+    <span class="badge @(Model.HasCredential ? "badge-success" : "badge-secondary")">
+        @T(Model.HasCredential ? "Plugins.PaymentGateway.Dashboard.Configured" : "Plugins.PaymentGateway.Dashboard.NotConfigured")
+    </span>
+    <span class="badge @(Model.NativeEnabled ? "badge-info" : "badge-secondary")">
+        @T(Model.NativeEnabled ? "Plugins.PaymentGateway.Dashboard.Enabled" : "Plugins.PaymentGateway.Dashboard.Disabled")
+    </span>
+    <span class="badge @(Model.Released ? "badge-info" : "badge-warning")">@T(Model.Released ? "Plugins.PaymentGateway.Fields.Released" : "Plugins.PaymentGateway.Dashboard.Blocked")</span>
+</div>
+<p class="text-muted small mb-0">@T(Model.StatusResourceKey)</p>

@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using Microsoft.Extensions.Configuration;
+using System.Collections.Generic;
 using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.Core.Tests.Platform.Messaging;
@@ -15,6 +17,32 @@ public class OfflineCheckoutContractTests
             "ThirdParty.Provider", "BonakMarket.OfflinePayment"), Is.False);
         Assert.That(OfflineCheckoutPolicy.IsSupported("Payments.PayPal",
             "ThirdParty.Provider", "PayPal"), Is.False);
+    }
+
+    [TestCase(OnlineCheckoutPolicy.PardakhtNovin, "BonakMarket.PaymentGateway.Providers.PardakhtNovin.PardakhtNovinProvider")]
+    [TestCase(OnlineCheckoutPolicy.Zarinpal, "BonakMarket.PaymentGateway.Providers.Zarinpal.ZarinpalProvider")]
+    [TestCase(OnlineCheckoutPolicy.Behpardakht, "BonakMarket.PaymentGateway.Providers.Behpardakht.BehpardakhtProvider")]
+    public void Online_allowlist_is_exact_and_configuration_cannot_release_a_gateway(string systemName, string implementation)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
+        {
+            ["StorefrontApi:EnableOnlineCheckout"] = "true"
+        }).Build();
+
+        Assert.That(OnlineCheckoutPolicy.IsSupported(systemName, implementation, OnlineCheckoutPolicy.ModuleName), Is.True);
+        Assert.That(OnlineCheckoutPolicy.IsSupported(systemName, "ThirdParty.Provider", OnlineCheckoutPolicy.ModuleName), Is.False);
+        Assert.That(OnlineCheckoutPolicy.IsSupported(systemName, implementation, "Other.Module"), Is.False);
+        Assert.That(OnlineCheckoutPolicy.IsEnabled(configuration, systemName), Is.False);
+        Assert.That(OfflineCheckoutPolicy.IsSupported(systemName, implementation, OnlineCheckoutPolicy.ModuleName), Is.False);
+    }
+
+    [Test]
+    public void Online_amount_requires_positive_whole_rials()
+    {
+        Assert.That(OnlineCheckoutPolicy.IsValidAmount(1000m, "IRR"), Is.True);
+        Assert.That(OnlineCheckoutPolicy.IsValidAmount(0m, "IRR"), Is.False);
+        Assert.That(OnlineCheckoutPolicy.IsValidAmount(1.5m, "IRR"), Is.False);
+        Assert.That(OnlineCheckoutPolicy.IsValidAmount(1000m, "IRT"), Is.False);
     }
 
     [TestCase("00000000-0000-0000-0000-000000000000", false)]

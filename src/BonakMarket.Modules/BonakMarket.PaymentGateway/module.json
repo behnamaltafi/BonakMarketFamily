@@ -1,0 +1,16 @@
+{
+  "$schema": "../module.schema.json",
+  "Author": "BonakMarket",
+  "Group": "Payment",
+  "SystemName": "BonakMarket.PaymentGateway",
+  "FriendlyName": "Online Payment Gateway",
+  "Description": "Online payment gateway configuration, payment lifecycle and guarded payment providers.",
+  "Version": "6.4.0",
+  "MinAppVersion": "6.4.0",
+  "Order": 10,
+  "ResourceRootKey": "Plugins.PaymentGateway",
+  "DependsOn": [
+    "BonakMarket.Messaging",
+    "BonakMarket.StorefrontApi"
+  ]
+}

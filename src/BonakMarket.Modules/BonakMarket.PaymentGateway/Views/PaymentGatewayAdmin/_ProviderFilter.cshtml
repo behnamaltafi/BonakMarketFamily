@@ -1,0 +1,16 @@
+@using BonakMarket.PaymentGateway.Services
+@{
+    string provider = ViewBag.ProviderFilter;
+    string action = ViewContext.RouteData.Values["action"]?.ToString();
+}
+<ul class="nav nav-pills mb-3" aria-label="@T("Plugins.PaymentGateway.History.Provider")">
+    @foreach (var key in new[] { PaymentGatewayCatalog.All, PaymentGatewayCatalog.PardakhtNovin, PaymentGatewayCatalog.Zarinpal, PaymentGatewayCatalog.Behpardakht })
+    {
+        <li class="nav-item">
+            <a class="nav-link @(key == provider ? "active" : "")" asp-action="@action" asp-route-provider="@key"
+               aria-current="@(key == provider ? "page" : null)">
+                @T(key == PaymentGatewayCatalog.All ? "Plugins.PaymentGateway.History.All" : PaymentGatewayCatalog.ResourceKey(key))
+            </a>
+        </li>
+    }
+</ul>

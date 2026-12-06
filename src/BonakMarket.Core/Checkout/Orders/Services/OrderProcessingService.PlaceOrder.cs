@@ -89,6 +89,15 @@ public partial class OrderProcessingService : IOrderProcessingService
                 return ctx.Result;
             }
 
+            // Compare the actual recalculated Money denomination, not customer display currency.
+            if (paymentRequest.ExpectedOrderCurrencyCode != null &&
+                !paymentRequest.MatchesExpectedOrderCurrency(ctx.CartTotal.Total.Value.Currency?.CurrencyCode))
+            {
+                ctx.Result.Errors.Add("order_currency_changed");
+                await transaction.RollbackAsync(CancellationToken.None);
+                return ctx.Result;
+            }
+
             await ProcessPayment(ctx);
 
             _db.Orders.Add(ctx.Order);

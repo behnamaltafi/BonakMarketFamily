@@ -14,6 +14,10 @@ public interface IDeliveryReservationService
     Task<DeliveryReservation?> TryHoldAsync(int storeId, int customerId, int shippingMethodId,
         Guid orderGuid, int slotId, CancellationToken cancellationToken = default);
 
+    /// <summary>Atomically replaces a live hold; failure leaves the old allocation intact.</summary>
+    Task<DeliveryReservation?> TryReplaceHoldAsync(int storeId, int customerId, int shippingMethodId,
+        Guid orderGuid, int reservationId, int version, int slotId, CancellationToken cancellationToken = default);
+
     /// <summary>Releases only the specified version of an owned provisional hold.</summary>
     Task<bool> TryReleaseHoldAsync(int storeId, int customerId, int reservationId,
         int version, CancellationToken cancellationToken = default);

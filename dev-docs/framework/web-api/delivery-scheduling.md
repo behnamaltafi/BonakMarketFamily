@@ -25,11 +25,17 @@ Base: develop at 47c501f6369efbf10309dfe68567121580a9fc10. The feature is not ex
 
 ## Remaining work
 
-Persisted slot generation/reconciliation, atomic slot swaps, confirmation in the native order transaction, payment protection/recovery, cancellation and expiry task, admin permissions/resources/UI, Storefront API, targeted relational tests. No database update or build has been executed through the connector. Review provider schema alignment before enabling the feature.
+Confirmation in the native order transaction, payment protection/recovery, cancellation and expiry task, admin permissions/resources/UI, Storefront API, targeted relational tests. No database update or build has been executed through the connector. Review provider schema alignment before enabling the feature.
 
 ## Implemented primitives
 
 - DeliveryCalendar builds and validates candidates, applies date overrides, excludes insufficient lead time, and converts local time to UTC. The booking horizon is 1–90 local days, reservation timeout 1–120 minutes, and ambiguous/invalid local-time boundaries are skipped. NUnit calendar cases are added but not executed.
-- DeliveryReservationService uses a fresh native context per hold/release, atomic slot counter updates, a unique order GUID and version-checked state transitions. A repeated hold does not extend expiry; switching a live hold is deliberately rejected until atomic replacement is implemented. An insert race can surface a database uniqueness conflict, with the entire transaction rolled back. Callers must re-read before retrying.
+- DeliveryReservationService uses a fresh native context per hold/release, atomic slot counter updates, a unique order GUID and version-checked state transitions. A repeated hold does not extend expiry; switching a live hold uses an explicit version-checked atomic replacement. An insert race can surface a database uniqueness conflict, with the entire transaction rolled back. Callers must re-read before retrying.
 - Only Held allocations may be released or expired by these primitives. Neither Confirmed nor PaymentPending can be released through them. Native shipping eligibility and authenticated customer/store scope must be established by the future checkout adapter; no controller exposes this service yet.
 - No database migrations have been applied. No build, calendar test, or relational concurrency test has been executed through the connector. Do not deploy or enable the feature before remaining integration and verification.
+
+## Persisted slot reconciliation and replacement
+
+- RefreshAsync uses a serializable native context transaction; slots are reused by their unique schedule/start/end key. Rules that disappear deactivate future slots. Existing allocations are preserved. A capacity reduction below current allocations disables the window rather than rewriting the counter. An obsolete allocated window blocks overlapping replacement windows until its allocations are released or the window ends.
+- TryReplaceHoldAsync preserves the original expiry (or shortens it to the new start). It locks both slot rows in ascending ID order, then conditionally updates the reservation version. Failure rolls back both counter changes. Store, customer, method, order GUID and current version are checked. Configuration mutation must participate in the same consistency boundary before the feature is exposed.
+- Added five reconciliation unit tests; still not executed. The native confirmation, payment integration and scheduled cleanup remain pending. A serialization/deadlock conflict must be surfaced as retryable by the future adapter, not treated as an automatic successful reservation.

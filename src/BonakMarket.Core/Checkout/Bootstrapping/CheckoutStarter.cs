@@ -42,6 +42,7 @@ internal sealed class CheckoutStarter : StarterBase
         builder.RegisterType<ShoppingCartService>().As<IShoppingCartService>().InstancePerLifetimeScope();
         builder.RegisterType<GiftCardService>().As<IGiftCardService>().InstancePerLifetimeScope();
         builder.RegisterType<ShippingService>().As<IShippingService>().InstancePerLifetimeScope();
+        builder.RegisterType<DeliverySlotService>().As<IDeliverySlotService>().InstancePerLifetimeScope();
         builder.RegisterType<DeliveryReservationService>().As<IDeliveryReservationService>().InstancePerLifetimeScope();
         builder.RegisterType<PaymentService>().As<IPaymentService>().InstancePerLifetimeScope();
         builder.RegisterType<OrderService>().As<IOrderService>().InstancePerLifetimeScope();

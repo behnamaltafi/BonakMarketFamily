@@ -57,16 +57,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
             return null;
 
         // The database, not a local lock or a prior count query, grants the last available capacity.
-        int allocated = await db.DeliverySlots
-            .Where(x => x.Id == slotId && x.IsActive && x.StartUtc == slot.StartUtc && x.EndUtc == slot.EndUtc &&
-                x.StartUtc > now && x.AllocatedCount >= 0 && x.AllocatedCount < x.Capacity &&
-                db.DeliverySchedules.Any(s => s.Id == x.DeliveryScheduleId && s.IsActive &&
-                    s.StoreId == storeId && s.ShippingMethodId == shippingMethodId &&
-                    s.MinimumLeadTimeMinutes == schedule.MinimumLeadTimeMinutes &&
-                    s.MaxBookingDays == schedule.MaxBookingDays &&
-                    s.ReservationTimeoutMinutes == schedule.ReservationTimeoutMinutes &&
-                    s.TimeZoneId == schedule.TimeZoneId))
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount + 1), cancellationToken);
+        int allocated = await AllocateAsync(db, slot, schedule, now, cancellationToken);
 
         if (allocated != 1)
             return null;
@@ -121,6 +112,97 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         await transaction.CommitAsync(cancellationToken);
         return reservation;
     }
+
+    /// <inheritdoc/>
+    public async Task<DeliveryReservation> TryReplaceHoldAsync(int storeId, int customerId, int shippingMethodId,
+        Guid orderGuid, int reservationId, int version, int slotId, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customerId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shippingMethodId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(reservationId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(slotId);
+
+        if (orderGuid == Guid.Empty)
+            throw new ArgumentException("A stable checkout identity is required.", nameof(orderGuid));
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+
+        var existing = await db.DeliveryReservations.AsNoTracking().SingleOrDefaultAsync(x =>
+            x.Id == reservationId && x.OrderGuid == orderGuid && x.CustomerId == customerId &&
+            x.OrderId == null && x.Version == version && x.Status == DeliveryReservationStatus.Held &&
+            x.ExpiresAtUtc > now, cancellationToken);
+        if (existing == null)
+            return null;
+
+        var slot = await db.DeliverySlots.AsNoTracking().SingleOrDefaultAsync(x => x.Id == slotId, cancellationToken);
+        if (slot == null || !slot.IsActive)
+            return null;
+
+        var schedule = await db.DeliverySchedules.AsNoTracking().SingleOrDefaultAsync(x =>
+            x.Id == slot.DeliveryScheduleId && x.StoreId == storeId && x.ShippingMethodId == shippingMethodId,
+            cancellationToken);
+        if (schedule == null || !DeliveryCalendar.IsBookable(schedule, slot.StartUtc, now) ||
+            !await db.DeliverySlots.AnyAsync(x => x.Id == existing.DeliverySlotId &&
+                x.DeliveryScheduleId == schedule.Id, cancellationToken))
+            return null;
+
+        if (existing.DeliverySlotId == slotId)
+            return existing;
+
+        // Acquire both slot row locks in stable ID order. Any failed allocation,
+        // decrement or version change rolls back the entire swap.
+        foreach (int id in new[] { existing.DeliverySlotId, slotId }.OrderBy(x => x))
+        {
+            int affected = id == slotId
+                ? await AllocateAsync(db, slot, schedule, now, cancellationToken)
+                : await db.DeliverySlots.Where(x => x.Id == id && x.AllocatedCount > 0)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount - 1), cancellationToken);
+
+            if (affected != 1)
+                return null;
+        }
+
+        var expires = existing.ExpiresAtUtc.Value;
+        if (expires > slot.StartUtc)
+            expires = slot.StartUtc;
+
+        int updated = await db.DeliveryReservations
+            .Where(x => x.Id == reservationId && x.Version == version && x.DeliverySlotId == existing.DeliverySlotId &&
+                x.CustomerId == customerId && x.OrderGuid == orderGuid && x.OrderId == null &&
+                x.Status == DeliveryReservationStatus.Held && x.ExpiresAtUtc > now)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.DeliverySlotId, slotId)
+                .SetProperty(x => x.Version, x => x.Version + 1)
+                .SetProperty(x => x.ExpiresAtUtc, expires)
+                .SetProperty(x => x.UpdatedOnUtc, now), cancellationToken);
+
+        if (updated != 1)
+            return null;
+
+        await transaction.CommitAsync(cancellationToken);
+        existing.DeliverySlotId = slotId;
+        existing.Version++;
+        existing.ExpiresAtUtc = expires;
+        existing.UpdatedOnUtc = now;
+        return existing;
+    }
+
+    private static Task<int> AllocateAsync(SmartDbContext db, DeliverySlot slot, DeliverySchedule schedule,
+        DateTime now, CancellationToken cancellationToken)
+        => db.DeliverySlots
+            .Where(x => x.Id == slot.Id && x.IsActive && x.StartUtc == slot.StartUtc && x.EndUtc == slot.EndUtc &&
+                x.StartUtc > now && x.AllocatedCount >= 0 && x.AllocatedCount < x.Capacity &&
+                db.DeliverySchedules.Any(s => s.Id == x.DeliveryScheduleId && s.IsActive &&
+                    s.StoreId == schedule.StoreId && s.ShippingMethodId == schedule.ShippingMethodId &&
+                    s.MinimumLeadTimeMinutes == schedule.MinimumLeadTimeMinutes &&
+                    s.MaxBookingDays == schedule.MaxBookingDays &&
+                    s.ReservationTimeoutMinutes == schedule.ReservationTimeoutMinutes &&
+                    s.TimeZoneId == schedule.TimeZoneId))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount + 1), cancellationToken);
 
     /// <inheritdoc/>
     public Task<bool> TryReleaseHoldAsync(int storeId, int customerId, int reservationId,

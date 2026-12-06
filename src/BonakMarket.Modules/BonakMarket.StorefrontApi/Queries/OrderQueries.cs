@@ -93,6 +93,8 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
             Financials = display.Financials(financials),
             BillingAddress = MapAddress(entity.BillingAddress), ShippingAddress = MapAddress(entity.ShippingAddress),
             ShippingMethod = entity.ShippingMethod, PaymentMethodSystemName = entity.PaymentMethodSystemName,
+            ScheduledDeliveryStartUtc = entity.ScheduledDeliveryStartUtc.HasValue ? CheckoutDeliveryService.Utc(entity.ScheduledDeliveryStartUtc.Value) : null,
+            ScheduledDeliveryEndUtc = entity.ScheduledDeliveryEndUtc.HasValue ? CheckoutDeliveryService.Utc(entity.ScheduledDeliveryEndUtc.Value) : null,
             CustomerComment = entity.CustomerOrderComment, Shipments = shipments
         };
     }

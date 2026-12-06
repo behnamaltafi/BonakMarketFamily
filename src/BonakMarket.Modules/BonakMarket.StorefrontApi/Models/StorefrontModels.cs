@@ -120,6 +120,8 @@ public sealed record OrderDetailDto(OrderDto Order, List<OrderLineDto> Items)
     public OrderAddressDto BillingAddress { get; init; }
     public OrderAddressDto ShippingAddress { get; init; }
     public string ShippingMethod { get; init; }
+    public DateTimeOffset? ScheduledDeliveryStartUtc { get; init; }
+    public DateTimeOffset? ScheduledDeliveryEndUtc { get; init; }
     public string PaymentMethodSystemName { get; init; }
     public string CustomerComment { get; init; }
     public IReadOnlyList<ShipmentDto> Shipments { get; init; } = [];

@@ -38,7 +38,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     ICurrencyService currencies, IEventPublisher events, ILogger<CheckoutSessionsController> logger,
     CheckoutDraftStore drafts, CheckoutSessionState sessionState, CheckoutOptions checkoutOptions,
     CheckoutAddressChecks addressChecks, OfflineCheckoutEligibility offlineEligibility,
-    CheckoutPlacementEvidenceStore placementEvidence) : StorefrontController
+    CheckoutPlacementEvidenceStore placementEvidence, CheckoutDeliveryService deliveryScheduling) : StorefrontController
 {
     private const int RevisionConflict = 409;
     private const string AttemptKey = "BonakMarket.Storefront.OrderAttempt.v1";
@@ -50,6 +50,11 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     private bool CanPlaceWith(string? systemName) => OnlineCheckoutPolicy.IsSupported(systemName)
         ? db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.IsEnabled(configuration, systemName)
         : OfflineEnabled;
+
+    private bool DeliveryPaymentAllowed(CheckoutDraft draft, CheckoutPaymentOptionDto? payment) =>
+        !draft.DeliveryReservationId.HasValue || OfflineEnabled && payment != null &&
+            OfflineCheckoutPolicy.IsSupportedName(payment.SystemName) &&
+            !payment.RequiresInteraction && !payment.RequiresConfirmation;
 
     private Task<ShoppingCart> NativeCart() => carts.GetCartAsync(request.Customer, ShoppingCartType.ShoppingCart, request.StoreId);
 
@@ -74,6 +79,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             (draft.PreparedCartFingerprint == null ? !draft.IsCurrent(state.Revision, DateTime.UtcNow) :
                 draft.PreparedCartFingerprint != await sessionState.RawCartFingerprint(ct) || !sessionState.NativeSelectionsMatch(draft)))
         {
+            if (draft != null && !await deliveryScheduling.ReleaseAsync(draft, ct))
+                return Error(409, "delivery_reservation_conflict");
             draft = CheckoutDraft.Create(state.Revision, DateTime.UtcNow);
             await drafts.SaveAsync(draft, ct);
         }
@@ -117,6 +124,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if ((billing != null && !await addressChecks.ValidAddress(billing, false)) || (delivery != null && !await addressChecks.ValidAddress(delivery, true)))
             return Error(422, "invalid_checkout_address");
 
+        if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
         var next = draft.WithAddresses(billing?.Id, delivery?.Id, CheckoutAddressChecks.AddressFingerprint(billing), CheckoutAddressChecks.AddressFingerprint(delivery)).Advance();
         await drafts.SaveAsync(next, ct);
         return Ok(await ToDto(next, loaded.Cart!, native, ct));
@@ -155,9 +163,75 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!StorefrontCurrencyDisplay.MatchesShipping(currencies, option, input))
             return Error(409, "shipping_rate_changed");
 
+        if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
         var next = draft.WithShipping(option).Advance();
         await drafts.SaveAsync(next, ct);
         return Ok(await ToDto(next, loaded.Cart!, native, ct));
+    }
+
+    /// <summary>Lists delivery windows for the currently selected native shipping method.</summary>
+    [HttpGet("{id:guid}/delivery-slots")]
+    public async Task<ActionResult<CheckoutDeliverySlotsDto>> DeliverySlots(Guid id, CancellationToken ct)
+    {
+        if (!OfflineEnabled) return Error(409, "delivery_scheduling_unavailable");
+        var loaded = await LoadCurrent(id, null, ct);
+        if (loaded.Error != null) return loaded.Error;
+        var draft = loaded.Draft!;
+        if (!await DeliveryShippingCurrentAsync(draft, loaded.Native!, ct))
+            return Error(409, "shipping_option_unavailable");
+
+        return Ok(await deliveryScheduling.AvailableAsync(draft, ct));
+    }
+
+    /// <summary>Holds or atomically replaces a delivery window; the client supplies no capacity or price.</summary>
+    [HttpPut("{id:guid}/delivery-slot")]
+    public async Task<ActionResult<CheckoutSessionDto>> SetDeliverySlot(Guid id,
+        [FromBody] CheckoutDeliverySlotRequest input, CancellationToken ct)
+    {
+        if (!OfflineEnabled) return Error(409, "delivery_scheduling_unavailable");
+        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await request.Customer.GenericAttributes.ReloadAsync();
+        var loaded = await LoadCurrent(id, input.Revision, ct);
+        if (loaded.Error != null) return loaded.Error;
+        var draft = loaded.Draft!;
+
+        if (!await DeliveryShippingCurrentAsync(draft, loaded.Native!, ct))
+            return Error(409, "shipping_option_unavailable");
+
+        var reservation = await deliveryScheduling.TrySelectAsync(draft, input.DeliverySlotId, ct);
+        if (reservation == null) return Error(409, "delivery_slot_unavailable");
+
+        var next = draft.WithDelivery(reservation.DeliverySlotId, reservation.Id, reservation.Version).Advance();
+        await drafts.SaveAsync(next, ct);
+        return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));
+    }
+
+    /// <summary>Releases only the current provisional allocation and invalidates payment selection.</summary>
+    [HttpDelete("{id:guid}/delivery-slot")]
+    public async Task<ActionResult<CheckoutSessionDto>> ClearDeliverySlot(Guid id, [FromQuery] int revision, CancellationToken ct)
+    {
+        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await request.Customer.GenericAttributes.ReloadAsync();
+        var loaded = await LoadCurrent(id, revision, ct);
+        if (loaded.Error != null) return loaded.Error;
+        var draft = loaded.Draft!;
+        if (!await deliveryScheduling.ReleaseAsync(draft, ct))
+            return Error(409, "delivery_reservation_conflict");
+
+        var next = draft.WithDelivery(null, null, null).Advance();
+        await drafts.SaveAsync(next, ct);
+        return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));
+    }
+
+    private async Task<bool> DeliveryShippingCurrentAsync(CheckoutDraft draft, ShoppingCart native, CancellationToken ct)
+    {
+        if (!native.IsShippingRequired || native.ContainsRecurringItem() || draft.Shipping == null ||
+            draft.Shipping.Id <= 0 || !CheckoutSessionState.ShippingComplete(draft, native))
+            return false;
+
+        var options = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
+        return options?.Count(x => x.Id == draft.Shipping.Id && x.Rate == draft.Shipping.Rate &&
+            string.Equals(x.Provider, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase)) == 1;
     }
 
     [HttpGet("{id:guid}/payment-methods")]
@@ -166,7 +240,9 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var loaded = await LoadCurrent(id, null, ct);
         if (loaded.Error != null) return loaded.Error;
         if (!CheckoutSessionState.ShippingComplete(loaded.Draft!, loaded.Native!)) return Error(422, "checkout_shipping_required");
-        return Ok(await checkoutOptions.AvailablePaymentMethods(loaded.Native!));
+        if (!await deliveryScheduling.IsCompleteAsync(loaded.Draft!, ct)) return Error(422, "delivery_slot_required_or_expired");
+        var available = await checkoutOptions.AvailablePaymentMethods(loaded.Native!);
+        return Ok(available.Where(x => DeliveryPaymentAllowed(loaded.Draft!, x)).ToList());
     }
 
     [HttpPut("{id:guid}/payment-method")]
@@ -179,6 +255,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var draft = loaded.Draft!;
         var native = loaded.Native!;
         if (!CheckoutSessionState.ShippingComplete(draft, native)) return Error(422, "checkout_shipping_required");
+        if (!await deliveryScheduling.IsCompleteAsync(draft, ct)) return Error(422, "delivery_slot_required_or_expired");
         if (!native.Requirements.HasFlag(CheckoutRequirements.Payment)) return Error(422, "payment_not_required");
         if (native.IsShippingRequired)
         {
@@ -190,7 +267,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         }
         var available = await checkoutOptions.AvailablePaymentMethods(native);
         var method = available.FirstOrDefault(x => string.Equals(x.SystemName, input.SystemName, StringComparison.OrdinalIgnoreCase));
-        if (method == null) return Error(422, "payment_method_unavailable");
+        if (method == null || !DeliveryPaymentAllowed(draft, method)) return Error(422, "payment_method_unavailable");
         var next = (draft with { Payment = method }).Advance();
         await drafts.SaveAsync(next, ct);
         return Ok(await ToDto(next, loaded.Cart!, native, ct));
@@ -215,6 +292,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var native = loaded.Native!;
         if (!CheckoutSessionState.ShippingComplete(draft, native) || draft.Payment == null)
             return Error(422, "checkout_selection_required");
+        if (!await deliveryScheduling.IsCompleteAsync(draft, ct)) return Error(409, "delivery_slot_required_or_expired");
+        if (!DeliveryPaymentAllowed(draft, draft.Payment)) return Error(409, "delivery_payment_unsupported");
         if (!CanPlaceWith(draft.Payment.SystemName)) return Error(409, "native_checkout_disabled");
         if (!await offlineEligibility.SupportsAsync(native, draft)) return Error(409, "checkout_requires_browser");
         var previous = await ReadAttempt(ct);
@@ -321,7 +400,9 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         // From here the server must finish or preserve the durable uncertain state. Client cancellation is not a retry signal.
         var payment = new ProcessPaymentRequest { CustomerId = request.Customer.Id, StoreId = request.StoreId,
             OrderGuid = id, PaymentMethodSystemName = reviewed.Draft!.Payment!.SystemName,
-            ExpectedOrderTotal = acceptedPrimaryTotal.Value, ExpectedOrderCurrencyCode = quote.CurrencyCode };
+            ExpectedOrderTotal = acceptedPrimaryTotal.Value, ExpectedOrderCurrencyCode = quote.CurrencyCode,
+            DeliveryReservationId = reviewed.Draft.DeliveryReservationId,
+            DeliveryReservationVersion = reviewed.Draft.DeliveryReservationVersion };
         try
         {
             var result = await processing.PlaceOrderAsync(payment, CancellationToken.None);
@@ -331,6 +412,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
                 // Update only the attempt row, never flush tracked entities from a rolled-back placement.
                 await AttemptRows().Where(x => x.Value == JsonSerializer.Serialize(attempt))
                     .ExecuteUpdateAsync(x => x.SetProperty(y => y.Value, JsonSerializer.Serialize(rejected)), CancellationToken.None);
+                await deliveryScheduling.ReleaseAsync(reviewed.Draft!, CancellationToken.None);
                 return Ok(await ConfirmationState(id, rejected, CancellationToken.None));
             }
         }
@@ -360,6 +442,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var draft = drafts.Read();
         if (draft?.Id != id) return Error(404, "checkout_session_not_found");
         // Does not remove a durable attempt or overwrite native selections.
+        if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
         await drafts.ClearAsync(ct);
         return NoContent();
     }
@@ -399,6 +482,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             draft.PreparedCartFingerprint != await sessionState.RawCartFingerprint(ct) || !await addressChecks.AddressesCurrent(draft, ct))
             return new(Error: Error(409, "checkout_review_stale"));
         var native = await NativeCart();
+        if (!await deliveryScheduling.IsCompleteAsync(draft, ct)) return new(Error: Error(409, "delivery_slot_required_or_expired"));
+        if (!DeliveryPaymentAllowed(draft, draft.Payment)) return new(Error: Error(409, "delivery_payment_unsupported"));
         if (!CanPlaceWith(draft.Payment?.SystemName)) return new(Error: Error(409, "native_checkout_disabled"));
         if (!await offlineEligibility.SupportsAsync(native, draft)) return new(Error: Error(409, "checkout_requires_browser"));
         if (native.IsShippingRequired)
@@ -413,7 +498,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         await events.PublishAsync(validating);
         if (validating.Result != null || warnings.Count > 0) return new(Error: Error(422, "checkout_native_validation_failed"));
         var payment = new ProcessPaymentRequest { CustomerId = request.Customer.Id, StoreId = request.StoreId,
-            OrderGuid = id, PaymentMethodSystemName = draft.Payment!.SystemName };
+            OrderGuid = id, PaymentMethodSystemName = draft.Payment!.SystemName,
+            DeliveryReservationId = draft.DeliveryReservationId, DeliveryReservationVersion = draft.DeliveryReservationVersion };
         var (validationWarnings, _) = await processing.ValidateOrderPlacementAsync(payment, customer: request.Customer);
         if (validationWarnings.Count > 0)
         {
@@ -432,7 +518,10 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             !OnlineCheckoutPolicy.IsValidAmount(total.Total.Value.Amount, baseCurrencyCode))
             return new(Error: Error(422, "online_payment_requires_whole_rial_total"));
         return new(draft, new CheckoutReviewDto(id, draft.Revision, baseCurrencyCode,
-            total.Total.Value.Amount, draft.PreparedCartFingerprint, true));
+            total.Total.Value.Amount, draft.PreparedCartFingerprint, true)
+        {
+            DeliverySelection = await deliveryScheduling.SelectedAsync(draft, ct)
+        });
     }
 
     private sealed record LoadResult(CheckoutDraft? Draft = null, CartStateDto? Cart = null,
@@ -457,6 +546,34 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     {
         var dto = await sessionState.ToDto(draft, state, native, ct,
             () => Url.RouteUrl("Checkout") ?? Url.Content("~/checkout") ?? "/checkout");
+        if (dto.ShippingMethod != null)
+        {
+            var policy = await deliveryScheduling.PolicyAsync(draft, ct);
+            var selection = await deliveryScheduling.SelectedAsync(draft, ct);
+            bool required = policy?.IsSelectionRequired == true;
+            bool incomplete = (required || draft.DeliveryReservationId.HasValue || draft.DeliverySlotId.HasValue) && selection == null;
+            var completed = dto.CompletedSteps.ToList();
+            if (selection != null)
+            {
+                int shippingIndex = completed.IndexOf("shippingMethod");
+                if (shippingIndex >= 0) completed.Insert(shippingIndex + 1, "deliverySlot");
+            }
+            if (incomplete)
+                completed.Remove("paymentMethod");
+
+            dto = dto with
+            {
+                DeliverySchedulingEnabled = OfflineEnabled && policy != null,
+                DeliverySelectionRequired = required,
+                DeliverySelection = selection,
+                CompletedSteps = completed,
+                CurrentStep = incomplete && dto.CurrentStep is "paymentMethod" or "review" ? "deliverySlot" : dto.CurrentStep,
+                Status = incomplete && dto.Status is "readyForReview" or "reviewPrepared" ? "inProgress" : dto.Status,
+                ReadyForReview = !incomplete && dto.ReadyForReview,
+                CanConfirm = !incomplete && dto.CanConfirm
+            };
+        }
+
         return dto.ShippingMethod == null ? dto : dto with
         {
             ShippingMethod = StorefrontCurrencyDisplay.Shipping(currencies, dto.ShippingMethod)

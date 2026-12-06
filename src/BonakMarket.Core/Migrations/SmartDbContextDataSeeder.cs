@@ -121,6 +121,11 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
         builder.AddOrUpdate("Admin.Configuration.Countries.Cities.ProvinceInUse").Value("The province is associated with cities or addresses.").Value("fa", "این استان به شهرها یا نشانی‌ها مرتبط است.");
         builder.AddOrUpdate("Admin.Address.Coordinates").Value("Coordinates").Value("fa", "مختصات جغرافیایی");
 
+        builder.AddOrUpdate("Checkout.DeliverySlotRequired").Value("Select a delivery time window.")
+            .Value("fa", "بازه زمانی تحویل سفارش را انتخاب کنید.");
+        builder.AddOrUpdate("Checkout.DeliverySlotUnavailable").Value("The selected delivery time is no longer available. Select another window.")
+            .Value("fa", "بازه زمانی انتخاب‌شده دیگر معتبر نیست. بازه دیگری را انتخاب کنید.");
+
         MigrateThemeResources(builder);
         MigrateDashboardResources(builder);
         MigrateSettingsResources(builder);

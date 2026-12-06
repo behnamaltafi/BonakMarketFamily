@@ -6,6 +6,7 @@ using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Checkout.GiftCards;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Checkout.Shipping;
+using BonakMarket.Core.Checkout.Shipping.Scheduling;
 using BonakMarket.Core.Checkout.Tax;
 using BonakMarket.Core.Common;
 using BonakMarket.Core.Identity;
@@ -98,6 +99,19 @@ public partial class OrderProcessingService : IOrderProcessingService
                 return ctx.Result;
             }
 
+            var methodId = ctx.CartRequiresShipping && !paymentRequest.IsRecurringPayment
+                ? ctx.Customer.GenericAttributes.Get<ShippingOption>(SystemCustomerAttributeNames.SelectedShippingOption, paymentRequest.StoreId)?.ShippingMethodId ?? 0
+                : 0;
+            var delivery = await DeliveryOrderReservation.ClaimAsync(_db, ctx.Order, paymentRequest,
+                methodId, ctx.CartRequiresShipping, cancelToken);
+
+            if (delivery.Error != null)
+            {
+                ctx.Result.Errors.Add(T(delivery.Error));
+                await transaction.RollbackAsync(CancellationToken.None);
+                return ctx.Result;
+            }
+
             await ProcessPayment(ctx);
 
             _db.Orders.Add(ctx.Order);
@@ -105,6 +119,8 @@ public partial class OrderProcessingService : IOrderProcessingService
             // Save, we need the primary key.
             // Payment has been made. Order MUST be saved immediately!
             await _db.SaveChangesAsync(cancelToken);
+
+            await DeliveryOrderReservation.CompleteAsync(_db, delivery.Reservation, ctx.Order, cancelToken);
 
             ctx.Result.PlacedOrder = ctx.Order;
 
@@ -465,6 +481,16 @@ public partial class OrderProcessingService : IOrderProcessingService
                     warnings.Add(T("Order.CountryNotAllowedForShipping", initialOrder.ShippingAddress.Country.Name));
                 }
             }
+        }
+
+        if (warnings.Count == 0 && !paymentRequest.IsRecurringPayment)
+        {
+            var methodId = cart.IsShippingRequired
+                ? customer.GenericAttributes.Get<ShippingOption>(SystemCustomerAttributeNames.SelectedShippingOption, paymentRequest.StoreId)?.ShippingMethodId ?? 0
+                : 0;
+            var delivery = await DeliveryOrderReservation.InspectAsync(_db, paymentRequest, methodId, cart.IsShippingRequired);
+            if (delivery.Error != null)
+                warnings.Add(T(delivery.Error));
         }
 
         // Payment.

@@ -1,6 +1,8 @@
+using System.Data;
 using System.Threading;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
+using BonakMarket.Core.Checkout.Orders;
 
 namespace BonakMarket.Core.Checkout.Shipping.Scheduling;
 
@@ -252,6 +254,55 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
                 .SetProperty(x => x.Status, target)
                 .SetProperty(x => x.Version, x => x.Version + 1)
                 .SetProperty(x => x.ExpiresAtUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, now), cancellationToken);
+
+        if (updated != 1)
+            return false;
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> TryReleaseCancelledOrderAsync(int reservationId, int version,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(reservationId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var reservation = await db.DeliveryReservations.AsNoTracking().SingleOrDefaultAsync(x =>
+            x.Id == reservationId && x.Version == version && x.OrderId != null &&
+            x.Status == DeliveryReservationStatus.Confirmed, cancellationToken);
+
+        if (reservation == null)
+            return false;
+
+        // Never free a partially or fully dispatched order. Ignore the native
+        // soft-delete filter so deleted orders can be reconciled as well.
+        bool cancelled = await db.Orders.IgnoreQueryFilters().AnyAsync(x =>
+            x.Id == reservation.OrderId && x.OrderGuid == reservation.OrderGuid &&
+            x.CustomerId == reservation.CustomerId && x.DeliverySlotId == reservation.DeliverySlotId &&
+            (x.Deleted || x.OrderStatusId == (int)OrderStatus.Cancelled) &&
+            x.ShippingStatusId == (int)ShippingStatus.NotYetShipped &&
+            !db.Shipments.Any(s => s.OrderId == x.Id && s.ShippedDateUtc != null), cancellationToken);
+
+        if (!cancelled)
+            return false;
+
+        int freed = await db.DeliverySlots.Where(x => x.Id == reservation.DeliverySlotId && x.AllocatedCount > 0)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount - 1), cancellationToken);
+
+        if (freed != 1)
+            return false;
+
+        var now = DateTime.UtcNow;
+        int updated = await db.DeliveryReservations.Where(x => x.Id == reservationId &&
+                x.Version == version && x.OrderId == reservation.OrderId &&
+                x.DeliverySlotId == reservation.DeliverySlotId && x.Status == DeliveryReservationStatus.Confirmed)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, DeliveryReservationStatus.Released)
+                .SetProperty(x => x.Version, x => x.Version + 1)
                 .SetProperty(x => x.UpdatedOnUtc, now), cancellationToken);
 
         if (updated != 1)

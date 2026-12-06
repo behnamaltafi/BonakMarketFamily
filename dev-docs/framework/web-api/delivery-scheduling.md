@@ -25,7 +25,7 @@ Base: develop at 47c501f6369efbf10309dfe68567121580a9fc10. The feature is not ex
 
 ## Remaining work
 
-Confirmation in the native order transaction, payment protection/recovery, cancellation and expiry task, admin permissions/resources/UI, Storefront API, targeted relational tests. No database update or build has been executed through the connector. Review provider schema alignment before enabling the feature.
+Checkout session integration, external payment protection/recovery, admin permissions/resources/UI, order display, targeted relational tests. No database update or build has been executed through the connector. Review provider schema alignment before enabling the feature.
 
 ## Implemented primitives
 
@@ -38,4 +38,11 @@ Confirmation in the native order transaction, payment protection/recovery, cance
 
 - RefreshAsync uses a serializable native context transaction; slots are reused by their unique schedule/start/end key. Rules that disappear deactivate future slots. Existing allocations are preserved. A capacity reduction below current allocations disables the window rather than rewriting the counter. An obsolete allocated window blocks overlapping replacement windows until its allocations are released or the window ends.
 - TryReplaceHoldAsync preserves the original expiry (or shortens it to the new start). It locks both slot rows in ascending ID order, then conditionally updates the reservation version. Failure rolls back both counter changes. Store, customer, method, order GUID and current version are checked. Configuration mutation must participate in the same consistency boundary before the feature is exposed.
-- Added five reconciliation unit tests; still not executed. The native confirmation, payment integration and scheduled cleanup remain pending. A serialization/deadlock conflict must be surfaced as retryable by the future adapter, not treated as an automatic successful reservation.
+- Added five reconciliation unit tests; still not executed. Native confirmation and cleanup are implemented in the following phase; external payment integration remains pending. A serialization/deadlock conflict must be surfaced as retryable by the future adapter, not treated as an automatic successful reservation.
+
+## Native order placement and cleanup
+
+- ProcessPaymentRequest carries an optional reservation ID/version, bound to the stable order GUID, authenticated customer, store and native shipping method. Required schedules reject missing selections in native validation. A valid hold is honored until expiry even if a rule change disables new bookings. Existing recurring and historical paid recovery paths do not inherit today's new selection requirement; recovery of an allocated external payment is not released.
+- Inside PlaceOrderAsync, the existing database transaction claims the versioned hold before payment and snapshots the promised UTC window on Order. After the order obtains its ID, the same transaction confirms the allocation without incrementing capacity again. A rollback undoes both changes. This path is intended for native offline placement only; do not activate scheduling for any external payment or alternate checkout channel until its pre-payment and recovery gates are audited and integrated.
+- Native ITask/ITaskStore cleanup handles at most 100 expired holds and 100 cancelled/deleted, undispatched orders per run. It never releases a PaymentPending allocation or an already dispatched order. Version and status predicates prevent double release. Release after native cancellation is eventual (next successful scheduled cleanup), not a change to the native cancellation transaction.
+- No runtime build, migrations, or tests have been executed. The online release gate remains unchanged.

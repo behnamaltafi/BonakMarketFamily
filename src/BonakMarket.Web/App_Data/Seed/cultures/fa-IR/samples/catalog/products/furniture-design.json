@@ -1,0 +1,56 @@
+{
+  "FN-1001": {
+    "weight": 14.9685,
+    "variantAttributes": {
+      "cover": {
+        "values": {
+          "cover-leather": {
+            "weightAdjustment": 1.9958
+          }
+        }
+      }
+    }
+  },
+  "FN-1002": {
+    "weight": 5.9874,
+    "combinations": [
+      {
+        "sku": "FN-1002-BLK",
+        "price": 149,
+        "weight": 5.9874,
+        "stockQuantity": 20,
+        "pictures": [
+          "product/fn-1002-black.jpg"
+        ],
+        "attributes": {
+          "finish": "finish-black"
+        }
+      },
+      {
+        "sku": "FN-1002-WHT",
+        "price": 149,
+        "weight": 5.9874,
+        "stockQuantity": 12,
+        "pictures": [
+          "product/fn-1002-white.jpg"
+        ],
+        "attributes": {
+          "finish": "finish-white"
+        }
+      },
+      {
+        "sku": "FN-1002-BRS",
+        "price": 199,
+        "weight": 6.9853,
+        "stockQuantity": 5,
+        "deliveryTime": "7-working-days",
+        "pictures": [
+          "product/fn-1002-brass.jpg"
+        ],
+        "attributes": {
+          "finish": "finish-brass"
+        }
+      }
+    ]
+  }
+}

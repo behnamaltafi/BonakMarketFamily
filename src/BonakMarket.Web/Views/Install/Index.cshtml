@@ -7,6 +7,7 @@
 
     var installResult = ViewBag.InstallResult as InstallationResult;
     var wasRunning = installResult != null;
+    var language = InstallService.GetCurrentLanguage();
 }
 
 @functions {
@@ -17,7 +18,7 @@
 }
 
 <!DOCTYPE html>
-<html lang="@InstallService.GetCurrentLanguage().Code">
+<html lang="@language.Code" dir="@(language.IsRightToLeft ? "rtl" : "ltr")">
 <head>
     <meta charset="utf-8">
     <title>@T("Title")</title>
@@ -37,6 +38,14 @@
     </script>
 
     <link rel="stylesheet" href="~/bundle/css/admin-theme.css" />
+    @if (language.IsRightToLeft)
+    {
+        <link rel="stylesheet" href="~/bundle/css/admin-theme-rtl.css" />
+    }
+    @if (language.Code.EqualsNoCase("fa"))
+    {
+        <link rel="stylesheet" href="~/bundle/css/persian.css" />
+    }
 
     <script src="~/lib/jquery/jquery-3.7.1.min.js"></script>
     <script src="~/lib/popper/popper.min.js"></script>

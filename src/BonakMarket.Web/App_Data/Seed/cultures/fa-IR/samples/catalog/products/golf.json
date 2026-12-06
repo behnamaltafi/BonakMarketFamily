@@ -1,0 +1,17 @@
+{
+  "GF-1001": {
+    "weight": 0.1497,
+    "variantAttributes": {
+      "pack-size": {
+        "values": {
+          "balls-12": {
+            "weightAdjustment": 0.4536
+          },
+          "balls-24": {
+            "weightAdjustment": 1.0433
+          }
+        }
+      }
+    }
+  }
+}

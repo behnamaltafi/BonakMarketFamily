@@ -84,7 +84,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
     public async Task<IActionResult> RegisterSchedule()
     {
         await ErpSynchronizationTask.EnsureRegisteredAsync(tasks);
-        NotifySuccess("ERP scheduler registered. Enable product schedules in Operations.");
+        NotifySuccess(T("Plugins.ERP.SchedulerRegistered"));
         return RedirectToAction(nameof(Operations));
     }
 
@@ -186,7 +186,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
             if (await db.Set<ErpConnection>().AnyAsync(x => x.Id != candidate.Id && x.CompanyCode == candidate.CompanyCode && x.Code == candidate.Code, ct))
                 throw new ErpIntegrationException("duplicate_connection_code");
         }
-        catch (ErpIntegrationException ex) { ModelState.AddModelError("", ex.Code); }
+        catch (ErpIntegrationException ex) { ModelState.AddModelError("", LocalizeError(ex.Code)); }
         finally
         {
             model.NewUsername = null;
@@ -257,8 +257,8 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
     {
         var c = await db.Set<ErpConnection>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c == null) return NotFound();
-        try { var count = await runner.StageProductsAsync(c.CompanyCode, c.Id, skip, take, ct); NotifySuccess($"Staged {count} products."); }
-        catch (ErpIntegrationException ex) { NotifyError(ex.Code); }
+        try { var count = await runner.StageProductsAsync(c.CompanyCode, c.Id, skip, take, ct); NotifySuccess(T("Plugins.ERP.ProductsStaged", count)); }
+        catch (ErpIntegrationException ex) { NotifyError(LocalizeError(ex.Code)); }
         return RedirectToAction(nameof(Catalog), new { id });
     }
 
@@ -281,7 +281,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         try
         {
             var result = await drafts.CreateAsync(id, templateId, ct);
-            NotifySuccess("Unpublished draft created; price, tax, inventory and unit require review.");
+            NotifySuccess(T("Plugins.ERP.DraftCreated"));
             return RedirectToAction(nameof(Catalog), new { id = result.ConnectionId });
         }
         catch (ErpIntegrationException ex) { return BadRequest(new { error = ex.Code }); }
@@ -304,5 +304,13 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return RedirectToAction(nameof(Catalog), new { id = row.ConnectionId });
+    }
+
+    private string LocalizeError(string code)
+    {
+        var message = T("Plugins.ERP.Errors." + code);
+        return message.IsResourceNotFound
+            ? T("Plugins.ERP.Errors.Generic", code).ToString()
+            : message.ToString();
     }
 }

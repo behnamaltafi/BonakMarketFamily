@@ -11,6 +11,9 @@ internal class CommonBundles : IBundleProvider
         var lib = "/lib/";
         var js = "/js/";
 
+        // Shared Persian typography is also used before the application is installed.
+        bundles.Add(new StyleBundle("/bundle/css/persian.css").Include("/css/persian.css"));
+
         /*´jQuery --> /bundle/js/jquery.js
         -----------------------------------------------------*/
         bundles.Add(new ScriptBundle("/bundle/js/jquery.js").Include(

@@ -3,11 +3,11 @@
     $(function () {
         var g = BonakMarket.globalization;
 
-        if (typeof g === undefined)
+        if (typeof g === "undefined")
             return;
 
         // Adapt to moment.js
-        if (typeof moment !== undefined) {
+        if (typeof moment !== "undefined") {
             var dtf = g.culture.dateTimeFormat;
 
             var glob = {
@@ -55,7 +55,7 @@
         }
 
         // Adapt to jQuery validate
-        if (typeof $.validator !== undefined) {
+        if (typeof $.validator !== "undefined") {
 
             function _getValue(value, element) {
                 return $(element).is('[type=range]')
@@ -69,8 +69,12 @@
                 },
                 date: function (value, element) {
                     if (this.optional(element)) return true;
+                    if (element.type === 'date') return moment(value, 'YYYY-MM-DD', true).isValid();
+                    if (element.type === 'datetime-local') {
+                        return moment(value, ['YYYY-MM-DDTHH:mm', 'YYYY-MM-DDTHH:mm:ss'], true).isValid();
+                    }
                     var validPatterns = ['L LTS', 'L LT', 'L', 'LTS', 'LT'];
-                    return moment(value, $(element).data('format') || validPatterns, true /* exact */).isValid();
+                    return g.parseDate(value, $(element).data('format') || validPatterns, true /* exact */).isValid();
                 },
                 range: function (value, element, param) {
                     var val = _getValue(value, element);

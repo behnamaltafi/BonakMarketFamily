@@ -24,6 +24,10 @@
 
     <zone name="stylesheets" preview-tag="meta">
         <link rel="stylesheet" href="~/bundle/css/site-common.css" />
+        @if (WorkContext.WorkingLanguage.GetTwoLetterISOLanguageName().EqualsNoCase("fa"))
+        {
+            <link rel="stylesheet" href="~/bundle/css/persian.css" />
+        }
     </zone>
 
     <zone name="head_scripts" preview-tag="meta">

@@ -1,0 +1,38 @@
+﻿<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.Google.Auth" AppendRootKey="false">
+        <Value>ورود با گوگل</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Description.BonakMarket.Google.Auth" AppendRootKey="false">
+        <Value>احراز هویت گوگل را به فروشگاه اضافه می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="AdminInstruction">
+        <Value><![CDATA[<p>روش تنظیم احراز هویت گوگل:</p>
+<ul>
+<li>اطلاعات اعتبارنامه جدید را در <a href="https://console.developers.google.com/apis/credentials">Google</a> ایجاد کنید. اگر قبلاً انجام نشده است، ابتدا پروژه جدیدی در <a href="https://console.cloud.google.com/">Google Cloud Platform</a> بسازید.</li>
+<li>روی <b>Create credentials &gt; OAuth client ID</b> کلیک کنید.</li>
+<li>اطلاعات اعتبارنامه را در پایین این فرم وارد کنید.</li>
+<li>نشانی زیر را در قسمت <b>Sign-in credentials &gt; Authorized forwarding URIs</b> وارد کنید.</li>
+</ul>]]></Value>
+    </LocaleResource>
+    <LocaleResource Name="Login">
+        <Value>ورود با گوگل</Value>
+    </LocaleResource>
+    <LocaleResource Name="ConsumerKey">
+        <Value>کلید API</Value>
+    </LocaleResource>
+    <LocaleResource Name="ConsumerKey.Hint">
+        <Value>کلید API خود را وارد کنید.</Value>
+    </LocaleResource>
+    <LocaleResource Name="ConsumerSecret">
+        <Value>کلید محرمانه</Value>
+    </LocaleResource>
+    <LocaleResource Name="ConsumerSecret.Hint">
+        <Value>کلید محرمانه برنامه خود را وارد کنید.</Value>
+    </LocaleResource>
+    <LocaleResource Name="RedirectUri">
+        <Value>نشانی بازگشت OAuth</Value>
+    </LocaleResource>
+    <LocaleResource Name="RedirectUri.Hint">
+        <Value>نشانی بازگشت OAuth که باید در گوگل وارد شود.</Value>
+    </LocaleResource>
+</Language>

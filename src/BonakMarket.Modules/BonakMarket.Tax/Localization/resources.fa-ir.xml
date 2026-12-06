@@ -1,0 +1,67 @@
+﻿<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.Tax" AppendRootKey="false">
+        <Value>محاسبه استاندارد مالیات</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Description.BonakMarket.Tax" AppendRootKey="false">
+        <Value>ماژول‌های استاندارد محاسبه مالیات شامل نرخ ثابت، نرخ بر اساس منطقه و موارد دیگر را فراهم می‌کند.</Value>
+    </LocaleResource>
+
+    <!-- FixedRate -->
+    <LocaleResource Name="Plugins.FriendlyName.Tax.FixedRate" AppendRootKey="false">
+        <Value>نرخ ثابت مالیات</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Tax.FixedRate" AppendRootKey="false">
+        <Children>
+            <LocaleResource Name="Fields.TaxCategoryName">
+                <Value>دسته مالیاتی</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Rate">
+                <Value>نرخ</Value>
+            </LocaleResource>
+        </Children>
+    </LocaleResource>
+
+    <!-- ByRegion -->
+    <LocaleResource Name="Plugins.FriendlyName.Tax.CountryStateZip" AppendRootKey="false">
+        <Value>مالیات بر اساس منطقه</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Tax.CountryStateZip" AppendRootKey="false">
+        <Children>
+            <LocaleResource Name="NoTaxCategoriesFound">
+                <Value>هیچ دسته مالیاتی یافت نشد.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Country">
+                <Value>کشور</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.StateProvince">
+                <Value>استان</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.StateProvince.Hint">
+                <Value>اگر ستاره (*) انتخاب شود، این نرخ مالیات برای همه مشتریان کشور انتخاب‌شده بدون توجه به استان اعمال می‌شود.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Zip">
+                <Value>کد پستی</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Zip.Hint">
+                <Value>کد پستی. اگر خالی باشد، این نرخ مالیات برای همه مشتریان کشور یا استان انتخاب‌شده اعمال می‌شود.</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.TaxCategory">
+                <Value>دسته مالیاتی</Value>
+            </LocaleResource>
+            <LocaleResource Name="Fields.Percentage">
+                <Value>درصد</Value>
+            </LocaleResource>
+            <LocaleResource Name="AddRecord">
+                <Value>افزودن نرخ مالیات</Value>
+            </LocaleResource>
+            <LocaleResource Name="AddRecord.Hint">
+                <Value>افزودن نرخ جدید مالیات</Value>
+            </LocaleResource>
+            <LocaleResource Name="AddNewRecord.Success">
+                <Value>نرخ جدید مالیات با موفقیت اضافه شد.</Value>
+            </LocaleResource>
+        </Children>
+    </LocaleResource>
+
+</Language>

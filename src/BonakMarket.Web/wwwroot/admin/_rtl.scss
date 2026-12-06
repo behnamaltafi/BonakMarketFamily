@@ -5,6 +5,17 @@
 
 [dir=rtl] {
 
+    // Keep the native left sidebar placement, but align RTL labels naturally.
+    #navbar.navbar-sidebar .navbar-label {
+        direction: rtl;
+        text-align: right;
+    }
+
+    .settings-layout .settings-navigation .nav-link.active > .settings-menu-icon {
+        translate: 2px;
+    }
+
+
     // Forms
     // -----
     .ctl-label {

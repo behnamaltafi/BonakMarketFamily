@@ -1,0 +1,128 @@
+﻿<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.WebApi" AppendRootKey="false">
+        <Value>رابط برنامه‌نویسی وب</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Description.BonakMarket.WebApi" AppendRootKey="false">
+        <Value>تبادل داده با BonakMarket را فراهم می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Permissions.DisplayName.WebApi" AppendRootKey="false">
+        <Value>رابط برنامه‌نویسی وب</Value>
+    </LocaleResource>
+
+    <LocaleResource Name="AdminInstruction">
+        <Value><![CDATA[<ul>
+<li>فقط مشتریان ثبت‌نام‌شده (فهرست زیر) که کلید عمومی و محرمانه API دارند می‌توانند به آن دسترسی داشته باشند.</li>
+<li>احراز هویت با <a href="https://docs.BonakMarket.com/developer/framework/web-api/authentication" class="alert-link">Basic Authentication</a> انجام می‌شود؛ کلید عمومی به‌عنوان نام کاربری و کلید محرمانه به‌عنوان رمز عبور استفاده می‌شود.</li>
+<li>با حذف کلیدها می‌توانید دسترسی مشتری را دائمی و با غیرفعال کردن دسترسی، موقتاً قطع کنید.</li>
+<li>مجوزهای گروه مشتری مربوطه در API نیز اعمال می‌شوند.</li>
+</ul>]]></Value>
+    </LocaleResource>
+    <LocaleResource Name="UserGridTabTitle">
+        <Value>کاربر API</Value>
+    </LocaleResource>
+    <LocaleResource Name="ApiOdataUrl">
+        <Value>نشانی OData API</Value>
+    </LocaleResource>
+    <LocaleResource Name="ApiOdataUrl.Hint">
+        <Value>نشانی رابط برنامه‌نویسی وب OData.</Value>
+    </LocaleResource>
+    <LocaleResource Name="ApiOdataEndpointsUrl">
+        <Value>نقاط پایانی OData</Value>
+    </LocaleResource>
+    <LocaleResource Name="ApiOdataEndpointsUrl.Hint">
+        <Value>نشانی همه نقاط پایانی OData.</Value>
+    </LocaleResource>
+    <LocaleResource Name="ApiOdataMetadataUrl">
+        <Value>فراداده OData</Value>
+    </LocaleResource>
+    <LocaleResource Name="ApiOdataMetadataUrl.Hint">
+        <Value>نشانی فراداده OData که مدل کامل داده موجودیت‌ها (EDM) را توصیف می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="SwaggerUrl">
+        <Value>مستندات API</Value>
+    </LocaleResource>
+    <LocaleResource Name="SwaggerUrl.Hint">
+        <Value>نشانی مستندات Swagger رابط برنامه‌نویسی وب.</Value>
+    </LocaleResource>
+    <LocaleResource Name="IsActive">
+        <Value>فعال</Value>
+    </LocaleResource>
+    <LocaleResource Name="IsActive.Hint">
+        <Value>مشخص می‌کند API فعال است و درخواست‌ها را می‌پذیرد یا خیر.</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxTop">
+        <Value>حداکثر اندازه صفحه</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxTop.Hint">
+        <Value>حداکثر اندازه صفحه را مشخص می‌کند. درخواست با مقدار بزرگ‌تر برای اندازه صفحه (گزینه $top) رد می‌شود.</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxExpansionDepth">
+        <Value>حداکثر عمق گسترش</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxExpansionDepth.Hint">
+        <Value>حداکثر عمق گسترش برای گزینه $expand را مشخص می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="PublicKey">
+        <Value>کلید عمومی</Value>
+    </LocaleResource>
+    <LocaleResource Name="SecretKey">
+        <Value>کلید محرمانه</Value>
+    </LocaleResource>
+    <LocaleResource Name="LastRequest">
+        <Value>آخرین دسترسی</Value>
+    </LocaleResource>
+    <LocaleResource Name="ApiEnabled">
+        <Value>دسترسی مجاز</Value>
+    </LocaleResource>
+    <LocaleResource Name="Activate">
+        <Value>اجازه دسترسی</Value>
+    </LocaleResource>
+    <LocaleResource Name="Activate.Hint">
+        <Value>دسترسی API را برای این مشتری فعال می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Deactivate">
+        <Value>عدم اجازه دسترسی</Value>
+    </LocaleResource>
+    <LocaleResource Name="Deactivate.Hint">
+        <Value>دسترسی API را برای این مشتری غیرفعال می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="RemoveKeys">
+        <Value>حذف کلیدها</Value>
+    </LocaleResource>
+    <LocaleResource Name="RemoveKeys.Hint">
+        <Value>کلیدهای دسترسی API این مشتری را حذف می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="CreateKeys">
+        <Value>تولید کلیدها</Value>
+    </LocaleResource>
+    <LocaleResource Name="CreateKeys.Hint">
+        <Value>کلیدهای دسترسی API را برای این مشتری ایجاد می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="ShowKeys">
+        <Value>نمایش کلیدها</Value>
+    </LocaleResource>
+    <LocaleResource Name="ApiAccess">
+        <Value>دسترسی به API</Value>
+    </LocaleResource>
+    <LocaleResource Name="Batch">
+        <Value>درخواست دسته‌ای</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxBatchNestingDepth">
+        <Value>حداکثر عمق تودرتویی</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxBatchNestingDepth.Hint">
+        <Value>حداکثر عمق تودرتویی مجاز هنگام خواندن یا نوشتن محتوای بازگشتی درخواست دسته‌ای را مشخص می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxBatchOperationsPerChangeset">
+        <Value>حداکثر عملیات در هر مجموعه تغییرات</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxBatchOperationsPerChangeset.Hint">
+        <Value>حداکثر تعداد عملیات مجاز در یک مجموعه تغییرات دسته‌ای را مشخص می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxBatchReceivedMessageSize">
+        <Value>حداکثر اندازه پیام دریافتی</Value>
+    </LocaleResource>
+    <LocaleResource Name="MaxBatchReceivedMessageSize.Hint">
+        <Value>حداکثر مقدار داده (بر حسب کیلوبایت) را که باید از پیام دسته‌ای خوانده شود مشخص می‌کند.</Value>
+    </LocaleResource>
+</Language>

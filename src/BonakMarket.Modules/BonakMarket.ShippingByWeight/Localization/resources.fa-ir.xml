@@ -1,0 +1,111 @@
+﻿<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.ShippingByWeight" AppendRootKey="false">
+        <Value>ارسال بر اساس وزن</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.Description.BonakMarket.ShippingByWeight" AppendRootKey="false">
+        <Value>روش‌های ارسال با محاسبه بر اساس وزن را فراهم می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.Shipping.ShippingByWeight" AppendRootKey="false">
+        <Value>ارسال بر اساس وزن</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.Country">
+        <Value>کشور</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.Country.Hint">
+        <Value>اگر ستاره انتخاب شود، این نرخ ارسال برای همه مشتریان بدون توجه به کشور اعمال می‌شود.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.Zip">
+        <Value>بازه کد پستی</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.Zip.Hint">
+        <Value>کد پستی یا بازه آن را به‌صورت مقادیر جداشده با ویرگول یا بازه (مثلاً 4000-4999) وارد کنید. استفاده از نویسه‌های عمومی * و ? نیز مجاز است. اگر کد پستی خالی باشد، این نرخ برای همه مشتریان کشور یا استان انتخاب‌شده اعمال می‌شود. می‌توانید چند بازه را با ویرگول جدا کنید.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.ShippingMethod">
+        <Value>روش ارسال</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.ShippingMethod.Hint">
+        <Value>روش ارسال.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.From">
+        <Value>حداقل وزن سفارش</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.From.Hint">
+        <Value>حداقل وزن سفارش.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.To">
+        <Value>حداکثر وزن سفارش</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.To.Hint">
+        <Value>حداکثر وزن سفارش.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.UsePercentage">
+        <Value>استفاده از درصد</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.UsePercentage.Hint">
+        <Value>برای استفاده از درصد هزینه، این گزینه را فعال کنید.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.ShippingChargePercentage">
+        <Value>درصد هزینه از جمع جزء سفارش</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.ShippingChargePercentage.Hint">
+        <Value>درصد هزینه از جمع جزء سفارش.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.ShippingChargeAmount">
+        <Value>مبلغ هزینه</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.ShippingChargeAmount.Hint">
+        <Value>مبلغ هزینه.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.LimitMethodsToCreated">
+        <Value>محدود کردن روش‌های ارسال به موارد تنظیم‌شده</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.LimitMethodsToCreated.Hint">
+        <Value>با فعال کردن این گزینه، مشتریان فقط روش‌های ارسال تنظیم‌شده در این بخش را انتخاب می‌کنند. در غیر این صورت همه روش‌های موجود حتی موارد تنظیم‌نشده قابل انتخاب هستند (در این حالت هزینه ارسال صفر است).</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.CalculatePerWeightUnit">
+        <Value>محاسبه بر اساس واحد وزن</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.CalculatePerWeightUnit.Hint">
+        <Value>با فعال کردن این گزینه، نرخ ثابت (غیردرصدی) در وزن سفارش بر حسب واحد وزن (کیلوگرم، پوند و غیره) ضرب می‌شود.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.IncludeWeightOfFreeShippingProducts">
+        <Value>احتساب وزن محصولات با ارسال رایگان</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.IncludeWeightOfFreeShippingProducts.Hint">
+        <Value>مشخص می‌کند وزن محصولات دارای ارسال رایگان در محاسبه لحاظ شود یا خیر.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.Store">
+        <Value>فروشگاه</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.Store.Hint">
+        <Value>اگر ستاره انتخاب شود، این نرخ ارسال برای همه فروشگاه‌ها اعمال می‌شود.</Value>
+    </LocaleResource>
+
+    <LocaleResource Name="Fields.SmallQuantitySurcharge">
+        <Value>هزینه اضافی سفارش کم‌مقدار</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.SmallQuantitySurcharge.Hint">
+        <Value>مبلغ هزینه اضافی سفارش کم‌مقدار را تعیین می‌کند.</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.SmallQuantityThreshold">
+        <Value>آستانه سفارش کم‌مقدار</Value>
+    </LocaleResource>
+    <LocaleResource Name="Fields.SmallQuantityThreshold.Hint">
+        <Value>حداکثر جمع جزء سفارش که تا آن هزینه اضافی سفارش کم‌مقدار اعمال می‌شود. اگر هزینه ارسال اعمال نشود، این هزینه اضافی نادیده گرفته می‌شود. برای عدم دریافت هزینه، مقدار 0 را وارد کنید.</Value>
+    </LocaleResource>
+    <LocaleResource Name="SmallQuantitySurchargeNotReached">
+        <Value><![CDATA[<br>از آنجا که مبلغ سفارش شما به <b class=\"text-warning\">{1}</b> نرسیده است، هزینه اضافی <b class=\"text-success\">{0}</b> دریافت می‌شود.]]></Value>
+    </LocaleResource>
+    <LocaleResource Name="AddNewRecordTitle">
+        <Value>افزودن رکورد جدید</Value>
+    </LocaleResource>
+    <LocaleResource Name="AddNewRecord.Success">
+        <Value>رکورد جدید با موفقیت اضافه شد.</Value>
+    </LocaleResource>
+    <LocaleResource Name="TabTitleSettings">
+        <Value>گزینه‌ها</Value>
+    </LocaleResource>
+    <LocaleResource Name="TabTitleGrid">
+        <Value>رکوردهای ارسال</Value>
+    </LocaleResource>
+</Language>

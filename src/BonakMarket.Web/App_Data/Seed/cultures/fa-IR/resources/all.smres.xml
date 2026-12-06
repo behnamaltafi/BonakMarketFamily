@@ -1582,10 +1582,10 @@
 		<Value>مشخص می‌کند که آیا نتایج جستجو می‌توانند با این ویژگی فیلتر شوند. این تنظیم فقط با استفاده از افزونه 'MegaSearchPlus' مؤثر است. تغییرات پس از به‌روزرسانی بعدی شاخص جستجو اعمال می‌شوند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Attributes.SpecificationAttributes.Fields.CollectionGroup">
-		<Value>Display Group</Value>
+		<Value>گروه نمایش</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Attributes.SpecificationAttributes.Fields.CollectionGroup.Hint">
-		<Value>Specifies the name of a display group (optional). This causes the attributes to be displayed in groups in the frontend.</Value>
+		<Value>نام گروه نمایش را مشخص می‌کند (اختیاری). این کار باعث می‌شود ویژگی‌ها در رابط فروشگاه به‌صورت گروه‌بندی‌شده نمایش داده شوند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Attributes.SpecificationAttributes.Fields.DisplayOrder.Hint">
 		<Value>ترتیب نمایش ویژگی مشخصات.</Value>
@@ -1894,10 +1894,10 @@
 		<Value>مشخص می‌کند که آیا دسته‌بندی مشمول ACL (فهرست کنترل دسترسی) است یا خیر.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Categories.Fields.WithdrawalPeriodDays">
-		<Value>Withdrawal period</Value>
+		<Value>مهلت انصراف از خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Categories.Fields.WithdrawalPeriodDays.Hint">
-		<Value>Specifies the number of days within which products in this category can be withdrawn. A value of 0 means that the product is not eligible for withdrawal (e.g., hygiene products). If a product is assigned to multiple categories, the withdrawal period of each category must be met in order for the product to be eligible for withdrawal.</Value>
+		<Value>تعداد روزهایی را مشخص می‌کند که طی آن امکان انصراف از خرید محصولات این دسته وجود دارد. مقدار ۰ به معنی غیرقابل انصراف بودن خرید محصول است (مانند محصولات بهداشتی). اگر محصول به چند دسته تعلق دارد، مهلت همه دسته‌ها باید رعایت شود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Categories.List">
 		<Value>نام دسته‌بندی</Value>
@@ -1942,7 +1942,7 @@
 		<Value>این محصول قبلاً به دسته‌بندی اختصاص داده شده است.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Categories.ProductsHaveBeenAssignedToCategory">
-		<Value>{0} of {1} products have been assigned to the category.</Value>
+		<Value>{0} از {1} محصول به دسته‌بندی اختصاص یافت.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Categories.SwitchToListView">
 		<Value>تغییر به نمای فهرست</Value>
@@ -2341,7 +2341,7 @@
 		<Value>تعداد سبد خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Products.CartQuantity.Info">
-		<Value>If the number of possible order quantities is less than {0}, a drop-down menu is offered as a control for selecting the order quantity. Otherwise, a numeric input field is generated to allow free entry of the order quantity. The upper limit can be changed in the &lt;a href='{1}' class='alert-link'&gt;shopping cart settings&lt;/a&gt;.</Value>
+		<Value>اگر تعداد مقادیر قابل انتخاب سفارش کمتر از {0} باشد، برای انتخاب تعداد از منوی کشویی استفاده می‌شود. در غیر این صورت یک فیلد عددی برای ورود آزاد تعداد سفارش ایجاد می‌شود. سقف را می‌توان در &lt;a href='{1}' class='alert-link'&gt;تنظیمات سبد خرید&lt;/a&gt; تغییر داد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Products.Categories">
 		<Value>نگاشت‌های دسته‌بندی</Value>
@@ -2914,10 +2914,10 @@
 		<Value>نوع کنترل برای وارد کردن تعداد را مشخص می‌کند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Products.Fields.QuantityPerParentUnit">
-		<Value>Quantity per main product</Value>
+		<Value>تعداد به‌ازای هر واحد محصول اصلی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Products.Fields.QuantityPerParentUnit.Hint">
-		<Value>Specifies how many units of this required product are automatically kept in the cart for each unit of the main product. If 0 (default), the quantity will not be adjusted automatically, and the customer will be able to change it themselves. If greater than 0, the quantity is automatically calculated and cannot be changed manually in the shopping cart. Example: If a shelf requires four screw sets, enter 4.</Value>
+		<Value>مشخص می‌کند برای هر واحد محصول اصلی، چند واحد از این محصول الزامی به‌طور خودکار در سبد خرید نگه داشته شود. مقدار ۰ (پیش‌فرض) به معنی عدم تنظیم خودکار تعداد و امکان تغییر آن توسط مشتری است. اگر بیشتر از ۰ باشد، تعداد خودکار محاسبه می‌شود و در سبد خرید قابل تغییر دستی نیست. برای مثال، اگر یک قفسه به چهار بسته پیچ نیاز دارد، مقدار 4 را وارد کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Products.Fields.QuantityStep">
 		<Value>گام تعداد</Value>
@@ -3049,10 +3049,10 @@
 		<Value>عرض محصول.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Products.Fields.WithdrawalPeriodDays">
-		<Value>Withdrawal period</Value>
+		<Value>مهلت انصراف از خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Products.Fields.WithdrawalPeriodDays.Hint">
-		<Value>Specifies the number of days within which the product can be withdrawn. A value of 0 means that the product is not eligible for withdrawal (e.g., hygiene products).</Value>
+		<Value>تعداد روزهایی را مشخص می‌کند که طی آن امکان انصراف از خرید محصول وجود دارد. مقدار ۰ به معنی غیرقابل انصراف بودن خرید محصول است (مانند محصولات بهداشتی).</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Catalog.Products.FirstVariant">
 		<Value>اطلاعات پیش‌فرض نوع محصول</Value>
@@ -3715,7 +3715,7 @@
 		<Value>پیکربندی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Common.Configured">
-		<Value>Configured</Value>
+		<Value>پیکربندی‌شده</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Common.Copy">
 		<Value>کپی</Value>
@@ -3961,7 +3961,7 @@
 		<Value>هیچ ورودی انتخاب نشده است.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Common.NotConfigured">
-		<Value>Not configured</Value>
+		<Value>پیکربندی‌نشده</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Common.Of">
 		<Value>از</Value>
@@ -4090,10 +4090,10 @@
 		<Value>همه فروشگاه‌ها</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Common.SuccessfullyDeleted">
-		<Value>The entries were successfully deleted.</Value>
+		<Value>موارد با موفقیت حذف شدند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Common.SuccessfullySaved">
-		<Value>The changes have been saved successfully.</Value>
+		<Value>تغییرات با موفقیت ذخیره شدند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Common.SuccessfulOn">
 		<Value>موفق در</Value>
@@ -4233,31 +4233,31 @@
         </Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroup.EntityName">
-		<Value>Object</Value>
+		<Value>مورد</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroup.EntityName.Hint">
-		<Value>The name of the object assigned to the display group.</Value>
+		<Value>نام مورد اختصاص‌یافته به گروه نمایش.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroup.Name">
-		<Value>Name</Value>
+		<Value>نام</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroup.Name.Hint">
-		<Value>Specifies the name of the display group.</Value>
+		<Value>نام گروه نمایش را مشخص می‌کند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroup.NumberOfAssignments">
-		<Value>Assignments</Value>
+		<Value>تعداد موارد اختصاص‌یافته</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroup.NumberOfAssignments.Hint">
-		<Value>The number of objects assigned to the display group.</Value>
+		<Value>تعداد موارد اختصاص‌یافته به گروه نمایش.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroups">
-		<Value>Display groups</Value>
+		<Value>گروه‌های نمایش</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroups.Add">
-		<Value>Add display group</Value>
+		<Value>افزودن گروه نمایش</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.CollectionGroups.Info">
-		<Value>Display groups can be used to organize lists, such as lists of specification attributes, and present them more clearly.</Value>
+		<Value>گروه‌های نمایش برای سازمان‌دهی فهرست‌ها، مانند فهرست ویژگی‌های مشخصات محصول، و نمایش خواناتر آن‌ها استفاده می‌شوند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Countries">
 		<Value>کشورها</Value>
@@ -4461,7 +4461,7 @@
 		<Value>این ارز را به‌عنوان ارز پیش‌فرض بر اساس پسوند دامنه انتخاب می‌کند. مثال: .ch</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Currencies.Fields.ExchangeRateDate">
-		<Value>Exchange rate date</Value>
+		<Value>تاریخ نرخ ارز</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Currencies.Fields.IsPrimaryExchangeRateCurrency">
 		<Value>ارز نرخ مبادله</Value>
@@ -4545,7 +4545,7 @@
 		<Value>بومی‌سازی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Currencies.NoPaymentMethodsEnabledRounding">
-		<Value>Regardless of the currency configuration, the order totals are only rounded if it has been enabled for the selected payment method. Click &lt;a href='{0}'&gt;Edit&lt;/a&gt; for the desired payment methods and activate the rounding option.</Value>
+		<Value>صرف‌نظر از تنظیمات ارز، مبلغ کل سفارش فقط زمانی گرد می‌شود که این گزینه برای روش پرداخت انتخاب‌شده فعال باشد. برای روش‌های پرداخت موردنظر روی &lt;a href='{0}'&gt;ویرایش&lt;/a&gt; کلیک کنید و گزینه گرد کردن را فعال کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Currencies.PaymentMethodsEnabledRoundingList">
 		<Value>روش‌های پرداختی که گرد کردن مجموع سفارش برای آن‌ها فعال است</Value>
@@ -4752,7 +4752,7 @@
 		<Value>زبان‌های در دسترس</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Languages.AvailableLanguages.Note">
-		<Value>Click &lt;b class="fwm"&gt;Download&lt;/b&gt; to install a new language including all localized resources. On &lt;a class="fwm" href="https://github.com/behnamaltafi/BonakMarketFamily" target="_blank"&gt;BonakMarket&lt;/a&gt; you will find more details about available resources.</Value>
+		<Value>برای نصب زبان جدید همراه همه منابع ترجمه، روی &lt;b class="fwm"&gt;دانلود&lt;/b&gt; کلیک کنید. جزئیات منابع موجود در &lt;a class="fwm" href="https://translate.BonakMarket.com/" target="_blank"&gt;translate.BonakMarket.com&lt;/a&gt; در دسترس است.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Languages.CheckAvailableLanguagesFailed">
 		<Value>خطایی هنگام بررسی زبان‌های دیگر در دسترس رخ داد.</Value>
@@ -4857,7 +4857,7 @@
 		<Value>بومی‌سازی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Languages.NoAvailableLanguagesFound">
-		<Value>There were no other available languages found for version {0}. On &lt;a href="https://github.com/behnamaltafi/BonakMarketFamily" target="_blank"&gt;BonakMarket&lt;/a&gt; you will find more details about available resources.</Value>
+		<Value>زبان دیگری برای نسخه {0} یافت نشد. جزئیات منابع موجود در &lt;a href="https://translate.BonakMarket.com/" target="_blank"&gt;translate.BonakMarket.com&lt;/a&gt; در دسترس است.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Languages.NumberOfTranslatedResources">
 		<Value>{0} از {1}</Value>
@@ -5082,16 +5082,16 @@
 		<Value>نصب یا به‌روزرسانی افزونه‌ها</Value>
 	</LocaleResource>
 	<LocaleResource Name="admin.configuration.plugins.description.step1">
-		<Value>Use the &lt;a id='{0}' href='{1}' data-toggle='modal'&gt;package uploader&lt;/a&gt; or upload the plugin manually - eg. via FTP - to the &lt;i&gt;/Modules&lt;/i&gt; folder in your BonakMarket directory.</Value>
+		<Value>از &lt;a id='{0}' href='{1}' data-toggle='modal'&gt;ابزار بارگذاری بسته&lt;/a&gt; استفاده کنید یا افزونه را به‌صورت دستی، مثلاً با FTP، در پوشه &lt;i&gt;/Modules&lt;/i&gt; مسیر BonakMarket بارگذاری کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Plugins.Description.Step2">
-		<Value>With manual uploads: restart your application (or click &lt;i&gt;Reload list of plugins&lt;/i&gt; button).</Value>
+		<Value>در صورت بارگذاری دستی، برنامه را راه‌اندازی مجدد کنید (یا روی دکمه &lt;i&gt;بارگذاری مجدد فهرست افزونه‌ها&lt;/i&gt; کلیک کنید).</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Plugins.Description.Step3">
 		<Value>فهرست را به پایین اسکرول کنید تا افزونه تازه نصب‌شده را پیدا کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Plugins.Description.Step4">
-		<Value>Click the &lt;i&gt;Install&lt;/i&gt; button to install the plugin.</Value>
+		<Value>برای نصب افزونه روی دکمه &lt;i&gt;نصب&lt;/i&gt; کلیک کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Plugins.EditDetails">
 		<Value>ویرایش جزئیات افزونه</Value>
@@ -5748,10 +5748,10 @@
 		<Value>حداقل تعداد محصولات مرتبط برای جستجو</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Catalog.ShippingMetadataInProductDetail">
-		<Value>Shipping information for search engines</Value>
+		<Value>اطلاعات ارسال برای موتورهای جستجو</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Catalog.ShippingMetadataInProductDetail.Hint">
-		<Value>This specifies whether structured shipping information is added for products with free shipping for search engines. Other shipping costs are not included as these are based on information provided by customers and cannot be clearly assigned to a single product.</Value>
+		<Value>مشخص می‌کند اطلاعات ساختاریافته ارسال برای محصولات دارای ارسال رایگان به موتورهای جستجو ارائه شود یا خیر. سایر هزینه‌های ارسال لحاظ نمی‌شوند، زیرا بر اساس اطلاعات مشتری تعیین می‌شوند و نمی‌توان آن‌ها را به یک محصول خاص نسبت داد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Catalog.ShowBestsellersOnHomepage">
 		<Value>نمایش پرفروش‌ها در صفحه اصلی</Value>
@@ -6773,46 +6773,46 @@
 		<Value>کادر را علامت بزنید تا کپچا فعال شود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets">
-		<Value>Enable CAPTCHA on the following pages</Value>
+		<Value>فعال‌سازی کپچا در صفحات زیر</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Hint">
-		<Value>Select the pages on which CAPTCHA should be enabled.</Value>
+		<Value>صفحاتی را انتخاب کنید که کپچا باید در آن‌ها فعال باشد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.BlogComment">
-		<Value>Blog comment</Value>
+		<Value>نظر وبلاگ</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.ContactUs">
-		<Value>Contact us</Value>
+		<Value>تماس با ما</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.Forum">
-		<Value>Forum</Value>
+		<Value>انجمن</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.Login">
-		<Value>Login</Value>
+		<Value>ورود</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.NewsComment">
-		<Value>News comment</Value>
+		<Value>نظر خبر</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.PasswordRecovery">
-		<Value>Password recovery</Value>
+		<Value>بازیابی رمز عبور</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.ProductInquiry">
-		<Value>Product inquiry</Value>
+		<Value>پرسش درباره محصول</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.ProductReview">
-		<Value>Product review</Value>
+		<Value>نظر محصول</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.Registration">
-		<Value>Registration</Value>
+		<Value>ثبت‌نام</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.ShareProduct">
-		<Value>Share product</Value>
+		<Value>اشتراک‌گذاری محصول</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.ShareWishlist">
-		<Value>Share wishlist</Value>
+		<Value>اشتراک‌گذاری علاقه‌مندی‌ها</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CaptchaShowOnTargets.Option.Withdrawal">
-		<Value>Withdrawal</Value>
+		<Value>انصراف از خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.CompanyInformationSettings">
 		<Value>شرکت</Value>
@@ -7085,76 +7085,76 @@
 		<Value>مشخص می‌کند که آیا همه درخواست‌ها باید با SSL امن شوند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.BadgePosition">
-		<Value>Badge position</Value>
+		<Value>موقعیت نشان</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.BadgePosition.BottomLeft">
-		<Value>Floating at bottom left</Value>
+		<Value>شناور در پایین چپ</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.BadgePosition.BottomRight">
-		<Value>Floating at bottom right</Value>
+		<Value>شناور در پایین راست</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.BadgePosition.Hide">
-		<Value>Hide badge (but show disclaimer)</Value>
+		<Value>پنهان کردن نشان (با نمایش اطلاعیه)</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.BadgePosition.Hint">
-		<Value>When the badge is hidden, a notice with links to Google's privacy policy and terms of service will be displayed in plain sight.</Value>
+		<Value>هنگام پنهان بودن نشان، اطلاعیه‌ای شامل پیوند سیاست حریم خصوصی و شرایط خدمات گوگل در محلی قابل مشاهده نمایش داده می‌شود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.BadgePosition.Inline">
-		<Value>Inline within the form flow</Value>
+		<Value>درون فرم</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.HiddenBadgeLegalNotice">
-		<Value>&lt;div class="captcha-disclaimer grecaptcha-disclaimer alert alert-info"&gt;This site is protected by &lt;strong&gt;reCAPTCHA&lt;/strong&gt; and the Google &lt;a href="https://policies.google.com/privacy" rel="noopener" target="_blank"&gt;Privacy Policy&lt;/a&gt; and &lt;a href="https://policies.google.com/terms" rel="noopener" target="_blank"&gt;Terms of Service&lt;/a&gt; apply.&lt;/div&gt;</Value>
+		<Value>&lt;div class="captcha-disclaimer grecaptcha-disclaimer alert alert-info"&gt;این سایت با &lt;strong&gt;reCAPTCHA&lt;/strong&gt; محافظت می‌شود و &lt;a href="https://policies.google.com/privacy" rel="noopener" target="_blank"&gt;سیاست حریم خصوصی&lt;/a&gt; و &lt;a href="https://policies.google.com/terms" rel="noopener" target="_blank"&gt;شرایط خدمات&lt;/a&gt; گوگل بر آن اعمال می‌شود.&lt;/div&gt;</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.Info">
-		<Value>Manage keys and domains in the &lt;a class='fwm' href='https://www.google.com/recaptcha/admin' target='_blank'&gt;reCAPTCHA Admin Console&lt;/a&gt;. v3 runs invisibly with a risk score; optional step-up challenges can be enabled if needed.</Value>
+		<Value>کلیدها و دامنه‌ها را در &lt;a class='fwm' href='https://www.google.com/recaptcha/admin' target='_blank'&gt;کنسول مدیریت reCAPTCHA&lt;/a&gt; مدیریت کنید. نسخه v3 به‌صورت نامرئی با امتیاز ریسک اجرا می‌شود؛ در صورت نیاز می‌توان چالش‌های تکمیلی را فعال کرد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.ScoreThreshold">
-		<Value>Score Threshold</Value>
+		<Value>آستانه امتیاز</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.ScoreThreshold.Hint">
-		<Value>Minimum score (0–1) to accept; higher = stricter. Default: 0.5.</Value>
+		<Value>حداقل امتیاز قابل قبول (۰ تا ۱)؛ مقدار بیشتر یعنی سخت‌گیری بیشتر. پیش‌فرض: 0.5.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.SecretKey">
-		<Value>Private key</Value>
+		<Value>کلید خصوصی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.SecretKey.Hint">
-		<Value>Private server key; never on the client.</Value>
+		<Value>کلید خصوصی سرور؛ هرگز در سمت کاربر استفاده نشود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.SiteKey">
-		<Value>Public key</Value>
+		<Value>کلید عمومی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.SiteKey.Hint">
-		<Value>Public key for the frontend.</Value>
+		<Value>کلید عمومی برای رابط کاربری.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.Size">
-		<Value>Size</Value>
+		<Value>اندازه</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.Size.Compact">
-		<Value>Compact</Value>
+		<Value>فشرده</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.Size.Invisible">
-		<Value>Invisible</Value>
+		<Value>نامرئی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.Size.Normal">
-		<Value>Normal</Value>
+		<Value>عادی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.UseDarkTheme">
-		<Value>Use dark theme</Value>
+		<Value>استفاده از قالب تیره</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.VerifyUrl">
-		<Value>Verify URL</Value>
+		<Value>نشانی اعتبارسنجی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.VerifyUrl.Hint">
-		<Value>Server endpoint for token verification</Value>
+		<Value>نقطه پایانی سرور برای اعتبارسنجی توکن</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.Version">
-		<Value>Version</Value>
+		<Value>نسخه</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.WidgetUrl">
-		<Value>Widget URL</Value>
+		<Value>نشانی ابزارک</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.GoogleRecaptcha.WidgetUrl.Hint">
-		<Value>Client script URL</Value>
+		<Value>نشانی اسکریپت سمت کاربر</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.HideAdminMenuItemsBasedOnPermissions">
 		<Value>مخفی کردن موارد منوی مدیریت بر اساس مجوزها</Value>
@@ -7247,7 +7247,7 @@
 		<Value>اولویت توضیحات محصول</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.ProviderSystemName">
-		<Value>Provider</Value>
+		<Value>ارائه‌دهنده</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.GeneralCommon.ReCaptchaTypeChangeWarning">
 		<Value>هنگام تغییر نوع reCAPTCHA، کلید عمومی و خصوصی نیز باید تغییر کنند.</Value>
@@ -7808,7 +7808,7 @@
 		<Value>حفاظت در برابر اضافه‌بار</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.PostsPageSize">
-		<Value>Posts per page</Value>
+		<Value>تعداد نوشته‌ها در هر صفحه</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Price">
 		<Value>قیمت‌ها</Value>
@@ -7820,10 +7820,10 @@
 		<Value>اگر فعال باشد، قیمت پیشنهادی خرده‌فروشی (MSRP) حتی در صورتی که پیشنهاد یا تخفیفی وجود داشته باشد در جزئیات محصول نمایش داده می‌شود. در این حالت، قیمت پیشنهادی به‌عنوان قیمت دیگری که خط‌خورده است در کنار قیمت تخفیف‌خورده ظاهر می‌شود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Price.ApplyDiscountsOfLinkedProducts">
-		<Value>Apply discounts of linked products</Value>
+		<Value>اعمال تخفیف محصولات مرتبط</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Price.ApplyDiscountsOfLinkedProducts.Hint">
-		<Value>Specifies whether discounts (e.g. tier prices) of linked products are taken into account when calculating attribute price surcharges.</Value>
+		<Value>مشخص می‌کند تخفیف‌های محصولات مرتبط (مانند قیمت پلکانی) هنگام محاسبه افزایش قیمت ویژگی لحاظ شوند یا خیر.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Price.ApplyPercentageDiscountOnTierPrice">
 		<Value>اعمال تخفیف‌های درصدی بر قیمت‌های پلکانی</Value>
@@ -7958,10 +7958,10 @@
 		<Value>مشخص می‌کند که آیا برچسب قیمت مقایسه در فهرست‌های محصول نمایش داده شود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Price.ShowRequiredProductPricesWithMainProduct">
-		<Value>Show additional prices with main product</Value>
+		<Value>نمایش قیمت‌های اضافی همراه محصول اصلی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Price.ShowRequiredProductPricesWithMainProduct.Hint">
-		<Value>Specifies whether the prices of automatically added required products are displayed below the price of the main product, for example "+ €3.00 deposit". This makes additional mandatory costs, such as deposits or required accessories, visible before the customer proceeds to the shopping cart.</Value>
+		<Value>مشخص می‌کند قیمت محصولات الزامی که خودکار اضافه می‌شوند زیر قیمت محصول اصلی نمایش داده شود یا خیر؛ مانند «+ €3.00 ودیعه». به این ترتیب هزینه‌های اجباری اضافی مانند ودیعه یا لوازم جانبی لازم، پیش از ورود مشتری به سبد خرید مشخص می‌شوند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Price.ShowRetailPriceSaving">
 		<Value>نمایش صرفه‌جویی قیمت نسبت به قیمت خرده‌فروشی</Value>
@@ -8024,16 +8024,16 @@
 		<Value>پیکربندی پنجره ترافیک طولانی. از این تنظیمات برای نظارت بر محدودیت‌های ترافیک در یک بازه زمانی طولانی‌تر، مانند یک دقیقه یا بیشتر، استفاده کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Resiliency.MailSendRateLimit">
-		<Value>Limit</Value>
+		<Value>حداکثر تعداد</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Resiliency.MailSendRateLimit.Hint">
-		<Value>The maximum number of queued emails that may be sent during the time window. Empty value means there is no limit.</Value>
+		<Value>حداکثر تعداد ایمیل‌های صف که در بازه زمانی می‌توان ارسال کرد. مقدار خالی به معنی بدون محدودیت است.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Resiliency.MailSendRateWindow">
-		<Value>Time window (hh:mm:ss)</Value>
+		<Value>بازه زمانی (hh:mm:ss)</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Resiliency.MailSendRateWindow.Hint">
-		<Value>The time period for measuring the queued mail send rate (e.g., 1 minute).</Value>
+		<Value>مدت زمان اندازه‌گیری نرخ ارسال ایمیل‌های صف (مثلاً یک دقیقه).</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Resiliency.PeakTraffic">
 		<Value>اوج ترافیک</Value>
@@ -8042,10 +8042,10 @@
 		<Value>پنجره اوج ترافیک، بازه کوتاه‌تری را تعریف می‌کند که برای تشخیص جهش‌های ناگهانی ترافیک استفاده می‌شود. این تنظیمات برای واکنش به انفجارهای ترافیکی که در چند ثانیه رخ می‌دهند مفید هستند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Resiliency.QueuedMailSending">
-		<Value>Mail Sending</Value>
+		<Value>ارسال ایمیل</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Resiliency.QueuedMailSendingNotes">
-		<Value>Limits how many queued emails can be sent within a specific time window to prevent overload during email bursts.</Value>
+		<Value>تعداد ایمیل‌های صف قابل ارسال در بازه زمانی مشخص را محدود می‌کند تا هنگام ارسال انبوه از بار اضافی جلوگیری شود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Resiliency.TrafficLimitBot">
 		<Value>محدودیت ربات</Value>
@@ -8096,10 +8096,10 @@
 		<Value>1 امتیاز پاداش =</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.RewardPoints.PointsForNewsletterSubscription">
-		<Value>Points for subscribing to the newsletter</Value>
+		<Value>امتیاز عضویت در خبرنامه</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.RewardPoints.PointsForNewsletterSubscription.Hint">
-		<Value>Specifies how many reward points registered customers will receive as a one-time bonus for subscribing to the newsletter.</Value>
+		<Value>تعداد امتیازهای پاداشی را مشخص می‌کند که مشتریان ثبت‌نام‌شده به‌عنوان پاداش یک‌باره عضویت در خبرنامه دریافت می‌کنند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.RewardPoints.PointsForProductReview">
 		<Value>امتیاز برای نقد محصول</Value>
@@ -8234,7 +8234,7 @@
 		<Value>فیلدهای جستجوی اضافی را مشخص می‌کند. نام محصول همیشه جستجو می‌شود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Search.SearchFieldsNote">
-		<Value>The Name, SKU and Short Description fields can be searched in the standard search. Other fields require a search plugin such as the MegaSearch plugin from &lt;a href='https://github.com/behnamaltafi/BonakMarketFamily' target='_blank'&gt;Premium Edition&lt;/a&gt;.</Value>
+		<Value>فیلدهای نام، SKU و توضیح کوتاه در جستجوی استاندارد قابل جستجو هستند. سایر فیلدها به افزونه جستجو مانند MegaSearch از &lt;a href='https://BonakMarket.com/en/editions-prices' target='_blank'&gt;نسخه ویژه&lt;/a&gt; نیاز دارند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Configuration.Settings.Search.SearchMode">
 		<Value>حالت جستجو</Value>
@@ -9764,10 +9764,10 @@
 		<Value>تنظیم می‌کند که آیا این ویجت بر اساس تنظیمات مشتری در مدیر کوکی نمایش داده شود. این گزینه باید استفاده شود اگر شما اسکریپت شخص ثالثی که کوکی‌ها را تنظیم می‌کند اضافه کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.ContentManagement.Topics.Fields.EnableProseContainer">
-		<Value>Enable narrow text container</Value>
+		<Value>فعال‌سازی محفظه باریک متن</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.ContentManagement.Topics.Fields.EnableProseContainer.Hint">
-		<Value>When enabled, the topic is rendered in a narrow prose container (not full page width).</Value>
+		<Value>در صورت فعال بودن، محتوا در محفظه باریک متن نمایش داده می‌شود (نه در تمام عرض صفحه).</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.ContentManagement.Topics.Fields.HtmlId">
 		<Value>شناسه HTML</Value>
@@ -9932,10 +9932,10 @@
 		<Value>مشتری نمی‌تواند هم در نقش '{0}' و هم در نقش '{1}' باشد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.CheckVatNumber">
-		<Value>Check online</Value>
+		<Value>بررسی آنلاین</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.CheckVatNumber.Hint">
-		<Value>Checks the VAT number online and updates its status.</Value>
+		<Value>شماره مالیات بر ارزش افزوده را آنلاین بررسی و وضعیت آن را به‌روزرسانی می‌کند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.CookieConsent">
 		<Value>رضایت کوکی</Value>
@@ -10295,7 +10295,7 @@
 		<Value>شماره VAT شرکت را وارد کنید. توجه: شماره VAT را با کد کشور وارد کنید (مثلاً GB 111 111 11).</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.Customers.Fields.VatNumber.MarkAs">
-		<Value>Mark as</Value>
+		<Value>علامت‌گذاری به‌عنوان</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.Customers.Fields.VatNumber.MarkAsInvalid">
 		<Value>علامت‌گذاری شماره VAT به‌عنوان نامعتبر</Value>
@@ -10304,7 +10304,7 @@
 		<Value>علامت‌گذاری شماره VAT به‌عنوان معتبر</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.Customers.Fields.VatNumberStatus">
-		<Value>VAT number status</Value>
+		<Value>وضعیت شماره مالیات بر ارزش افزوده</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.Customers.Fields.ZipPostalCode">
 		<Value>کد پستی</Value>
@@ -10502,7 +10502,7 @@
 		<Value>موقعیت</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.PermissionViewNote">
-		<Value>The view shows the permissions that apply to this customer based on the customer roles assigned to him. To change permissions, switch to the relevant &lt;a class="alert-link" href="{0}"&gt;customer role&lt;/a&gt;.</Value>
+		<Value>این نما مجوزهای اعمال‌شده بر مشتری را بر اساس نقش‌های اختصاص‌یافته به او نشان می‌دهد. برای تغییر مجوزها، به &lt;a class="alert-link" href="{0}"&gt;نقش مشتری&lt;/a&gt; مربوطه بروید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.ReallyDeleteAdministrator">
 		<Value>این مشتری یک مدیر است. آیا واقعاً می‌خواهید او را حذف کنید؟</Value>
@@ -10577,7 +10577,7 @@
 		<Value>در سال گذشته</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Customers.VatNumberValidationError">
-		<Value>The following error occurred while verifying the VAT number online: {0}</Value>
+		<Value>هنگام اعتبارسنجی آنلاین شماره مالیات بر ارزش افزوده خطای زیر رخ داد: {0}</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Dashboard">
 		<Value>داشبورد</Value>
@@ -11096,7 +11096,7 @@
 		<Value>هیچ پروفایل خروجی یافت نشد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.DataExchange.Export.NoProfilesForProvider">
-		<Value>There was no export profile of type &lt;b&gt;{0}&lt;/b&gt; found. Create now a &lt;a href="{1}"&gt;new export profile&lt;/a&gt;.</Value>
+		<Value>هیچ نمایه خروجی از نوع &lt;b&gt;{0}&lt;/b&gt; یافت نشد. اکنون یک &lt;a href="{1}"&gt;نمایه خروجی جدید&lt;/a&gt; ایجاد کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.DataExchange.Export.NoProjection">
 		<Value>پروجکشن در دسترس نیست.</Value>
@@ -11276,7 +11276,7 @@
 		<Value>نام سیستمی پروفایل خروجی.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.DataExchange.Export.SystemProfileNote">
-		<Value>The following list contains system profiles, which are provided by plugins such as the &lt;a href='https://github.com/behnamaltafi/BonakMarketFamily' target='_blank'&gt;Data Export Plugin&lt;/a&gt;. You can customize system profiles as desired, but cannot create new ones. These profiles also add additional action buttons. You will find these above data lists, such as the product or order list.</Value>
+		<Value>این فهرست نمایه‌های سیستمی ارائه‌شده توسط افزونه‌هایی مانند &lt;a href='http://community.BonakMarket.com/index.php?/files/file/85-BonakMarketnet-common-export-providers/' target='_blank'&gt;افزونه خروجی داده&lt;/a&gt; را شامل می‌شود. می‌توانید نمایه‌های سیستمی را سفارشی کنید، اما نمی‌توانید نمایه جدیدی از این نوع بسازید. این نمایه‌ها دکمه‌های عملیاتی اضافی بالای فهرست داده‌ها، مانند فهرست محصول یا سفارش، ایجاد می‌کنند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.DataExchange.Export.SystemProfilesTitle">
 		<Value>پروفایل‌های سیستمی</Value>
@@ -11435,7 +11435,7 @@
 		<Value>خطوط ردیف</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.DataGrid.XPerPage">
-		<Value>&lt;span class='fwm'&gt;{0}&lt;/span&gt;&lt;span class='d-none d-sm-inline'&gt; per page&lt;/span&gt;</Value>
+		<Value>&lt;span class='fwm'&gt;{0}&lt;/span&gt;&lt;span class='d-none d-sm-inline'&gt; در هر صفحه&lt;/span&gt;</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Download">
 		<Value>دانلود فایل بارگذاری‌شده</Value>
@@ -11861,7 +11861,7 @@
 		<Value>سفارش ثبت شد</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.OrderNotice.OrderPlacedUcp">
-		<Value>The order was placed using UCP (Agentic Commerce) "{0}". The payment token {1} was processed without a user interface.</Value>
+		<Value>سفارش با استفاده از UCP (Agentic Commerce) «{0}» ثبت شد. توکن پرداخت {1} بدون رابط کاربری پردازش شد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.OrderNotice.OrderRefunded">
 		<Value>سفارش بازپرداخت شد. مبلغ = {0}</Value>
@@ -12584,7 +12584,7 @@
 		<Value>قیمت محصول (شامل مالیات) را وارد کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Orders.Products.AppliedDiscounts">
-		<Value>The following discounts were applied to the products: {0}.</Value>
+		<Value>تخفیف‌های زیر برای محصولات اعمال شدند: {0}.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Orders.Products.Discount">
 		<Value>تخفیف</Value>
@@ -12860,16 +12860,16 @@
 		<Value>اجازه (ارثی)</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Permissions.AllPermissionsGranted">
-		<Value>All {0} permissions granted.</Value>
+		<Value>تمام {0} مجوز اعطا شده‌اند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Permissions.DenyInherited">
 		<Value>رد (ارثی)</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Permissions.NoPermissionGranted">
-		<Value>No permissions granted.</Value>
+		<Value>هیچ مجوزی اعطا نشده است.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Permissions.NumPermissionsGranted">
-		<Value>{0} of {1} permissions granted.</Value>
+		<Value>{0} از {1} مجوز اعطا شده‌اند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Permissions.RemovedPermissions">
 		<Value>مجوزها حذف شدند: {0}</Value>
@@ -13058,7 +13058,7 @@
 		<Value>کمپین با موفقیت به‌روزرسانی شد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Promotions.Campaigns.Warning">
-		<Value>Save the campaign and use the preview button to test it before sending it to many customers. You can set additional settings, such as the email account to be used, in the &lt;a href="{0}" class="alert-link"&gt;System.Campaign&lt;/a&gt;</Value>
+		<Value>کمپین را ذخیره کنید و پیش از ارسال آن به تعداد زیادی از مشتریان، با دکمه پیش‌نمایش آن را آزمایش کنید. تنظیمات اضافی مانند حساب ایمیل مورد استفاده را در &lt;a href="{0}" class="alert-link"&gt;System.Campaign&lt;/a&gt; می‌توانید مشخص کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Promotions.Discounts">
 		<Value>تخفیف‌ها</Value>
@@ -13568,13 +13568,13 @@
 		<Value>شریک</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.AllProductsFromCategoryInCart">
-		<Value>All products from category in cart</Value>
+		<Value>همه محصولات سبد خرید از دسته‌بندی</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.AllProductsFromManufacturerInCart">
-		<Value>All products from manufacturer in cart</Value>
+		<Value>همه محصولات سبد خرید از برند</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.AllProductsWithDeliveryTimeInCart">
-		<Value>All products with delivery time in cart</Value>
+		<Value>همه محصولات سبد خرید با زمان تحویل</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.Authentication">
 		<Value>احراز هویت</Value>
@@ -13622,7 +13622,7 @@
 		<Value>مبلغ کل سبد خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.CartWeightRule">
-		<Value>Weight of all products in cart</Value>
+		<Value>وزن همه محصولات سبد خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.Company">
 		<Value>شرکت</Value>
@@ -13724,7 +13724,7 @@
 		<Value>محصول در سبد خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.ProductInCategoryTreeCartRule">
-		<Value>Product from category or subcategories in cart</Value>
+		<Value>محصولی از دسته‌بندی یا زیردسته‌های آن در سبد خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.ProductOnWishlist">
 		<Value>محصول در لیست علاقه‌مندی‌ها</Value>
@@ -13778,7 +13778,7 @@
 		<Value>فروشگاه</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.SubscribedToNewsletter">
-		<Value>Subscribed to newsletter</Value>
+		<Value>عضو خبرنامه</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Rules.FilterDescriptor.TaxDisplayType">
 		<Value>نوع نمایش مالیات</Value>
@@ -14177,10 +14177,10 @@
 		<Value>سطح ورودی لاگ.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Log.Fields.Occurrences">
-		<Value>Occurrences</Value>
+		<Value>تعداد رخدادها</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Log.Fields.Occurrences.Hint">
-		<Value>Number of times this event was repeated within the 10-minute aggregation window.</Value>
+		<Value>تعداد تکرار این رویداد در بازه تجمیع ۱۰ دقیقه‌ای.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Log.Fields.PageURL">
 		<Value>URL صفحه</Value>
@@ -14237,7 +14237,7 @@
 		<Value>نگهداری</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Maintenance.AttributeFileUploadsDeleted">
-		<Value>{0} media files, {1} downloads, and {2} tracks of uploaded attribute files have been deleted.</Value>
+		<Value>{0} فایل رسانه‌ای، {1} دانلود و {2} رکورد رهگیری فایل ویژگی بارگذاری‌شده حذف شدند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Maintenance.CleanupOrphanedRecords">
 		<Value>{0} رکورد داده‌ای یتیم از نوع {1} حذف شدند.</Value>
@@ -14573,7 +14573,7 @@
 		<Value>عبارتی که زمان‌بندی اجرای خودکار وظیفه را تعریف می‌کند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.ScheduleTasks.CronHelp">
-		<Value>&lt;a href='{0}' target='_blank'&gt;Cron Expressions&lt;/a&gt; help</Value>
+		<Value>راهنمای &lt;a href='{0}' target='_blank'&gt;عبارت‌های Cron&lt;/a&gt;</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.ScheduleTasks.Duration.Hint">
 		<Value>مدت زمان آخرین اجرا ([ساعت]:[دقیقه]:[ثانیه])</Value>
@@ -14798,10 +14798,10 @@
 		<Value>HTTP_HOST وقتی راه‌حل چندفروشگاهی اجرا می‌کنید برای تعیین فروشگاه فعلی استفاده می‌شود.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.SystemInfo.IPAddress">
-		<Value>IP address</Value>
+		<Value>نشانی IP</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.SystemInfo.IPAddress.Hint">
-		<Value>The IP address of the machine.</Value>
+		<Value>نشانی IP دستگاه.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.SystemInfo.IsFullTrust">
 		<Value>سطح اعتماد کامل است</Value>
@@ -14852,7 +14852,7 @@
 		<Value>دسترسی به کاربر #{0} '{1}' در {2} رد شد.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Warnings.AttributeCombinationHashCodes.Missing">
-		<Value>The hash code is missing for {0} attribute combination(s). &lt;a href="{1}"&gt;Fix now.&lt;/a&gt;</Value>
+		<Value>کد هش برای {0} ترکیب ویژگی وجود ندارد. &lt;a href="{1}"&gt;اکنون اصلاح کنید.&lt;/a&gt;</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Warnings.AttributeCombinationHashCodes.OK">
 		<Value>همه کدهای هش ترکیب‌های ویژگی تنظیم شده‌اند.</Value>
@@ -14894,7 +14894,7 @@
 		<Value>حساب '{0}' مجوز تغییر روی پوشه '{1}' را ندارد. لطفاً این مجوزها را پیکربندی کنید.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Warnings.EuVatWebService.Unstable">
-		<Value>Due to the server's IPv6 configuration, the EU web service for validating VAT numbers may not work properly.</Value>
+		<Value>به دلیل تنظیمات IPv6 سرور، ممکن است وب‌سرویس اتحادیه اروپا برای اعتبارسنجی شماره‌های مالیات بر ارزش افزوده به‌درستی کار نکند.</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.System.Warnings.ExchangeCurrency">
 		<Value>ارز نرخ تبادل اصلی تنظیم نشده است</Value>
@@ -15111,7 +15111,7 @@
 		<Value>تعریف‌شده توسط کاربر</Value>
 	</LocaleResource>
 	<LocaleResource Name="Admin.Withdrawal.EditWithdrawal">
-		<Value>Edit withdrawal</Value>
+		<Value>ویرایش انصراف از خرید</Value>
 	</LocaleResource>
 	<LocaleResource Name="Aria.Description.AutoSearchBox">
 		<Value>عبارت موردنظر را وارد کنید. نتایج هنگام تایپ به‌صورت خودکار نمایش داده می‌شوند.</Value>

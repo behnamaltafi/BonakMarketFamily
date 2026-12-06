@@ -238,6 +238,7 @@ public partial class InstallationDataSeeder : DataSeeder<SmartDbContext>
     private Task PopulateLanguage(Language primaryLanguage)
     {
         primaryLanguage.Published = true;
+        primaryLanguage.Rtl = CultureInfo.GetCultureInfo(primaryLanguage.LanguageCulture).TextInfo.IsRightToLeft;
         return SaveAsync(primaryLanguage);
     }
 

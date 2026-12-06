@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MessageTemplate>
+	<To>{{ NewsletterSubscription.Email }}</To>
+	<Subject>{{ Campaign.Subject }}</Subject>
+	<ModelTypes>NewsletterSubscription, Campaign</ModelTypes>
+	<Body><![CDATA[{% extends 'master' %}
+
+{% block 'body' %}
+<div dir="rtl" lang="fa" style="text-align:right">
+{{ Campaign.Body }}
+</div>
+{% endblock %}]]></Body>
+</MessageTemplate>

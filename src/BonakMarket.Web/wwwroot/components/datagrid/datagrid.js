@@ -813,7 +813,7 @@ BonakMarket.Admin.DataGridVue.components["sm-datagrid"] = {
                 return column.format.format(value);
             }
             else if (t === 'date') {
-                return moment(value).format('L LTS');
+                return g.culture.dateTimeFormat.persianCalendar ? g.formatDate(value, 'G') : moment(value).format('L LTS');
             }
             else if (t === 'int') {
                 return g.formatNumber(value);

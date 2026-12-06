@@ -1,0 +1,26 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using BonakMarket.Core.Checkout.Shipping.Scheduling;
+
+namespace BonakMarket.Core.Checkout.Orders;
+
+public partial class Order
+{
+    /// <summary>Gets or sets the booked delivery slot identifier.</summary>
+    public int? DeliverySlotId { get; set; }
+
+    /// <summary>Gets or sets the booked delivery start snapshot in UTC.</summary>
+    public DateTime? ScheduledDeliveryStartUtc { get; set; }
+
+    /// <summary>Gets or sets the booked delivery end snapshot in UTC.</summary>
+    public DateTime? ScheduledDeliveryEndUtc { get; set; }
+}
+
+internal class OrderDeliverySchedulingMap : IEntityTypeConfiguration<Order>
+{
+    public void Configure(EntityTypeBuilder<Order> builder)
+    {
+        builder.HasOne<DeliverySlot>().WithMany().HasForeignKey(x => x.DeliverySlotId)
+            .HasConstraintName("FK_Order_DeliverySlot").OnDelete(DeleteBehavior.Restrict);
+    }
+}

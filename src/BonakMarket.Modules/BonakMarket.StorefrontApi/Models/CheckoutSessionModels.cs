@@ -16,6 +16,7 @@ public sealed class CheckoutShippingSelectionRequest
     [Required, StringLength(200)] public string Provider { get; set; } = "";
     // The observed provider rate is a precondition, not a client-supplied price.
     [Required] public decimal? ObservedRate { get; set; }
+    [Required, StringLength(5)] public string CurrencyCode { get; set; } = "";
 }
 public sealed class CheckoutPaymentSelectionRequest
 {

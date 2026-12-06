@@ -45,9 +45,70 @@ public class VaranegarProviderTests
             Assert.That(page.Items[0].ActiveForStock, Is.True);
             Assert.That(page.Items[0].UnitsPerPack, Is.EqualTo(12m));
             Assert.That(page.Items[0].PublicSalePrice, Is.EqualTo(1000m));
+            Assert.That(page.Items[0].SourcePriceCurrencyCode, Is.Null);
+            Assert.That(page.Items[0].RialPrices, Is.Null);
             Assert.That(handler.Requests[0].AbsolutePath, Does.EndWith("/odata/ThirdPartyProductInfoOData"));
             Assert.That(handler.Requests[0].Query, Does.Contain("$skip=20"));
         });
+    }
+
+    [TestCase("IRR", 1000, 1200)]
+    [TestCase("IRT", 10000, 12000)]
+    public async Task Configured_currency_normalizes_all_price_feeds_without_overwriting_raw_values(
+        string code, int expectedSale, int expectedConsumer)
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply("""
+            {"value":[{"Id":1,"GoodsRef":125,"GoodsCode":"00125","GoodsName":"Oil","NoSaleFlag":0,"NoStockFlag":0,
+            "SalePrice":1000,"UserPrice":1200,"ManufacturerPrice":-1,"Tax":9,"Charge":2,
+            "StockDCRef":0,"OnHandQty":12.5,"IsBatch":false}]}
+            """));
+        var connection = Connection();
+        connection.ProviderSettingsJson = ErpSettingsJson.Write(new VaranegarSettings { PriceCurrencyCode = code });
+        var provider = Provider(handler);
+        var product = (await provider.GetProductsAsync(connection, 0, 10, CancellationToken.None)).Items[0];
+        var price = (await provider.GetPricesAsync(connection, 0, 10, CancellationToken.None)).Items[0];
+        var stock = (await provider.GetInventoryAsync(connection, 0, 10, CancellationToken.None)).Items[0];
+
+        Assert.That(product.SourcePriceCurrencyCode, Is.EqualTo(code));
+        Assert.That(product.PublicSalePrice, Is.EqualTo(1000m));
+        Assert.That(product.ConsumerPrice, Is.EqualTo(1200m));
+        Assert.That(product.Tax, Is.EqualTo(9m));
+        Assert.That(product.Charge, Is.EqualTo(2m));
+        Assert.That(product.RialPrices, Is.EqualTo(new ErpRialPrices(expectedSale, expectedConsumer, null)));
+        Assert.That(price.SourcePriceCurrencyCode, Is.EqualTo(code));
+        Assert.That(price.SalePrice, Is.EqualTo(1000m));
+        Assert.That(price.RialPrices, Is.EqualTo(product.RialPrices));
+        Assert.That(stock.SourcePriceCurrencyCode, Is.EqualTo(code));
+        Assert.That(stock.AvailableQuantity, Is.EqualTo(12.5m));
+        Assert.That(stock.RialPrices, Is.EqualTo(new ErpRialPrices(expectedSale, null, null)));
+        using var snapshot = JsonDocument.Parse(JsonSerializer.Serialize(product));
+        Assert.That(snapshot.RootElement.GetProperty("RialPrices").GetProperty("CurrencyCode").GetString(), Is.EqualTo("IRR"));
+    }
+
+    [Test]
+    public void Invalid_price_currency_is_rejected_before_http()
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply("""{"value":[]}"""));
+        var connection = Connection();
+        connection.ProviderSettingsJson = ErpSettingsJson.Write(new VaranegarSettings { PriceCurrencyCode = "USD" });
+        var provider = Provider(handler);
+        Assert.That(Assert.Throws<ErpIntegrationException>(() => provider.Validate(connection)).Code,
+            Is.EqualTo("invalid_price_currency_code"));
+        var exception = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await provider.GetProductsAsync(connection, 0, 10, CancellationToken.None));
+        Assert.That(exception.Code, Is.EqualTo("invalid_price_currency_code"));
+        Assert.That(handler.Requests, Is.Empty);
+    }
+
+    [Test]
+    public void Rial_conversion_preserves_precision_and_rejects_overflow()
+    {
+        Assert.That(VaranegarPriceCurrency.Normalize("IRT", 1000.1m, 0m, null),
+            Is.EqualTo(new ErpRialPrices(10001m, 0m, null)));
+        Assert.That(VaranegarPriceCurrency.Normalize(null, 1000m, 0m, null), Is.Null);
+        Assert.That(Assert.Throws<ErpIntegrationException>(() =>
+            VaranegarPriceCurrency.Normalize("IRT", decimal.MaxValue, null, null)).Code,
+            Is.EqualTo("price_currency_overflow"));
     }
 
     [Test]

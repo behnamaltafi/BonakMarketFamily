@@ -133,7 +133,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!CheckoutSessionState.AddressesComplete(draft, native)) return Error(422, "checkout_addresses_required");
         var options = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
         if (options == null) return Error(422, "shipping_unavailable");
-        return Ok(options);
+        return Ok(options.Select(x => StorefrontCurrencyDisplay.Shipping(currencies, x)).ToList());
     }
 
     [HttpPut("{id:guid}/shipping-method")]
@@ -152,7 +152,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             string.Equals(x.Provider, input.Provider, StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches?.Count != 1) return Error(422, "shipping_option_unavailable");
         var option = matches[0];
-        if (input.ObservedRate != option.Rate) return Error(409, "shipping_rate_changed");
+        if (!StorefrontCurrencyDisplay.MatchesShipping(currencies, option, input))
+            return Error(409, "shipping_rate_changed");
 
         var next = draft.WithShipping(option).Advance();
         await drafts.SaveAsync(next, ct);
@@ -255,7 +256,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             return Error(409, "checkout_attempt_requires_reconciliation");
         var reviewed = await GetReview(id, null, ct);
         if (reviewed.Error != null) return reviewed.Error;
-        return Ok(reviewed.Review);
+        return Ok(StorefrontCurrencyDisplay.Review(currencies, reviewed.Review!));
     }
 
     // The order GUID is the draft GUID. Durable reservation is written before invoking Native placement.
@@ -285,8 +286,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var reviewed = await GetReview(id, input.Revision, ct);
         if (reviewed.Error != null) return reviewed.Error;
         var quote = reviewed.Review!;
-        if (quote.PayableTotal != input.ExpectedOrderTotal || quote.CurrencyCode != input.CurrencyCode ||
-            quote.CartFingerprint != input.CartFingerprint)
+        var acceptedPrimaryTotal = StorefrontCurrencyDisplay.AcceptedPrimaryTotal(currencies, quote, input);
+        if (!acceptedPrimaryTotal.HasValue)
             return Error(409, "order_total_or_cart_changed");
         if (!await processing.IsMinimumOrderPlacementIntervalValidAsync(request.Customer, stores.CurrentStore))
             return Error(409, "minimum_order_interval");
@@ -320,7 +321,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         // From here the server must finish or preserve the durable uncertain state. Client cancellation is not a retry signal.
         var payment = new ProcessPaymentRequest { CustomerId = request.Customer.Id, StoreId = request.StoreId,
             OrderGuid = id, PaymentMethodSystemName = reviewed.Draft!.Payment!.SystemName,
-            ExpectedOrderTotal = input.ExpectedOrderTotal, ExpectedOrderCurrencyCode = quote.CurrencyCode };
+            ExpectedOrderTotal = acceptedPrimaryTotal.Value, ExpectedOrderCurrencyCode = quote.CurrencyCode };
         try
         {
             var result = await processing.PlaceOrderAsync(payment, CancellationToken.None);
@@ -452,6 +453,13 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         return new(draft, state, await NativeCart());
     }
 
-    private Task<CheckoutSessionDto> ToDto(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct) =>
-        sessionState.ToDto(draft, state, native, ct, () => Url.RouteUrl("Checkout") ?? Url.Content("~/checkout") ?? "/checkout");
+    private async Task<CheckoutSessionDto> ToDto(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct)
+    {
+        var dto = await sessionState.ToDto(draft, state, native, ct,
+            () => Url.RouteUrl("Checkout") ?? Url.Content("~/checkout") ?? "/checkout");
+        return dto.ShippingMethod == null ? dto : dto with
+        {
+            ShippingMethod = StorefrontCurrencyDisplay.Shipping(currencies, dto.ShippingMethod)
+        };
+    }
 }

@@ -330,6 +330,12 @@ public partial class OrderHelper
         var customerCurrency = context?.Currencies?.Get(o.CustomerCurrencyCode) ??
             await _db.Currencies.AsNoTracking().FirstOrDefaultAsync(x => x.CurrencyCode == o.CustomerCurrencyCode);
 
+        // A removed currency must not silently relabel a historical invoice with today's currency.
+        if (customerCurrency == null && !string.IsNullOrWhiteSpace(o.CustomerCurrencyCode))
+        {
+            customerCurrency = new Currency { CurrencyCode = o.CustomerCurrencyCode };
+        }
+
         await _db.LoadCollectionAsync(o, x => x.OrderItems, false, q => q.Include(x => x.Product));
 
         await _db.LoadReferenceAsync(o, x => x.Customer, false, q => q

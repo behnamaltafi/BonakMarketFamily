@@ -11,13 +11,16 @@ public sealed record CartLineDto(int Id, int ProductId, int Quantity, bool Activ
     IReadOnlyList<CartVariantDto> Variants, CartLinePricingDto? Pricing,
     CartLineActionsDto AllowedActions, IReadOnlyList<string> Warnings);
 
-/// <summary>Native primary currency. Subtotal already reflects product-level discounts.</summary>
+/// <summary>Current working currency. Subtotal already reflects product-level discounts.</summary>
 public sealed record CartSummaryDto(int ItemCount, int TotalQuantity, int ActiveQuantity, string? CurrencyCode,
     decimal? SubTotal, decimal? SubTotalDiscountAmount, decimal? SubTotalAfterDiscount,
     decimal? OrderDiscountAmount, decimal? ShippingAmount, decimal? TaxAmount, bool? TaxInclusive,
     decimal? GiftCardAmount, decimal? RewardPointsAmount, int? RedeemedRewardPoints, decimal? CreditBalanceAmount,
     decimal? EstimatedTotal, decimal? PayableTotal);
-public sealed record CartGiftCardDto(int Id, string MaskedCode, decimal? UsableAmount, decimal? AppliedAmount);
+public sealed record CartGiftCardDto(int Id, string MaskedCode, decimal? UsableAmount, decimal? AppliedAmount)
+{
+    public string? CurrencyCode { get; init; }
+}
 public sealed record CartCheckoutDto(bool CanStart, bool ShippingRequired, IReadOnlyList<string> Blockers);
 public sealed record CartStateDto(string Revision, IReadOnlyList<CartLineDto> Items, CartSummaryDto Summary,
     string? AppliedCoupon, IReadOnlyList<CartGiftCardDto> AppliedGiftCards, bool UseRewardPoints,

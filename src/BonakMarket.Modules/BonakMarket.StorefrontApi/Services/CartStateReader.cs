@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core;
+using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Checkout.GiftCards;
 using BonakMarket.Threading;
@@ -19,7 +20,8 @@ namespace BonakMarket.StorefrontApi.Services;
 // Read and project the native cart; do not introduce a second cart engine.
 public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart, IOrderCalculationService calculations,
     IProductAttributeMaterializer attributes, StorefrontRequestContext request, IWorkContext work,
-    IGiftCardService gifts, IPermissionService permissions, IMediaService media, IShoppingCartValidator validator, MediaSettings mediaSettings)
+    IGiftCardService gifts, IPermissionService permissions, IMediaService media, IShoppingCartValidator validator, MediaSettings mediaSettings,
+    ICurrencyService currencies)
 {
     public Task<bool> CanDisplayPriceAsync() => permissions.AuthorizeAsync(Permissions.Catalog.DisplayPrice, request.Customer);
 
@@ -73,7 +75,8 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
         var validGifts = await gifts.GetValidGiftCardsAsync(request.StoreId, request.Customer);
         var cards = validGifts.OrderBy(x => x.GiftCard.Id).Select(x => new CartGiftCardDto(x.GiftCard.Id,
             MaskCode(x.GiftCard.GiftCardCouponCode), snapshot.CanPrice ? x.UsableAmount.Amount : null,
-            total?.Total == null ? null : applied?.GetValueOrDefault(x.GiftCard.Id) ?? 0m)).ToList();
+            total?.Total == null ? null : applied?.GetValueOrDefault(x.GiftCard.Id) ?? 0m))
+            .Select(x => StorefrontCurrencyDisplay.GiftCard(currencies, x)).ToList();
         var root = lines.Where(x => x.ParentItemId == null).ToList();
         var summary = new CartSummaryDto(root.Count, root.Sum(x => x.Quantity), root.Where(x => x.Active).Sum(x => x.Quantity),
             sub?.SubtotalWithoutDiscount.Currency.CurrencyCode, sub?.SubtotalWithoutDiscount.Amount,
@@ -84,6 +87,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
             total?.Total == null ? null : total.RedeemedRewardPoints,
             total?.Total == null ? null : total.CreditBalance.Amount,
             total?.Total?.Amount, null);
+        summary = StorefrontCurrencyDisplay.Summary(currencies, summary);
         var state = new CartStateDto("", lines, summary, request.Customer.GenericAttributes.DiscountCouponCode,
             cards, request.Customer.GenericAttributes.UseRewardPointsDuringCheckout,
             new CartCheckoutDto(blockers.Count == 0, active.IsShippingRequired, blockers.Distinct().ToArray()), warnings.Distinct().ToArray())
@@ -178,9 +182,9 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
         var incl = work.TaxDisplayType == TaxDisplayType.IncludingTax;
         return lines.Select(x => lookup.TryGetValue(x.Id, out var price) ? x with
         {
-            Pricing = new CartLinePricingDto(price.UnitPrice.FinalPrice.Currency.CurrencyCode,
+            Pricing = StorefrontCurrencyDisplay.Line(currencies, new CartLinePricingDto(price.UnitPrice.FinalPrice.Currency.CurrencyCode,
                 price.UnitPrice.FinalPrice.Amount, price.UnitPrice.RegularPrice?.Amount,
-                price.Subtotal.FinalPrice.Amount, price.Subtotal.DiscountAmount.Amount, incl)
+                price.Subtotal.FinalPrice.Amount, price.Subtotal.DiscountAmount.Amount, incl))
         } : x).ToList();
     }
 
@@ -210,6 +214,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
     {
         var current = await cart.GetCartAsync(request.Customer, ShoppingCartType.ShoppingCart, request.StoreId);
         var result = await calculations.GetShoppingCartTotalAsync(current, ShoppingCartTotalOptions.Default);
-        return new CartTotalDto(result.Total?.Amount, result.DiscountAmount.Amount, result.DiscountAmount.Currency.CurrencyCode);
+        return StorefrontCurrencyDisplay.Total(currencies, new CartTotalDto(result.Total?.Amount,
+            result.DiscountAmount.Amount, result.DiscountAmount.Currency.CurrencyCode));
     }
 }

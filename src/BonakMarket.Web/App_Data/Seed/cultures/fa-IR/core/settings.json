@@ -5,5 +5,10 @@
   "PriceSettings": {
     "LimitedOfferBadgeLabel": "پیشنهاد محدود",
     "OfferBadgeLabel": "پیشنهاد ویژه"
+  },
+  "CurrencySettings": {
+    "PrimaryCurrencyId": "$ref:Currency:IRR",
+    "PrimaryExchangeCurrencyId": "$ref:Currency:IRR",
+    "AutoUpdateEnabled": false
   }
 }

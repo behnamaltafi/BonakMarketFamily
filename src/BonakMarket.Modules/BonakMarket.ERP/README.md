@@ -53,3 +53,18 @@ Provider-specific non-secret settings and authentication options use validated J
 Set `BonakMarket__ERP__AllowedAuthorities__0=erp.example.com` (include a non-default port if necessary) in the application environment. The allowlist fails closed, so no ERP requests work before setup. Deploy with persistent shared Data Protection keys and restrict network egress. The observed login request and response were confirmed in Postman on 2026-12-02. Additional request headers and deployed OData endpoints still require live verification. The observed endpoint uses HTTP; the existing HTTPS-only destination policy is unchanged. Use an HTTPS endpoint or a secured HTTPS proxy; an allowlist entry alone does not permit HTTP. Configure the Products route for manual or scheduled staging. Register the native task for already-installed modules and enable its schedule. No automatic writes to ERP are available. Explicit customer writes are disabled by default; see the customer provider guide.
 
 Connection edits invalidate the token cache key and reset the route checkpoint; old cached tokens expire locally within at most one hour. Concurrent or stale edit forms are rejected. Changes to the external identity namespace require a new connection with a different SourceCode.
+
+## Price currency (Iran)
+
+In Admin / Settings / ERP Integration / connection edit / Provider Settings JSON, set
+`"PriceCurrencyCode": "IRR"` or `"PriceCurrencyCode": "IRT"` only after confirming that the
+product, contract-price and inventory SalePrice fields all use that unit on the deployed ERP.
+The default is null (unknown). Invalid codes fail validation and are rejected before catalog HTTP calls.
+Existing raw price fields keep their meaning; new SourcePriceCurrencyCode and RialPrices are stored
+with each fetched product snapshot or returned in price/inventory previews. RialPrices is null when
+the unit is unverified. Null and negative price sentinels remain null; zero remains zero.
+Tax, Charge, quantities, units, and date fields are not converted. Their semantics need separate confirmation.
+The normalized prices are explicitly IRR, not a declaration of the current BonakMarket base currency.
+No existing snapshots are rewritten: refresh staging to obtain new metadata. Do not apply a preview
+to live products. Future price application must verify that the shop base is IRR, or implement an
+explicit audited conversion, and require a verified source unit.

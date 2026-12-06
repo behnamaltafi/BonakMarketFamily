@@ -6,7 +6,7 @@ Base: /api/storefront/v1/checkout/sessions. Customer JWT or existing cookie+CSRF
 - GET /sessions/current or /sessions/{id}: resume on another device; expired/stale drafts are returned with blockers.
 - PUT /sessions/{id}/addresses: {"revision":1,"billingAddressId":12,"shippingAddressId":12}
 - GET /sessions/{id}/shipping-options: native provider options for selected owned shipping address.
-- PUT /sessions/{id}/shipping-method: {"revision":2,"shippingMethodId":1,"provider":"...","observedRate":10000}
+- PUT /sessions/{id}/shipping-method: {"revision":2,"shippingMethodId":1,"provider":"...","observedRate":10000,"currencyCode":"IRT"}
 - GET /sessions/{id}/payment-methods: provisional native provider list.
 - PUT /sessions/{id}/payment-method: {"revision":3,"systemName":"..."}.
 
@@ -36,3 +36,10 @@ browser checkout URL starts native checkout and does not automatically import dr
 Final confirmation must revalidate cart, addresses, provider rate/payment eligibility, checkout attributes,
 terms/waivers, final totals, and order idempotency using native services.
 No Core/OData/MVC changes. Contract/Swagger test sources added; build and SQL-backed tests not run.
+
+### Currency
+
+Shipping responses and selected shipping methods return rate and currencyCode in the working currency.
+Send both rate (as observedRate) and currencyCode unchanged. The server compares with the freshly
+converted native quote, and persists the original provider rate in primary currency. CartPreview
+amounts are also in the working currency. No client-side currency conversion.

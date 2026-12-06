@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using BonakMarket.Core.Catalog.Search;
-using BonakMarket.Core.Common.Services;
+using BonakMarket.Core;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
 using BonakMarket.StorefrontApi.Services;
@@ -30,12 +30,12 @@ public sealed class CatalogController(CatalogFacade catalog) : StorefrontControl
     /// <summary>Available category and brand counts for the filtered product set.</summary>
     [HttpGet("facets"), PublicCatalog]
     public async Task<ActionResult<CatalogFacetsDto>> Facets([FromQuery] ProductFacetsRequest filter, [FromServices] SearchSettings settings,
-        [FromServices] ICurrencyService currencies, CancellationToken ct)
+        [FromServices] IWorkContext work, CancellationToken ct)
     {
         var canFilterPrice = await catalog.CanDisplayPriceAsync();
         if (filter.ToSearchRequest().RequiresPriceAccess && !canFilterPrice)
             return Error(403, "price_access_denied");
-        var currencyCode = currencies.PrimaryCurrency.CurrencyCode;
+        var currencyCode = work.WorkingCurrency.CurrencyCode;
         var result = await catalog.FacetsAsync(filter, ct, settings, canFilterPrice ? currencyCode : null);
         return Ok(result with { CanFilterPrice = canFilterPrice, PriceFilterCurrencyCode = currencyCode });
     }

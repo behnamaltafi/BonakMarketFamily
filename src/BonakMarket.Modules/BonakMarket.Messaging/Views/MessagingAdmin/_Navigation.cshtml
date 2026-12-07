@@ -1,0 +1,17 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var inbox = ViewBag.IsInbox == true;
+    var deadLetter = ViewBag.DeadLetter == true;
+    var queue = action == "Queue";
+}
+<nav class="nav nav-tabs mb-4" aria-label="@T("Plugins.Messaging.Title")">
+    <a class="nav-link @(action == "Index" ? "active" : "")" asp-action="Index">@T("Plugins.Messaging.Dashboard")</a>
+    <a class="nav-link @(queue && !inbox && !deadLetter ? "active" : "")" asp-action="Queue" asp-route-inbox="false" asp-route-deadLetter="false">@T("Plugins.Messaging.Outbox")</a>
+    <a class="nav-link @(queue && inbox && !deadLetter ? "active" : "")" asp-action="Queue" asp-route-inbox="true" asp-route-deadLetter="false">@T("Plugins.Messaging.Inbox")</a>
+    <a class="nav-link @(queue && !inbox && deadLetter ? "active" : "")" asp-action="Queue" asp-route-inbox="false" asp-route-deadLetter="true">@T("Plugins.Messaging.OutboxDeadLetter")</a>
+    <a class="nav-link @(queue && inbox && deadLetter ? "active" : "")" asp-action="Queue" asp-route-inbox="true" asp-route-deadLetter="true">@T("Plugins.Messaging.InboxDeadLetter")</a>
+    @if (ViewBag.CanConfigure == true || action == "Configure")
+    {
+        <a class="nav-link @(action == "Configure" ? "active" : "")" asp-action="Configure">@T("Plugins.Messaging.Configure")</a>
+    }
+</nav>

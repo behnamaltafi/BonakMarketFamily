@@ -193,3 +193,14 @@ th, td {
 h3:after {
     content: '\200E';
 }
+
+/* Static faces support legacy PDF renderers without variable-font support. */
+html:lang(fa) body,
+html:lang(fa) h1,
+html:lang(fa) h2,
+html:lang(fa) h3,
+html:lang(fa) h4,
+html:lang(fa) h5,
+html:lang(fa) h6 {
+    font-family: "Vazirmatn Print", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+}

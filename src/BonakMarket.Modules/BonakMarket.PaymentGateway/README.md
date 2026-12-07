@@ -1,0 +1,111 @@
+# Payment Gateway
+
+Three native providers: Pardakht Novin Arian, Zarinpal and Behpardakht Mellat.
+**Not released for live payments.** All merchant contracts and native settlement
+integration must pass the release gates. The operator switch alone cannot enable
+a provider. No live PSP calls or confirmed financial results were tested.
+
+## Architecture
+
+- Native PaymentMethodBase, IPaymentService and provider configuration own
+  activation, display order, permissions and native order placement.
+- OnlinePaymentProviderBase returns Pending only for a trusted, authenticated
+  Storefront checkout quote. It never calls a bank inside order placement.
+- OnlinePaymentPlacementResolver resolves an already committed order against
+  original accepted quote evidence; client amounts/currencies are never charged.
+- OnlinePaymentCoordinator owns one durable reservation, initiation and
+  confirmation lifecycle. PaymentAttempt keeps separate bank and application
+  statuses. SQL persistence of each claimed revision is checked before bank I/O.
+- OnlinePaymentAdapters and typed PSP clients own wire protocol differences.
+  MerchantCredentialStore owns store/account/version-bound protected native
+  settings, with one credential resolution path.
+- OnlinePaymentSettlementService applies independently verified evidence using
+  the native order service and existing Messaging outbox in one transaction.
+  It is not registered or invoked by provisional responses.
+
+## Admin
+
+Use /Admin/PaymentGatewayAdmin/Index. The store-scoped native admin pages share
+navigation: Overview, Settings, Transactions, Reconciliation. Configuration
+uses native StoreScope and provider activation; no duplicate activation
+switch, fee logic, settings table or automatic failover. Configuration
+readiness is local only, not a connection test. Transaction history provides
+bounded native DataGrid search by provider, order, payment ID, status and
+creation range (UTC). Details link to the native order and show a read-only
+timeline, verified reference only, no authority or merchant secrets. History
+and reconciliation require native order read permission in addition to
+payment configuration read permission. Legacy PNA GET bookmarks redirect;
+the duplicate legacy write/data endpoints are removed.
+
+## Customer API (once released)
+
+1. Complete native Storefront checkout prepare, review and confirm. Use the
+   accepted base IRR amount, cart fingerprint and idempotency key.
+2. POST /api/storefront/v1/orders/{orderId}/payments with JWT and UUID
+   Idempotency-Key; no request body. Only the initial committed start
+   returns Handoff. GET providers preserve RedirectUrl. Mellat requires
+   POST Handoff.Url with exact FormFields.RefId, never a query parameter.
+3. The PSP returns to its fixed HTTPS callback:
+   - POST /payments/callback/pardakhtnovin/{paymentId}
+   - GET /payments/callback/zarinpal/{paymentId}
+   - POST /payments/callback/behpardakht/{paymentId}
+4. A valid return redirects to /payments/result, a neutral localized page.
+   Correlated unsuccessful Zarinpal/Mellat returns never release, mark
+   failed or otherwise mutate payment state, or call the PSP. A later
+   valid positive callback can still be processed.
+5. Poll owned GET /api/storefront/v1/payments/{paymentId} or
+   GET /api/storefront/v1/orders/{orderId}/payments and native order
+   payment-status. Only native Paid establishes order payment.
+   Repeating the identical start key is safe for status recovery; no
+   bank call or handoff replay for an already initiated attempt.
+
+### Remaining release blockers
+
+- Obtain actual merchant documentation and test environments: exact
+  request/verify/settle, callback transport, identity/amount binding,
+  recovery/inquiry, reversal and response finality. No guessed finality.
+- Lost initial handoff: read/recover the same durable attempt; do not
+  recreate or replay the handoff until the PSP's token reuse and
+  transaction-query rules are verified.
+- Credential rotation after payment history: currently intentionally
+  blocked. Design version retention and account identity verification
+  with the merchant contract; never overwrite credentials needed by
+  outstanding attempts or infer that a new merchant is the same account.
+- Native admin cancellation/edit/manual-payment and other concurrent
+  writers must be tested with outstanding online reservations before
+  opening the gate. Native settlement side effects and outbox consumers
+  require integration tests.
+- Validate native host Razor rendering, RTL, trusted proxy HTTPS/host,
+  logging redaction, fresh/migrated SQL, and each bank's test environment.
+
+## Native Reuse Audit — refactoring phases 20–24
+
+| Requirement | Native source | Decision | Verification |
+| --- | --- | --- | --- |
+| Common administration | Messaging/Views/MessagingAdmin/_Navigation.cshtml, Index.cshtml, Queue.cshtml; MultiSms/Views/MultiSms/Configure.cshtml; ERP/Views/Shared/_ErpNavigation.cshtml | Reuse shared admin layout, native Bootstrap navigation, StoreScope, DataGrid search, localized labels and permissions. One controller, menu item and selected store. | PaymentAdminContractTests; host RTL smoke pending |
+| Transaction read | PaymentAttempt, existing PaymentHistoryQueries and PaymentReconciliationQueries; MessagingAdmin/QueueData | Extend SQL projections, fixed ordering, explicit filters and scoped details; no additional schema. | SQL history filter and cross-store detail cases |
+| Credential resolution | MerchantCredentialStore, native SettingFactory, DataProtection | Consolidate protected exact-version read/decryption; preserve history freeze and single-store constraint. | Existing credential and fake-bank SQL tests |
+| Lifecycle | OnlinePaymentCoordinator, native Order and Messaging Outbox | Remove PNA compatibility wrappers; direct shared workflow tests and durable revision verification. No additional event bus or repository. | Existing SQL fixtures, callback and settlement tests |
+| Bank return | Existing provider callback parsers and coordinator | Correlated negative browser return is neutral, no claim or PSP I/O; mismatched identity remains rejected. | SQL negative then positive return cases |
+
+No Core, StorefrontApi, database migration, CI or external package change was
+made during this refactoring. Historical phase notes remain available for
+traceability, not as current operational instructions:
+[13](README.phase13.md), [14](README.phase14.md), [15](README.phase15.md),
+[17](README.phase17.md), [18](README.phase18.md). Earlier phase notes are
+preserved in the repository history at dcb8e59b8ac2ff531bd991eaefa1261c8a80e455.
+
+## Validation
+
+From the repository root, with the .NET 10 SDK:
+
+```bash
+dotnet build BonakMarket.sln -c Release
+dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj -c Release --filter "FullyQualifiedName~Checkout.Payment"
+```
+
+Set BONAK_PAYMENT_TEST_SQLSERVER only to an isolated local SQL Server
+connection string: fixtures create/drop uniquely named test databases and
+use fake PSP responses. Refresh module localization after installation.
+Source review and commit verification were performed; SDK, Razor host,
+SQL and real merchant tests were not run in the editing environment.

@@ -15,7 +15,7 @@ already documented.
   for a `.js`, `.scss` or `.cshtml` file will match both; always take the
   `src/BonakMarket.Modules/` hit. Edits to the copy are silently overwritten on the next
   build.
-- **English only** in code, comments and XML docs. Never write German comments.
+- **English only** in code identifiers, comments and XML docs. Persian user-facing text belongs in localization resources and localized seed overlays, not hardcoded views or controllers. German is not a supported application language.
 - **Do not rewrite existing XML documentation comments** (including `<inheritdoc/>`)
   while changing code. Preserve them verbatim; touch them only when the documentation
   itself is wrong. New public members do get docs.
@@ -25,6 +25,14 @@ already documented.
 - **No new heavy client-side dependency** without asking first.
 - **Do not add eager O(n) work to constructors.** Where work was previously deferred,
   keep it deferred; justify any new up-front cost.
+
+## Native-first capability discovery (mandatory for every feature)
+
+Before writing or changing feature code, produce a short, source-backed **Native Reuse Audit** in the PR description (or implementation notes). Read the relevant `dev-docs` and inspect the actual target branch, not just the default branch, upstream docs, file names or prior chat. Trace the existing native end-to-end implementation from admin/public controllers, components and views through services, query extensions, domain entities, settings, permissions, localization, migrations, and tests. Enumerate directories or search the checked-out tree when code search is unavailable. Search synonyms (e.g. consumer/retail/MSRP/compare price, bestseller/report/homepage, wallet/credit); inspect ERP and other modules for overlapping ownership. Do not assume a capability is absent because one search failed.
+
+For every acceptance criterion record: requirement | native symbol + source path | reuse decision (reuse, thin adapter, extend, or new) | reason for any gap | verification test. Reuse native business logic, persistence, settings, pricing, validation and lifecycle as the sole source of truth. A storefront adapter may add DTOs, strict security scopes, SQL composition and transport; it must not copy calculations, create parallel tables/settings or bypass native authorization. If a native capability differs in semantics, document the exact difference and explicitly justify the smallest extension. Do not change Core, OData, other modules, schema or CI/CD for a module-scoped task without explicit approval. If discovery is incomplete, report the gap rather than claim no native feature exists or implement a speculative duplicate.
+
+Before merge, verify the audit against the final diff, check existing settings/admin UX, build and run targeted tests including relational SQL translation and actual provider integration when queries change. Record unexecuted tests and blockers; no unverified claim of successful build or deployment. Review new public contracts for frontend compatibility, units/currency, ACL, store/customer ownership, and shared paging/filtering. See `dev-docs/framework/web-api/native-reuse-audit.md` for the reusable checklist and storefront examples.
 
 ## Architecture
 
@@ -115,18 +123,17 @@ Beyond formatting:
 - Schema changes are **FluentMigrator** migrations. EF Core migrations are not used.
 - New or changed core and platform locale resources go into
   `src/BonakMarket.Core/Migrations/SmartDbContextDataSeeder.cs`.
-  - Without hints, use `AddOrUpdate(key, value, deValue)`; omit the hint arguments
-    instead of passing `null`. Keep calls with two short EN/DE texts on one line.
-  - With hints, use `AddOrUpdate(key, value, deValue, hint, deHint)`. Put the key on
-    the opening line and each of the four text arguments on its own following line.
-    Never put EN and DE texts side by side in a call that includes hints.
-  - `value`/`deValue` are the visible labels; `hint`/`deHint` are the help tooltips.
-    The hint overload appends `.Hint` itself, so pass the bare resource key.
+  - Use the native fluent builder: `AddOrUpdate(key).Value(englishValue).Value("fa", persianValue)`.
+    For hints, append `.Hint(englishHint).Hint("fa", persianHint)`. The neutral English
+    value preserves the existing fallback semantics; the Persian value overrides it for fa cultures.
+  - Do not use the legacy EN/DE overload for new or changed resources. Retain historical
+    migrations and the compatibility overload until all existing callers are migrated.
+  - Preserve resource keys and placeholders; maintain both English and Persian catalogs.
 - Plugin locale resources are an exception: add or change them only in the plugin's
-  `Localization/resources.<culture>.xml` files under
-  `src/BonakMarket.Modules/<Name>/` (including `en-us` and `de-de`). Do not put
-  plugin resources in `SmartDbContextDataSeeder.cs`. Define labels and `.Hint`
-  entries as separate `LocaleResource` nodes in each relevant XML file.
+  `Localization/resources.en-us.xml` and `Localization/resources.fa-ir.xml` files under
+  `src/BonakMarket.Modules/<Name>/`. Do not put plugin resources in `SmartDbContextDataSeeder.cs`.
+  Define labels and `.Hint` entries as separate `LocaleResource` nodes in each XML file.
+  Do not add German locale packs, installer assets or message templates.
 - Every new admin model property must carry `[LocalizedDisplay]` with a resource key.
   Set the shared prefix once on the class and use `*` on each property, so the keys
   cannot drift apart:
@@ -141,7 +148,7 @@ Beyond formatting:
   ```
 
   Each visible property needs both a `Fields.<Prop>` label and a `Fields.<Prop>.Hint`
-  tooltip, in English *and* German.
+  tooltip, in English *and* Persian.
 
 ## Client code
 

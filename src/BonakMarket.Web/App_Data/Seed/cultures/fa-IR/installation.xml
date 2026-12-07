@@ -18,7 +18,7 @@
         <Value>کانکشن استرینگ</Value>
     </LocaleResource>
     <LocaleResource Name="FindMoreInfo">
-        <Value><![CDATA[Find more info <a href="{0}" rel="nofollow" target="_blank">here</a>.]]></Value>
+        <Value><![CDATA[اطلاعات بیشتر را <a href="{0}" rel="nofollow" target="_blank">اینجا</a> مشاهده کنید.]]></Value>
     </LocaleResource>
     <LocaleResource Name="ConnectionStringValues">
         <Value>مقدار اس کیوال کانکشن را وارد کنید</Value>
@@ -156,7 +156,7 @@
         <Value>ساخت دیتابیس</Value>
     </LocaleResource>
     <LocaleResource Name="Progress.InstallingModules">
-        <Value>Installing module {0} of {1}</Value>
+        <Value>در حال نصب ماژول {0} از {1}</Value>
     </LocaleResource>
     <LocaleResource Name="Progress.ProcessingMedia">
         <Value>پردازش فایلهای مدیا</Value>

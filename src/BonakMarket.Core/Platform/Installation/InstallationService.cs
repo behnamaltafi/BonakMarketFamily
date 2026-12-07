@@ -481,15 +481,15 @@ public partial class InstallationService : IInstallationService
             return language;
         }
 
-        // Try to resolve install language from CurrentCulture
-        language = installLanguages.Where(MatchLanguageByCurrentCulture).FirstOrDefault();
+        // Prefer the configured installer default unless the user has selected a language.
+        language = installLanguages.FirstOrDefault(x => x.IsDefault);
         if (language != null)
         {
             return language;
         }
 
-        // If we got here, the language code is not found. Let's return the default one
-        language = installLanguages.Where(x => x.IsDefault).FirstOrDefault();
+        // Fall back to the current culture if no default was configured.
+        language = installLanguages.FirstOrDefault(MatchLanguageByCurrentCulture);
         if (language != null)
         {
             return language;
@@ -546,6 +546,7 @@ public partial class InstallationService : IInstallationService
             var seedRoot = new LocalFileSystem(PathUtility.Join(_appContext.AppDataRoot.Root, SeedDataSource.AppDataFolder));
 
             _appLanguages = SeedDataSource.DiscoverCultures(seedRoot)
+                .Where(x => !CultureHelper.IsGermanCulture(x.Culture))
                 .Select(x => new InstallationAppLanguageMetadata
                 {
                     Culture = x.Culture,
@@ -575,7 +576,7 @@ public partial class InstallationService : IInstallationService
             // The language code is the unique SEO code from "culture.json", e.g. "de".
             var seedRoot = new LocalFileSystem(PathUtility.Join(_appContext.AppDataRoot.Root, SeedDataSource.AppDataFolder));
 
-            foreach (var culture in SeedDataSource.DiscoverCultures(seedRoot))
+            foreach (var culture in SeedDataSource.DiscoverCultures(seedRoot).Where(x => !CultureHelper.IsGermanCulture(x.Culture)))
             {
                 var file = seedRoot.GetFile(PathUtility.Join(SeedDataSource.CulturesFolder, culture.Culture, InstallationResourcesFileName));
                 if (!file.Exists)

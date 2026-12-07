@@ -247,6 +247,23 @@ public class OrderController : AdminController
             orderQuery = orderQuery.Where(x => x.StoreId == model.StoreId);
         }
 
+        // Use the administrator's native date picker time zone, as for creation date.
+        // Match the start of the promised window, not the shipment's actual delivery time.
+        if (model.DeliveryStartDate.HasValue)
+        {
+            var deliveryFromUtc = dtHelper.ConvertToUtcTime(model.DeliveryStartDate.Value.Date, dtHelper.CurrentTimeZone);
+            orderQuery = orderQuery.Where(x => x.ScheduledDeliveryStartUtc >= deliveryFromUtc);
+        }
+        if (model.DeliveryEndDate.HasValue)
+        {
+            var deliveryToUtc = dtHelper.ConvertToUtcTime(model.DeliveryEndDate.Value.Date.AddDays(1), dtHelper.CurrentTimeZone);
+            orderQuery = orderQuery.Where(x => x.ScheduledDeliveryStartUtc < deliveryToUtc);
+        }
+        if (model.DeliverySlotId > 0)
+        {
+            orderQuery = orderQuery.Where(x => x.DeliverySlotId == model.DeliverySlotId);
+        }
+
         orderQuery = orderQuery
             .Where(x => !x.Deleted)
             .OrderByDescending(x => x.CreatedOnUtc)
@@ -1925,6 +1942,24 @@ public class OrderController : AdminController
         model.ShippingMethod = order.ShippingMethod.NaIfEmpty();
         model.CreatedOn = Services.DateTimeHelper.ConvertToUserTime(order.CreatedOnUtc, DateTimeKind.Utc);
         model.UpdatedOn = Services.DateTimeHelper.ConvertToUserTime(order.UpdatedOnUtc, DateTimeKind.Utc);
+
+        if (order.ScheduledDeliveryStartUtc.HasValue && order.ScheduledDeliveryEndUtc.HasValue)
+        {
+            var zone = TimeZoneInfo.Utc;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(order.ScheduledDeliveryTimeZoneId))
+                    zone = TimeZoneInfo.FindSystemTimeZoneById(order.ScheduledDeliveryTimeZoneId);
+            }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                // Preserve an unambiguous UTC display if the historical time zone is unavailable.
+            }
+
+            var start = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(order.ScheduledDeliveryStartUtc.Value, DateTimeKind.Utc), zone);
+            var end = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(order.ScheduledDeliveryEndUtc.Value, DateTimeKind.Utc), zone);
+            model.ScheduledDeliveryWindow = $"{start:g} – {end:g} ({zone.Id})";
+        }
         model.EditUrl = Url.Action(nameof(Edit), "Order", new { id = order.Id });
 
         if (!model.CustomerDeleted)
@@ -1944,6 +1979,10 @@ public class OrderController : AdminController
 
         await MapperFactory.MapAsync(order, model);
         await PrepareOrderOverviewModel(model, order);
+
+        model.CanRescheduleDelivery = order.DeliverySlotId.HasValue &&
+            (order.OrderStatus == OrderStatus.Pending || order.OrderStatus == OrderStatus.Processing) &&
+            order.ShippingStatus == ShippingStatus.NotYetShipped;
 
         if (order.AffiliateId != 0)
         {

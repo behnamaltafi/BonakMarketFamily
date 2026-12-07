@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MessageTemplate>
+	<To>{{ GiftCard.RecipientName }} &lt;{{ GiftCard.RecipientEmail }}&gt;</To>
+	<ReplyTo>{{ GiftCard.RecipientName }} &lt;{{ GiftCard.RecipientEmail }}&gt;</ReplyTo>
+	<Subject>{{ GiftCard.SenderName }} کارت هدیه فروشگاه {{ Store.Name }} را برای شما ارسال کرده است</Subject>
+	<ModelTypes>GiftCard, GiftCard.PurchasedWithOrderItem, GiftCard.PurchasedWithOrderItem.Product, GiftCard.PurchasedWithOrderItem.Order.Customer</ModelTypes>
+	<Body><![CDATA[{% extends 'master' %}
+
+{% block 'body' %}
+<div dir="rtl" lang="fa" style="text-align:right">
+<h1>
+  سلام {{ GiftCard.RecipientName }},
+</h1>
+
+<p>
+	شما یک کارت هدیه به مبلغ <b class="text-success text-lg">{{ GiftCard.Amount }}</b> برای خرید از فروشگاه <a href="{{ Store.Url }}">{{ Store.Name }}</a> دریافت کرده‌اید.
+</p>
+
+<table class="w-100">
+	<tr>
+  	<td class="bg-success text-white p-3 text-center">
+        <b>کد کارت هدیه شما:</b><br />
+  		<b class="text-xl">{{ GiftCard.CouponCode }}</b>
+    </td>
+  </tr> 
+</table>
+
+<p>&nbsp;</p>
+
+<table class="w-100 brd bg-light">
+	<tr>
+  	<td class="p-3">
+      <h3 class="mb-3">
+        پیام شخصی
+      </h3>
+      <p>
+        {{ GiftCard.Message }}
+      </p>
+    </td>
+  </tr> 
+</table>
+
+</div>
+{% endblock %}]]></Body>
+</MessageTemplate>

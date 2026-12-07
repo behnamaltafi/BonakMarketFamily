@@ -1,0 +1,61 @@
+@using BonakMarket.Admin.Models.Shipping
+@model DeliveryCalendarAdminModel
+@{
+    const string key = "Admin.Configuration.Shipping.Scheduling.";
+    ViewBag.Title = T(key + "Calendar").Value;
+    var zone = TimeZoneInfo.FindSystemTimeZoneById(Model.TimeZoneId);
+    string LocalTime(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone).ToString("g");
+}
+<div class="section-header">
+    <div class="title">
+        <a sm-backto asp-action="Edit" asp-route-storeId="@Model.StoreId" asp-route-shippingMethodId="@Model.ShippingMethodId"></a>
+        <span>@ViewBag.Title</span>
+    </div>
+    <div class="options">
+        <a sm-if="Model.CanReadOrders" asp-action="Reservations" asp-route-storeId="@Model.StoreId" asp-route-shippingMethodId="@Model.ShippingMethodId" class="btn btn-secondary">@T(key + "Reservations")</a>
+    </div>
+</div>
+<div class="card">
+    <div class="card-body">
+        <form method="get" asp-action="Calendar" class="form-inline mb-3">
+            <input type="hidden" name="storeId" value="@Model.StoreId" />
+            <input type="hidden" name="shippingMethodId" value="@Model.ShippingMethodId" />
+            <editor asp-for="Date" asp-template="DateTime" />
+            <button type="submit" class="btn btn-secondary ml-2">@T("Admin.Common.Search")</button>
+        </form>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <a asp-action="Calendar" asp-route-storeId="@Model.StoreId" asp-route-shippingMethodId="@Model.ShippingMethodId" asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" class="btn btn-light">@T(key + "PreviousDay")</a>
+            <strong>@Model.Date.ToString("D") (@Model.TimeZoneId)</strong>
+            <a asp-action="Calendar" asp-route-storeId="@Model.StoreId" asp-route-shippingMethodId="@Model.ShippingMethodId" asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" class="btn btn-light">@T(key + "NextDay")</a>
+        </div>
+        @if (Model.Slots.Count == 0)
+        {
+            <div class="alert alert-info">@T(key + "NoSlots")</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead><tr>
+                        <th>@T("Admin.Common.ID")</th><th>@T(key + "Fields.StartTime")</th><th>@T(key + "Fields.EndTime")</th>
+                        <th>@T(key + "Fields.Capacity")</th><th>@T(key + "Allocated")</th><th>@T(key + "Remaining")</th><th>@T(key + "Fields.IsActive")</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var slot in Model.Slots)
+                        {
+                            <tr>
+                                <td>@slot.Id</td><td>@LocalTime(slot.StartUtc)</td><td>@LocalTime(slot.EndUtc)</td>
+                                <td>@slot.Capacity</td><td>@slot.AllocatedCount</td>
+                                <td>@(slot.IsActive ? Math.Max(0, slot.Capacity - slot.AllocatedCount) : 0)</td>
+                                <td>@(slot.IsActive ? T(key + "Active") : T(key + "Inactive"))</td>
+                                <td>
+                                    <a sm-if="Model.CanReadOrders" asp-action="Reservations" asp-route-storeId="@Model.StoreId" asp-route-shippingMethodId="@Model.ShippingMethodId" asp-route-slotId="@slot.Id" class="btn btn-light btn-sm">@T(key + "Reservations")</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

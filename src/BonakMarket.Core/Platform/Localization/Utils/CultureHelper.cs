@@ -188,6 +188,15 @@ public static class CultureHelper
     public static bool IsRtl
         => CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
 
+    /// <summary>
+    /// Determines whether the culture belongs to the German language family.
+    /// </summary>
+    public static bool IsGermanCulture(string cultureName)
+    {
+        return !string.IsNullOrWhiteSpace(cultureName)
+            && GetBaseCultureName(cultureName).Equals("de", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string GetBaseCultureName(string cultureName)
     {
         Guard.NotEmpty(cultureName);

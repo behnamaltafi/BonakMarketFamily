@@ -10,6 +10,10 @@
     <meta charset="utf-8">
     <title>@Assets.GetDocumentTitle(false)</title>
     <link rel="stylesheet" type="text/css" href="~/css/print.css" />
+    @if (WorkContext.WorkingLanguage.GetTwoLetterISOLanguageName().EqualsNoCase("fa"))
+    {
+        <link rel="stylesheet" type="text/css" href="~/bundle/css/persian.css" />
+    }
     <link sm-if="WorkContext.WorkingLanguage.Rtl" rel="stylesheet" type="text/css" href="~/css/print-rtl.css" />
 
     <zone name="print_stylesheets"></zone>

@@ -6,6 +6,15 @@ public class OrderListModel : ModelBase
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
 
+    [LocalizedDisplay("*DeliveryStartDate")]
+    public DateTime? DeliveryStartDate { get; set; }
+
+    [LocalizedDisplay("*DeliveryEndDate")]
+    public DateTime? DeliveryEndDate { get; set; }
+
+    [LocalizedDisplay("*DeliverySlotId")]
+    public int? DeliverySlotId { get; set; }
+
     [LocalizedDisplay("*CustomerEmail")]
     public string CustomerEmail { get; set; }
 

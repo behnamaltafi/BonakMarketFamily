@@ -589,6 +589,7 @@ public partial class XmlResourceManager : IXmlResourceManager
         try
         {
             var result = await client.GetFromJsonAsync<ResourceSetsResponse>(url, cancelToken);
+            result?.Resources.RemoveAll(x => x.Language == null || CultureHelper.IsGermanCulture(x.Language.Culture));
             return result;
         }
         catch
@@ -607,6 +608,12 @@ public partial class XmlResourceManager : IXmlResourceManager
             return true;
         }
 
+        var source = response.Resources.FirstOrDefault(x => x.Id == setId);
+        if (source?.Language == null || CultureHelper.IsGermanCulture(source.Language.Culture))
+        {
+            return false;
+        }
+
         var success = false;
         var numUpdated = 0;
 
@@ -622,7 +629,6 @@ public partial class XmlResourceManager : IXmlResourceManager
 
             // 1. Download resources.
             var client = _httpClientFactory.CreateClient();
-            var source = response.Resources.First(x => x.Id == setId);
             var xmlDoc = await DownloadResourceSetInternal(client, source.DownloadUrl, _storeContext.CurrentStore.GetBaseUrl(), cancelToken);
 
             if (cancelToken.IsCancellationRequested)

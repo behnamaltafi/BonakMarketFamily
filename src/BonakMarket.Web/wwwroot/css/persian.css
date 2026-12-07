@@ -1,0 +1,64 @@
+/* Vazirmatn v33.003, SIL OFL 1.1. See ../fonts/vazirmatn/OFL.txt. */
+@font-face {
+    font-family: "Vazirmatn";
+    src: url("../fonts/vazirmatn/Vazirmatn.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Vazirmatn Print";
+    src: url("../fonts/vazirmatn/Vazirmatn-Regular.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 400;
+}
+
+@font-face {
+    font-family: "Vazirmatn Print";
+    src: url("../fonts/vazirmatn/Vazirmatn-Bold.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 700;
+}
+
+/* Scope Persian typography to the working language. Do not change English UI. */
+html:lang(fa) body,
+html:lang(fa) input,
+html:lang(fa) select,
+html:lang(fa) textarea,
+html:lang(fa) button,
+html:lang(fa) h1,
+html:lang(fa) h2,
+html:lang(fa) h3,
+html:lang(fa) h4,
+html:lang(fa) h5,
+html:lang(fa) h6,
+html:lang(fa) .h1,
+html:lang(fa) .h2,
+html:lang(fa) .h3,
+html:lang(fa) .h4,
+html:lang(fa) .h5,
+html:lang(fa) .h6 {
+    font-family: "Vazirmatn", "Vazirmatn Print", "Noto Sans Arabic", Tahoma, "Segoe UI", sans-serif;
+}
+
+/* Technical values keep their original character order, even in RTL forms. */
+html:lang(fa) input[type="email"],
+html:lang(fa) input[type="tel"],
+html:lang(fa) input[type="url"],
+html:lang(fa) input[type="password"],
+html:lang(fa) input[type="number"],
+html:lang(fa) input[inputmode="tel"],
+html:lang(fa) input[autocomplete="one-time-code"],
+html:lang(fa) input[data-editor="date-time"],
+html:lang(fa) input[name="Sku" i],
+html:lang(fa) input[name$=".Sku" i],
+html:lang(fa) input[name="Gtin" i],
+html:lang(fa) input[name$=".Gtin" i],
+html:lang(fa) input[name="ManufacturerPartNumber" i],
+html:lang(fa) input[name$=".ManufacturerPartNumber" i],
+html:lang(fa) input[dir="ltr"],
+html:lang(fa) textarea[dir="ltr"] {
+    direction: ltr;
+    text-align: left;
+}

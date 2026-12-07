@@ -1,0 +1,56 @@
+@model ErpIndexModel
+@{
+    Layout = "_ConfigureModule";
+}
+<partial name="_ErpNavigation" />
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+    <h4 class="mb-2">@T("Plugins.ERP.Admin.Connections")</h4>
+    <a class="btn btn-primary mb-2" asp-action="Edit" asp-route-id="0"><icon name="plus" /> @T("Plugins.ERP.Admin.NewConnection")</a>
+</div>
+<div class="card mb-4">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr><th>@T("Plugins.ERP.Admin.Name")</th><th>@T("Plugins.ERP.CustomerMappings.Company")</th><th>@T("Plugins.ERP.CustomerMappings.Source")</th><th>@T("Plugins.ERP.Admin.Provider")</th><th>@T("Plugins.ERP.CustomerMappings.Status")</th><th>@T("Plugins.ERP.Admin.Actions")</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var c in Model.Connections)
+            {
+                <tr>
+                    <td><strong>@c.Name</strong><small class="d-block text-muted">@c.Code</small></td>
+                    <td>@c.CompanyCode</td><td>@c.SourceCode</td><td>@c.Provider</td>
+                    <td><span class="badge @(c.Enabled ? "badge-success" : "badge-secondary")">@T(c.Enabled ? "Plugins.ERP.Admin.Enabled" : "Plugins.ERP.Admin.Disabled")</span></td>
+                    <td class="text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@c.Id">@T("Admin.Common.Configure")</a>
+                        <a class="btn btn-sm btn-outline-secondary" asp-action="Catalog" asp-route-id="@c.Id">@T("Plugins.ERP.Admin.Catalog")</a>
+                    </td>
+                </tr>
+            }
+            @if (Model.Connections.Count == 0)
+            {
+                <tr><td colspan="6" class="text-center text-muted py-4">@T("Plugins.ERP.Admin.Empty")</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="card">
+    <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.Admin.RecentRuns")</h5></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>@T("Plugins.ERP.Admin.Connection")</th><th>@T("Plugins.ERP.CustomerMappings.Operation")</th><th>@T("Plugins.ERP.CustomerMappings.Status")</th><th>@T("Plugins.ERP.CustomerMappings.Started")</th><th>@T("Plugins.ERP.Admin.RowCount")</th><th>@T("Plugins.ERP.CustomerMappings.Error")</th></tr></thead>
+            <tbody>
+            @foreach (var run in Model.Runs)
+            {
+                <tr><td>@run.ConnectionId</td><td>@T("Plugins.ERP.Admin.Operation." + run.Operation)</td>
+                    <td><span class="badge @(run.Status == "Succeeded" ? "badge-success" : run.Status == "Failed" ? "badge-danger" : "badge-secondary")">@(run.Status is "Running" or "Succeeded" or "Failed" or "Cancelled" or "Interrupted" or "RequiresReview" ? T("Plugins.ERP.CustomerMappings.Run." + run.Status).Value : run.Status)</span></td>
+                    <td class="text-nowrap">@run.StartedUtc.ToString("yyyy-MM-dd HH:mm")</td><td>@run.Rows</td><td>@run.ErrorCode</td></tr>
+            }
+            @if (Model.Runs.Count == 0)
+            {
+                <tr><td colspan="6" class="text-center text-muted py-4">@T("Plugins.ERP.Admin.Empty")</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

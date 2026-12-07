@@ -1,0 +1,44 @@
+@using BonakMarket.Web.TagHelpers.Admin
+@model PaymentReconciliationRowModel
+
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    ViewBag.Title = T("Plugins.PaymentGateway.Reconciliation.Title").Value;
+    string provider = ViewBag.ProviderFilter;
+}
+
+<div class="section-header">
+    <div class="title"><icon name="list" /> @ViewBag.Title</div>
+    <div class="options">
+        <a asp-action="Reconciliation" asp-route-provider="@provider" class="btn btn-secondary"><icon name="refresh" /> @T("Plugins.PaymentGateway.Reconciliation.Refresh")</a>
+    </div>
+</div>
+
+<partial name="_Navigation" />
+@await Component.InvokeAsync("StoreScope")
+<div class="alert alert-warning">@T("Plugins.PaymentGateway.Reconciliation.ReadOnly")</div>
+<partial name="_ProviderFilter" />
+
+@if (ViewBag.HasStore == true)
+{
+    <datagrid id="payment-reconciliation" allow-resize="true" version="2">
+        <datasource read="@Url.Action("ReconciliationData", new { provider })" />
+        <paging position="Bottom" show-size-chooser="true" />
+        <sorting enabled="false" />
+        <columns>
+            <column for="OrderId"><display-template><a :href="item.row.DetailsUrl">{{ item.value }}</a></display-template></column>
+            <column for="ProviderLabel" />
+            <column for="Amount" />
+            <column for="CurrencyCode" />
+            <column for="ReasonLabel" />
+            <column for="ConfirmationResponseStatus" />
+            <column for="ConfirmationReportedAmount" />
+            <column for="HoldsReservation" />
+            <column for="UpdatedOnUtc" />
+        </columns>
+    </datagrid>
+}
+else
+{
+    <div class="alert alert-info">@T("Plugins.PaymentGateway.Configuration.SelectStore")</div>
+}

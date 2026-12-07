@@ -5,5 +5,17 @@
   "PriceSettings": {
     "LimitedOfferBadgeLabel": "پیشنهاد محدود",
     "OfferBadgeLabel": "پیشنهاد ویژه"
+  },
+  "DateTimeSettings": {
+    "DefaultStoreTimeZoneId": "Asia/Tehran"
+  },
+  "MeasureSettings": {
+    "BaseDimensionId": "$ref:MeasureDimension:cm",
+    "BaseWeightId": "$ref:MeasureWeight:kg"
+  },
+  "CurrencySettings": {
+    "PrimaryCurrencyId": "$ref:Currency:IRR",
+    "PrimaryExchangeCurrencyId": "$ref:Currency:IRR",
+    "AutoUpdateEnabled": false
   }
 }

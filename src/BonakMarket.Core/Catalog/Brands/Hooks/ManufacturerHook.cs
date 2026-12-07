@@ -13,6 +13,18 @@ internal class ManufacturerHook : AsyncDbSaveHook<Manufacturer>
         _db = db;
     }
 
+    protected override Task<HookResult> OnInsertingAsync(Manufacturer entity, IHookedEntity entry, CancellationToken cancelToken)
+    {
+        CatalogNameNormalization.Apply(entry, nameof(Manufacturer.Name));
+        return Task.FromResult(HookResult.Ok);
+    }
+
+    protected override Task<HookResult> OnUpdatingAsync(Manufacturer entity, IHookedEntity entry, CancellationToken cancelToken)
+    {
+        CatalogNameNormalization.Apply(entry, nameof(Manufacturer.Name));
+        return Task.FromResult(HookResult.Ok);
+    }
+
     protected override Task<HookResult> OnInsertedAsync(Manufacturer entity, IHookedEntity entry, CancellationToken cancelToken)
         => Task.FromResult(HookResult.Ok);
 

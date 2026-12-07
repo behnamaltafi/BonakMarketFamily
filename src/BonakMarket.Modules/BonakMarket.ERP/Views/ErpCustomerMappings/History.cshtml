@@ -1,0 +1,56 @@
+@model ErpCustomerHistoryModel
+@{
+    Layout = "_ConfigureModule";
+}
+<partial name="_ErpNavigation" />
+<h4>@T("Plugins.ERP.CustomerMappings.History") — @Model.MappingId</h4>
+<a class="btn btn-outline-secondary mb-3" asp-action="Index">@T("Plugins.ERP.CustomerMappings.Title")</a>
+<form method="get" asp-action="History" class="card card-body mb-3">
+    <input type="hidden" name="mappingId" value="@Model.MappingId" />
+    <div class="form-row align-items-end"><div class="form-group col-md-4">
+    <label for="history-status">@T("Plugins.ERP.CustomerMappings.Status")</label>
+    <select name="status" id="history-status" class="form-control">
+        <option value="">@T("Plugins.ERP.CustomerMappings.All")</option>
+        @foreach (var status in new[] { "Running", "Succeeded", "Failed", "Cancelled", "Interrupted", "RequiresReview" })
+        {
+            <option value="@status" selected="@(Model.Status == status)">@T("Plugins.ERP.CustomerMappings.Run." + status)</option>
+        }
+    </select></div>
+    <div class="form-group col-md-auto"><button class="btn btn-primary" type="submit">@T("Plugins.ERP.CustomerMappings.Search")</button></div></div>
+</form>
+<div class="card mb-3"><div class="table-responsive">
+<table class="table table-hover mb-0">
+    <thead><tr>
+        <th>@T("Plugins.ERP.CustomerMappings.Operation")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Attempt")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Status")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Started")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Finished")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Rows")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Error")</th>
+        <th>@T("Plugins.ERP.CustomerMappings.Correlation")</th>
+    </tr></thead>
+    <tbody>
+    @foreach (var row in Model.Rows)
+    {
+        <tr>
+            <td>@T("Plugins.ERP.CustomerMappings.Operation." + row.Operation)</td>
+            <td>@row.AttemptNumber</td>
+            <td><span class="badge @(row.Status == "Succeeded" ? "badge-success" : row.Status == "Failed" ? "badge-danger" : row.Status == "RequiresReview" ? "badge-warning" : "badge-secondary")">@T("Plugins.ERP.CustomerMappings.Run." + row.Status)</span></td>
+            <td>@row.StartedUtc</td><td>@row.FinishedUtc</td><td>@row.Rows</td>
+            <td>@row.ErrorCode</td><td>@row.CorrelationId</td>
+        </tr>
+    }
+        @if (!Model.Rows.Any()) { <tr><td colspan="8" class="text-center text-muted py-4">@T("Plugins.ERP.Admin.Empty")</td></tr> }
+    </tbody>
+</table>
+</div></div>
+<p class="text-muted">@T("Plugins.ERP.Admin.Total"): @Model.Rows.TotalCount</p>
+@if (Model.Rows.HasPreviousPage)
+{
+    <a class="btn btn-secondary" asp-action="History" asp-route-mappingId="@Model.MappingId" asp-route-status="@Model.Status" asp-route-page="@(Model.Rows.PageNumber - 1)">@T("Plugins.ERP.CustomerMappings.Previous")</a>
+}
+@if (Model.Rows.HasNextPage)
+{
+    <a class="btn btn-secondary" asp-action="History" asp-route-mappingId="@Model.MappingId" asp-route-status="@Model.Status" asp-route-page="@(Model.Rows.PageNumber + 1)">@T("Plugins.ERP.CustomerMappings.Next")</a>
+}

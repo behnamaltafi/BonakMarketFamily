@@ -1,0 +1,79 @@
+@using BonakMarket.Admin.Models.Shipping
+@using BonakMarket.Core.Checkout.Shipping.Scheduling
+@model DeliveryReservationsAdminModel
+@{
+    const string key = "Admin.Configuration.Shipping.Scheduling.";
+    ViewBag.Title = T(key + "Reservations").Value;
+    var zone = TimeZoneInfo.FindSystemTimeZoneById(Model.TimeZoneId);
+    string LocalTime(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone).ToString("g");
+}
+<div class="section-header">
+    <div class="title">
+        <a sm-backto asp-action="Calendar" asp-route-storeId="@Model.StoreId" asp-route-shippingMethodId="@Model.ShippingMethodId"></a>
+        <span>@ViewBag.Title</span>
+    </div>
+</div>
+<div class="card">
+    <div class="card-body">
+        <form method="get" asp-action="Reservations" class="mb-3">
+            <input asp-for="StoreId" type="hidden" />
+            <input asp-for="ShippingMethodId" type="hidden" />
+            <div class="form-row">
+                <div class="col-md-3">
+                    <label asp-for="SlotId">@T("Admin.Orders.List.DeliverySlotId")</label>
+                    <input asp-for="SlotId" type="number" min="1" class="form-control" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="OrderId">@T(key + "OrderId")</label>
+                    <input asp-for="OrderId" type="number" min="1" class="form-control" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="Status">@T(key + "ReservationStatus")</label>
+                    <select asp-for="Status" class="form-control">
+                        <option value="">@T("Admin.Common.All")</option>
+                        @foreach (var status in Enum.GetValues<DeliveryReservationStatus>())
+                        {
+                            <option value="@status">@T(key + "ReservationStatus." + status)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary">@T("Admin.Common.Search")</button>
+                </div>
+            </div>
+        </form>
+        <p class="text-muted">@T(key + "ReservationCount"): @Model.Rows.TotalCount</p>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead><tr>
+                    <th>@T("Admin.Common.ID")</th><th>@T("Admin.Orders.List.DeliverySlotId")</th><th>@T(key + "OrderId")</th>
+                    <th>@T("Admin.Orders.Fields.Customer")</th><th>@T(key + "ReservationStatus")</th>
+                    <th>@T(key + "Fields.StartTime")</th><th>@T(key + "Fields.EndTime")</th>
+                    <th>@T("Common.CreatedOn")</th><th>@T(key + "ExpiresAt")</th>
+                </tr></thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <td>@row.Id</td><td>@row.SlotId</td>
+                            <td>
+                                @if (row.OrderIsVisible)
+                                {
+                                    <a asp-controller="Order" asp-action="Edit" asp-route-id="@row.OrderId">@row.OrderId</a>
+                                }
+                                else
+                                {
+                                    @row.OrderId
+                                }
+                            </td>
+                            <td>@row.CustomerId</td><td>@T(key + "ReservationStatus." + row.Status)</td>
+                            <td>@LocalTime(row.StartUtc)</td><td>@LocalTime(row.EndUtc)</td>
+                            <td>@LocalTime(row.CreatedOnUtc)</td><td>@(row.ExpiresAtUtc.HasValue ? LocalTime(row.ExpiresAtUtc.Value) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <pagination sm-list-items="Model.Rows" sm-query-param="page" />
+    </div>
+</div>

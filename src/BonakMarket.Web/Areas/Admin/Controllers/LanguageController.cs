@@ -147,6 +147,11 @@ public class LanguageController : AdminController
     [Permission(Permissions.Configuration.Language.Create)]
     public async Task<IActionResult> Create(LanguageModel model, bool continueEditing)
     {
+        if (CultureHelper.IsGermanCulture(model.LanguageCulture))
+        {
+            ModelState.AddModelError(nameof(model.LanguageCulture), T("Admin.Configuration.Languages.GermanNotSupported").Value);
+        }
+
         if (ModelState.IsValid)
         {
             var language = await MapperFactory.MapAsync<LanguageModel, Language>(model);
@@ -206,6 +211,12 @@ public class LanguageController : AdminController
         if (language == null)
         {
             return NotFound();
+        }
+
+        if (CultureHelper.IsGermanCulture(model.LanguageCulture)
+            && (model.Published || !CultureHelper.IsGermanCulture(language.LanguageCulture)))
+        {
+            ModelState.AddModelError(nameof(model.LanguageCulture), T("Admin.Configuration.Languages.GermanNotSupported").Value);
         }
 
         if (ModelState.IsValid)
@@ -626,6 +637,8 @@ public class LanguageController : AdminController
             result = JsonSerializer.Deserialize<ResourceSetsResponse>(jsonString, SmartJsonOptions.Default);
         }
 
+        result?.Resources.RemoveAll(x => x.Language == null || CultureHelper.IsGermanCulture(x.Language.Culture));
+
         result?.Resources
             .Where(x => x.Language != null)
             .Each(x => x.Language.Culture = CultureHelper.GetValidCultureCode(x.Language.Culture));
@@ -640,6 +653,7 @@ public class LanguageController : AdminController
         var lastImportInfos = await _resourceManager.GetLastResourceSetImportInfosAsync();
 
         var allCultures = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
+            .Where(x => !CultureHelper.IsGermanCulture(x.Name) || x.Name.EqualsNoCase(language?.LanguageCulture))
             .OrderBy(x => x.DisplayName)
             .ToList();
 

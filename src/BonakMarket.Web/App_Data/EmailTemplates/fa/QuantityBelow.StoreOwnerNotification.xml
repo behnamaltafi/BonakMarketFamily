@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MessageTemplate>
+	<To>{{ Email.DisplayName }} &lt;{{ Email.Email }}&gt;</To>
+	<Subject>{{ Store.Name }} - موجودی کالای «{{ Product.Name | Truncate:30 }}» کمتر از حداقل موجودی است.</Subject>
+	<ModelTypes>Product</ModelTypes>
+	<Body><![CDATA[{% extends 'master' %}
+
+{% block 'body' %}
+<div dir="rtl" lang="fa" style="text-align:right">
+
+<h1>
+  هشدار کاهش موجودی،
+</h1>
+<p>
+  موجودی کالای زیر کمتر از حداقل موجودی مجاز است:
+</p>
+
+<p>
+  <b>کالا:</b><br />
+  <a href="{{ Product.Url }}">{{ Product.Name }}</a>
+</p>
+
+<p>
+  <b>شناسه / کد کالا:</b><br />
+  {{ Product.Id }} / {{ Product.Sku }}
+</p>
+
+<p>
+  <b>موجودی:</b><br />
+  {{ Product.StockQuantity }}
+</p>
+
+
+</div>
+{% endblock %}]]></Body>
+</MessageTemplate>

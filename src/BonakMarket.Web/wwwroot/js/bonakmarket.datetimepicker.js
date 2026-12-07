@@ -46,6 +46,16 @@
         return element;
     }
 
+    function localizedTooltips() {
+        const tooltips = { ...defaults.tooltips };
+        for (const name of Object.keys(tooltips)) {
+            const key = 'Common.DatePicker.' + name[0].toUpperCase() + name.slice(1);
+            const value = window.Res?.[key];
+            if (value && value !== key) tooltips[name] = value;
+        }
+        return tooltips;
+    }
+
     function merge(options, base = defaults) {
         const result = { ...base, ...options };
         for (const key of ['buttons', 'icons', 'tooltips', 'widgetPositioning']) {
@@ -70,8 +80,11 @@
             this.widget = null;
             this._dates = [];
             this.destroyed = false;
-            this._options = merge(options);
+            this._options = merge(options, { ...defaults, tooltips: localizedTooltips() });
             this._options.locale ||= moment.locale();
+            const isPersian = namespace.globalization?.culture?.dateTimeFormat?.persianCalendar;
+            this.calendar = isPersian ? namespace.persianCalendar : null;
+            if (isPersian && !this.calendar?.available) throw new Error('Persian calendar is unavailable.');
             this._configure();
             this._viewDate = this.getMoment();
             this._emptyDate = this._viewDate.clone();
@@ -141,7 +154,9 @@
             if (value === undefined) result = moment();
             else if (moment.isMoment(value)) result = value.clone();
             else if (typeof value === 'string') {
-                result = value === 'now' ? moment() : moment(value, this.parseFormats, this._options.locale, this._options.useStrict);
+                result = value === 'now' ? moment() : this.calendar
+                    ? this.calendar.parse(value, this.parseFormats, this._options.locale)
+                    : moment(value, this.parseFormats, this._options.locale, this._options.useStrict);
             }
             else result = moment(value);
             if (this._options.timeZone) result.tz(this._options.timeZone);
@@ -154,6 +169,30 @@
 
         _lastDate() { return (this._dates.at(-1) || this._emptyDate).clone(); }
 
+        _format(value, pattern) {
+            return this.calendar ? this.calendar.format(value, pattern) : value.format(pattern);
+        }
+
+        _parts(value) {
+            return this.calendar ? this.calendar.parts(value) :
+                { year: value.year(), month: value.month() + 1, day: value.date() };
+        }
+
+        _compare(value, other, unit) {
+            if (this.calendar && (unit === 'M' || unit === 'y')) return this.calendar.compare(value, other, unit);
+            return value.isBefore(other, unit) ? -1 : value.isAfter(other, unit) ? 1 : 0;
+        }
+
+        _add(value, amount, unit) {
+            return this.calendar ? this.calendar.add(value, amount, unit) : value.clone().add(amount, unit);
+        }
+
+        _startOf(value, unit) {
+            return this.calendar && (unit === 'M' || unit === 'y')
+                ? this.calendar.startOf(value, unit)
+                : value.clone().startOf(unit);
+        }
+
         _contains(values, value, unit) {
             if (Array.isArray(values)) return values.some(item => unit === 'd' ? this._parse(item).isSame(value, 'd') : Number(item) === value.hour());
             return values[unit === 'd' ? value.format('YYYY-MM-DD') : value.format('H')] === true;
@@ -162,8 +201,9 @@
         _isValid(value, unit) {
             const options = this._options;
             if (!value?.isValid()) return false;
-            if (options.minDate && value.isBefore(options.minDate, unit)) return false;
-            if (options.maxDate && value.isAfter(options.maxDate, unit)) return false;
+            if (this.calendar && (value.year() < 622 || value.year() > 9999 || this._parts(value).year < 1)) return false;
+            if (options.minDate && this._compare(value, options.minDate, unit) < 0) return false;
+            if (options.maxDate && this._compare(value, options.maxDate, unit) > 0) return false;
             if (unit === 'd') {
                 if (options.disabledDates && this._contains(options.disabledDates, value, 'd')) return false;
                 if (options.enabledDates && !this._contains(options.enabledDates, value, 'd')) return false;
@@ -214,7 +254,7 @@
         }
 
         _writeInput() {
-            this.input.value = this._dates.map(value => value.format(this.actualFormat)).join(this._options.multidateSeparator);
+            this.input.value = this._dates.map(value => this._format(value, this.actualFormat)).join(this._options.multidateSeparator);
             this.element.dataset.date = this.input.value;
             this.input.dispatchEvent(new Event('input', { bubbles: true }));
         }
@@ -294,13 +334,13 @@
             next.append(this._icon('next'));
             const title = this._action('th', 'pickerSwitch', tips[`select${names[mode]}`] || '', '', 'picker-switch');
             title.colSpan = this._options.calendarWeeks ? 6 : 5;
-            const year = this._viewDate.year();
+            const year = this._parts(this._viewDate).year;
             const first = mode === 2 ? Math.floor(year / 10) * 10 : Math.floor(year / 100) * 100;
-            title.textContent = mode === 0 ? this._viewDate.format(this._options.dayViewHeaderFormat) : mode === 1 ? this._viewDate.format('YYYY') : `${first}-${first + (mode === 2 ? 9 : 90)}`;
+            title.textContent = mode === 0 ? this._format(this._viewDate, this._options.dayViewHeaderFormat) : mode === 1 ? this._format(this._viewDate, 'YYYY') : `${first}-${first + (mode === 2 ? 9 : 90)}`;
             const unit = mode === 0 ? 'M' : 'y';
             const step = [1, 1, 10, 100][mode];
-            previous.classList.toggle('disabled', !this._isValid(this._viewDate.clone().subtract(step, unit), unit));
-            next.classList.toggle('disabled', !this._isValid(this._viewDate.clone().add(step, unit), unit));
+            previous.classList.toggle('disabled', !this._isValid(this._add(this._viewDate, -step, unit), unit));
+            next.classList.toggle('disabled', !this._isValid(this._add(this._viewDate, step, unit), unit));
             row.append(previous, title, next);
             const head = node('thead');
             head.append(row);
@@ -325,20 +365,25 @@
                         weekday.add(1, 'd');
                     }
                     head.append(weekdays);
-                    const day = this._viewDate.clone().startOf('month').startOf('week').startOf('day');
+                    const day = this._startOf(this._viewDate, 'M').startOf('week').startOf('day');
                     for (let week = 0; week < 6; week++) {
                         const row = node('tr');
-                        if (this._options.calendarWeeks) row.append(node('td', 'cw', day.week()));
+                        if (this._options.calendarWeeks) {
+                            const weekNumber = this.calendar
+                                ? day.diff(this._startOf(day, 'y').startOf('week'), 'weeks') + 1 : day.week();
+                            row.append(node('td', 'cw', weekNumber));
+                        }
                         for (let i = 0; i < 7; i++) {
-                            const cell = this._action('td', 'selectDay', day.format('L'), null, 'day');
-                            cell.append(node('span', 'dtp-day', day.date()));
+                            const cell = this._action('td', 'selectDay', this._format(day, 'L'), null, 'day');
+                            cell.append(node('span', 'dtp-day', this._parts(day).day));
+                            // Internal action values remain Gregorian, regardless of UI calendar.
                             cell.dataset.day = day.format('YYYY-MM-DD');
-                            cell.classList.toggle('old', day.isBefore(this._viewDate, 'M'));
-                            cell.classList.toggle('new', day.isAfter(this._viewDate, 'M'));
+                            cell.classList.toggle('old', this._compare(day, this._viewDate, 'M') < 0);
+                            cell.classList.toggle('new', this._compare(day, this._viewDate, 'M') > 0);
                             cell.classList.toggle('active', this._dates.some(value => value.isSame(day, 'd')));
                             cell.classList.toggle('disabled', !this._isValid(day, 'd'));
                             cell.classList.toggle('today', day.isSame(this.getMoment(), 'd'));
-                            cell.classList.toggle('weekend', day.day() === 0 || day.day() === 6);
+                            cell.classList.toggle('weekend', this.calendar ? day.day() === 5 : day.day() === 0 || day.day() === 6);
                             row.append(cell);
                             day.add(1, 'd');
                         }
@@ -349,15 +394,22 @@
                     const row = node('tr');
                     const cell = node('td', null, null, { colspan: this._options.calendarWeeks ? 8 : 7 });
                     const grid = node('div', 'dtp-period-grid');
-                    const year = this._viewDate.year();
+                    const year = this._parts(this._viewDate).year;
                     const first = mode === 2 ? Math.floor(year / 10) * 10 - 1 : Math.floor(year / 100) * 100 - 10;
                     for (let i = 0; i < 12; i++) {
-                        const value = mode === 1 ? this._viewDate.clone().month(i).startOf('month') : this._viewDate.clone().year(first + i * (mode === 3 ? 10 : 1)).startOf('year');
-                        const text = mode === 1 ? value.format('MMM') : value.format('YYYY');
+                        const periodYear = mode === 1 ? year : first + i * (mode === 3 ? 10 : 1);
+                        const value = this.calendar
+                            ? this.calendar.set(this._viewDate, periodYear, mode === 1 ? i + 1 : 1, 1).startOf('day')
+                            : mode === 1 ? this._viewDate.clone().month(i).startOf('month') : this._viewDate.clone().year(periodYear).startOf('year');
+                        const text = mode === 1 ? this._format(value, 'MMM') : this.calendar ? String(periodYear) : value.format('YYYY');
                         const item = this._action('span', mode === 1 ? 'selectMonth' : mode === 2 ? 'selectYear' : 'selectDecade', text, text, name.slice(0, -1));
-                        item.dataset.value = mode === 1 ? i : mode === 3 ? value.year() + (i === 0 ? 16 : 6) : value.year();
-                        item.classList.toggle('active', this._dates.some(date => mode === 3 ? date.isAfter(value) && date.year() <= value.year() + 11 : date.isSame(value, mode === 1 ? 'M' : 'y')));
-                        const includesLimit = mode === 3 && ['minDate', 'maxDate'].some(key => this._options[key] && this._options[key].isAfter(value, 'y') && this._options[key].year() <= value.year() + 11);
+                        item.dataset.value = mode === 1 ? i : mode === 3 ? periodYear + (i === 0 ? 16 : 6) : periodYear;
+                        item.classList.toggle('active', value.isValid() && this._dates.some(date => mode === 3
+                            ? date.isAfter(value) && this._parts(date).year <= periodYear + 11
+                            : this._compare(date, value, mode === 1 ? 'M' : 'y') === 0));
+                        const includesLimit = mode === 3 && value.isValid() && ['minDate', 'maxDate'].some(key =>
+                            this._options[key] && this._compare(this._options[key], value, 'y') > 0 &&
+                            this._parts(this._options[key]).year <= periodYear + 11);
                         item.classList.toggle('disabled', !this._isValid(value, mode === 1 ? 'M' : 'y') && !includesLimit);
                         item.classList.toggle('old', mode > 1 && (i === 0 || i === 11));
                         grid.append(item);
@@ -586,13 +638,13 @@
             const value = this._lastDate();
             if (action === 'previous' || action === 'next') {
                 const unit = this.currentViewMode === 0 ? 'M' : 'y';
-                this._viewDate.add((action === 'previous' ? -1 : 1) * [1, 1, 10, 100][this.currentViewMode], unit);
+                this._viewDate = this._add(this._viewDate, (action === 'previous' ? -1 : 1) * [1, 1, 10, 100][this.currentViewMode], unit);
                 this._emit('update', { change: unit, viewDate: this._viewDate.clone() });
             }
             else if (action === 'pickerSwitch') this.currentViewMode = Math.min(3, this.currentViewMode + 1);
             else if (action === 'selectDay') {
                 const day = moment(target.dataset.day, 'YYYY-MM-DD', this._options.locale, true);
-                value.year(day.year()).month(day.month()).date(day.date());
+                value.date(1).year(day.year()).month(day.month()).date(day.date());
                 if (this._options.allowMultidate) {
                     const index = this._dates.findIndex(date => date.isSame(value, 'd'));
                     this.date(index < 0 ? value : null, index < 0 ? this._dates.length : index);
@@ -602,12 +654,23 @@
             }
             else if (['selectMonth', 'selectYear', 'selectDecade'].includes(action)) {
                 const number = Number(target.dataset.value);
-                if (action === 'selectMonth') this._viewDate.month(number);
+                if (this.calendar) {
+                    const p = this._parts(this._viewDate);
+                    this._viewDate = this.calendar.set(this._viewDate, action === 'selectMonth' ? p.year : number,
+                        action === 'selectMonth' ? number + 1 : p.month, p.day, true);
+                }
+                else if (action === 'selectMonth') this._viewDate.month(number);
                 else this._viewDate.year(number);
                 if (this.currentViewMode === this._minimumMode) {
-                    value.year(this._viewDate.year());
-                    if (action === 'selectMonth') value.month(this._viewDate.month());
-                    this.date(value);
+                    if (this.calendar) {
+                        const p = this._parts(value), selected = this._parts(this._viewDate);
+                        this.date(this.calendar.set(value, selected.year, action === 'selectMonth' ? selected.month : p.month, p.day, true));
+                    }
+                    else {
+                        value.year(this._viewDate.year());
+                        if (action === 'selectMonth') value.month(this._viewDate.month());
+                        this.date(value);
+                    }
                     if (!this._options.inline) this.hide();
                 }
                 else this.currentViewMode--;
@@ -652,12 +715,12 @@
             const time = !this._hasDate() || this._showTime;
             const adjustments = time
                 ? { ArrowUp: [this._options.stepping, 'm'], ArrowDown: [-this._options.stepping, 'm'] }
-                : { ArrowUp: [-7, 'd'], ArrowDown: [7, 'd'], ArrowLeft: [-1, 'd'], ArrowRight: [1, 'd'], PageUp: [-1, 'M'], PageDown: [1, 'M'] };
+                : { ArrowUp: [-7, 'd'], ArrowDown: [7, 'd'], ArrowLeft: [this.calendar ? 1 : -1, 'd'], ArrowRight: [this.calendar ? -1 : 1, 'd'], PageUp: [-1, 'M'], PageDown: [1, 'M'] };
             let adjustment = adjustments[event.key];
             if (event.ctrlKey && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
                 adjustment = [(event.key === 'ArrowUp' ? 1 : -1) * (time ? 1 : -1), time ? 'h' : 'y'];
             }
-            if (adjustment) { event.preventDefault(); this.date(date.add(...adjustment)); }
+            if (adjustment) { event.preventDefault(); this.date(this._add(date, ...adjustment)); }
             else if (event.key === 'Delete') { event.preventDefault(); this.clear(); }
             else if (event.ctrlKey && event.key === ' ' && time && !this.use24Hours) {
                 event.preventDefault();
@@ -693,8 +756,7 @@
             if (this.input.value.trim()) this._readInput();
             else if (!this._dates.length && this._options.useCurrent) {
                 const now = this.getMoment();
-                if (typeof this._options.useCurrent === 'string') now.startOf(this._options.useCurrent);
-                this.date(now);
+                this.date(typeof this._options.useCurrent === 'string' ? this._startOf(now, this._options.useCurrent) : now);
             }
             this._timeView = 'picker';
             this._showTime = this._options.viewMode === 'time';

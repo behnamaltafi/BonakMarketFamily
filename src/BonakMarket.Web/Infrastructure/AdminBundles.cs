@@ -65,6 +65,7 @@ internal class AdminBundles : IBundleProvider
             js + "BonakMarket.touchevents.js",
             js + "BonakMarket.jquery.utils.js",
             js + "BonakMarket.globalization.js",
+            js + "bonakmarket.persian-calendar.js",
             js + "jquery.validate.unobtrusive.custom.js",
             js + "BonakMarket.viewport.js",
             js + "BonakMarket.scrollto.js",

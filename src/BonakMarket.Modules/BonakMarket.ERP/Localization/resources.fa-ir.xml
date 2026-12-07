@@ -1,0 +1,302 @@
+<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+    <LocaleResource Name="CustomerMappings.Title"><Value>ارتباط مشتریان ERP</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Back"><Value>اتصال به ERP</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Hint"><Value>ارتباط مشتریان بنک مارکت و ERP را جستجو و بررسی کنید. از این صفحه مشتری جدیدی در ERP ساخته نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Company"><Value>کد شرکت</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.LocalId"><Value>شناسه مشتری بنک مارکت</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.ExternalId"><Value>شناسه یا کد مشتری ERP</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Source"><Value>منبع</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Reference"><Value>کد مرجع</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Status"><Value>وضعیت</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.All"><Value>همه</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Search"><Value>جستجو</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Lookup"><Value>جستجوی مشتری در ERP</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.LastLookup"><Value>آخرین جستجو (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.LastSynced"><Value>آخرین تأیید ارتباط (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.LastReview"><Value>آخرین بررسی‌کننده و زمان (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Error"><Value>کد خطا</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.UnlinkConfirm"><Value>تأیید می‌کنم فقط ارتباط محلی حذف شود.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Unlink"><Value>قطع ارتباط</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Previous"><Value>قبلی</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Next"><Value>بعدی</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Review"><Value>بررسی مشتریان یافت‌شده</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.ReviewHint"><Value>پیش از اتصال، هویت مشتری را مستقلاً تأیید کنید. تطابق موبایل به‌تنهایی کافی نیست. نتایج محدود به منبع ERP تنظیم‌شده هستند.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Name"><Value>نام و فروشگاه</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Branch"><Value>مرکز توزیع</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.LinkConfirm"><Value>هویت مشتری ERP را مستقلاً بررسی و تأیید کرده‌ام.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Link"><Value>اتصال</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.AbsenceConfirm"><Value>کد مرجع را در ERP بررسی کرده‌ام و تأیید می‌کنم مشتری وجود ندارد و عملیات ثبت قبلی در حال اجرا نیست.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.ConfirmAbsence"><Value>تأیید عدم وجود مشتری</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Status.PendingLookup"><Value>در انتظار جستجو</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Status.NotFound"><Value>یافت نشد</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Status.Linked"><Value>متصل</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Status.PendingCreation"><Value>در انتظار نتیجه ثبت</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Status.Failed"><Value>خطا</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Status.RequiresReview"><Value>نیازمند بررسی</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.LinkedMessage"><Value>ارتباط مشتری ERP برقرار شد.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.UnlinkedMessage"><Value>ارتباط محلی مشتری ERP قطع شد.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.AbsenceMessage"><Value>عدم وجود مشتری بررسی شد؛ ثبت صریح در آینده مجاز است.</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.History"><Value>تاریخچه عملیات</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Attempt"><Value>تلاش</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.NextRetry"><Value>تلاش بعدی (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.RetryNow"><Value>جستجوی مجدد</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Started"><Value>شروع (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Finished"><Value>پایان (UTC)</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Correlation"><Value>شناسه رهگیری</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Rows"><Value>تعداد نتایج</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Running"><Value>در حال اجرا</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Succeeded"><Value>موفق</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Failed"><Value>ناموفق</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Cancelled"><Value>لغوشده</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.Interrupted"><Value>متوقف‌شده</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.CancelRetry"><Value>لغو تلاش خودکار</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Operation"><Value>عملیات</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Run.RequiresReview"><Value>نیازمند بررسی</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Operation.CustomerLookup"><Value>جستجوی مشتری</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.Operation.CustomerCreate"><Value>ثبت مشتری</Value></LocaleResource>
+    <LocaleResource Name="CustomerMappings.ProfilePreview"><Value>پیش‌نمایش پروفایل</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Hint"><Value>این مقایسه فقط خواندنی است و هیچ اطلاعاتی ذخیره یا جایگزین نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Retrieved"><Value>زمان دریافت (UTC)</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Completion"><Value>وضعیت تکمیل پروفایل بنک مارکت</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Incomplete"><Value>ناقص</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Complete"><Value>تکمیل‌شده</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.GuildCandidate"><Value>شناسه صنف پیشنهادی (نیازمند بررسی)</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field"><Value>فیلد</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Local"><Value>مقدار فعلی بنک مارکت</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Source"><Value>مقدار ERP</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.AddressHint"><Value>اطلاعات آدرس فقط پیشنهادی است. مالکیت آدرس، شهر و استان باید قبل از استفاده در بنک مارکت بررسی شوند.</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.FirstName"><Value>نام</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.LastName"><Value>نام خانوادگی</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.Email"><Value>ایمیل</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.Company"><Value>شرکت یا فروشگاه</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.Mobile"><Value>موبایل تأییدشده (بدون نمایش مقدار)</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.NationalCode"><Value>کد ملی (بدون نمایش مقدار)</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.Guild"><Value>صنف یا فعالیت ERP</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.City"><Value>شهر</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.Address"><Value>آدرس</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Field.PostalCode"><Value>کد پستی</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Status.NoSourceValue"><Value>فاقد مقدار در ERP</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Status.Suggested"><Value>پیشنهاد تکمیل</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Status.Unchanged"><Value>مطابق</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Status.Conflict"><Value>مغایرت؛ حفظ مقدار فعلی</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Status.RequiresReview"><Value>نیازمند بررسی</Value></LocaleResource>
+    <LocaleResource Name="ProfilePreview.Status.Invalid"><Value>مقدار نامعتبر ERP</Value></LocaleResource>
+    <LocaleResource Name="Admin.Title"><Value>یکپارچه‌سازی ERP</Value></LocaleResource>
+    <LocaleResource Name="Admin.Connections"><Value>اتصال‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operations"><Value>عملیات و زمان‌بندی</Value></LocaleResource>
+    <LocaleResource Name="Admin.NewConnection"><Value>اتصال جدید</Value></LocaleResource>
+    <LocaleResource Name="Admin.Name"><Value>نام</Value></LocaleResource>
+    <LocaleResource Name="Admin.Provider"><Value>ارائه‌دهنده</Value></LocaleResource>
+    <LocaleResource Name="Admin.Actions"><Value>عملیات</Value></LocaleResource>
+    <LocaleResource Name="Admin.Enabled"><Value>فعال</Value></LocaleResource>
+    <LocaleResource Name="Admin.Disabled"><Value>غیرفعال</Value></LocaleResource>
+    <LocaleResource Name="Admin.Catalog"><Value>آماده‌سازی کالاها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Empty"><Value>رکوردی برای نمایش وجود ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Admin.RecentRuns"><Value>آخرین همگام‌سازی‌های کالا</Value></LocaleResource>
+    <LocaleResource Name="Admin.Connection"><Value>اتصال</Value></LocaleResource>
+    <LocaleResource Name="Admin.RowCount"><Value>تعداد رکورد</Value></LocaleResource>
+    <LocaleResource Name="Admin.General"><Value>تنظیمات عمومی</Value></LocaleResource>
+    <LocaleResource Name="Admin.CompanyCode"><Value>کد شرکت</Value></LocaleResource>
+    <LocaleResource Name="Admin.SourceCode"><Value>کد ثابت منبع</Value></LocaleResource>
+    <LocaleResource Name="Admin.SourceHint"><Value>فقط برای اتصال‌هایی به فضای شناسه یکسان در ERP از کد یکسان استفاده کنید. پس از ایجاد تغییر نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Admin.Code"><Value>کد اتصال</Value></LocaleResource>
+    <LocaleResource Name="Admin.BaseUrl"><Value>آدرس پایه</Value></LocaleResource>
+    <LocaleResource Name="Admin.TimeoutSeconds"><Value>مهلت پاسخ (ثانیه)</Value></LocaleResource>
+    <LocaleResource Name="Admin.Authentication"><Value>احراز هویت و اعتبارنامه</Value></LocaleResource>
+    <LocaleResource Name="Admin.AuthenticationType"><Value>نوع احراز هویت</Value></LocaleResource>
+    <LocaleResource Name="Admin.AuthenticationSettingsJson"><Value>تنظیمات احراز هویت (JSON بدون اطلاعات محرمانه)</Value></LocaleResource>
+    <LocaleResource Name="Admin.AuthenticationHint"><Value>برای VaranegarLogin مقادیر مثبت AccYear و CenterId را تنظیم کنید. مقدار پیش‌فرض RememberMe برابر false است. اعتبارنامه را جداگانه وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Admin.NewUsername"><Value>نام کاربری</Value></LocaleResource>
+    <LocaleResource Name="Admin.NewPassword"><Value>رمز عبور</Value></LocaleResource>
+    <LocaleResource Name="Admin.ClearCredentials"><Value>پاک‌کردن اعتبارنامه ذخیره‌شده</Value></LocaleResource>
+    <LocaleResource Name="Admin.CredentialsHint"><Value>برای جایگزینی اعتبارنامه، نام کاربری و رمز عبور را وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Admin.CredentialsConfigured"><Value>اعتبارنامه تنظیم شده</Value></LocaleResource>
+    <LocaleResource Name="Admin.CredentialsMissing"><Value>اعتبارنامه تنظیم نشده</Value></LocaleResource>
+    <LocaleResource Name="Admin.LegacyCredentials"><Value>قرارداد قدیمی ورود</Value></LocaleResource>
+    <LocaleResource Name="Admin.ProviderOptions"><Value>تنظیمات ارائه‌دهنده</Value></LocaleResource>
+    <LocaleResource Name="Admin.ProviderSettingsJson"><Value>تنظیمات ارائه‌دهنده (JSON بدون اطلاعات محرمانه)</Value></LocaleResource>
+    <LocaleResource Name="Admin.ProviderHint"><Value>ثبت مشتری تا زمان فعال‌سازی صریح پس از تأیید قرارداد، غیرفعال است.</Value></LocaleResource>
+    <LocaleResource Name="Admin.TestConnection"><Value>آزمایش اتصال ذخیره‌شده (فقط خواندنی)</Value></LocaleResource>
+    <LocaleResource Name="Admin.RegisterScheduler"><Value>ثبت زمان‌بند</Value></LocaleResource>
+    <LocaleResource Name="Admin.OperationsHint"><Value>برای هر شرکت و عملیات یک اتصال تعریف می‌شود. آماده‌سازی کالا طبق زمان‌بندی انجام می‌شود. زمان‌بند ERP تلاش‌های مجدد جستجوی مشتری را نیز اجرا می‌کند، اما مشتری ایجاد نمی‌کند. پیش‌نمایش مشتری اطلاعات شخصی نمایش نمی‌دهد. ثبت مشتری به‌صورت پیش‌فرض غیرفعال است و عملیات مدیریتی ثبت ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Admin.SaveRoute"><Value>ذخیره یا جایگزینی مسیر</Value></LocaleResource>
+    <LocaleResource Name="Admin.SelectCompany"><Value>انتخاب شرکت</Value></LocaleResource>
+    <LocaleResource Name="Admin.SelectConnection"><Value>انتخاب اتصال</Value></LocaleResource>
+    <LocaleResource Name="Admin.Interval"><Value>فاصله اجرا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Admin.BatchSize"><Value>اندازه دسته</Value></LocaleResource>
+    <LocaleResource Name="Admin.ScheduleProducts"><Value>زمان‌بندی کالاها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Scheduled"><Value>زمان‌بندی</Value></LocaleResource>
+    <LocaleResource Name="Admin.NextOffset"><Value>موقعیت بعدی</Value></LocaleResource>
+    <LocaleResource Name="Admin.LastComplete"><Value>آخرین تکمیل (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Admin.PreviewRoute"><Value>پیش‌نمایش مسیر</Value></LocaleResource>
+    <LocaleResource Name="Admin.Filters"><Value>فیلترها</Value></LocaleResource>
+    <LocaleResource Name="Admin.ResetFilters"><Value>پاک‌کردن فیلترها</Value></LocaleResource>
+    <LocaleResource Name="Admin.NoCustomerRoute"><Value>مسیر فعال مشتری تنظیم نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Admin.OpenCustomers"><Value>یافتن مشتری در فهرست مشتریان</Value></LocaleResource>
+    <LocaleResource Name="Admin.Total"><Value>تعداد کل</Value></LocaleResource>
+    <LocaleResource Name="Admin.Page"><Value>صفحه</Value></LocaleResource>
+    <LocaleResource Name="Admin.Diagnostics"><Value>اطلاعات فنی</Value></LocaleResource>
+    <LocaleResource Name="Admin.Details"><Value>جزئیات</Value></LocaleResource>
+    <LocaleResource Name="Admin.CatalogHint"><Value>پیش‌نمایش و آماده‌سازی کالا، قیمت یا موجودی زنده را تغییر نمی‌دهد. آماده‌سازی به مسیر فعال کالا برای شرکت و اتصال نیاز دارد.</Value></LocaleResource>
+    <LocaleResource Name="Admin.Preview"><Value>پیش‌نمایش و آزمایش اتصال</Value></LocaleResource>
+    <LocaleResource Name="Admin.Skip"><Value>موقعیت شروع</Value></LocaleResource>
+    <LocaleResource Name="Admin.Take"><Value>تعداد</Value></LocaleResource>
+    <LocaleResource Name="Admin.StageProducts"><Value>آماده‌سازی کالاها</Value></LocaleResource>
+    <LocaleResource Name="Admin.ExternalProductId"><Value>شناسه کالای ERP</Value></LocaleResource>
+    <LocaleResource Name="Admin.Sku"><Value>کد کالا</Value></LocaleResource>
+    <LocaleResource Name="Admin.LocalProduct"><Value>کالای بنک مارکت</Value></LocaleResource>
+    <LocaleResource Name="Admin.Template"><Value>قالب کالا</Value></LocaleResource>
+    <LocaleResource Name="Admin.CreateDraft"><Value>ایجاد پیش‌نویس منتشرنشده</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Products"><Value>کالاها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Prices"><Value>قیمت‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Inventory"><Value>موجودی</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Categories"><Value>دسته‌بندی‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Warehouses"><Value>انبارها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Customers"><Value>مشتریان</Value></LocaleResource>
+    <LocaleResource Name="Plugins.Description.BonakMarket.ERP" AppendRootKey="false"><Value>اتصال به سامانه ERP و همگام‌سازی کاتالوگ.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Active" AppendRootKey="false"><Value>فعال</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Catalog" AppendRootKey="false"><Value>کاتالوگ</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.CatalogInfo" AppendRootKey="false"><Value>پیش‌نمایش‌های فقط خواندنی و محصولات موقت، قیمت‌ها یا موجودی واقعی را تغییر نمی‌دهند. دریافت محصولات مستلزم فعال بودن مسیر محصولات برای این شرکت و اتصال است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.CatalogTitle" AppendRootKey="false"><Value>فهرست موقت کاتالوگ ERP</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Company" AppendRootKey="false"><Value>شرکت</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Configure" AppendRootKey="false"><Value>پیکربندی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Configured" AppendRootKey="false"><Value>پیکربندی‌شده</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Connection" AppendRootKey="false"><Value>اتصال</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ConnectionTitle" AppendRootKey="false"><Value>اتصال ERP</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.CreateDraft" AppendRootKey="false"><Value>ایجاد پیش‌نویس منتشرنشده</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.CredentialsInfo" AppendRootKey="false"><Value>برای جایگزینی اطلاعات ورود، هر دو فیلد را وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.DraftCreated" AppendRootKey="false"><Value>پیش‌نویس منتشرنشده ایجاد شد؛ قیمت، مالیات، موجودی و واحد فروش نیاز به بررسی دارند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Error" AppendRootKey="false"><Value>خطا</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.cancelled" AppendRootKey="false"><Value>عملیات لغو شد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.catalog_sync_failed" AppendRootKey="false"><Value>همگام‌سازی محصولات ناموفق بود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.connection_company_mismatch" AppendRootKey="false"><Value>اتصال متعلق به شرکت دیگری است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.connection_disabled" AppendRootKey="false"><Value>اتصال غیرفعال است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.connection_identity_is_immutable" AppendRootKey="false"><Value>شرکت، منبع و ارائه‌دهنده پس از ایجاد قابل تغییر نیستند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.credential_decryption_failed" AppendRootKey="false"><Value>رمزگشایی اطلاعات ورود ذخیره‌شده ناموفق بود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.credentials_not_needed" AppendRootKey="false"><Value>این روش احراز هویت به اطلاعات ورود نیاز ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.duplicate_connection_code" AppendRootKey="false"><Value>این کد اتصال قبلاً برای این شرکت ثبت شده است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.duplicate_external_id" AppendRootKey="false"><Value>ERP شناسه‌های خارجی تکراری برگرداند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.enter_both_username_and_password" AppendRootKey="false"><Value>نام کاربری و رمز عبور را با هم وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.erp_destination_not_allowed" AppendRootKey="false"><Value>مقصد ERP مجاز نیست.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.Generic" AppendRootKey="false"><Value>عملیات ERP ناموفق بود. کد خطا: {0}</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_activity_flag" AppendRootKey="false"><Value>وضعیت فعال بودن نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_authorization" AppendRootKey="false"><Value>مجوز دسترسی نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_authorization_scheme" AppendRootKey="false"><Value>طرح احراز هویت نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_connection_identity" AppendRootKey="false"><Value>کد شرکت، منبع، کد اتصال و نام معتبر وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_credentials" AppendRootKey="false"><Value>اطلاعات ورود نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_external_id" AppendRootKey="false"><Value>شناسه خارجی نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_https_base_url" AppendRootKey="false"><Value>نشانی پایه HTTPS معتبر وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_json" AppendRootKey="false"><Value>ERP داده JSON نامعتبر برگرداند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_login_field" AppendRootKey="false"><Value>تنظیم فیلد ورود نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_login_response" AppendRootKey="false"><Value>ERP پاسخ ورود نامعتبری برگرداند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_next_link" AppendRootKey="false"><Value>پیوند صفحه بعد نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_operation_schedule" AppendRootKey="false"><Value>زمان‌بندی عملیات نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_page_or_timeout" AppendRootKey="false"><Value>پارامترهای صفحه‌بندی یا مهلت درخواست نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_relative_path" AppendRootKey="false"><Value>مسیر نسبی نقطه پایانی نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_required_text" AppendRootKey="false"><Value>یکی از مقادیر متنی الزامی نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_response_format" AppendRootKey="false"><Value>قالب پاسخ نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_row" AppendRootKey="false"><Value>ERP رکورد نامعتبری برگرداند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_settings" AppendRootKey="false"><Value>تنظیمات نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_timeout" AppendRootKey="false"><Value>مهلت درخواست نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.invalid_warehouse" AppendRootKey="false"><Value>انبار نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.login_not_configured" AppendRootKey="false"><Value>ورود پیکربندی نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.missing_batch_flag" AppendRootKey="false"><Value>وضعیت دسته مشخص نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.missing_quantity" AppendRootKey="false"><Value>مقدار تعداد مشخص نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.operation_already_running" AppendRootKey="false"><Value>عملیات در حال اجراست.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.operation_connection_mismatch" AppendRootKey="false"><Value>عملیات به اتصال دیگری اختصاص یافته است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.operation_not_configured" AppendRootKey="false"><Value>عملیات پیکربندی یا فعال نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.operation_schedule_not_supported" AppendRootKey="false"><Value>این عملیات قابل زمان‌بندی نیست.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.page_limit_exceeded" AppendRootKey="false"><Value>حد مجاز صفحات پشت سر گذاشته شد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.pagination_loop" AppendRootKey="false"><Value>ERP پیوند صفحه‌بندی تکراری برگرداند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.replace_credentials_when_changing_authentication" AppendRootKey="false"><Value>هنگام تغییر تنظیمات احراز هویت، اطلاعات ورود ذخیره‌شده را جایگزین یا پاک کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.response_too_large" AppendRootKey="false"><Value>حجم پاسخ ERP بیش از حد مجاز است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.timeout" AppendRootKey="false"><Value>مهلت درخواست ERP به پایان رسید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.transport_error" AppendRootKey="false"><Value>ارتباط با ERP ناموفق بود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unexpected_destination" AppendRootKey="false"><Value>مقصد با ERP پیکربندی‌شده مطابقت ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unexpected_odata_envelope" AppendRootKey="false"><Value>ساختار پاسخ OData غیرمنتظره است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unsupported_authentication" AppendRootKey="false"><Value>روش احراز هویت پشتیبانی نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unsupported_operation" AppendRootKey="false"><Value>عملیات پشتیبانی نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Errors.unsupported_provider_operation" AppendRootKey="false"><Value>ارائه‌دهنده از این عملیات پشتیبانی نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ExternalId" AppendRootKey="false"><Value>شناسه خارجی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.AuthenticationSettingsJson" AppendRootKey="false"><Value>گزینه‌های احراز هویت (JSON غیرمحرمانه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.AuthenticationSettingsJson.Hint" AppendRootKey="false"><Value>گزینه‌های غیرمحرمانه احراز هویت را با قالب JSON وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.AuthenticationType" AppendRootKey="false"><Value>نوع احراز هویت</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.AuthenticationType.Hint" AppendRootKey="false"><Value>روش احراز هویت را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.BaseUrl" AppendRootKey="false"><Value>نشانی پایه</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.BaseUrl.Hint" AppendRootKey="false"><Value>نشانی پایه HTTPS مجاز برای ERP.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.BatchSize" AppendRootKey="false"><Value>اندازه دسته</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.BatchSize.Hint" AppendRootKey="false"><Value>تعداد رکوردهای پردازش‌شده در هر دسته.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ClearCredentials" AppendRootKey="false"><Value>پاک کردن اطلاعات ورود</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ClearCredentials.Hint" AppendRootKey="false"><Value>اطلاعات ورود ذخیره‌شده این اتصال را حذف کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Code" AppendRootKey="false"><Value>کد اتصال</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Code.Hint" AppendRootKey="false"><Value>کد یکتای اتصال در شرکت.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.CompanyCode" AppendRootKey="false"><Value>کد شرکت</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.CompanyCode.Hint" AppendRootKey="false"><Value>شناسه شرکت در ERP.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ConnectionId" AppendRootKey="false"><Value>اتصال</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ConnectionId.Hint" AppendRootKey="false"><Value>اتصال ERP را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Enabled" AppendRootKey="false"><Value>فعال</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Enabled.Hint" AppendRootKey="false"><Value>مشخص می‌کند اتصال یا مسیر فعال باشد یا خیر.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.IntervalMinutes" AppendRootKey="false"><Value>فاصله اجرا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>فاصله زمانی میان عملیات زمان‌بندی‌شده.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Name" AppendRootKey="false"><Value>نام</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Name.Hint" AppendRootKey="false"><Value>نام نمایشی اتصال.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.NewPassword" AppendRootKey="false"><Value>رمز عبور</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.NewPassword.Hint" AppendRootKey="false"><Value>برای جایگزینی اطلاعات ورود ذخیره‌شده همراه نام کاربری وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.NewUsername" AppendRootKey="false"><Value>نام کاربری</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.NewUsername.Hint" AppendRootKey="false"><Value>برای جایگزینی اطلاعات ورود ذخیره‌شده همراه رمز عبور وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Operation" AppendRootKey="false"><Value>عملیات</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Operation.Hint" AppendRootKey="false"><Value>عملیات ERP را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Provider" AppendRootKey="false"><Value>ارائه‌دهنده</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.Provider.Hint" AppendRootKey="false"><Value>ارائه‌دهنده ERP را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ProviderSettingsJson" AppendRootKey="false"><Value>تنظیمات ارائه‌دهنده (JSON غیرمحرمانه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ProviderSettingsJson.Hint" AppendRootKey="false"><Value>گزینه‌های غیرمحرمانه ارائه‌دهنده را با قالب JSON وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ScheduleEnabled" AppendRootKey="false"><Value>زمان‌بندی محصولات</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.ScheduleEnabled.Hint" AppendRootKey="false"><Value>دریافت زمان‌بندی‌شده محصولات در فهرست موقت را فعال کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.SourceCode" AppendRootKey="false"><Value>کد ثابت منبع</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.SourceCode.Hint" AppendRootKey="false"><Value>فقط برای اتصال‌هایی که فضای شناسه محصول خارجی یکسانی دارند از کد یکسان استفاده کنید. پس از ایجاد قابل تغییر نیست.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.TimeoutSeconds" AppendRootKey="false"><Value>مهلت درخواست (ثانیه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Fields.TimeoutSeconds.Hint" AppendRootKey="false"><Value>حداکثر مدت مجاز درخواست ERP بر حسب ثانیه.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.LastCompleteUtc" AppendRootKey="false"><Value>آخرین تکمیل (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.LegacyPayload" AppendRootKey="false"><Value>اطلاعات ورود قدیمی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Link" AppendRootKey="false"><Value>اتصال محصول</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.LocalProduct" AppendRootKey="false"><Value>محصول داخلی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.NewConnection" AppendRootKey="false"><Value>اتصال جدید</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Next" AppendRootKey="false"><Value>بعدی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.NextOffset" AppendRootKey="false"><Value>موقعیت شروع بعدی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.No" AppendRootKey="false"><Value>خیر</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Categories" AppendRootKey="false"><Value>دسته‌بندی‌ها</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Inventory" AppendRootKey="false"><Value>موجودی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Prices" AppendRootKey="false"><Value>قیمت‌ها</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Products" AppendRootKey="false"><Value>محصولات</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Operation.Warehouses" AppendRootKey="false"><Value>انبارها</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.OperationsAndSchedules" AppendRootKey="false"><Value>عملیات و زمان‌بندی‌ها</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.OperationsInfo" AppendRootKey="false"><Value>برای هر شرکت و عملیات یک اتصال تعریف می‌شود. فقط دریافت موقت محصولات قابل زمان‌بندی است؛ سایر عملیات فقط پیش‌نمایش خواندنی هستند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.OperationsTitle" AppendRootKey="false"><Value>عملیات ERP</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.PreviewRoute" AppendRootKey="false"><Value>پیش‌نمایش مسیر</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.PreviewTest" AppendRootKey="false"><Value>پیش‌نمایش / آزمایش اتصال</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Previous" AppendRootKey="false"><Value>قبلی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ProductsStaged" AppendRootKey="false"><Value>{0} محصول در فهرست موقت ثبت شد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RecentRuns" AppendRootKey="false"><Value>آخرین اجراهای همگام‌سازی محصولات</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RegisterScheduler" AppendRootKey="false"><Value>ثبت زمان‌بند سیستم</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Rows" AppendRootKey="false"><Value>تعداد رکوردها</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Cancelled" AppendRootKey="false"><Value>لغوشده</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Failed" AppendRootKey="false"><Value>ناموفق</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Interrupted" AppendRootKey="false"><Value>متوقف‌شده</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Running" AppendRootKey="false"><Value>در حال اجرا</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.RunStatus.Succeeded" AppendRootKey="false"><Value>موفق</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Save" AppendRootKey="false"><Value>ذخیره</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.SaveRoute" AppendRootKey="false"><Value>ذخیره / جایگزینی مسیر</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Scheduled" AppendRootKey="false"><Value>زمان‌بندی‌شده</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.SchedulerRegistered" AppendRootKey="false"><Value>زمان‌بند ERP ثبت شد. زمان‌بندی محصولات را در بخش عملیات فعال کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Skip" AppendRootKey="false"><Value>تعداد رکوردهای ردشده</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Sku" AppendRootKey="false"><Value>شناسه کالا (SKU)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Source" AppendRootKey="false"><Value>منبع</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.StageProducts" AppendRootKey="false"><Value>دریافت موقت محصولات</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.StartedUtc" AppendRootKey="false"><Value>زمان شروع (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Status" AppendRootKey="false"><Value>وضعیت</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Take" AppendRootKey="false"><Value>تعداد رکوردهای دریافتی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.TestConnection" AppendRootKey="false"><Value>آزمایش اتصال ذخیره‌شده (فقط خواندنی)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Title" AppendRootKey="false"><Value>یکپارچه‌سازی ERP</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.Yes" AppendRootKey="false"><Value>بله</Value></LocaleResource>
+    <LocaleResource Name="Plugins.FriendlyName.BonakMarket.ERP" AppendRootKey="false"><Value>یکپارچه‌سازی ERP</Value></LocaleResource>
+</Language>

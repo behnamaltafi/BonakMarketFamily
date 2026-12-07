@@ -47,8 +47,11 @@ internal static class QueueQueries
     }
 
     internal static IQueryable<OutboxMessage> OwnedOutbox(SmartDbContext db, QueueClaim claim)
-        => db.Set<OutboxMessage>().Where(x => x.Id == claim.Id && x.RedactedOnUtc == null &&
-            x.Status == OutboxStatus.Processing && x.LockId == claim.LockId &&
+        => OwnedOutbox(db, claim.Id, claim.LockId);
+
+    internal static IQueryable<OutboxMessage> OwnedOutbox(SmartDbContext db, int id, Guid lockId)
+        => db.Set<OutboxMessage>().Where(x => x.Id == id && x.RedactedOnUtc == null &&
+            x.Status == OutboxStatus.Processing && x.LockId == lockId &&
             x.LockedUntilUtc > DateTime.UtcNow);
 
     internal static IQueryable<InboxMessage> OwnedInbox(SmartDbContext db, QueueClaim claim)

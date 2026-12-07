@@ -75,20 +75,12 @@ internal sealed class MessagingWorker(
     {
         if (options.OutboxEnabled)
         {
-            await InScopeAsync(async (scope, token) =>
-            {
-                await scope.Resolve<MessageClaimStore>().RecoverExhaustedAsync(false, options.AutomaticRetry, token);
-                return true;
-            }, ct);
+            await RecoverQueueAsync(false, options, ct);
         }
 
         if (options.InboxEnabled)
         {
-            await InScopeAsync(async (scope, token) =>
-            {
-                await scope.Resolve<MessageClaimStore>().RecoverExhaustedAsync(true, options.AutomaticRetry, token);
-                return true;
-            }, ct);
+            await RecoverQueueAsync(true, options, ct);
         }
 
         int outboxBudget = options.OutboxBatchSize;
@@ -125,6 +117,13 @@ internal sealed class MessagingWorker(
             }
         }
     }
+
+    private Task RecoverQueueAsync(bool inbox, ProcessingOptions options, CancellationToken ct)
+        => InScopeAsync(async (scope, token) =>
+        {
+            await scope.Resolve<MessageClaimStore>().RecoverExhaustedAsync(inbox, options.AutomaticRetry, token);
+            return true;
+        }, ct);
 
     private async Task<bool> RunOneAsync(bool inbox, ProcessingOptions options, CancellationToken stoppingToken)
     {

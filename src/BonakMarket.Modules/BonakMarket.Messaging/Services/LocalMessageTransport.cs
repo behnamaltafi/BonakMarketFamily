@@ -23,9 +23,8 @@ internal sealed class LocalMessageTransport(
             IsolationLevel.Serializable, cancellationToken);
         try
         {
-            var claim = db.Set<OutboxMessage>().Where(x =>
-                x.Id == id && x.RedactedOnUtc == null && x.Status == OutboxStatus.Processing && x.LockId == lockId &&
-                x.LockedUntilUtc > DateTime.UtcNow && x.Destination == Destination);
+            var claim = QueueQueries.OwnedOutbox(db, id, lockId)
+                .Where(x => x.Destination == Destination);
 
             var row = await claim.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
             if (row == null)

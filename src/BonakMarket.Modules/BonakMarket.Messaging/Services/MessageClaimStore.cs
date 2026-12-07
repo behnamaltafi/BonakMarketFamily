@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using BonakMarket.Core.Data;
 using BonakMarket.Messaging.Domain;
 
@@ -29,9 +30,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
             if (changed == 1)
             {
                 var claim = new QueueClaim(candidate.Id, owner, candidate.AttemptCount + 1, candidate.MaxAttempts);
-                await MessageHistoryStore.StartAsync(db, false, claim, ct);
-                await transaction.CommitAsync(ct);
-                return claim;
+                return await CommitClaimAsync(transaction, false, claim, ct);
             }
         }
 
@@ -59,13 +58,19 @@ internal sealed class MessageClaimStore(SmartDbContext db)
             if (changed == 1)
             {
                 var claim = new QueueClaim(candidate.Id, owner, candidate.AttemptCount + 1, candidate.MaxAttempts);
-                await MessageHistoryStore.StartAsync(db, true, claim, ct);
-                await transaction.CommitAsync(ct);
-                return claim;
+                return await CommitClaimAsync(transaction, true, claim, ct);
             }
         }
 
         return null;
+    }
+
+    private async Task<QueueClaim> CommitClaimAsync(IDbContextTransaction transaction, bool inbox,
+        QueueClaim claim, CancellationToken ct)
+    {
+        await MessageHistoryStore.StartAsync(db, inbox, claim, ct);
+        await transaction.CommitAsync(ct);
+        return claim;
     }
 
     internal Task<int> RenewOutboxAsync(QueueClaim claim, int seconds, CancellationToken ct)

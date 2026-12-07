@@ -142,6 +142,30 @@ public sealed class LocalDeliverySqlServerTests
         Assert.That(await db.Set<InboxMessage>().CountAsync(), Is.Zero);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task LocalTransportRejectsOtherDestinationOrRedactedClaim(bool redacted)
+    {
+        var claim = await SeedClaimAsync(CreateEnvelope());
+        await using var db = CreateContext();
+        if (redacted)
+        {
+            await db.Set<OutboxMessage>().ExecuteUpdateAsync(s =>
+                s.SetProperty(x => x.RedactedOnUtc, (DateTime?)DateTime.UtcNow));
+        }
+        else
+        {
+            await db.Set<OutboxMessage>().ExecuteUpdateAsync(s =>
+                s.SetProperty(x => x.Destination, "external"));
+        }
+
+        Assert.That(await CreateTransport(db).DispatchAsync(claim.Id, claim.LockId, CancellationToken.None), Is.False);
+        Assert.That(await db.Set<InboxMessage>().CountAsync(), Is.Zero);
+        var row = await db.Set<OutboxMessage>().AsNoTracking().SingleAsync();
+        Assert.That(row.Status, Is.EqualTo(OutboxStatus.Processing));
+        Assert.That(row.LockId, Is.EqualTo(claim.LockId));
+    }
+
     [Test]
     public async Task DuplicateReceiptPreservesSuccessfulState()
     {
@@ -222,6 +246,31 @@ public sealed class LocalDeliverySqlServerTests
         var row = await db.Set<OutboxMessage>().AsNoTracking().SingleAsync();
         Assert.That(row.Status, Is.EqualTo(OutboxStatus.DeadLetter));
         Assert.That(row.LockId, Is.Null);
+    }
+
+    [Test]
+    public async Task ExhaustedExpiredInboxClaimBecomesDeadLetterAndClosesHistory()
+    {
+        await using var db = CreateContext();
+        await CreateReceiver(db).ReceiveAsync(CreateEnvelope() with { MaxAttempts = 1 }, "erp");
+        var options = ProcessingOptions.From(new MessagingSettings());
+        var store = new MessageClaimStore(db);
+        var claim = await store.ClaimInboxAsync(options, CancellationToken.None);
+        var expired = DateTime.UtcNow.AddMinutes(-1);
+        await db.Set<InboxMessage>().Where(x => x.Id == claim.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.LockedUntilUtc, (DateTime?)expired));
+
+        Assert.That(await store.ClaimInboxAsync(options, CancellationToken.None), Is.Null);
+        await store.RecoverExhaustedAsync(true, true, CancellationToken.None);
+        var row = await db.Set<InboxMessage>().AsNoTracking().SingleAsync();
+        Assert.That(row.Status, Is.EqualTo(InboxStatus.DeadLetter));
+        Assert.That(row.LockId, Is.Null);
+        Assert.That(row.LastError, Is.EqualTo("lease_expired"));
+        var history = await db.Set<MessageHistory>().AsNoTracking().SingleAsync();
+        Assert.That(history.IsInbox, Is.True);
+        Assert.That(history.LockId, Is.EqualTo(claim.LockId));
+        Assert.That(history.Outcome, Is.EqualTo("expired"));
+        Assert.That(history.FinishedOnUtc, Is.Not.Null);
     }
 
     [Test]

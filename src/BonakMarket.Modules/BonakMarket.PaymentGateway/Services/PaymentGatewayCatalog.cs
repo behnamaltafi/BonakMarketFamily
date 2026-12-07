@@ -1,4 +1,9 @@
 using System;
+using System.Linq;
+using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
+using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.PaymentGateway.Services;
@@ -14,6 +19,11 @@ public static class PaymentGatewayCatalog
     public static bool IsProvider(string key) => key is PardakhtNovin or Zarinpal or Behpardakht;
 
     public static bool IsFilter(string key) => key == All || IsProvider(key);
+
+    internal static IQueryable<PaymentAttempt> SupportedAttempts(IQueryable<PaymentAttempt> attempts)
+        => attempts.Where(x => x.ProviderSystemName == PardakhtNovinProvider.SystemName ||
+            x.ProviderSystemName == ZarinpalProvider.SystemName ||
+            x.ProviderSystemName == BehpardakhtProvider.SystemName);
 
     internal static string SystemName(string key) => key switch
     {

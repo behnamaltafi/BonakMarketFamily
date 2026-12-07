@@ -13,17 +13,20 @@ internal static class OnlinePaymentAdapters
 {
     internal static OnlinePaymentAdapter<string, string> PardakhtNovin(
         PardakhtNovinConfigurationService settings, PardakhtNovinClient client)
-        => new(PardakhtNovinProvider.SystemName, settings.CredentialStore, settings.CredentialStore.ResolveAsync,
-            async (attempt, pin, callback, ct) =>
+        => new(
+            SystemName: PardakhtNovinProvider.SystemName,
+            Credentials: settings.CredentialStore,
+            ResolveCredential: settings.CredentialStore.ResolveAsync,
+            Request: async (attempt, pin, callback, ct) =>
             {
                 var response = await client.RequestAsync(attempt, pin, callback, ct);
                 return response.HasToken ? new(response.Token, new(response.RedirectUrl)) : null;
             },
-            (attempt, token) => (PardakhtNovinClient.IsSafeToken(token) &&
+            Correlate: (attempt, token) => (PardakhtNovinClient.IsSafeToken(token) &&
                 PardakhtNovinClient.IsSafeToken(attempt.Authority) &&
                 CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(attempt.Authority),
                     Encoding.UTF8.GetBytes(token)), null),
-            async (attempt, pin, _, ct) =>
+            Confirm: async (attempt, pin, _, ct) =>
             {
                 var response = await client.ConfirmAsync(attempt, pin, ct);
                 return new(response.BankStatus, response.ReferenceId, response.ReportedAmount,
@@ -32,40 +35,45 @@ internal static class OnlinePaymentAdapters
 
     internal static OnlinePaymentAdapter<string, ZarinpalCallbackInput> Zarinpal(
         ZarinpalConfigurationService settings, ZarinpalClient client)
-        => new(ZarinpalProvider.SystemName, settings.CredentialStore, settings.CredentialStore.ResolveAsync,
-            async (attempt, merchant, callback, ct) =>
+        => new(
+            SystemName: ZarinpalProvider.SystemName,
+            Credentials: settings.CredentialStore,
+            ResolveCredential: settings.CredentialStore.ResolveAsync,
+            Request: async (attempt, merchant, callback, ct) =>
             {
                 var response = await client.RequestAsync(attempt, merchant, callback, ct);
                 return response.Authority != null && response.RedirectUrl != null
                     ? new(response.Authority, new(response.RedirectUrl)) : null;
             },
-            (attempt, callback) => (callback?.TryMatch(attempt) == true, null),
-            async (attempt, merchant, _, ct) =>
+            Correlate: (attempt, callback) => (callback?.TryMatch(attempt) == true, null),
+            Confirm: async (attempt, merchant, _, ct) =>
             {
                 var response = await client.VerifyAsync(attempt, merchant, ct);
                 return new(response.Status, response.ReferenceId, null, response.HasMatchingReference);
             },
-            (attempt, callback) => callback?.IsUnsuccessfulReturn(attempt) == true);
+            IsUnsuccessfulBrowserReturn: (attempt, callback) => callback?.IsUnsuccessfulReturn(attempt) == true);
 
     internal static OnlinePaymentAdapter<BehpardakhtCredentials, BehpardakhtCallbackInput> Behpardakht(
         BehpardakhtConfigurationService settings, BehpardakhtClient client)
-        => new(BehpardakhtProvider.SystemName, settings.CredentialStore,
-            async (attempt, ct) => BehpardakhtCredentialProtection.Parse(await settings.CredentialStore.ResolveAsync(attempt, ct))
+        => new(
+            SystemName: BehpardakhtProvider.SystemName,
+            Credentials: settings.CredentialStore,
+            ResolveCredential: async (attempt, ct) => BehpardakhtCredentialProtection.Parse(await settings.CredentialStore.ResolveAsync(attempt, ct))
                 ?? throw new InvalidOperationException("Invalid terminal configuration."),
-            async (attempt, credential, callback, ct) =>
+            Request: async (attempt, credential, callback, ct) =>
             {
                 var response = await client.RequestAsync(attempt, credential, callback, DateTimeOffset.UtcNow, ct);
                 return response.RefId != null
                     ? new(response.RefId, new(BehpardakhtSaleResult.PaymentFormAction, response.RefId)) : null;
             },
-            (attempt, callback) => callback != null && callback.TryMatch(attempt, out long reference)
+            Correlate: (attempt, callback) => callback != null && callback.TryMatch(attempt, out long reference)
                 ? (true, reference.ToString(CultureInfo.InvariantCulture)) : (false, null),
-            async (attempt, credential, callback, ct) =>
+            Confirm: async (attempt, credential, callback, ct) =>
             {
                 var status = await client.VerifySettleAsync(attempt, credential, callback, ct);
                 // The SOAP code does not echo the amount or reference. Preserve the code
                 // separately from the untrusted callback candidate; never promote it.
                 return new(status);
             },
-            (attempt, callback) => callback?.IsUnsuccessfulReturn(attempt) == true);
+            IsUnsuccessfulBrowserReturn: (attempt, callback) => callback?.IsUnsuccessfulReturn(attempt) == true);
 }

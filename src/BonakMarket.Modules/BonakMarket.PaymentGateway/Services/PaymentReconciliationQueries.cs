@@ -13,7 +13,7 @@ namespace BonakMarket.PaymentGateway.Services;
 /// <summary>Read-only detection of unresolved online payment attempts; age is never proof of bank failure.</summary>
 public sealed class PaymentReconciliationQueries(SmartDbContext db)
 {
-    internal IQueryable<PaymentReconciliationRowModel> Candidates(int? storeId, DateTime utcNow, string provider = "all")
+    internal IQueryable<PaymentReconciliationRowModel> Candidates(int? storeId, DateTime utcNow, string provider = PaymentGatewayCatalog.All)
     {
         if (utcNow.Kind != DateTimeKind.Utc || storeId is <= 0)
         {
@@ -24,11 +24,8 @@ public sealed class PaymentReconciliationQueries(SmartDbContext db)
         var requestCutoff = utcNow.AddMinutes(-2);
         var createdCutoff = utcNow.AddMinutes(-10);
         var awaitingCutoff = utcNow.AddMinutes(-30);
-        var query = db.Set<PaymentAttempt>().AsNoTracking()
-            .Where(x => x.ProviderSystemName == PardakhtNovinProvider.SystemName ||
-                x.ProviderSystemName == ZarinpalProvider.SystemName ||
-                x.ProviderSystemName == BehpardakhtProvider.SystemName);
-        if (provider != "all")
+        var query = PaymentGatewayCatalog.SupportedAttempts(db.Set<PaymentAttempt>().AsNoTracking());
+        if (provider != PaymentGatewayCatalog.All)
         {
             string systemName = PaymentGatewayCatalog.SystemName(provider);
             query = query.Where(x => x.ProviderSystemName == systemName);

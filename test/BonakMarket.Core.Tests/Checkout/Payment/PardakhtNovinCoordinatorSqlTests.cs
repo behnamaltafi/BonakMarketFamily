@@ -818,6 +818,29 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     }
 
     [Test]
+    public async Task Admin_history_and_reconciliation_exclude_unsupported_provider_attempts()
+    {
+        const string unsupportedProvider = "Payments.Unsupported";
+        var snapshot = await SeedOrderAsync(unsupportedProvider);
+        await using var db = CreateContext();
+        var attempt = new PaymentAttempt(snapshot.OrderId, _storeId, unsupportedProvider,
+            Guid.NewGuid(), Guid.NewGuid(), snapshot.IdempotencyKey, snapshot.Amount,
+            "IRR", PaymentAmountUnit.Rial, DateTime.UtcNow.AddHours(-1));
+        attempt.BindOrderIdentity(snapshot.OrderGuid, snapshot.CustomerId, DateTime.UtcNow.AddHours(-1));
+        db.Set<PaymentAttempt>().Add(attempt);
+        await db.SaveChangesAsync(Ct);
+
+        var history = new PaymentHistoryQueries(db);
+        var reconciliation = new PaymentReconciliationQueries(db);
+        Assert.That(await history.Rows(_storeId, PaymentGatewayCatalog.All)
+            .AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.False);
+        Assert.That(await history.DetailsAsync(_storeId, attempt.PublicId, Ct), Is.Null);
+        Assert.That(await reconciliation.Candidates(_storeId, DateTime.UtcNow)
+            .AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.False);
+        Assert.That((await ReadAttemptAsync(snapshot.OrderId)).Revision, Is.EqualTo(attempt.Revision));
+    }
+
+    [Test]
     public async Task Admin_history_filters_by_provider_and_store_without_mutating_attempts()
     {
         var snapshot = await SeedOrderAsync();

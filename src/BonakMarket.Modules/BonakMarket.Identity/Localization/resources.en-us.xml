@@ -85,4 +85,9 @@
     <LocaleResource Name="Fields.DefaultOtpTemplate"><Value>Default OTP template</Value></LocaleResource>
     <LocaleResource Name="Fields.OpenGateway"><Value>Open SMS Gateway</Value></LocaleResource>
     <LocaleResource Name="Fields.OtpTemplateReady"><Value>Configured for delivery</Value></LocaleResource>
+    <LocaleResource Name="Fields.OtpResendIntervalSeconds.Hint"><Value>Minimum interval between requests for another verification code.</Value></LocaleResource>
+    <LocaleResource Name="Fields.OtpExpirationSeconds.Hint"><Value>Duration for which an issued code remains valid.</Value></LocaleResource>
+    <LocaleResource Name="Fields.OtpMaxDailyRequests.Hint"><Value>Maximum OTP requests in the applicable 24-hour quota window.</Value></LocaleResource>
+    <LocaleResource Name="Fields.OtpMaxVerificationAttempts.Hint"><Value>Maximum verification attempts before the current challenge is blocked.</Value></LocaleResource>
+    <LocaleResource Name="Fields.UseSeparateOtpTemplates.Hint"><Value>Configure individual templates for login, phone enrollment and reauthentication instead of a shared template.</Value></LocaleResource>
 </Language>

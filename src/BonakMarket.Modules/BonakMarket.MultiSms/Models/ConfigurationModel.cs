@@ -6,22 +6,39 @@ public sealed class ConfigurationModel : ModelBase
     [LocalizedDisplay("*Enabled")]
     public bool Enabled { get; set; }
     public bool DeliveryRoutingConfigured { get; set; }
+    [LocalizedDisplay("*FreeTextPrimary")]
     public string FreeTextPrimary { get; set; }
+    [LocalizedDisplay("*FreeTextFallback1")]
     public string FreeTextFallback1 { get; set; }
+    [LocalizedDisplay("*FreeTextFallback2")]
     public string FreeTextFallback2 { get; set; }
+    [LocalizedDisplay("*FreeTextFailover")]
     public bool FreeTextFailover { get; set; }
+    [LocalizedDisplay("*TemplatePrimary")]
     public string TemplatePrimary { get; set; }
+    [LocalizedDisplay("*TemplateFallback1")]
     public string TemplateFallback1 { get; set; }
+    [LocalizedDisplay("*TemplateFallback2")]
     public string TemplateFallback2 { get; set; }
+    [LocalizedDisplay("*TemplateFailover")]
     public bool TemplateFailover { get; set; }
+    [LocalizedDisplay("*KavenegarFreeTextEnabled")]
     public bool KavenegarFreeTextEnabled { get; set; }
+    [LocalizedDisplay("*KavenegarTemplateEnabled")]
     public bool KavenegarTemplateEnabled { get; set; }
+    [LocalizedDisplay("*MelipayamakFreeTextEnabled")]
     public bool MelipayamakFreeTextEnabled { get; set; }
+    [LocalizedDisplay("*MelipayamakTemplateEnabled")]
     public bool MelipayamakTemplateEnabled { get; set; }
+    [LocalizedDisplay("*MelipayamakAuthMode")]
     public string MelipayamakAuthMode { get; set; } = "Console";
+    [LocalizedDisplay("*SmsIrFreeTextEnabled")]
     public bool SmsIrFreeTextEnabled { get; set; }
+    [LocalizedDisplay("*SmsIrTemplateEnabled")]
     public bool SmsIrTemplateEnabled { get; set; }
+    [LocalizedDisplay("*NewMelipayamakApiToken")]
     public string NewMelipayamakApiToken { get; set; }
+    [LocalizedDisplay("*ClearMelipayamakApiToken")]
     public bool ClearMelipayamakApiToken { get; set; }
     public bool HasMelipayamakApiToken { get; set; }
     public string TestProvider { get; set; }

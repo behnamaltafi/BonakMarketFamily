@@ -85,4 +85,9 @@
     <LocaleResource Name="Fields.DefaultOtpTemplate"><Value>قالب پیش‌فرض OTP</Value></LocaleResource>
     <LocaleResource Name="Fields.OpenGateway"><Value>تنظیم درگاه پیامک</Value></LocaleResource>
     <LocaleResource Name="Fields.OtpTemplateReady"><Value>آماده ارسال (تنظیمات)</Value></LocaleResource>
+    <LocaleResource Name="Fields.OtpResendIntervalSeconds.Hint"><Value>حداقل فاصله زمانی میان درخواست‌های ارسال مجدد کد تأیید.</Value></LocaleResource>
+    <LocaleResource Name="Fields.OtpExpirationSeconds.Hint"><Value>مدت زمانی که کد صادرشده معتبر باقی می‌ماند.</Value></LocaleResource>
+    <LocaleResource Name="Fields.OtpMaxDailyRequests.Hint"><Value>حداکثر درخواست کد در بازه ۲۴ ساعته سهمیه مربوط.</Value></LocaleResource>
+    <LocaleResource Name="Fields.OtpMaxVerificationAttempts.Hint"><Value>حداکثر تلاش برای تأیید پیش از مسدود شدن چالش فعلی.</Value></LocaleResource>
+    <LocaleResource Name="Fields.UseSeparateOtpTemplates.Hint"><Value>به‌جای قالب مشترک، قالب‌های جداگانه برای ورود، تأیید شماره همراه و احراز هویت مجدد تنظیم کنید.</Value></LocaleResource>
 </Language>

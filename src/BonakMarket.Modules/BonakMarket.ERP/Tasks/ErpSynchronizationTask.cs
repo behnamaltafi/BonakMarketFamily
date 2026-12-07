@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Core.Data;
 using BonakMarket.ERP.Domain;
 using BonakMarket.ERP.Services;
@@ -8,8 +9,11 @@ using BonakMarket.Scheduling;
 namespace BonakMarket.ERP.Tasks;
 
 // One bounded page per due company each tick. No automatic price/stock writes.
-public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner runner, ILogger<ErpSynchronizationTask> logger, ErpCustomerRetryRunner customerRetries) : ITask
+public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner runner, ErpCustomerRetryRunner customerRetries) : ITask
 {
+    /// <summary>Gets or sets the native contextual logger.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
         var now = DateTime.UtcNow;
@@ -24,7 +28,7 @@ public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner
             catch (ErpIntegrationException ex) when (ex.Code == "operation_already_running") { }
             catch (Exception ex)
             {
-                logger.LogWarning("ERP operation {OperationId} failed: {Code}", id,
+                Logger.LogWarning("ERP operation {OperationId} failed: {Code}", id,
                     ex is ErpIntegrationException erp ? erp.Code : "sync_failed");
             }
         }
@@ -32,7 +36,7 @@ public sealed class ErpSynchronizationTask(SmartDbContext db, ErpOperationRunner
         catch (OperationCanceledException) when (cancelToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            logger.LogWarning("ERP customer retry scan failed: {Code}", ErpCustomerRetryPolicy.SafeCode(ex));
+            Logger.LogWarning("ERP customer retry scan failed: {Code}", ErpCustomerRetryPolicy.SafeCode(ex));
         }
     }
 

@@ -1,14 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Core.Data;
 using BonakMarket.ERP.Domain;
 
 namespace BonakMarket.ERP.Services;
 
 /// <summary>Processes only due read retries recorded by an explicit customer lookup.</summary>
-public sealed class ErpCustomerRetryRunner(SmartDbContext db, IServiceScopeFactory scopes, ILogger<ErpCustomerRetryRunner> logger)
+public sealed class ErpCustomerRetryRunner(SmartDbContext db, IServiceScopeFactory scopes)
 {
+    /// <summary>Gets or sets the native contextual logger.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
     public async Task RunDueAsync(CancellationToken ct)
     {
         var now = DateTime.UtcNow;
@@ -30,7 +34,7 @@ public sealed class ErpCustomerRetryRunner(SmartDbContext db, IServiceScopeFacto
             catch (ErpIntegrationException ex) when (ex.Code is "operation_already_running" or "mapping_changed_reload") { }
             catch (Exception ex)
             {
-                logger.LogWarning("ERP customer lookup retry {MappingId}: {Code}", row.Id, ErpCustomerRetryPolicy.SafeCode(ex));
+                Logger.LogWarning("ERP customer lookup retry {MappingId}: {Code}", row.Id, ErpCustomerRetryPolicy.SafeCode(ex));
             }
         }
     }

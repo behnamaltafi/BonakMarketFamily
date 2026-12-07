@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Messaging;
 using BonakMarket.MultiSms.Configuration;
@@ -15,14 +16,15 @@ namespace BonakMarket.MultiSms.Services;
 public sealed class SmsHistoryStore : ISmsHistoryWriter
 {
     private readonly SmartDbContext _db;
-    private readonly ILogger<SmsHistoryStore> _logger;
     private readonly OtpHistoryProtection _otpHistory;
     private static long _lastCleanupUtcTicks;
 
-    public SmsHistoryStore(SmartDbContext db, ILogger<SmsHistoryStore> logger, OtpHistoryProtection otpHistory)
+    /// <summary>Gets or sets the native contextual logger.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
+    public SmsHistoryStore(SmartDbContext db, OtpHistoryProtection otpHistory)
     {
         _db = db;
-        _logger = logger;
         _otpHistory = otpHistory;
     }
 
@@ -55,7 +57,7 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
             try { message.Body = _otpHistory.Capture(request, settings); }
             catch (System.Security.Cryptography.CryptographicException)
             {
-                _logger.LogWarning("OTP history protection failed; code capture skipped.");
+                Logger.LogWarning("OTP history protection failed; code capture skipped.");
             }
         }
 
@@ -68,7 +70,7 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
         {
             try { _db.Entry(message).State = EntityState.Detached; }
             catch (InvalidOperationException) { }
-            _logger.LogWarning("SMS history could not be started; provider send will continue.");
+            Logger.LogWarning("SMS history could not be started; provider send will continue.");
             return null;
         }
 
@@ -119,7 +121,7 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
                 _db.Entry(message).State = EntityState.Unchanged;
             }
             catch (InvalidOperationException) { }
-            _logger.LogWarning("SMS attempt history could not be saved; provider result is unchanged.");
+            Logger.LogWarning("SMS attempt history could not be saved; provider result is unchanged.");
         }
     }
 
@@ -155,7 +157,7 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
         }
         catch (Exception)
         {
-            _logger.LogWarning("Automatic SMS history retention cleanup failed.");
+            Logger.LogWarning("Automatic SMS history retention cleanup failed.");
         }
     }
 

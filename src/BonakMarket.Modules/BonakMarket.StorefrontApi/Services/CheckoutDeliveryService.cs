@@ -80,13 +80,23 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
         if (policy == null)
             return null;
 
-        var selection = await SelectedAsync(draft, ct);
-        if (selection != null && selection.DeliverySlotId == slotId)
+        // All mutating checkout actions hold the same customer/store SQL lock
+        // and validate the draft revision. A prior save failure can leave a
+        // newer allocation than the serialized draft; resolve it by owned GUID.
+        var current = await FindAllocationAsync(draft, ct);
+        var now = DateTime.UtcNow;
+        if (current?.Status == DeliveryReservationStatus.Confirmed)
+            return null;
+
+        if (current?.Status == DeliveryReservationStatus.Held && current.ExpiresAtUtc > now)
         {
-            return await db.DeliveryReservations.AsNoTracking().SingleOrDefaultAsync(x =>
-                x.Id == draft.DeliveryReservationId && x.Version == draft.DeliveryReservationVersion &&
-                x.OrderGuid == draft.Id && x.CustomerId == request.Customer.Id &&
-                x.Status == DeliveryReservationStatus.Held && x.OrderId == null && x.ExpiresAtUtc > DateTime.UtcNow, ct);
+            bool valid = await db.DeliverySlots.AnyAsync(x => x.Id == current.DeliverySlotId &&
+                x.DeliveryScheduleId == policy.Id && x.StartUtc > now && x.AllocatedCount > 0, ct);
+            if (!valid)
+                return null;
+
+            if (current.DeliverySlotId == slotId)
+                return current;
         }
 
         // Reconcile policy changes before accepting an identifier previously returned by GET.
@@ -94,38 +104,37 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
         if (!offered.Any(x => x.Id == slotId && x.AllocatedCount < x.Capacity))
             return null;
 
-        if (selection != null)
+        if (current?.Status == DeliveryReservationStatus.Held && current.ExpiresAtUtc > now)
             return await reservations.TryReplaceHoldAsync(request.StoreId, request.Customer.Id, policy.ShippingMethodId,
-                draft.Id, draft.DeliveryReservationId!.Value, draft.DeliveryReservationVersion!.Value, slotId, ct);
+                draft.Id, current.Id, current.Version, slotId, ct);
 
-        // A previously expired hold must be freed first. Never release a newer version
-        // selected by another concurrent request, or an uncertain/confirmed allocation.
-        // A retry after a failed draft save can recover the same live hold by
-        // stable order GUID and slot. It cannot replace a different unknown hold.
-        if ((draft.DeliveryReservationId.HasValue || draft.DeliverySlotId.HasValue) &&
-            !await ReleaseAsync(draft, ct))
+        if (current?.Status == DeliveryReservationStatus.Held &&
+            !await reservations.TryExpireHoldAsync(request.StoreId, request.Customer.Id, current.Id, current.Version, ct))
             return null;
 
         return await reservations.TryHoldAsync(request.StoreId, request.Customer.Id, policy.ShippingMethodId,
             draft.Id, slotId, ct);
     }
 
+    private Task<DeliveryReservation?> FindAllocationAsync(CheckoutDraft draft, CancellationToken ct)
+        => (from reservation in db.DeliveryReservations.AsNoTracking()
+            join slot in db.DeliverySlots on reservation.DeliverySlotId equals slot.Id
+            join schedule in db.DeliverySchedules on slot.DeliveryScheduleId equals schedule.Id
+            where reservation.OrderGuid == draft.Id && reservation.CustomerId == request.Customer.Id &&
+                schedule.StoreId == request.StoreId
+            select reservation).SingleOrDefaultAsync(ct);
+
     internal async Task<bool> ReleaseAsync(CheckoutDraft draft, CancellationToken ct)
     {
-        var current = await (from reservation in db.DeliveryReservations.AsNoTracking()
-                             join slot in db.DeliverySlots on reservation.DeliverySlotId equals slot.Id
-                             join schedule in db.DeliverySchedules on slot.DeliveryScheduleId equals schedule.Id
-                             where reservation.OrderGuid == draft.Id && reservation.CustomerId == request.Customer.Id &&
-                                 schedule.StoreId == request.StoreId
-                             select reservation).SingleOrDefaultAsync(ct);
-
+        var current = await FindAllocationAsync(draft, ct);
         if (current == null || current.Status is DeliveryReservationStatus.Released or DeliveryReservationStatus.Expired or DeliveryReservationStatus.Confirmed)
             return true;
 
-        if (current.Status != DeliveryReservationStatus.Held ||
-            current.Id != draft.DeliveryReservationId || current.Version != draft.DeliveryReservationVersion)
+        if (current.Status != DeliveryReservationStatus.Held)
             return false;
 
+        // Only under the checkout mutation lock and after revision validation.
+        // Release the authoritative owned version, including an orphaned hold.
         return await reservations.TryReleaseHoldAsync(request.StoreId, request.Customer.Id, current.Id, current.Version, ct);
     }
 

@@ -61,7 +61,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpPost]
     public async Task<ActionResult<CheckoutSessionDto>> Start(CancellationToken ct)
     {
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var state = await cartFacade.StateAsync(ct);
         if (!state.Checkout.CanStart)
@@ -107,7 +107,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpPut("{id:guid}/addresses")]
     public async Task<ActionResult<CheckoutSessionDto>> SetAddresses(Guid id, [FromBody] CheckoutAddressesRequest input, CancellationToken ct)
     {
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var loaded = await LoadCurrent(id, input.Revision, ct);
         if (loaded.Error != null) return loaded.Error;
@@ -147,7 +147,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpPut("{id:guid}/shipping-method")]
     public async Task<ActionResult<CheckoutSessionDto>> SetShipping(Guid id, [FromBody] CheckoutShippingSelectionRequest input, CancellationToken ct)
     {
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var loaded = await LoadCurrent(id, input.Revision, ct);
         if (loaded.Error != null) return loaded.Error;
@@ -189,7 +189,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         [FromBody] CheckoutDeliverySlotRequest input, CancellationToken ct)
     {
         if (!DeliverySchedulingSupported) return Error(409, "delivery_scheduling_unavailable");
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var loaded = await LoadCurrent(id, input.Revision, ct);
         if (loaded.Error != null) return loaded.Error;
@@ -210,7 +210,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpDelete("{id:guid}/delivery-slot")]
     public async Task<ActionResult<CheckoutSessionDto>> ClearDeliverySlot(Guid id, [FromQuery] int revision, CancellationToken ct)
     {
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var loaded = await LoadCurrent(id, revision, ct);
         if (loaded.Error != null) return loaded.Error;
@@ -248,7 +248,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpPut("{id:guid}/payment-method")]
     public async Task<ActionResult<CheckoutSessionDto>> SetPayment(Guid id, [FromBody] CheckoutPaymentSelectionRequest input, CancellationToken ct)
     {
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var loaded = await LoadCurrent(id, input.Revision, ct);
         if (loaded.Error != null) return loaded.Error;
@@ -279,7 +279,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     public async Task<ActionResult<CheckoutReviewPreparedDto>> PrepareReview(Guid id, [FromBody] PrepareCheckoutReviewRequest input, CancellationToken ct)
     {
         if (!NativeCheckoutEnabled) return Error(409, "native_checkout_disabled");
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var draft = drafts.Read();
         if (draft == null || draft.Id != id) return Error(404, "checkout_session_not_found");
@@ -348,7 +348,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!input.AcceptTerms || input.ExpectedOrderTotal is null || input.ExpectedOrderTotal < 0)
             return Error(422, "checkout_confirmation_required");
         var parsedKey = Guid.Parse(key);
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
+        await request.Customer.GenericAttributes.ReloadAsync();
 
         var existing = await ReadAttempt(ct);
         if (existing?.SessionId == id)
@@ -436,7 +437,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Abandon(Guid id, CancellationToken ct)
     {
-        await using var handle = await drafts.Lock().AcquireAsync(TimeSpan.FromSeconds(10), ct);
+        await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var draft = drafts.Read();
         if (draft?.Id != id) return Error(404, "checkout_session_not_found");

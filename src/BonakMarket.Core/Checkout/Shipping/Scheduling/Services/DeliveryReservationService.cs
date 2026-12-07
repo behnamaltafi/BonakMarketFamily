@@ -208,6 +208,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
                 x.StartUtc > now && x.AllocatedCount >= 0 && x.AllocatedCount < x.Capacity &&
                 db.DeliverySchedules.Any(s => s.Id == x.DeliveryScheduleId && s.IsActive &&
                     s.StoreId == schedule.StoreId && s.ShippingMethodId == schedule.ShippingMethodId &&
+                    s.Version == schedule.Version &&
                     s.MinimumLeadTimeMinutes == schedule.MinimumLeadTimeMinutes &&
                     s.MaxBookingDays == schedule.MaxBookingDays &&
                     s.ReservationTimeoutMinutes == schedule.ReservationTimeoutMinutes &&
@@ -318,6 +319,19 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
 
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> TryReleaseForOrderAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(orderId);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var reservation = await db.DeliveryReservations.AsNoTracking()
+            .Where(x => x.OrderId == orderId && x.Status == DeliveryReservationStatus.Confirmed)
+            .Select(x => new { x.Id, x.Version }).SingleOrDefaultAsync(cancellationToken);
+
+        return reservation != null && await TryReleaseCancelledOrderAsync(reservation.Id, reservation.Version, cancellationToken);
     }
 
     private static Task<bool> OwnedSlotAsync(SmartDbContext db, int slotId, int storeId, CancellationToken cancellationToken)

@@ -40,6 +40,10 @@ internal class DeliveryReservationMap : IEntityTypeConfiguration<DeliveryReserva
 {
     public void Configure(EntityTypeBuilder<DeliveryReservation> builder)
     {
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_DeliveryReservation_State", "Version > 0 AND ((Status = 1 AND OrderId IS NULL AND ExpiresAtUtc IS NOT NULL) OR (Status = 2 AND OrderId IS NOT NULL AND ExpiresAtUtc IS NULL) OR (Status = 3 AND ExpiresAtUtc IS NULL) OR (Status = 4 AND OrderId IS NULL AND ExpiresAtUtc IS NULL))");
+        });
         builder.HasOne<DeliverySlot>().WithMany().HasForeignKey(x => x.DeliverySlotId).HasConstraintName("FK_DeliveryReservation_Slot").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).HasConstraintName("FK_DeliveryReservation_Order").OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.OrderGuid).IsUnique().HasDatabaseName("UX_DeliveryReservation_OrderGuid");

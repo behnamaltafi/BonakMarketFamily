@@ -22,9 +22,12 @@ public interface IDeliveryReservationService
     Task<bool> TryReleaseHoldAsync(int storeId, int customerId, int reservationId,
         int version, CancellationToken cancellationToken = default);
 
-    /// <summary>Releases only an expired provisional hold; never releases pending payment or confirmed capacity.</summary>
+    /// <summary>Releases only an expired provisional hold; never releases confirmed capacity.</summary>
     Task<bool> TryExpireHoldAsync(int storeId, int customerId, int reservationId,
         int version, CancellationToken cancellationToken = default);
     /// <summary>Releases a confirmed allocation only for a cancelled or deleted order that has not been dispatched.</summary>
     Task<bool> TryReleaseCancelledOrderAsync(int reservationId, int version, CancellationToken cancellationToken = default);
+
+    /// <summary>Attempts to release the confirmed capacity for a persisted cancelled or deleted order.</summary>
+    Task<bool> TryReleaseForOrderAsync(int orderId, CancellationToken cancellationToken = default);
 }

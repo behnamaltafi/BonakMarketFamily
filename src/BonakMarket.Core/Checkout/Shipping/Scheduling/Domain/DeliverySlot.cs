@@ -30,6 +30,11 @@ internal class DeliverySlotMap : IEntityTypeConfiguration<DeliverySlot>
 {
     public void Configure(EntityTypeBuilder<DeliverySlot> builder)
     {
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_DeliverySlot_Capacity", "Capacity > 0 AND AllocatedCount >= 0 AND AllocatedCount <= Capacity");
+            t.HasCheckConstraint("CK_DeliverySlot_Window", "EndUtc > StartUtc");
+        });
         builder.HasOne<DeliverySchedule>().WithMany().HasForeignKey(x => x.DeliveryScheduleId).HasConstraintName("FK_DeliverySlot_Schedule").OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.DeliveryScheduleId, x.StartUtc, x.EndUtc }).IsUnique().HasDatabaseName("UX_DeliverySlot_Window");
     }

@@ -82,3 +82,9 @@ Checkout session integration, external payment protection/recovery, admin permis
 
 - The three delivery selection endpoints now map expected version/constraint/lock conflicts using the native data provider predicates, and transient database errors to a retry-required 503. No automatic replay of ambiguous writes is performed. Configuration conflicts also return a localized validation error. Checkout mutations outside these three endpoints retain existing error handling.
 - Selecting a new window releases the caller's expired hold before checking capacity (including a retry of the same full window); a concurrent expiry task is treated as success only after observing the terminal state. SQL tests now assert that negative/over-capacity counters are rejected and a confirmed order with pending payment keeps its capacity until cancellation. These tests are added but not executed.
+
+## Confirmed order rescheduling
+
+- Reuse OrderController's Order.Update permission and native ApplyCustomerFilter store scope, OrderNote, and the existing slot allocator. DeliveryRescheduleController exposes a native admin page linked from the order shipment tab. No customer-facing order mutation or payment integration is added.
+- The service accepts a confirmed reservation version and only allows pending/processing, undispatched orders, same store and same original schedule. New capacity, old release, reservation version, order UTC/time-zone snapshot and internal localized OrderNote with actor/reason are one serializable transaction. No totals, payment status or inventory adjustments. Conflicts require reload; no blind retry. Historic notes are native editable order notes, not an immutable audit log.
+- Verify concurrent shipping/cancellation, stale version, full target, rollback, permissions and localization in targeted tests before release. No runtime tests executed in this commit.

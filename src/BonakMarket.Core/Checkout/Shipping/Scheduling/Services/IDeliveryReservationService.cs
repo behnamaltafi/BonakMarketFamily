@@ -30,4 +30,8 @@ public interface IDeliveryReservationService
 
     /// <summary>Attempts to release the confirmed capacity for a persisted cancelled or deleted order.</summary>
     Task<bool> TryReleaseForOrderAsync(int orderId, CancellationToken cancellationToken = default);
+
+    /// <summary>Atomically moves a confirmed, undispatched order to another slot of its original schedule and records an internal order note.</summary>
+    Task<bool> TryRescheduleOrderAsync(int storeId, int orderId, int expectedVersion, int slotId,
+        int actorId, string reason, CancellationToken cancellationToken = default);
 }

@@ -184,6 +184,16 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
             .Hint("The promised delivery window captured when the order was placed, not the actual delivery date.")
             .Hint("fa", "بازه تحویل توافق‌شده هنگام ثبت سفارش، نه زمان تحویل واقعی.");
 
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Title").Value("Change delivery window").Value("fa", "تغییر بازه تحویل");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.CurrentWindow").Value("Current delivery window").Value("fa", "بازه فعلی تحویل");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.NewWindow").Value("New delivery window (remaining capacity)").Value("fa", "بازه جدید تحویل (ظرفیت باقی‌مانده)");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Reason").Value("Reason for change").Value("fa", "دلیل تغییر");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.NoWindows").Value("No other delivery windows are available.").Value("fa", "بازه تحویل دیگری در دسترس نیست.");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.SelectWindow").Value("Select a window").Value("fa", "انتخاب بازه");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Saved").Value("Delivery window changed.").Value("fa", "بازه تحویل تغییر کرد.");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Conflict").Value("The order or capacity changed. Reload the page and select again.").Value("fa", "وضعیت سفارش یا ظرفیت تغییر کرده است. صفحه را بازخوانی و دوباره انتخاب کنید.");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Note").Value("Delivery window changed by administrator #{0}: {1} – {2} to {3} – {4} (UTC). Reason: {5}").Value("fa", "بازه تحویل توسط مدیر شماره {0} از {1} – {2} به {3} – {4} (UTC) تغییر کرد. دلیل: {5}");
+
         MigrateThemeResources(builder);
         MigrateDashboardResources(builder);
         MigrateSettingsResources(builder);

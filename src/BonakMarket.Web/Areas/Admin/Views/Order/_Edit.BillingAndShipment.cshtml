@@ -90,6 +90,9 @@
             <div sm-if="Model.ScheduledDeliveryWindow.HasValue()">
                 <h6>@T("Admin.Orders.Fields.ScheduledDeliveryWindow")</h6>
                 <p>@Model.ScheduledDeliveryWindow</p>
+                <a asp-controller="DeliveryReschedule" asp-action="Edit" asp-route-orderId="@Model.Id" class="btn btn-light mb-3">
+                    @T("Admin.Orders.DeliveryReschedule.Title")
+                </a>
             </div>
 
             <h6>@T("Admin.Orders.Fields.ShippingStatus")</h6>

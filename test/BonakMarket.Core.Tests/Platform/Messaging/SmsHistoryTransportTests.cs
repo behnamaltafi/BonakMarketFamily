@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NUnit.Framework;
 using BonakMarket.Core.Configuration;
@@ -130,7 +129,7 @@ public class SmsHistoryTransportTests
         factory.Setup(x => x.LoadSettingsAsync<SmsGatewaySettings>(0))
             .ReturnsAsync(settings);
         return new SmsGatewaySender(factory.Object, providers,
-            NullLogger<SmsGatewaySender>.Instance, history, TestSmsTemplates.Catalog());
+            history, TestSmsTemplates.Catalog());
     }
 
     private static SmsGatewaySettings Config() => new()

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NUnit.Framework;
 using BonakMarket.Core.Configuration;
@@ -167,7 +166,7 @@ public class SmsGatewaySenderTests
     }
 
     private static SmsGatewaySender CreateSender(ISettingFactory factory, params ISmsProvider[] providers)
-        => new(factory, providers, NullLogger<SmsGatewaySender>.Instance, templates: TestSmsTemplates.Catalog());
+        => new(factory, providers, templates: TestSmsTemplates.Catalog());
 
     private sealed class FakeProvider : ISmsProvider
     {

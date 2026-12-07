@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Messaging;
 using BonakMarket.MultiSms.Configuration;
@@ -16,20 +17,20 @@ public sealed class SmsGatewaySender : ISmsSender
 {
     private readonly ISettingFactory _settings;
     private readonly IReadOnlyDictionary<string, ISmsProvider> _providers;
-    private readonly ILogger<SmsGatewaySender> _logger;
     private readonly ISmsHistoryWriter _history;
     private readonly ISmsTemplateCatalog _templates;
+
+    /// <summary>Gets or sets the native contextual logger.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
 
     // Optional history parameter keeps existing isolated sender unit tests compatible.
     public SmsGatewaySender(
         ISettingFactory settings,
         IEnumerable<ISmsProvider> providers,
-        ILogger<SmsGatewaySender> logger,
         ISmsHistoryWriter history = null, ISmsTemplateCatalog templates = null)
     {
         _settings = settings;
         _providers = providers.ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
-        _logger = logger;
         _history = history;
         _templates = templates;
     }
@@ -116,7 +117,7 @@ public sealed class SmsGatewaySender : ISmsSender
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // A history database outage must not prevent a real SMS from being sent.
-                _logger.LogWarning("Could not initialize SMS history; continuing with provider.");
+                Logger.LogWarning("Could not initialize SMS history; continuing with provider.");
             }
         }
 
@@ -135,7 +136,7 @@ public sealed class SmsGatewaySender : ISmsSender
             }
             catch (SmsProviderException ex) when (ex.SafeToFailover && i + 1 < names.Length && !cancelToken.IsCancellationRequested)
             {
-                _logger.LogWarning("SMS provider {Provider} rejected the request; trying {Next}.", provider.Name, names[i + 1]);
+                Logger.LogWarning("SMS provider {Provider} rejected the request; trying {Next}.", provider.Name, names[i + 1]);
             }
         }
 
@@ -188,7 +189,7 @@ public sealed class SmsGatewaySender : ISmsSender
             if (ex is not OperationCanceledException)
             {
                 // Log structured, sanitized information even when history is disabled.
-                _logger.LogWarning("SMS attempt failed. Provider={Provider}; Kind={Kind}; HistoryId={HistoryId}; Diagnostic={Diagnostic}",
+                Logger.LogWarning("SMS attempt failed. Provider={Provider}; Kind={Kind}; HistoryId={HistoryId}; Diagnostic={Diagnostic}",
                     provider.Name, request.Kind, message?.Id, diagnostic);
             }
             await RecordSafelyAsync(message, provider.Name, method, SmsHistoryFormatter.FailedStatus(ex),
@@ -217,7 +218,7 @@ public sealed class SmsGatewaySender : ISmsSender
         catch (Exception)
         {
             // Never turn an accepted SMS into a transport exception or duplicate send.
-            _logger.LogWarning("SMS attempt audit could not be recorded.");
+            Logger.LogWarning("SMS attempt audit could not be recorded.");
         }
     }
 }

@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Identity;
 using BonakMarket.Events;
 using BonakMarket.Core.Configuration;
@@ -18,6 +20,9 @@ namespace BonakMarket.Identity.Services;
 public sealed class PhoneVerificationService(SmartDbContext _db, IStorefrontSmsProfileService _profile,
     UserManager<Customer> _userManager, OtpChallengeService _challenges, IDataProtectionProvider protection)
 {
+    /// <summary>Gets or sets the native contextual logger.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
     private readonly IDataProtector _codeProtector = protection.CreateProtector(OtpChallengeService.ProtectionPurpose);
 
     private Task<string> GetVerifiedPhoneAsync(int customerId, CancellationToken ct)
@@ -90,7 +95,12 @@ public sealed class PhoneVerificationService(SmartDbContext _db, IStorefrontSmsP
             await transaction.CommitAsync(ct);
             return proof;
         }
-        catch (DbUpdateException) { await transaction.RollbackAsync(ct); _db.ChangeTracker.Clear(); return null; }
+        catch (DbUpdateException ex) {
+            OtpPersistenceDiagnostics.LogUnexpectedFailure(_db, Logger, ex, "reauth-proof");
+            await transaction.RollbackAsync(ct);
+            _db.ChangeTracker.Clear();
+            return null;
+        }
     }
 
     private async Task<SmsOtpChallenge> GetReauthProofAsync(int id, string phone, string proof, CancellationToken ct)
@@ -162,6 +172,11 @@ public sealed class PhoneVerificationService(SmartDbContext _db, IStorefrontSmsP
             await transaction.CommitAsync(ct);
             return true;
         }
-        catch (DbUpdateException) { await transaction.RollbackAsync(ct); _db.ChangeTracker.Clear(); return false; }
+        catch (DbUpdateException ex) {
+            OtpPersistenceDiagnostics.LogUnexpectedFailure(_db, Logger, ex, "phone-change");
+            await transaction.RollbackAsync(ct);
+            _db.ChangeTracker.Clear();
+            return false;
+        }
     }
 }

@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Identity;
 using BonakMarket.Events;
 using BonakMarket.Core.Configuration;
@@ -18,6 +20,9 @@ namespace BonakMarket.Identity.Services;
 public sealed class OtpChallengeService(SmartDbContext _db, ISmsSender _sms, ISettingFactory _settings,
     ISmsDeliveryAvailability _delivery, IDataProtectionProvider protection)
 {
+    /// <summary>Gets or sets the native contextual logger.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
     internal const string ProtectionPurpose = "BonakMarket.MultiSms.Otp.v1";
     private readonly IDataProtector _codeProtector = protection.CreateProtector(ProtectionPurpose);
 
@@ -101,8 +106,9 @@ public sealed class OtpChallengeService(SmartDbContext _db, ISmsSender _sms, ISe
             await _db.SaveChangesAsync(ct);
             return true;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex)
         {
+            OtpPersistenceDiagnostics.LogUnexpectedFailure(_db, Logger, ex, "quota");
             _db.ChangeTracker.Clear();
             return false;
         }
@@ -166,8 +172,9 @@ public sealed class OtpChallengeService(SmartDbContext _db, ISmsSender _sms, ISe
         {
             await _db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex)
         {
+            OtpPersistenceDiagnostics.LogUnexpectedFailure(_db, Logger, ex, "issue");
             _db.ChangeTracker.Clear();
             return false;
         }
@@ -239,8 +246,9 @@ public sealed class OtpChallengeService(SmartDbContext _db, ISmsSender _sms, ISe
                 if (purpose == "login" && record.FailedAttempts >= policy.EffectiveOtpMaxVerificationAttempts())
                     throw new OtpFlowException("otp_attempt_limit");
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex)
             {
+                OtpPersistenceDiagnostics.LogUnexpectedFailure(_db, Logger, ex, "verify");
                 _db.ChangeTracker.Clear();
             }
             return null;

@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Identity;
 using BonakMarket.Events;
 using BonakMarket.Core.Configuration;
@@ -29,6 +31,9 @@ public sealed class SmsOtpLoginService(
     OtpChallengeService _challenges,
     PhoneVerificationService _phoneVerification) : ISmsOtpLoginService
 {
+    /// <summary>Gets or sets the native contextual logger.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
     private readonly MobileOtpChallengeTicket _mobileTicket = new(protection);
 
     public Task<bool> IsEnabledAsync() => _challenges.IsEnabledForPurposeAsync("login");
@@ -300,8 +305,9 @@ public sealed class SmsOtpLoginService(
             }
             return customer;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex)
         {
+            OtpPersistenceDiagnostics.LogUnexpectedFailure(_db, Logger, ex, "login");
             await transaction.RollbackAsync(ct);
             _db.ChangeTracker.Clear();
             return null;

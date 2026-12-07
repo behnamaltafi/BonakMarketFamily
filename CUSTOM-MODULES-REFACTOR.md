@@ -4,7 +4,7 @@ Base: develop at 1b71af9a4c7f110cd034b427df146a45ed914071. Scope: StorefrontApi,
 
 ## Phase checklist
 
-- [ ] 1. AGENTS.md compliance. Started: MultiSms sender and admin controller, and Storefront checkout controller now use native contextual logger property injection; sender test call sites updated. Remaining: inspect logger use, internal async names, NRT, docs, localization and line endings across the six modules; do not change HTTP actions or nullability metadata without compatibility review.
+- [ ] 1. AGENTS.md compliance. Started: MultiSms sender and admin controller, and Storefront checkout controller now use native contextual logger property injection; sender test call sites updated. Seven private checkout helpers now use the Async suffix; public action names remain unchanged. Remaining: inspect logger use, internal async names, NRT, docs, localization and line endings across the six modules; do not change HTTP actions or nullability metadata without compatibility review.
 - [ ] 2. StorefrontApi: extract checkout confirmation workflow from the controller; keep native order placement, reservation, idempotency, status codes and DTO contracts. Review DTO organization without changing wire contracts.
 - [ ] 3. ERP: separate customer lookup, mapping and registration responsibilities; review shared ProductsKey lock for safe contention reduction; retain durable pending/reconciliation semantics.
 - [ ] 4. Identity: separate OTP challenge/quota logic from login and phone verification; distinguish expected concurrency from unexpected database errors; retain security semantics.

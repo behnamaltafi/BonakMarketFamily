@@ -99,6 +99,22 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
                 return current;
         }
 
+        // Free this checkout's expired hold before testing the requested slot's
+        // capacity, including when it occupied the last place in that slot.
+        if (current?.Status == DeliveryReservationStatus.Held && current.ExpiresAtUtc <= now)
+        {
+            if (!await reservations.TryExpireHoldAsync(request.StoreId, request.Customer.Id, current.Id, current.Version, ct))
+            {
+                current = await FindAllocationAsync(draft, ct);
+                if (current != null && current.Status is not (DeliveryReservationStatus.Released or DeliveryReservationStatus.Expired))
+                    return null;
+            }
+            else
+            {
+                current = null;
+            }
+        }
+
         // Reconcile policy changes before accepting an identifier previously returned by GET.
         var offered = await slots.RefreshAsync(request.StoreId, policy.ShippingMethodId, ct);
         if (!offered.Any(x => x.Id == slotId && x.AllocatedCount < x.Capacity))
@@ -107,10 +123,6 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
         if (current?.Status == DeliveryReservationStatus.Held && current.ExpiresAtUtc > now)
             return await reservations.TryReplaceHoldAsync(request.StoreId, request.Customer.Id, policy.ShippingMethodId,
                 draft.Id, current.Id, current.Version, slotId, ct);
-
-        if (current?.Status == DeliveryReservationStatus.Held &&
-            !await reservations.TryExpireHoldAsync(request.StoreId, request.Customer.Id, current.Id, current.Version, ct))
-            return null;
 
         return await reservations.TryHoldAsync(request.StoreId, request.Customer.Id, policy.ShippingMethodId,
             draft.Id, slotId, ct);
@@ -135,7 +147,13 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
 
         // Only under the checkout mutation lock and after revision validation.
         // Release the authoritative owned version, including an orphaned hold.
-        return await reservations.TryReleaseHoldAsync(request.StoreId, request.Customer.Id, current.Id, current.Version, ct);
+        if (await reservations.TryReleaseHoldAsync(request.StoreId, request.Customer.Id, current.Id, current.Version, ct))
+            return true;
+
+        // The expiry task may have won the race. Treat only a terminal
+        // unallocated state as success, never a new live hold.
+        current = await FindAllocationAsync(draft, ct);
+        return current == null || current.Status is DeliveryReservationStatus.Expired or DeliveryReservationStatus.Released;
     }
 
     internal static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));

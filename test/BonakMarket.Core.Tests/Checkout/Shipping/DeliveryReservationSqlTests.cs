@@ -191,6 +191,26 @@ public sealed class DeliveryReservationSqlTests : ServiceTestBase
     }
 
     [Test]
+    public async Task Database_rejects_negative_or_excessive_allocation()
+    {
+        int slot = await SeedSlotAsync();
+        await using var db = CreateContext();
+
+        Assert.ThrowsAsync<SqlException>(async () =>
+        {
+            await db.DeliverySlots.Where(x => x.Id == slot)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, -1), Ct);
+        });
+        Assert.ThrowsAsync<SqlException>(async () =>
+        {
+            await db.DeliverySlots.Where(x => x.Id == slot)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, 2), Ct);
+        });
+
+        Assert.That(await AllocatedAsync(slot), Is.Zero);
+    }
+
+    [Test]
     public async Task Native_order_transaction_rollback_retains_hold_and_commit_confirms_it()
     {
         int slot = await SeedSlotAsync();
@@ -252,13 +272,16 @@ public sealed class DeliveryReservationSqlTests : ServiceTestBase
             Assert.That(order.DeliverySlotId, Is.EqualTo(slot));
             Assert.That(order.ScheduledDeliveryTimeZoneId, Is.EqualTo("UTC"));
             Assert.That(order.ScheduledDeliveryStartUtc, Is.Not.Null);
+            Assert.That(order.PaymentStatus, Is.EqualTo(PaymentStatus.Pending));
+            Assert.That(await _reservations.TryReleaseForOrderAsync(orderId, Ct), Is.False);
+            Assert.That(await AllocatedAsync(slot), Is.EqualTo(1));
             order.OrderStatus = OrderStatus.Cancelled;
             await db.SaveChangesAsync(Ct);
         }
 
         Assert.That(await _reservations.TryExpireHoldAsync(_storeId, customerId, hold.Id, version, Ct), Is.False);
         Assert.That(await AllocatedAsync(slot), Is.EqualTo(1));
-        Assert.That(await _reservations.TryReleaseCancelledOrderAsync(hold.Id, version, Ct), Is.True);
+        Assert.That(await _reservations.TryReleaseForOrderAsync(orderId, Ct), Is.True);
         Assert.That(await _reservations.TryReleaseCancelledOrderAsync(hold.Id, version, Ct), Is.False);
         Assert.That(await AllocatedAsync(slot), Is.Zero);
     }

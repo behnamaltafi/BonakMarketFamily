@@ -110,6 +110,12 @@ public class DeliverySchedulingController(SmartDbContext db, IStoreContext store
                 {
                     ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Conflict"));
                 }
+                catch (Exception ex) when (ex is not OperationCanceledException &&
+                    (db.DataProvider.IsTransientException(ex) ||
+                     ex is DbUpdateException update && db.DataProvider.IsUniquenessViolationException(update)))
+                {
+                    ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Conflict"));
+                }
             }
 
             return View(model);

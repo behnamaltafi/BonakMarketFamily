@@ -173,14 +173,28 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     [HttpGet("{id:guid}/delivery-slots")]
     public async Task<ActionResult<CheckoutDeliverySlotsDto>> DeliverySlots(Guid id, CancellationToken ct)
     {
-        if (!DeliverySchedulingSupported) return Error(409, "delivery_scheduling_unavailable");
-        var loaded = await LoadCurrent(id, null, ct);
-        if (loaded.Error != null) return loaded.Error;
-        var draft = loaded.Draft!;
-        if (!await DeliveryShippingCurrentAsync(draft, loaded.Native!, ct))
-            return Error(409, "shipping_option_unavailable");
 
-        return Ok(await deliveryScheduling.AvailableAsync(draft, ct));
+        try
+        {
+            if (!DeliverySchedulingSupported) return Error(409, "delivery_scheduling_unavailable");
+            var loaded = await LoadCurrent(id, null, ct);
+            if (loaded.Error != null) return loaded.Error;
+            var draft = loaded.Draft!;
+            if (!await DeliveryShippingCurrentAsync(draft, loaded.Native!, ct))
+                return Error(409, "shipping_option_unavailable");
+
+            return Ok(await deliveryScheduling.AvailableAsync(draft, ct));
+        }
+        catch (Exception ex) when (IsDeliveryConflict(ex))
+        {
+            logger.LogWarning("Delivery scheduling operation conflicted: {ErrorType}", ex.GetType().Name);
+            return Error(409, "delivery_reservation_conflict");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && db.DataProvider.IsTransientException(ex))
+        {
+            logger.LogWarning("Delivery scheduling operation unavailable: {ErrorType}", ex.GetType().Name);
+            return Error(503, "delivery_scheduling_retry_required");
+        }
     }
 
     /// <summary>Holds or atomically replaces a delivery window; the client supplies no capacity or price.</summary>
@@ -188,40 +202,72 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     public async Task<ActionResult<CheckoutSessionDto>> SetDeliverySlot(Guid id,
         [FromBody] CheckoutDeliverySlotRequest input, CancellationToken ct)
     {
-        if (!DeliverySchedulingSupported) return Error(409, "delivery_scheduling_unavailable");
-        await using var handle = await drafts.AcquireAsync(ct);
-        await request.Customer.GenericAttributes.ReloadAsync();
-        var loaded = await LoadCurrent(id, input.Revision, ct);
-        if (loaded.Error != null) return loaded.Error;
-        var draft = loaded.Draft!;
 
-        if (!await DeliveryShippingCurrentAsync(draft, loaded.Native!, ct))
-            return Error(409, "shipping_option_unavailable");
+        try
+        {
+            if (!DeliverySchedulingSupported) return Error(409, "delivery_scheduling_unavailable");
+            await using var handle = await drafts.AcquireAsync(ct);
+            await request.Customer.GenericAttributes.ReloadAsync();
+            var loaded = await LoadCurrent(id, input.Revision, ct);
+            if (loaded.Error != null) return loaded.Error;
+            var draft = loaded.Draft!;
 
-        var reservation = await deliveryScheduling.TrySelectAsync(draft, input.DeliverySlotId, ct);
-        if (reservation == null) return Error(409, "delivery_slot_unavailable");
+            if (!await DeliveryShippingCurrentAsync(draft, loaded.Native!, ct))
+                return Error(409, "shipping_option_unavailable");
 
-        var next = draft.WithDelivery(reservation.DeliverySlotId, reservation.Id, reservation.Version).Advance();
-        await drafts.SaveAsync(next, ct);
-        return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));
+            var reservation = await deliveryScheduling.TrySelectAsync(draft, input.DeliverySlotId, ct);
+            if (reservation == null) return Error(409, "delivery_slot_unavailable");
+
+            var next = draft.WithDelivery(reservation.DeliverySlotId, reservation.Id, reservation.Version).Advance();
+            await drafts.SaveAsync(next, ct);
+            return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));
+        }
+        catch (Exception ex) when (IsDeliveryConflict(ex))
+        {
+            logger.LogWarning("Delivery scheduling operation conflicted: {ErrorType}", ex.GetType().Name);
+            return Error(409, "delivery_reservation_conflict");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && db.DataProvider.IsTransientException(ex))
+        {
+            logger.LogWarning("Delivery scheduling operation unavailable: {ErrorType}", ex.GetType().Name);
+            return Error(503, "delivery_scheduling_retry_required");
+        }
     }
 
     /// <summary>Releases only the current provisional allocation and invalidates payment selection.</summary>
     [HttpDelete("{id:guid}/delivery-slot")]
     public async Task<ActionResult<CheckoutSessionDto>> ClearDeliverySlot(Guid id, [FromQuery] int revision, CancellationToken ct)
     {
-        await using var handle = await drafts.AcquireAsync(ct);
-        await request.Customer.GenericAttributes.ReloadAsync();
-        var loaded = await LoadCurrent(id, revision, ct);
-        if (loaded.Error != null) return loaded.Error;
-        var draft = loaded.Draft!;
-        if (!await deliveryScheduling.ReleaseAsync(draft, ct))
-            return Error(409, "delivery_reservation_conflict");
 
-        var next = draft.WithDelivery(null, null, null).Advance();
-        await drafts.SaveAsync(next, ct);
-        return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));
+        try
+        {
+            await using var handle = await drafts.AcquireAsync(ct);
+            await request.Customer.GenericAttributes.ReloadAsync();
+            var loaded = await LoadCurrent(id, revision, ct);
+            if (loaded.Error != null) return loaded.Error;
+            var draft = loaded.Draft!;
+            if (!await deliveryScheduling.ReleaseAsync(draft, ct))
+                return Error(409, "delivery_reservation_conflict");
+
+            var next = draft.WithDelivery(null, null, null).Advance();
+            await drafts.SaveAsync(next, ct);
+            return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));
+        }
+        catch (Exception ex) when (IsDeliveryConflict(ex))
+        {
+            logger.LogWarning("Delivery scheduling operation conflicted: {ErrorType}", ex.GetType().Name);
+            return Error(409, "delivery_reservation_conflict");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && db.DataProvider.IsTransientException(ex))
+        {
+            logger.LogWarning("Delivery scheduling operation unavailable: {ErrorType}", ex.GetType().Name);
+            return Error(503, "delivery_scheduling_retry_required");
+        }
     }
+
+    private bool IsDeliveryConflict(Exception ex) =>
+        ex is TimeoutException or DbUpdateConcurrencyException ||
+        ex is DbUpdateException update && db.DataProvider.IsUniquenessViolationException(update);
 
     private async Task<bool> DeliveryShippingCurrentAsync(CheckoutDraft draft, ShoppingCart native, CancellationToken ct)
     {

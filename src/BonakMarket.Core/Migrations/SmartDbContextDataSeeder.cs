@@ -194,6 +194,11 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Conflict").Value("The order or capacity changed. Reload the page and select again.").Value("fa", "وضعیت سفارش یا ظرفیت تغییر کرده است. صفحه را بازخوانی و دوباره انتخاب کنید.");
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Note").Value("Delivery window changed by administrator #{0}: {1} – {2} to {3} – {4} (UTC). Reason: {5}").Value("fa", "بازه تحویل توسط مدیر شماره {0} از {1} – {2} به {3} – {4} (UTC) تغییر کرد. دلیل: {5}");
 
+        builder.AddOrUpdate("Admin.Orders.List.DeliveryStartDate").Value("Delivery from date").Value("fa", "از تاریخ تحویل");
+        builder.AddOrUpdate("Admin.Orders.List.DeliveryEndDate").Value("Delivery to date").Value("fa", "تا تاریخ تحویل");
+        builder.AddOrUpdate("Admin.Orders.List.DeliverySlotId").Value("Delivery window ID").Value("fa", "شناسه بازه تحویل");
+        builder.AddOrUpdate("Admin.Orders.List.DeliveryDateHint").Value("Filters by the scheduled start date in your admin time zone.").Value("fa", "فیلتر براساس تاریخ شروع بازه تحویل در منطقه زمانی مدیر.");
+
         MigrateThemeResources(builder);
         MigrateDashboardResources(builder);
         MigrateSettingsResources(builder);

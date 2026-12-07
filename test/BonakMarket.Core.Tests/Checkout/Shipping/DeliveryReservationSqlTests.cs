@@ -275,15 +275,49 @@ public sealed class DeliveryReservationSqlTests : ServiceTestBase
             Assert.That(order.PaymentStatus, Is.EqualTo(PaymentStatus.Pending));
             Assert.That(await _reservations.TryReleaseForOrderAsync(orderId, Ct), Is.False);
             Assert.That(await AllocatedAsync(slot), Is.EqualTo(1));
+        }
+
+        // A full target must not release the original allocation.
+        int target = await SeedSlotAsync();
+        var occupied = await _reservations.TryHoldAsync(_storeId, 102, _methodId, Guid.NewGuid(), target, Ct);
+        Assert.That(await _reservations.TryRescheduleOrderAsync(_storeId, orderId, version, target, customerId, "Full", Ct), Is.False);
+        Assert.That(await AllocatedAsync(slot), Is.EqualTo(1));
+        Assert.That(await AllocatedAsync(target), Is.EqualTo(1));
+        Assert.That(await _reservations.TryReleaseHoldAsync(_storeId, 102, occupied.Id, occupied.Version, Ct), Is.True);
+
+        Assert.That(await _reservations.TryRescheduleOrderAsync(_storeId, orderId, version, target, customerId, "Customer requested", Ct), Is.True);
+        Assert.That(await AllocatedAsync(slot), Is.Zero);
+        Assert.That(await AllocatedAsync(target), Is.EqualTo(1));
+        Assert.That(await _reservations.TryRescheduleOrderAsync(_storeId, orderId, version, slot, customerId, "Stale", Ct), Is.False);
+
+        await using (var db = CreateContext())
+        {
+            var order = await db.Orders.SingleAsync(x => x.Id == orderId, Ct);
+            var allocation = await db.DeliveryReservations.SingleAsync(x => x.Id == hold.Id, Ct);
+            Assert.That(order.DeliverySlotId, Is.EqualTo(target));
+            Assert.That(allocation.DeliverySlotId, Is.EqualTo(target));
+            Assert.That(order.OrderTotal, Is.EqualTo(1000m));
+            Assert.That(order.PaymentStatus, Is.EqualTo(PaymentStatus.Pending));
+            Assert.That(order.ScheduledDeliveryStartUtc, Is.EqualTo(await db.DeliverySlots.Where(x => x.Id == target).Select(x => x.StartUtc).SingleAsync(Ct)));
+            var note = await db.OrderNotes.SingleAsync(x => x.OrderId == orderId, Ct);
+            Assert.That(note.DisplayToCustomer, Is.False);
+            Assert.That(note.Note, Does.Contain("Customer requested"));
+            version = allocation.Version;
+
+            order.ShippingStatus = ShippingStatus.PartiallyShipped;
+            await db.SaveChangesAsync(Ct);
+            Assert.That(await _reservations.TryRescheduleOrderAsync(_storeId, orderId, version, slot, customerId, "Dispatched", Ct), Is.False);
+            order.ShippingStatus = ShippingStatus.NotYetShipped;
             order.OrderStatus = OrderStatus.Cancelled;
             await db.SaveChangesAsync(Ct);
         }
 
+        Assert.That(await _reservations.TryRescheduleOrderAsync(_storeId, orderId, version, slot, customerId, "Cancelled", Ct), Is.False);
         Assert.That(await _reservations.TryExpireHoldAsync(_storeId, customerId, hold.Id, version, Ct), Is.False);
-        Assert.That(await AllocatedAsync(slot), Is.EqualTo(1));
+        Assert.That(await AllocatedAsync(target), Is.EqualTo(1));
         Assert.That(await _reservations.TryReleaseForOrderAsync(orderId, Ct), Is.True);
         Assert.That(await _reservations.TryReleaseCancelledOrderAsync(hold.Id, version, Ct), Is.False);
-        Assert.That(await AllocatedAsync(slot), Is.Zero);
+        Assert.That(await AllocatedAsync(target), Is.Zero);
     }
 
     private async Task<int> SeedSlotAsync()

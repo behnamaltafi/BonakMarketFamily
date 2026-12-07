@@ -88,3 +88,8 @@ Checkout session integration, external payment protection/recovery, admin permis
 - Reuse OrderController's Order.Update permission and native ApplyCustomerFilter store scope, OrderNote, and the existing slot allocator. DeliveryRescheduleController exposes a native admin page linked from the order shipment tab. No customer-facing order mutation or payment integration is added.
 - The service accepts a confirmed reservation version and only allows pending/processing, undispatched orders, same store and same original schedule. New capacity, old release, reservation version, order UTC/time-zone snapshot and internal localized OrderNote with actor/reason are one serializable transaction. No totals, payment status or inventory adjustments. Conflicts require reload; no blind retry. Historic notes are native editable order notes, not an immutable audit log.
 - Verify concurrent shipping/cancellation, stale version, full target, rollback, permissions and localization in targeted tests before release. No runtime tests executed in this commit.
+
+## Native order grid and rescheduling tests
+
+- OrderListModel and OrderController.OrderList extend existing server-side query/grid paging, with optional scheduled start date range and slot ID. Dates use the existing admin date picker and admin time zone; the exclusive upper boundary is converted from the next local midnight. The optional hidden-by-default column shows the promised local window using its stored time zone. Existing aggregates follow the same filtered query.
+- Extended the SQL Server transaction test to cover a full target, successful move, stale version, internal note, unchanged amount/payment status, shipped/cancelled rejection and release of the moved allocation. No test execution yet.

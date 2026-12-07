@@ -142,6 +142,9 @@ public class OrderOverviewModel : TabbableModel
     public string ShippingMethod { get; set; }
     public string ViaShippingMethod { get; set; }
 
+    [LocalizedDisplay("*ScheduledDeliveryWindow")]
+    public string ScheduledDeliveryWindow { get; set; }
+
     [LocalizedDisplay("Common.CreatedOn")]
     public DateTime CreatedOn { get; set; }
     public string CreatedOnString

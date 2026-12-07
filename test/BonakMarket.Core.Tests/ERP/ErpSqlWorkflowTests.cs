@@ -181,8 +181,13 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         profiles.Setup(x => x.GetVerifiedPhoneAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(phone);
         profiles.Setup(x => x.IsProfileIncompleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
         var resolver = new ErpProviderResolver(new IErpProvider[] { provider.Object });
-        return new ErpCustomerMappingService(db, new ErpOperationRouter(db, resolver), resolver,
-            new ErpOperationLock(db), new ErpLocalCustomerReader(db, new[] { profiles.Object }));
+        var router = new ErpOperationRouter(db, resolver);
+        var locks = new ErpOperationLock(db);
+        var local = new ErpLocalCustomerReader(db, new[] { profiles.Object });
+        var state = new ErpCustomerMappingState(db, router, resolver, local);
+        var lookup = new ErpCustomerLookupService(db, router, locks, local, state);
+        var registration = new ErpCustomerRegistrationService(db, router, locks, local, state);
+        return new ErpCustomerMappingService(db, router, locks, local, state, lookup, registration);
     }
 
     private static Mock<IErpCustomerProvider> Provider(params ErpCustomer[] candidates)

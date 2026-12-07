@@ -9,6 +9,10 @@ namespace BonakMarket.ERP.Infrastructure;
 // transaction during ERP HTTP calls. Released on disposal or session loss.
 public sealed class ErpOperationLock(SmartDbContext db)
 {
+    /// <summary>
+    /// Historical key name for the company-wide lock shared by product imports,
+    /// customer workflows, and route/connection edits. Keep the resource string stable.
+    /// </summary>
     public static string ProductsKey(string companyCode) => "BonakMarket:ERP:Products:" + companyCode.Trim().ToUpperInvariant();
 
     public async Task<IAsyncDisposable> AcquireAsync(string resource, CancellationToken ct)

@@ -191,6 +191,29 @@ public sealed class DeliveryReservationSqlTests : ServiceTestBase
     }
 
     [Test]
+    public async Task Availability_reads_persisted_slots_without_mutating_the_calendar()
+    {
+        int availableId = await SeedSlotAsync();
+        int disabledId = await SeedSlotAsync();
+        await using (var db = CreateContext())
+        {
+            await db.DeliverySlots.Where(x => x.Id == disabledId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsActive, false), Ct);
+        }
+
+        var service = new DeliverySlotService(new ContextFactory());
+        var first = await service.GetBookableAsync(_storeId, _methodId, Ct);
+        var second = await service.GetBookableAsync(_storeId, _methodId, Ct);
+        Assert.That(first.Select(x => x.Id), Does.Contain(availableId));
+        Assert.That(first.Select(x => x.Id), Does.Not.Contain(disabledId));
+        Assert.That(second.Select(x => x.Id), Is.EqualTo(first.Select(x => x.Id)));
+
+        await using var verify = CreateContext();
+        Assert.That(await verify.DeliverySlots.Where(x => x.Id == disabledId)
+            .Select(x => x.IsActive).SingleAsync(Ct), Is.False);
+    }
+
+    [Test]
     public async Task Database_rejects_negative_or_excessive_allocation()
     {
         int slot = await SeedSlotAsync();

@@ -34,7 +34,7 @@ public sealed class DeliverySlotRefreshTask(SmartDbContext db, IDeliverySlotServ
             }
             catch (Exception ex)
             {
-                Logger.Warn($"Delivery calendar {schedule.Id} refresh deferred.", ex);
+                Logger.Warn(ex, $"Delivery calendar {schedule.Id} refresh deferred.");
             }
         }
     }

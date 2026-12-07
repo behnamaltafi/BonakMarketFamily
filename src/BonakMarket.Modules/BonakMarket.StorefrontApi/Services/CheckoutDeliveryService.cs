@@ -1,5 +1,3 @@
-#nullable enable
-
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Checkout.Shipping.Scheduling;
 using BonakMarket.Core.Data;
@@ -15,17 +13,17 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
 {
     internal bool IsSupported => db.DataProvider.ProviderType == DbSystemType.SqlServer;
 
-    internal Task<DeliverySchedule?> PolicyAsync(CheckoutDraft draft, CancellationToken ct)
+    internal Task<DeliverySchedule> PolicyAsync(CheckoutDraft draft, CancellationToken ct)
     {
         int methodId = draft.Shipping?.Id ?? 0;
         if (!IsSupported || methodId <= 0)
-            return Task.FromResult<DeliverySchedule?>(null);
+            return Task.FromResult<DeliverySchedule>(null);
 
         return db.DeliverySchedules.AsNoTracking().SingleOrDefaultAsync(x =>
             x.StoreId == request.StoreId && x.ShippingMethodId == methodId && x.IsActive, ct);
     }
 
-    internal async Task<CheckoutDeliverySelectionDto?> SelectedAsync(CheckoutDraft draft, CancellationToken ct)
+    internal async Task<CheckoutDeliverySelectionDto> SelectedAsync(CheckoutDraft draft, CancellationToken ct)
     {
         if (!IsSupported || draft.Shipping == null || !draft.DeliveryReservationId.HasValue ||
             !draft.DeliveryReservationVersion.HasValue || !draft.DeliverySlotId.HasValue)
@@ -46,7 +44,7 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
             .SingleOrDefaultAsync(ct);
 
         return selection == null ? null : new(selection.Id, Utc(selection.StartUtc), Utc(selection.EndUtc),
-            Utc(selection.ExpiresAtUtc!.Value), selection.TimeZoneId);
+            Utc(selection.ExpiresAtUtc.Value), selection.TimeZoneId);
     }
 
     internal async Task<bool> IsCompleteAsync(CheckoutDraft draft, CancellationToken ct)
@@ -77,7 +75,7 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
         return new(true, policy.IsSelectionRequired, policy.TimeZoneId, days, selected);
     }
 
-    internal async Task<DeliveryReservation?> TrySelectAsync(CheckoutDraft draft, int slotId, CancellationToken ct)
+    internal async Task<DeliveryReservation> TrySelectAsync(CheckoutDraft draft, int slotId, CancellationToken ct)
     {
         var policy = await PolicyAsync(draft, ct);
         if (policy == null)
@@ -128,7 +126,7 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
             draft.Id, slotId, ct);
     }
 
-    private Task<DeliveryReservation?> FindAllocationAsync(CheckoutDraft draft, CancellationToken ct)
+    private Task<DeliveryReservation> FindAllocationAsync(CheckoutDraft draft, CancellationToken ct)
         => (from reservation in db.DeliveryReservations.AsNoTracking()
             join slot in db.DeliverySlots on reservation.DeliverySlotId equals slot.Id
             join schedule in db.DeliverySchedules on slot.DeliveryScheduleId equals schedule.Id

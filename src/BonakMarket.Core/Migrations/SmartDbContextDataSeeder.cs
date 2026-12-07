@@ -186,17 +186,22 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
 
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Title").Value("Change delivery window").Value("fa", "تغییر بازه تحویل");
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.CurrentWindow").Value("Current delivery window").Value("fa", "بازه فعلی تحویل");
-        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.NewWindow").Value("New delivery window (remaining capacity)").Value("fa", "بازه جدید تحویل (ظرفیت باقی‌مانده)");
-        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Reason").Value("Reason for change").Value("fa", "دلیل تغییر");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.NewWindow").Value("New delivery window (remaining capacity)").Value("fa", "بازه جدید تحویل (ظرفیت باقی‌مانده)")
+            .Hint("Select an available window for the original shipping method.").Hint("fa", "یک بازه آزاد برای روش ارسال اصلی انتخاب کنید.");
+        builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Reason").Value("Reason for change").Value("fa", "دلیل تغییر")
+            .Hint("Recorded in the internal order notes.").Hint("fa", "در تاریخچه داخلی سفارش ثبت می‌شود.");
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.NoWindows").Value("No other delivery windows are available.").Value("fa", "بازه تحویل دیگری در دسترس نیست.");
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.SelectWindow").Value("Select a window").Value("fa", "انتخاب بازه");
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Saved").Value("Delivery window changed.").Value("fa", "بازه تحویل تغییر کرد.");
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Conflict").Value("The order or capacity changed. Reload the page and select again.").Value("fa", "وضعیت سفارش یا ظرفیت تغییر کرده است. صفحه را بازخوانی و دوباره انتخاب کنید.");
         builder.AddOrUpdate("Admin.Orders.DeliveryReschedule.Note").Value("Delivery window changed by administrator #{0}: {1} – {2} to {3} – {4} (UTC). Reason: {5}").Value("fa", "بازه تحویل توسط مدیر شماره {0} از {1} – {2} به {3} – {4} (UTC) تغییر کرد. دلیل: {5}");
 
-        builder.AddOrUpdate("Admin.Orders.List.DeliveryStartDate").Value("Delivery from date").Value("fa", "از تاریخ تحویل");
-        builder.AddOrUpdate("Admin.Orders.List.DeliveryEndDate").Value("Delivery to date").Value("fa", "تا تاریخ تحویل");
-        builder.AddOrUpdate("Admin.Orders.List.DeliverySlotId").Value("Delivery window ID").Value("fa", "شناسه بازه تحویل");
+        builder.AddOrUpdate("Admin.Orders.List.DeliveryStartDate").Value("Delivery from date").Value("fa", "از تاریخ تحویل")
+            .Hint("First local date of the promised delivery start.").Hint("fa", "اولین تاریخ محلی شروع بازه تحویل.");
+        builder.AddOrUpdate("Admin.Orders.List.DeliveryEndDate").Value("Delivery to date").Value("fa", "تا تاریخ تحویل")
+            .Hint("Last local date of the promised delivery start (inclusive).").Hint("fa", "آخرین تاریخ محلی شروع بازه تحویل (شامل همان روز).");
+        builder.AddOrUpdate("Admin.Orders.List.DeliverySlotId").Value("Delivery window ID").Value("fa", "شناسه بازه تحویل")
+            .Hint("Filter using the identifier from the delivery calendar.").Hint("fa", "فیلتر براساس شناسه بازه در تقویم ارسال.");
         builder.AddOrUpdate("Admin.Orders.List.DeliveryDateHint").Value("Filters by the scheduled start date in your admin time zone.").Value("fa", "فیلتر براساس تاریخ شروع بازه تحویل در منطقه زمانی مدیر.");
 
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Calendar").Value("Delivery calendar").Value("fa", "تقویم ارسال");
@@ -204,10 +209,13 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.PreviousDay").Value("Previous day").Value("fa", "روز قبل");
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.NextDay").Value("Next day").Value("fa", "روز بعد");
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.NoSlots").Value("No delivery windows for this day.").Value("fa", "بازه تحویلی برای این روز وجود ندارد.");
-        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.OrderId").Value("Order ID").Value("fa", "شناسه سفارش");
-        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus").Value("Reservation status").Value("fa", "وضعیت رزرو");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.OrderId").Value("Order ID").Value("fa", "شناسه سفارش")
+            .Hint("Filter reservations by the native order identifier.").Hint("fa", "فیلتر رزروها براساس شناسه سفارش.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus").Value("Reservation status").Value("fa", "وضعیت رزرو")
+            .Hint("Filter by the current allocation state.").Hint("fa", "فیلتر براساس وضعیت فعلی رزرو.");
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationCount").Value("Reservations").Value("fa", "تعداد رزروها");
-        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ExpiresAt").Value("Expires at").Value("fa", "انقضای رزرو");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ExpiresAt").Value("Expires at").Value("fa", "انقضای رزرو")
+            .Hint("Expiration of an unconfirmed hold.").Hint("fa", "زمان انقضای رزرو موقت.");
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus.Held").Value("Held").Value("fa", "رزرو موقت");
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus.Confirmed").Value("Confirmed").Value("fa", "قطعی");
         builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus.Released").Value("Released").Value("fa", "آزادشده");

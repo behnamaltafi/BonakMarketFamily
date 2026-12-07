@@ -46,6 +46,8 @@ internal class DeliveryReservationMap : IEntityTypeConfiguration<DeliveryReserva
         });
         builder.HasOne<DeliverySlot>().WithMany().HasForeignKey(x => x.DeliverySlotId).HasConstraintName("FK_DeliveryReservation_Slot").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).HasConstraintName("FK_DeliveryReservation_Order").OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.DeliverySlotId).HasDatabaseName("IX_DeliveryReservation_DeliverySlotId");
+        builder.HasIndex(x => x.OrderId).HasDatabaseName("IX_DeliveryReservation_OrderId");
         builder.HasIndex(x => x.OrderGuid).IsUnique().HasDatabaseName("UX_DeliveryReservation_OrderGuid");
         builder.HasIndex(x => new { x.Status, x.ExpiresAtUtc }).HasDatabaseName("IX_DeliveryReservation_Expiry");
     }

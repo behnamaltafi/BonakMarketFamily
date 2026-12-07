@@ -24,6 +24,8 @@ internal class OrderDeliverySchedulingMap : IEntityTypeConfiguration<Order>
     public void Configure(EntityTypeBuilder<Order> builder)
     {
         builder.Property(x => x.ScheduledDeliveryTimeZoneId).HasMaxLength(128);
+        builder.HasIndex(x => x.DeliverySlotId).HasDatabaseName("IX_Order_DeliverySlotId");
+        builder.HasIndex(x => x.ScheduledDeliveryStartUtc).HasDatabaseName("IX_Order_ScheduledDeliveryStartUtc");
         builder.HasOne<DeliverySlot>().WithMany().HasForeignKey(x => x.DeliverySlotId)
             .HasConstraintName("FK_Order_DeliverySlot").OnDelete(DeleteBehavior.Restrict);
     }

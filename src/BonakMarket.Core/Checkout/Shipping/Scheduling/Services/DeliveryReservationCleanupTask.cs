@@ -38,7 +38,7 @@ public sealed class DeliveryReservationCleanupTask(SmartDbContext db, IDeliveryR
             }
             catch (Exception ex)
             {
-                Logger.Warn($"Delivery hold cleanup deferred: {ex.GetType().Name}");
+                Logger.Warn(ex, $"Delivery hold {hold.Id} cleanup deferred.");
             }
         }
 
@@ -65,7 +65,7 @@ public sealed class DeliveryReservationCleanupTask(SmartDbContext db, IDeliveryR
             }
             catch (Exception ex)
             {
-                Logger.Warn($"Cancelled delivery allocation cleanup deferred: {ex.GetType().Name}");
+                Logger.Warn(ex, $"Cancelled delivery allocation {allocation.Id} cleanup deferred.");
             }
         }
         // Confirmed capacity is never released by the provisional expiry path.

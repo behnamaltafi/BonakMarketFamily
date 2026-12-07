@@ -126,7 +126,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 
         var billingFingerprint = CheckoutAddressChecks.AddressFingerprint(billing);
         var shippingFingerprint = CheckoutAddressChecks.AddressFingerprint(delivery);
-        if (draft.BillingAddressId == billing?.Id && draft.ShippingAddressId == delivery?.Id &&
+        if (draft.DeliveryReservationId.HasValue && draft.BillingAddressId == billing?.Id && draft.ShippingAddressId == delivery?.Id &&
             draft.BillingFingerprint == billingFingerprint && draft.ShippingFingerprint == shippingFingerprint)
             return Ok(await ToDto(draft, loaded.Cart!, native, ct));
 
@@ -169,7 +169,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!StorefrontCurrencyDisplay.MatchesShipping(currencies, option, input))
             return Error(409, "shipping_rate_changed");
 
-        if (draft.Shipping != null && draft.Shipping.Id == option.Id && draft.Shipping.Rate == option.Rate &&
+        if (draft.DeliveryReservationId.HasValue && draft.Shipping != null && draft.Shipping.Id == option.Id && draft.Shipping.Rate == option.Rate &&
             string.Equals(draft.Shipping.Provider, option.Provider, StringComparison.OrdinalIgnoreCase))
             return Ok(await ToDto(draft, loaded.Cart!, native, ct));
 

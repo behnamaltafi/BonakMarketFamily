@@ -358,7 +358,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
 
         // Serializable reads protect the order and shipment eligibility until commit.
         // Conflicting order/slot updates can deadlock; the caller must reload, not replay.
-        var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x =>
+        var order = await db.Orders.SingleOrDefaultAsync(x =>
             x.Id == orderId && x.StoreId == storeId && x.DeliverySlotId != null &&
             (x.OrderStatusId == (int)OrderStatus.Pending || x.OrderStatusId == (int)OrderStatus.Processing) &&
             x.ShippingStatusId == (int)ShippingStatus.NotYetShipped &&
@@ -404,19 +404,15 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         if (moved != 1)
             return false;
 
-        int updated = await db.Orders.Where(x => x.Id == order.Id && x.StoreId == storeId &&
-            x.DeliverySlotId == previous.Id &&
-            (x.OrderStatusId == (int)OrderStatus.Pending || x.OrderStatusId == (int)OrderStatus.Processing) &&
-            x.ShippingStatusId == (int)ShippingStatus.NotYetShipped &&
-            !db.Shipments.Any(s => s.OrderId == x.Id && s.ShippedDateUtc != null))
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.DeliverySlotId, target.Id)
-                .SetProperty(x => x.ScheduledDeliveryStartUtc, target.StartUtc)
-                .SetProperty(x => x.ScheduledDeliveryEndUtc, target.EndUtc)
-                .SetProperty(x => x.ScheduledDeliveryTimeZoneId, schedule.TimeZoneId)
-                .SetProperty(x => x.UpdatedOnUtc, now), cancellationToken);
-
-        if (updated != 1)
-            return false;
+        // The order was read inside the serializable transaction. Preserve the
+        // native SaveChanges hooks instead of bypassing them with ExecuteUpdate.
+        var previousStart = order.ScheduledDeliveryStartUtc.Value;
+        var previousEnd = order.ScheduledDeliveryEndUtc.Value;
+        order.DeliverySlotId = target.Id;
+        order.ScheduledDeliveryStartUtc = target.StartUtc;
+        order.ScheduledDeliveryEndUtc = target.EndUtc;
+        order.ScheduledDeliveryTimeZoneId = schedule.TimeZoneId;
+        order.UpdatedOnUtc = now;
 
         static string Utc(DateTime date) => DateTime.SpecifyKind(date, DateTimeKind.Utc).ToString("O", CultureInfo.InvariantCulture);
         db.OrderNotes.Add(new OrderNote
@@ -425,7 +421,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
             DisplayToCustomer = false,
             CreatedOnUtc = now,
             Note = string.Format(CultureInfo.InvariantCulture, noteFormat, actorId,
-                Utc(order.ScheduledDeliveryStartUtc.Value), Utc(order.ScheduledDeliveryEndUtc.Value),
+                Utc(previousStart), Utc(previousEnd),
                 Utc(target.StartUtc), Utc(target.EndUtc), reason.Trim())
         });
         await db.SaveChangesAsync(cancellationToken);

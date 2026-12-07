@@ -8,6 +8,7 @@ using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Checkout.GiftCards;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Checkout.Shipping;
+using BonakMarket.Core.Checkout.Shipping.Scheduling;
 using BonakMarket.Core.Checkout.Tax;
 using BonakMarket.Core.Common;
 using BonakMarket.Core.Common.Services;
@@ -42,6 +43,7 @@ public partial class OrderProcessingService : IOrderProcessingService
     private readonly IShoppingCartService _shoppingCartService;
     private readonly IShoppingCartValidator _shoppingCartValidator;
     private readonly IShippingService _shippingService;
+    private readonly IDeliveryReservationService _deliveryReservations;
     private readonly IGiftCardService _giftCardService;
     private readonly INewsletterSubscriptionService _newsletterSubscriptionService;
     private readonly ICheckoutAttributeMaterializer _checkoutAttributeMaterializer;
@@ -92,7 +94,8 @@ public partial class OrderProcessingService : IOrderProcessingService
         LocalizationSettings localizationSettings,
         TaxSettings taxSettings,
         PaymentSettings paymentSettings,
-        IAddressService addressService = null)
+        IAddressService addressService = null,
+        IDeliveryReservationService deliveryReservations = null)
     {
         _db = db;
         _addressService = addressService;
@@ -111,6 +114,7 @@ public partial class OrderProcessingService : IOrderProcessingService
         _shoppingCartService = shoppingCartService;
         _shoppingCartValidator = shoppingCartValidator;
         _shippingService = shippingService;
+        _deliveryReservations = deliveryReservations;
         _giftCardService = giftCardService;
         _newsletterSubscriptionService = newsletterSubscriptionService;
         _checkoutAttributeMaterializer = checkoutAttributeMaterializer;
@@ -268,6 +272,7 @@ public partial class OrderProcessingService : IOrderProcessingService
         }
 
         await _db.SaveChangesAsync();
+        await ReleaseCancelledDeliveryAsync(order);
     }
 
     public virtual async Task CompleteOrderAsync(Order order)
@@ -337,6 +342,27 @@ public partial class OrderProcessingService : IOrderProcessingService
         order.Deleted = true;
 
         await _db.SaveChangesAsync();
+        await ReleaseCancelledDeliveryAsync(order);
+    }
+
+    private async Task ReleaseCancelledDeliveryAsync(Order order)
+    {
+        // Only persisted, undispatched orders can release confirmed capacity.
+        // If a caller owns an outer transaction, defer to the scheduled repair.
+        if (_deliveryReservations == null || !order.DeliverySlotId.HasValue ||
+            _db.Database.CurrentTransaction != null)
+            return;
+
+        try
+        {
+            await _deliveryReservations.TryReleaseForOrderAsync(order.Id);
+        }
+        catch (Exception ex)
+        {
+            // Cancellation is already committed. Do not retry native inventory
+            // adjustments. The existing cleanup task reconciles capacity.
+            Logger.Warn($"Delivery release for order {order.Id} deferred: {ex.GetType().Name}");
+        }
     }
 
     public virtual async Task ReOrderAsync(Order order)

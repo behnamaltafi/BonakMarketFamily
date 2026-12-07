@@ -1,0 +1,47 @@
+@using BonakMarket.Admin.Models.Shipping
+@model DeliveryRescheduleModel
+@{
+    const string key = "Admin.Orders.DeliveryReschedule.";
+    ViewBag.Title = T(key + "Title").Value;
+}
+
+<div class="section-header">
+    <div class="title">
+        <a sm-backto asp-controller="Order" asp-action="Edit" asp-route-id="@Model.OrderId"></a>
+        <span>@ViewBag.Title</span>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="mb-3">
+            <strong>@T(key + "CurrentWindow")</strong>
+            <div>@Model.CurrentWindow</div>
+        </div>
+        @if (Model.Choices.Count == 0)
+        {
+            <div class="alert alert-info">@T(key + "NoWindows")</div>
+        }
+        else
+        {
+            <form method="post" asp-action="Edit">
+                <div asp-validation-summary="All"></div>
+                <input asp-for="OrderId" type="hidden" />
+                <input asp-for="Version" type="hidden" />
+                <div class="form-group">
+                    <label asp-for="SlotId"></label>
+                    <select asp-for="SlotId" asp-items="Model.Choices" class="form-control">
+                        <option value="0">@T(key + "SelectWindow")</option>
+                    </select>
+                    <span asp-validation-for="SlotId"></span>
+                </div>
+                <div class="form-group">
+                    <label asp-for="Reason"></label>
+                    <textarea asp-for="Reason" class="form-control" rows="3" maxlength="500"></textarea>
+                    <span asp-validation-for="Reason"></span>
+                </div>
+                <button type="submit" class="btn btn-primary">@T("Admin.Common.Save")</button>
+            </form>
+        }
+    </div>
+</div>

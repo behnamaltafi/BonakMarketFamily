@@ -10,7 +10,10 @@ public sealed class PrepareCheckoutReviewRequest
 public sealed record CheckoutReviewPreparedDto(Guid SessionId, int Revision);
 
 public sealed record CheckoutReviewDto(Guid SessionId, int Revision, string CurrencyCode,
-    decimal PayableTotal, string CartFingerprint, bool CanConfirm);
+    decimal PayableTotal, string CartFingerprint, bool CanConfirm)
+{
+    public CheckoutDeliverySelectionDto? DeliverySelection { get; init; }
+}
 
 public sealed class ConfirmCheckoutRequest
 {

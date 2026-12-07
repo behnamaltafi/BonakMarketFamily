@@ -13,7 +13,7 @@ using BonakMarket.StorefrontApi.Security;
 
 namespace BonakMarket.StorefrontApi.Services;
 
-public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestContext request, CheckoutAddressChecks addressChecks)
+public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestContext request, CheckoutAddressChecks addressChecks, CheckoutDeliveryService deliveryScheduling)
 {
 
     internal async Task<string> RawCartFingerprint(CancellationToken ct)
@@ -64,16 +64,39 @@ public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestCon
         if (addressesComplete) completed.Add("addresses");
         var shippingComplete = ShippingComplete(draft, native);
         if (shippingComplete && native.IsShippingRequired) completed.Add("shippingMethod");
-        var paymentComplete = !needsPayment || draft.Payment != null;
-        if (shippingComplete && needsPayment && paymentComplete) completed.Add("paymentMethod");
-        var ready = blockers.Count == 0 && shippingComplete && paymentComplete;
+        var policy = shippingComplete && native.IsShippingRequired ? await deliveryScheduling.PolicyAsync(draft, ct) : null;
+        var selection = shippingComplete && native.IsShippingRequired ? await deliveryScheduling.SelectedAsync(draft, ct) : null;
+        bool deliveryRequired = policy?.IsSelectionRequired == true;
+        bool deliveryComplete = !native.IsShippingRequired || selection != null ||
+            (!deliveryRequired && !draft.DeliveryReservationId.HasValue && !draft.DeliverySlotId.HasValue);
+
+        if (selection != null)
+            completed.Add("deliverySlot");
+
+        // A prepared review is immutable. An expired hold needs a new session,
+        // not an edit operation that LoadCurrent would reject.
+        if (!deliveryComplete && draft.PreparedCartFingerprint != null)
+        {
+            blockers.Add("delivery_slot_required_or_expired");
+            status = expired ? "expired" : "stale";
+        }
+
+        bool paymentComplete = !needsPayment || draft.Payment != null;
+        if (shippingComplete && deliveryComplete && needsPayment && paymentComplete) completed.Add("paymentMethod");
+        bool ready = blockers.Count == 0 && shippingComplete && deliveryComplete && paymentComplete;
         var step = status != "inProgress" ? "restart" : !addressesComplete ? "addresses" :
-            !shippingComplete ? "shippingMethod" : !paymentComplete ? "paymentMethod" : "review";
+            !shippingComplete ? "shippingMethod" : !deliveryComplete ? "deliverySlot" :
+            !paymentComplete ? "paymentMethod" : "review";
         return new(draft.Id, draft.Revision, draft.CartRevision, ready ? (draft.PreparedCartFingerprint != null ? "reviewPrepared" : "readyForReview") : status, step,
             completed, draft.ExpiresAt, needsBilling, native.IsShippingRequired, needsPayment,
             draft.BillingAddressId, draft.ShippingAddressId, request.Customer.GenericAttributes.DefaultBillingAddressId,
             request.Customer.GenericAttributes.DefaultShippingAddressId, draft.Shipping, draft.Payment,
             state.Summary with { PayableTotal = null }, ready, false, blockers.Distinct().ToArray(),
-            state.Warnings, true, checkoutUrl());
+            state.Warnings, true, checkoutUrl())
+        {
+            DeliverySchedulingEnabled = deliveryScheduling.IsSupported && policy != null,
+            DeliverySelectionRequired = deliveryRequired,
+            DeliverySelection = selection
+        };
     }
 }

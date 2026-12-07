@@ -19,6 +19,22 @@
     </div>
 </div>
 <div class="form-group">
+    <smart-label sm-text="@T("Admin.Orders.Fields.ScheduledDeliveryWindow")" sm-ignore-hint="true" asp-for="DeliveryStartDate" />
+    <div class="form-row">
+        <div class="col-6">
+            <editor asp-for="DeliveryStartDate" asp-additional-viewdata='new { size = "sm" }' placeholder="@T("Common.From")" />
+        </div>
+        <div class="col-6">
+            <editor asp-for="DeliveryEndDate" asp-additional-viewdata='new { size = "sm" }' placeholder="@T("Common.To")" />
+        </div>
+    </div>
+    <small class="form-text text-muted">@T("Admin.Orders.List.DeliveryDateHint")</small>
+</div>
+<div class="form-group">
+    <smart-label asp-for="DeliverySlotId" />
+    <input asp-for="DeliverySlotId" type="number" min="1" class="form-control form-control-sm" />
+</div>
+<div class="form-group">
     <smart-label asp-for="CustomerName" />
     <editor asp-for="CustomerName" asp-template="SearchExpression" class="form-control-sm" />
 </div>

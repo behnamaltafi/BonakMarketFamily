@@ -60,6 +60,33 @@ public class SmsReadinessTests
             Is.EqualTo("CredentialsDecryptionFailed"));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Readiness_preserves_order_case_insensitive_lookup_and_unknown_provider_diagnostics(bool templateMode)
+    {
+        var config = Config();
+        config.EncryptedMelipayamakApiToken = "test";
+        config.MelipayamakFreeTextEnabled = true;
+        config.MelipayamakSender = "123";
+        config.TemplatePrimary = config.FreeTextPrimary = "UnknownPrimary";
+        config.TemplateFailover = config.FreeTextFailover = true;
+        config.TemplateFallback1 = config.FreeTextFallback1 = "melipayamak";
+        config.TemplateFallback2 = config.FreeTextFallback2 = "UnknownFallback";
+        ISmsProvider[] providers = [new MelipayamakSmsProvider(null)];
+
+        var result = templateMode
+            ? SmsReadinessService.Evaluate(config, providers, Template())
+            : SmsReadinessService.EvaluateFreeText(config, providers);
+
+        Assert.That(result.IsReady, Is.True);
+        Assert.That(result.ReadyProviders, Is.EqualTo(new[] { "melipayamak" }));
+        Assert.That(result.Issues, Is.EqualTo(new[]
+        {
+            new SmsReadinessIssue("UnknownProvider", "UnknownPrimary"),
+            new SmsReadinessIssue("UnknownProvider", "UnknownFallback")
+        }));
+    }
+
     [Test]
     public void A_configured_provider_outside_the_route_is_not_ready()
     {

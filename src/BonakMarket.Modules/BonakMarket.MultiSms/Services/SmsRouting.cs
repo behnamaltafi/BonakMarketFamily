@@ -12,9 +12,9 @@ public static class SmsRouting
         var primary = templateMode ? settings.TemplatePrimary : settings.FreeTextPrimary;
         if (string.IsNullOrWhiteSpace(primary)) return [];
         var failover = templateMode ? settings.TemplateFailover : settings.FreeTextFailover;
+        if (!failover) return [primary];
         var names = new[] { primary, templateMode ? settings.TemplateFallback1 : settings.FreeTextFallback1,
             templateMode ? settings.TemplateFallback2 : settings.FreeTextFallback2 };
-        if (!failover) return [primary];
         var result = names.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (result.Length > 1 && result.Any(x => string.Equals(x, "Mock", StringComparison.OrdinalIgnoreCase)))
             return [];

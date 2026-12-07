@@ -19,7 +19,7 @@ internal static class DeliveryOrderReservation
         bool supplied = request.DeliveryReservationId.HasValue || request.DeliveryReservationVersion.HasValue;
 
         // A recurring or recovered historical order does not inherit today's booking requirements.
-        // External paid-order recovery with a delivery allocation is not released yet.
+        // A historical recovery must not silently consume a checkout hold.
         if (!shippingRequired || request.IsRecurringPayment || request.IsOrderRecovery || shippingMethodId <= 0)
             return (supplied ? Unavailable : null, null, null);
 
@@ -75,6 +75,8 @@ internal static class DeliveryOrderReservation
 
         // Match the slot-first lock ordering of hold/release/swap. Claiming
         // capacity is not a second allocation. The slot counter stays unchanged.
+        // Both slot and reservation writes are locked until the native transaction
+        // commits or rolls back. No intermediate persistent payment state is needed.
         int locked = await db.DeliverySlots.Where(x => x.Id == slot.Id && x.StartUtc > now &&
                 x.StartUtc == slot.StartUtc && x.EndUtc == slot.EndUtc && x.AllocatedCount > 0)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount), cancellationToken);
@@ -91,16 +93,13 @@ internal static class DeliveryOrderReservation
                 x.CustomerId == request.CustomerId && x.OrderGuid == request.OrderGuid &&
                 x.OrderId == null && x.Status == DeliveryReservationStatus.Held && x.ExpiresAtUtc > now)
             .ExecuteUpdateAsync(s => s
-                .SetProperty(x => x.Status, DeliveryReservationStatus.PaymentPending)
                 .SetProperty(x => x.Version, x => x.Version + 1)
-                .SetProperty(x => x.ExpiresAtUtc, (DateTime?)null)
                 .SetProperty(x => x.UpdatedOnUtc, now), cancellationToken);
 
         if (claimed != 1)
             return (Unavailable, null);
 
         reservation.Version++;
-        reservation.Status = DeliveryReservationStatus.PaymentPending;
         order.DeliverySlotId = slot.Id;
         order.ScheduledDeliveryStartUtc = slot.StartUtc;
         order.ScheduledDeliveryEndUtc = slot.EndUtc;
@@ -123,10 +122,11 @@ internal static class DeliveryOrderReservation
         var now = DateTime.UtcNow;
         int confirmed = await db.DeliveryReservations.Where(x => x.Id == reservation.Id &&
                 x.Version == reservation.Version && x.OrderId == null &&
-                x.Status == DeliveryReservationStatus.PaymentPending)
+                x.Status == DeliveryReservationStatus.Held)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Status, DeliveryReservationStatus.Confirmed)
                 .SetProperty(x => x.OrderId, order.Id)
+                .SetProperty(x => x.ExpiresAtUtc, (DateTime?)null)
                 .SetProperty(x => x.Version, x => x.Version + 1)
                 .SetProperty(x => x.UpdatedOnUtc, now), cancellationToken);
 

@@ -68,6 +68,6 @@ public sealed class DeliveryReservationCleanupTask(SmartDbContext db, IDeliveryR
                 Logger.Warn($"Cancelled delivery allocation cleanup deferred: {ex.GetType().Name}");
             }
         }
-        // PaymentPending is intentionally excluded from both cleanup queries.
+        // Confirmed capacity is never released by the provisional expiry path.
     }
 }

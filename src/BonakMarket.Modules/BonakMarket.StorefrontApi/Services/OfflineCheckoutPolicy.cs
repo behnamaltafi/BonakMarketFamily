@@ -6,8 +6,6 @@ public static class OfflineCheckoutPolicy
     private const string CashOnDelivery = "Payments.CashOnDelivery";
     private const string Prepayment = "Payments.Prepayment";
 
-    public static bool IsSupportedName(string systemName) => systemName is CashOnDelivery or Prepayment;
-
     public static bool IsSupported(string systemName, string implementation, string moduleName) =>
         moduleName == "BonakMarket.OfflinePayment" && ((systemName, implementation) switch
         {

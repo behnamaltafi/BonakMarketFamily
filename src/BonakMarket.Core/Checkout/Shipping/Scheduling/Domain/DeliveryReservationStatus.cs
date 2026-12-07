@@ -13,8 +13,5 @@ public enum DeliveryReservationStatus
     Released = 3,
 
     /// <summary>Provisional allocation expired.</summary>
-    Expired = 4,
-
-    /// <summary>Allocation protected while a payment attempt has an unresolved outcome.</summary>
-    PaymentPending = 5
+    Expired = 4
 }

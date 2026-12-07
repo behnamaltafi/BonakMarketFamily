@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using BonakMarket.Admin.Models.Shipping;
 using BonakMarket.Core.Checkout.Shipping;
 using BonakMarket.Core.Checkout.Shipping.Scheduling;
@@ -14,7 +13,7 @@ namespace BonakMarket.Admin.Controllers;
 
 /// <summary>Native shipping administration for per-store delivery calendars.</summary>
 public class DeliverySchedulingController(SmartDbContext db, IStoreContext stores, IStoreMappingService storeMappings,
-    IDeliveryScheduleConfigurationService schedules, IPermissionService permissions, IConfiguration configuration) : AdminController
+    IDeliveryScheduleConfigurationService schedules, IPermissionService permissions) : AdminController
 {
     [Permission(Permissions.Configuration.Shipping.Read)]
     public async Task<IActionResult> Edit(int shippingMethodId, int? storeId)
@@ -74,11 +73,10 @@ public class DeliverySchedulingController(SmartDbContext db, IStoreContext store
                 !await permissions.AuthorizeAsync(Permissions.Configuration.Shipping.Activate))
                 return Forbid();
 
-            // The currently released customer path is SQL Server native offline checkout.
-            // This does not bypass the payment module's external provider release gate.
-            if (model.IsActive && (!configuration.GetValue<bool>("StorefrontApi:EnableOfflineCheckout") ||
-                db.DataProvider.ProviderType != DbSystemType.SqlServer))
-                ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.OfflineRequired"));
+            // Scheduling currently requires relational SQL Server verification;
+            // it is independent of which native payment providers are released.
+            if (model.IsActive && db.DataProvider.ProviderType != DbSystemType.SqlServer)
+                ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.SqlServerRequired"));
 
             if (ModelState.IsValid)
             {

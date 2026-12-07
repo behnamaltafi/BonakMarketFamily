@@ -3,6 +3,7 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Checkout.Shipping.Scheduling;
 using BonakMarket.Core.Data;
+using BonakMarket.Data;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
 
@@ -12,10 +13,12 @@ namespace BonakMarket.StorefrontApi.Services;
 public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequestContext request,
     IDeliverySlotService slots, IDeliveryReservationService reservations)
 {
+    internal bool IsSupported => db.DataProvider.ProviderType == DbSystemType.SqlServer;
+
     internal Task<DeliverySchedule?> PolicyAsync(CheckoutDraft draft, CancellationToken ct)
     {
         int methodId = draft.Shipping?.Id ?? 0;
-        if (methodId <= 0)
+        if (!IsSupported || methodId <= 0)
             return Task.FromResult<DeliverySchedule?>(null);
 
         return db.DeliverySchedules.AsNoTracking().SingleOrDefaultAsync(x =>
@@ -24,7 +27,7 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
 
     internal async Task<CheckoutDeliverySelectionDto?> SelectedAsync(CheckoutDraft draft, CancellationToken ct)
     {
-        if (draft.Shipping == null || !draft.DeliveryReservationId.HasValue ||
+        if (!IsSupported || draft.Shipping == null || !draft.DeliveryReservationId.HasValue ||
             !draft.DeliveryReservationVersion.HasValue || !draft.DeliverySlotId.HasValue)
             return null;
 
@@ -138,6 +141,13 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
 
     internal async Task<bool> ReleaseAsync(CheckoutDraft draft, CancellationToken ct)
     {
+        if (!IsSupported)
+            return !draft.DeliveryReservationId.HasValue;
+
+        // A draft without a shipping selection cannot have created a hold.
+        if (draft.Shipping == null && !draft.DeliveryReservationId.HasValue)
+            return true;
+
         var current = await FindAllocationAsync(draft, ct);
         if (current == null || current.Status is DeliveryReservationStatus.Released or DeliveryReservationStatus.Expired or DeliveryReservationStatus.Confirmed)
             return true;

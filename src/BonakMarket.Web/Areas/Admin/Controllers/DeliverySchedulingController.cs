@@ -233,7 +233,11 @@ public class DeliverySchedulingController(SmartDbContext db, IStoreContext store
             return false;
 
         var allowed = method.LimitedToStores ? await storeMappings.GetAuthorizedStoreIdsAsync(nameof(ShippingMethod), method.Id) : null;
-        var choices = stores.GetAllStores().Where(x => allowed == null || allowed.Contains(x.Id)).ToList();
+        var authorized = await storeMappings.GetAuthorizedStoreIdsAsync(
+            "Customer", Services.WorkContext.CurrentCustomer.Id);
+        var choices = stores.GetAllStores().Where(x =>
+            (allowed == null || allowed.Contains(x.Id)) &&
+            (authorized.Length == 0 || authorized.Contains(x.Id))).ToList();
         if (chooseDefaultStore && model.StoreId == 0)
             model.StoreId = choices.FirstOrDefault()?.Id ?? 0;
 

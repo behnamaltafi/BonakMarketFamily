@@ -163,16 +163,8 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
 
         // Acquire both slot row locks in stable ID order. Any failed allocation,
         // decrement or version change rolls back the entire swap.
-        foreach (int id in new[] { existing.DeliverySlotId, slotId }.OrderBy(x => x))
-        {
-            int affected = id == slotId
-                ? await AllocateAsync(db, slot, schedule, now, cancellationToken)
-                : await db.DeliverySlots.Where(x => x.Id == id && x.AllocatedCount > 0)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount - 1), cancellationToken);
-
-            if (affected != 1)
-                return null;
-        }
+        if (!await TryMoveCapacityAsync(db, existing.DeliverySlotId, slot, schedule, now, cancellationToken))
+            return null;
 
         now = DateTime.UtcNow;
         if (existing.ExpiresAtUtc <= now || !DeliveryCalendar.IsBookable(schedule, slot.StartUtc, now))
@@ -210,12 +202,29 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
                 x.StartUtc > now && x.AllocatedCount >= 0 && x.AllocatedCount < x.Capacity &&
                 db.DeliverySchedules.Any(s => s.Id == x.DeliveryScheduleId && s.IsActive &&
                     s.StoreId == schedule.StoreId && s.ShippingMethodId == schedule.ShippingMethodId &&
-                    s.Version == schedule.Version &&
-                    s.MinimumLeadTimeMinutes == schedule.MinimumLeadTimeMinutes &&
-                    s.MaxBookingDays == schedule.MaxBookingDays &&
-                    s.ReservationTimeoutMinutes == schedule.ReservationTimeoutMinutes &&
-                    s.TimeZoneId == schedule.TimeZoneId))
+                    s.Version == schedule.Version))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount + 1), cancellationToken);
+
+    private static Task<int> ReleaseCapacityAsync(SmartDbContext db, int slotId, CancellationToken cancellationToken)
+        => db.DeliverySlots.Where(x => x.Id == slotId && x.AllocatedCount > 0)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount - 1), cancellationToken);
+
+    // Caller owns the transaction. Preserve a deterministic slot lock order.
+    private static async Task<bool> TryMoveCapacityAsync(SmartDbContext db, int previousSlotId, DeliverySlot target,
+        DeliverySchedule schedule, DateTime now, CancellationToken cancellationToken)
+    {
+        foreach (int id in new[] { previousSlotId, target.Id }.OrderBy(x => x))
+        {
+            int affected = id == target.Id
+                ? await AllocateAsync(db, target, schedule, now, cancellationToken)
+                : await ReleaseCapacityAsync(db, id, cancellationToken);
+
+            if (affected != 1)
+                return false;
+        }
+
+        return true;
+    }
 
     /// <inheritdoc/>
     public Task<bool> TryReleaseHoldAsync(int storeId, int customerId, int reservationId,
@@ -249,11 +258,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
             return false;
 
         // Lock the slot before the reservation, matching the allocation path.
-        int freed = await db.DeliverySlots
-            .Where(x => x.Id == reservation.DeliverySlotId && x.AllocatedCount > 0)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount - 1), cancellationToken);
-
-        if (freed != 1)
+        if (await ReleaseCapacityAsync(db, reservation.DeliverySlotId, cancellationToken) != 1)
             return false;
 
         var target = expireOnly ? DeliveryReservationStatus.Expired : DeliveryReservationStatus.Released;
@@ -302,10 +307,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         if (!cancelled)
             return false;
 
-        int freed = await db.DeliverySlots.Where(x => x.Id == reservation.DeliverySlotId && x.AllocatedCount > 0)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount - 1), cancellationToken);
-
-        if (freed != 1)
+        if (await ReleaseCapacityAsync(db, reservation.DeliverySlotId, cancellationToken) != 1)
             return false;
 
         var now = DateTime.UtcNow;
@@ -385,15 +387,8 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         if (schedule == null || !DeliveryCalendar.IsBookable(schedule, target.StartUtc, now))
             return false;
 
-        foreach (int id in new[] { previous.Id, target.Id }.OrderBy(x => x))
-        {
-            int affected = id == target.Id
-                ? await AllocateAsync(db, target, schedule, now, cancellationToken)
-                : await db.DeliverySlots.Where(x => x.Id == id && x.AllocatedCount > 0)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.AllocatedCount, x => x.AllocatedCount - 1), cancellationToken);
-            if (affected != 1)
-                return false;
-        }
+        if (!await TryMoveCapacityAsync(db, previous.Id, target, schedule, now, cancellationToken))
+            return false;
 
         now = DateTime.UtcNow;
         if (!DeliveryCalendar.IsBookable(schedule, target.StartUtc, now))

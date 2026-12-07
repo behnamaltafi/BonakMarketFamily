@@ -53,7 +53,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 
     // Scheduling is a shipping capability. Native placement and provider
     // eligibility remain enforced by the existing checkout gates.
-    private bool DeliverySchedulingSupported => db.DataProvider.ProviderType == DbSystemType.SqlServer;
+    private bool DeliverySchedulingSupported => deliveryScheduling.IsSupported;
 
     private Task<ShoppingCart> NativeCart() => carts.GetCartAsync(request.Customer, ShoppingCartType.ShoppingCart, request.StoreId);
 
@@ -124,8 +124,14 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if ((billing != null && !await addressChecks.ValidAddress(billing, false)) || (delivery != null && !await addressChecks.ValidAddress(delivery, true)))
             return Error(422, "invalid_checkout_address");
 
+        var billingFingerprint = CheckoutAddressChecks.AddressFingerprint(billing);
+        var shippingFingerprint = CheckoutAddressChecks.AddressFingerprint(delivery);
+        if (draft.BillingAddressId == billing?.Id && draft.ShippingAddressId == delivery?.Id &&
+            draft.BillingFingerprint == billingFingerprint && draft.ShippingFingerprint == shippingFingerprint)
+            return Ok(await ToDto(draft, loaded.Cart!, native, ct));
+
         if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
-        var next = draft.WithAddresses(billing?.Id, delivery?.Id, CheckoutAddressChecks.AddressFingerprint(billing), CheckoutAddressChecks.AddressFingerprint(delivery)).Advance();
+        var next = draft.WithAddresses(billing?.Id, delivery?.Id, billingFingerprint, shippingFingerprint).Advance();
         await drafts.SaveAsync(next, ct);
         return Ok(await ToDto(next, loaded.Cart!, native, ct));
     }
@@ -163,6 +169,10 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!StorefrontCurrencyDisplay.MatchesShipping(currencies, option, input))
             return Error(409, "shipping_rate_changed");
 
+        if (draft.Shipping != null && draft.Shipping.Id == option.Id && draft.Shipping.Rate == option.Rate &&
+            string.Equals(draft.Shipping.Provider, option.Provider, StringComparison.OrdinalIgnoreCase))
+            return Ok(await ToDto(draft, loaded.Cart!, native, ct));
+
         if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
         var next = draft.WithShipping(option).Advance();
         await drafts.SaveAsync(next, ct);
@@ -171,10 +181,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 
     /// <summary>Lists delivery windows for the currently selected native shipping method.</summary>
     [HttpGet("{id:guid}/delivery-slots")]
-    public async Task<ActionResult<CheckoutDeliverySlotsDto>> DeliverySlots(Guid id, CancellationToken ct)
-    {
-
-        try
+    public Task<ActionResult<CheckoutDeliverySlotsDto>> DeliverySlots(Guid id, CancellationToken ct)
+        => WithDeliveryErrorsAsync<CheckoutDeliverySlotsDto>(async () =>
         {
             if (!DeliverySchedulingSupported) return Error(409, "delivery_scheduling_unavailable");
             var loaded = await LoadCurrent(id, null, ct);
@@ -184,26 +192,13 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
                 return Error(409, "shipping_option_unavailable");
 
             return Ok(await deliveryScheduling.AvailableAsync(draft, ct));
-        }
-        catch (Exception ex) when (IsDeliveryConflict(ex))
-        {
-            logger.LogWarning("Delivery scheduling operation conflicted: {ErrorType}", ex.GetType().Name);
-            return Error(409, "delivery_reservation_conflict");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException && db.DataProvider.IsTransientException(ex))
-        {
-            logger.LogWarning("Delivery scheduling operation unavailable: {ErrorType}", ex.GetType().Name);
-            return Error(503, "delivery_scheduling_retry_required");
-        }
-    }
+        });
 
     /// <summary>Holds or atomically replaces a delivery window; the client supplies no capacity or price.</summary>
     [HttpPut("{id:guid}/delivery-slot")]
-    public async Task<ActionResult<CheckoutSessionDto>> SetDeliverySlot(Guid id,
+    public Task<ActionResult<CheckoutSessionDto>> SetDeliverySlot(Guid id,
         [FromBody] CheckoutDeliverySlotRequest input, CancellationToken ct)
-    {
-
-        try
+        => WithDeliveryErrorsAsync<CheckoutSessionDto>(async () =>
         {
             if (!DeliverySchedulingSupported) return Error(409, "delivery_scheduling_unavailable");
             await using var handle = await drafts.AcquireAsync(ct);
@@ -221,25 +216,12 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             var next = draft.WithDelivery(reservation.DeliverySlotId, reservation.Id, reservation.Version).Advance();
             await drafts.SaveAsync(next, ct);
             return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));
-        }
-        catch (Exception ex) when (IsDeliveryConflict(ex))
-        {
-            logger.LogWarning("Delivery scheduling operation conflicted: {ErrorType}", ex.GetType().Name);
-            return Error(409, "delivery_reservation_conflict");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException && db.DataProvider.IsTransientException(ex))
-        {
-            logger.LogWarning("Delivery scheduling operation unavailable: {ErrorType}", ex.GetType().Name);
-            return Error(503, "delivery_scheduling_retry_required");
-        }
-    }
+        });
 
     /// <summary>Releases only the current provisional allocation and invalidates payment selection.</summary>
     [HttpDelete("{id:guid}/delivery-slot")]
-    public async Task<ActionResult<CheckoutSessionDto>> ClearDeliverySlot(Guid id, [FromQuery] int revision, CancellationToken ct)
-    {
-
-        try
+    public Task<ActionResult<CheckoutSessionDto>> ClearDeliverySlot(Guid id, [FromQuery] int revision, CancellationToken ct)
+        => WithDeliveryErrorsAsync<CheckoutSessionDto>(async () =>
         {
             await using var handle = await drafts.AcquireAsync(ct);
             await request.Customer.GenericAttributes.ReloadAsync();
@@ -252,6 +234,13 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             var next = draft.WithDelivery(null, null, null).Advance();
             await drafts.SaveAsync(next, ct);
             return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));
+        });
+
+    private async Task<ActionResult<T>> WithDeliveryErrorsAsync<T>(Func<Task<ActionResult<T>>> action)
+    {
+        try
+        {
+            return await action();
         }
         catch (Exception ex) when (IsDeliveryConflict(ex))
         {
@@ -591,34 +580,6 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     {
         var dto = await sessionState.ToDto(draft, state, native, ct,
             () => Url.RouteUrl("Checkout") ?? Url.Content("~/checkout") ?? "/checkout");
-        if (dto.ShippingMethod != null)
-        {
-            var policy = await deliveryScheduling.PolicyAsync(draft, ct);
-            var selection = await deliveryScheduling.SelectedAsync(draft, ct);
-            bool required = policy?.IsSelectionRequired == true;
-            bool incomplete = (required || draft.DeliveryReservationId.HasValue || draft.DeliverySlotId.HasValue) && selection == null;
-            var completed = dto.CompletedSteps.ToList();
-            if (selection != null)
-            {
-                int shippingIndex = completed.IndexOf("shippingMethod");
-                if (shippingIndex >= 0) completed.Insert(shippingIndex + 1, "deliverySlot");
-            }
-            if (incomplete)
-                completed.Remove("paymentMethod");
-
-            dto = dto with
-            {
-                DeliverySchedulingEnabled = DeliverySchedulingSupported && policy != null,
-                DeliverySelectionRequired = required,
-                DeliverySelection = selection,
-                CompletedSteps = completed,
-                CurrentStep = incomplete && (dto.CurrentStep is "paymentMethod" or "review") ? "deliverySlot" : dto.CurrentStep,
-                Status = incomplete && (dto.Status is "readyForReview" or "reviewPrepared") ? "inProgress" : dto.Status,
-                ReadyForReview = !incomplete && dto.ReadyForReview,
-                CanConfirm = !incomplete && dto.CanConfirm
-            };
-        }
-
         return dto.ShippingMethod == null ? dto : dto with
         {
             ShippingMethod = StorefrontCurrencyDisplay.Shipping(currencies, dto.ShippingMethod)

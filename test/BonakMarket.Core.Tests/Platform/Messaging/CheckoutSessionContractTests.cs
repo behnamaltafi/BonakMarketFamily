@@ -24,6 +24,36 @@ public class CheckoutSessionContractTests
             Assert.That(type.GetMethod(method).IsDefined(typeof(PublicCatalogAttribute), true), Is.False, method);
     }
 
+    [Test]
+    public void Confirmation_actions_preserve_routes_binding_and_response_contract()
+    {
+        var controller = typeof(CheckoutSessionsController);
+        var confirm = controller.GetMethod(nameof(CheckoutSessionsController.Confirm));
+        var confirmation = controller.GetMethod(nameof(CheckoutSessionsController.Confirmation));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(controller.GetCustomAttributes(typeof(RouteAttribute), false).Cast<RouteAttribute>()
+                .Select(x => x.Template), Is.EquivalentTo(new[] { "api/storefront/v1/checkout/sessions" }));
+            Assert.That(confirm.GetCustomAttributes(typeof(HttpPostAttribute), false).Cast<HttpPostAttribute>()
+                .Select(x => x.Template), Is.EquivalentTo(new[] { "{id:guid}/confirm" }));
+            Assert.That(confirmation.GetCustomAttributes(typeof(HttpGetAttribute), false).Cast<HttpGetAttribute>()
+                .Select(x => x.Template), Is.EquivalentTo(new[] { "{id:guid}/confirmation" }));
+            Assert.That(confirm.ReturnType, Is.EqualTo(typeof(Task<ActionResult<CheckoutConfirmationDto>>)));
+            Assert.That(confirmation.ReturnType, Is.EqualTo(typeof(Task<ActionResult<CheckoutConfirmationDto>>)));
+            Assert.That(confirm.GetParameters().Single(x => x.Name == "input").ParameterType, Is.EqualTo(typeof(ConfirmCheckoutRequest)));
+            Assert.That(confirm.GetParameters().Single(x => x.Name == "input")
+                .IsDefined(typeof(FromBodyAttribute), false), Is.True);
+            Assert.That(confirm.GetParameters().Single(x => x.Name == "key")
+                .GetCustomAttributes(typeof(FromHeaderAttribute), false).Cast<FromHeaderAttribute>()
+                .Single().Name, Is.EqualTo("Idempotency-Key"));
+            Assert.That(typeof(ConfirmCheckoutRequest).GetProperties().Select(x => x.Name),
+                Is.EquivalentTo(new[] { "Revision", "ExpectedOrderTotal", "CurrencyCode", "CartFingerprint", "AcceptTerms" }));
+            Assert.That(typeof(CheckoutConfirmationDto).GetProperties().Select(x => x.Name),
+                Is.EquivalentTo(new[] { "SessionId", "Status", "OrderId", "OrderNumber", "PaymentStatus", "RequiresReconciliation" }));
+        });
+    }
+
     [TestCase(0, false)]
     [TestCase(1, true)]
     public void Address_selection_requires_revision(int revision, bool expected)

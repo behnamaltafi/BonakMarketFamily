@@ -26,7 +26,6 @@ public sealed partial class MultiSmsController : AdminController
     private readonly IHostEnvironment _environment;
     private readonly SmsHistoryStore _history;
     private readonly DevelopmentSmsInbox _inbox;
-    private readonly ILogger<MultiSmsController> _logger;
     private readonly string[] _providerNames;
 
     public MultiSmsController(
@@ -37,8 +36,7 @@ public sealed partial class MultiSmsController : AdminController
         SmsHistoryStore history,
         DevelopmentSmsInbox inbox,
         BonakMarket.Core.Data.SmartDbContext db,
-        ISmsTemplateCatalog catalog,
-        ILogger<MultiSmsController> logger = null)
+        ISmsTemplateCatalog catalog)
     {
         _protection = protection;
         _db = db;
@@ -47,7 +45,6 @@ public sealed partial class MultiSmsController : AdminController
         _environment = environment;
         _history = history;
         _inbox = inbox;
-        _logger = logger;
         _providers = providers.ToArray();
         _providerNames = _providers
             .Where(x => environment.IsDevelopment() || !string.Equals(x.Name, "Mock", StringComparison.OrdinalIgnoreCase))
@@ -215,7 +212,7 @@ public sealed partial class MultiSmsController : AdminController
         {
             model.TestSucceeded = false;
             var diagnostic = SmsHistoryFormatter.SafeDiagnostic(ex);
-            _logger?.LogWarning("Manual SMS test failed. Diagnostic={Diagnostic}", diagnostic);
+            Logger.LogWarning("Manual SMS test failed. Diagnostic={Diagnostic}", diagnostic);
             model.TestResult = T("Plugins.Sms.MultiSms.TestRejected").Value + " (" + diagnostic + ")";
         }
 

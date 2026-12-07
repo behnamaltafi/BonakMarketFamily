@@ -4,7 +4,7 @@ Base: develop at 1b71af9a4c7f110cd034b427df146a45ed914071. Scope: StorefrontApi,
 
 ## Phase checklist
 
-- [ ] 1. AGENTS.md compliance. Started: MultiSms sender logging uses native property injection; update its constructor test call sites. Remaining: inspect logger use, internal async names, NRT, docs, localization and line endings across the six modules; do not change HTTP actions or nullability metadata without compatibility review.
+- [ ] 1. AGENTS.md compliance. Started: MultiSms sender and admin controller, and Storefront checkout controller now use native contextual logger property injection; sender test call sites updated. Remaining: inspect logger use, internal async names, NRT, docs, localization and line endings across the six modules; do not change HTTP actions or nullability metadata without compatibility review.
 - [ ] 2. StorefrontApi: extract checkout confirmation workflow from the controller; keep native order placement, reservation, idempotency, status codes and DTO contracts. Review DTO organization without changing wire contracts.
 - [ ] 3. ERP: separate customer lookup, mapping and registration responsibilities; review shared ProductsKey lock for safe contention reduction; retain durable pending/reconciliation semantics.
 - [ ] 4. Identity: separate OTP challenge/quota logic from login and phone verification; distinguish expected concurrency from unexpected database errors; retain security semantics.
@@ -20,3 +20,5 @@ Base: develop at 1b71af9a4c7f110cd034b427df146a45ed914071. Scope: StorefrontApi,
 | Contextual logging | src/BonakMarket.Core/Platform/Logging/Bootstrapping/LoggingModule.cs; dev-docs/advanced/di-best-practices.md; AGENTS.md | Reuse native ILogger property injection and NullLogger default | SmsGatewaySender injected a typed logger via constructor; change only the internal DI construction and test call sites | SmsGatewaySenderTests, SmsHistoryTransportTests, SmsTemplateRoutingTests; build and confirm native logger injection |
 
 No endpoint, DTO, persistence, authorization or provider behavior changed in this commit. Targeted tests are updated, not executed. Build and git ls-files --eol are unavailable in the connector-only editing environment; source is written with CRLF. Continue Phase 1 before proceeding to Phase 2.
+
+Additional native logging audit: MultiSmsController inherits SmartController.Logger through AdminController and ManageController; CheckoutSessionsController uses the same ILogger/NullLogger convention. MvcStarter.AddControllersAsServices and LoggingModule provide the existing MVC/Autofac activation mechanism. Preserve all existing action names, attributes, signatures and log templates. Verify CheckoutSessionContractTests and the existing SMS tests, plus DI activation in an installed app. No runtime or build verification has been performed. Existing checkout nullable annotations remain untouched pending an API contract compatibility review.

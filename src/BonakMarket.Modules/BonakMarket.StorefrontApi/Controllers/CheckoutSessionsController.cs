@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Data;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Core.Checkout.Attributes;
 using BonakMarket.Core.Checkout.Cart.Events;
 using BonakMarket.Core.Stores;
@@ -35,11 +36,14 @@ namespace BonakMarket.StorefrontApi.Controllers;
 public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequestContext request,
     CartFacade cartFacade, IShoppingCartService carts, IShippingService shipping, IConfiguration configuration,
     IOrderCalculationService calculations, IOrderProcessingService processing, IStoreContext stores,
-    ICurrencyService currencies, IEventPublisher events, ILogger<CheckoutSessionsController> logger,
+    ICurrencyService currencies, IEventPublisher events,
     CheckoutDraftStore drafts, CheckoutSessionState sessionState, CheckoutOptions checkoutOptions,
     CheckoutAddressChecks addressChecks, OfflineCheckoutEligibility offlineEligibility,
     CheckoutPlacementEvidenceStore placementEvidence, CheckoutDeliveryService deliveryScheduling) : StorefrontController
 {
+    /// <summary>Gets or sets the native contextual logger.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
     private const int RevisionConflict = 409;
     private const string AttemptKey = "BonakMarket.Storefront.OrderAttempt.v1";
     private bool OfflineEnabled => configuration.GetValue<bool>("StorefrontApi:EnableOfflineCheckout") && db.DataProvider.ProviderType == DbSystemType.SqlServer;
@@ -248,12 +252,12 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         }
         catch (Exception ex) when (IsDeliveryConflict(ex))
         {
-            logger.LogWarning("Delivery scheduling operation conflicted: {ErrorType}", ex.GetType().Name);
+            Logger.LogWarning("Delivery scheduling operation conflicted: {ErrorType}", ex.GetType().Name);
             return Error(409, "delivery_reservation_conflict");
         }
         catch (Exception ex) when (ex is not OperationCanceledException && db.DataProvider.IsTransientException(ex))
         {
-            logger.LogWarning("Delivery scheduling operation unavailable: {ErrorType}", ex.GetType().Name);
+            Logger.LogWarning("Delivery scheduling operation unavailable: {ErrorType}", ex.GetType().Name);
             return Error(503, "delivery_scheduling_retry_required");
         }
     }
@@ -459,7 +463,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         {
             // Preserve the reservation. A failure after native commit can still have produced an order.
             // Never automatically invoke PlaceOrder again. No payment/request data in the log.
-            logger.LogWarning("Native checkout attempt {SessionId} requires outcome reconciliation.", id);
+            Logger.LogWarning("Native checkout attempt {SessionId} requires outcome reconciliation.", id);
         }
         return Ok(await ConfirmationState(id, attempt, CancellationToken.None));
     }

@@ -95,7 +95,8 @@ public sealed class PhoneVerificationService(SmartDbContext _db, IStorefrontSmsP
             await transaction.CommitAsync(ct);
             return proof;
         }
-        catch (DbUpdateException ex) {
+        catch (DbUpdateException ex)
+        {
             OtpPersistenceDiagnostics.LogUnexpectedFailure(_db, Logger, ex, "reauth-proof");
             await transaction.RollbackAsync(ct);
             _db.ChangeTracker.Clear();
@@ -172,7 +173,8 @@ public sealed class PhoneVerificationService(SmartDbContext _db, IStorefrontSmsP
             await transaction.CommitAsync(ct);
             return true;
         }
-        catch (DbUpdateException ex) {
+        catch (DbUpdateException ex)
+        {
             OtpPersistenceDiagnostics.LogUnexpectedFailure(_db, Logger, ex, "phone-change");
             await transaction.RollbackAsync(ct);
             _db.ChangeTracker.Clear();

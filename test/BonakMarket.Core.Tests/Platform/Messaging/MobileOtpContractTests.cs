@@ -1,7 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using BonakMarket.Engine;
+using BonakMarket.Engine.Builders;
+using BonakMarket.Identity.Services;
 using NUnit.Framework;
 using BonakMarket.Identity.Configuration;
 using BonakMarket.Identity.Models;
@@ -12,6 +18,23 @@ namespace BonakMarket.Core.Tests.Platform.Messaging;
 [TestFixture]
 public class MobileOtpContractTests
 {
+    [Test]
+    public void Otp_workflow_services_share_scoped_lifetime()
+    {
+        var services = new ServiceCollection();
+        var context = new Mock<IApplicationContext>();
+        context.SetupGet(x => x.IsInstalled).Returns(false);
+        var starterType = typeof(SmsOtpLoginService).Assembly.GetType("BonakMarket.Identity.Startup", throwOnError: true);
+        var starter = (StarterBase)Activator.CreateInstance(starterType, nonPublic: true);
+        starter.ConfigureServices(services, context.Object);
+
+        foreach (var type in new[] { typeof(OtpChallengeService), typeof(PhoneVerificationService), typeof(SmsOtpLoginService), typeof(ISmsOtpLoginService) })
+        {
+            var registration = services.Single(x => x.ServiceType == type);
+            Assert.That(registration.Lifetime, Is.EqualTo(ServiceLifetime.Scoped), type.Name);
+        }
+    }
+
     [Test]
     public void Protected_ticket_binds_phone_and_send_generation()
     {

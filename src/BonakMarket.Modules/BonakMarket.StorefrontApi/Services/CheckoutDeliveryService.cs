@@ -64,7 +64,7 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
         if (policy == null)
             return new(false, false, selected?.TimeZoneId, Array.Empty<DeliveryDayDto>(), selected);
 
-        var windows = await slots.RefreshAsync(request.StoreId, policy.ShippingMethodId, ct);
+        var windows = await slots.GetBookableAsync(request.StoreId, policy.ShippingMethodId, ct);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(policy.TimeZoneId);
         var days = windows.GroupBy(x => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
                 DateTime.SpecifyKind(x.StartUtc, DateTimeKind.Utc), zone)))
@@ -118,11 +118,8 @@ public sealed class CheckoutDeliveryService(SmartDbContext db, StorefrontRequest
             }
         }
 
-        // Reconcile policy changes before accepting an identifier previously returned by GET.
-        var offered = await slots.RefreshAsync(request.StoreId, policy.ShippingMethodId, ct);
-        if (!offered.Any(x => x.Id == slotId && x.AllocatedCount < x.Capacity))
-            return null;
-
+        // The atomic allocator validates current capacity, schedule version and
+        // booking policy; a second read or calendar refresh here is unnecessary.
         if (current?.Status == DeliveryReservationStatus.Held && current.ExpiresAtUtc > now)
             return await reservations.TryReplaceHoldAsync(request.StoreId, request.Customer.Id, policy.ShippingMethodId,
                 draft.Id, current.Id, current.Version, slotId, ct);

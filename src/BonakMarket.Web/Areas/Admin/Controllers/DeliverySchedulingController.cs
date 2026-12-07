@@ -14,7 +14,7 @@ namespace BonakMarket.Admin.Controllers;
 
 /// <summary>Native shipping administration for per-store delivery calendars.</summary>
 public class DeliverySchedulingController(SmartDbContext db, IStoreContext stores, IStoreMappingService storeMappings,
-    IDeliveryScheduleConfigurationService schedules, IPermissionService permissions, IDeliverySlotService slots) : AdminController
+    IDeliveryScheduleConfigurationService schedules, IPermissionService permissions) : AdminController
 {
     [Permission(Permissions.Configuration.Shipping.Read)]
     public async Task<IActionResult> Edit(int shippingMethodId, int? storeId)
@@ -142,10 +142,6 @@ public class DeliverySchedulingController(SmartDbContext db, IStoreContext store
 
         var startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localDay, DateTimeKind.Unspecified), zone);
         var endUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localDay.AddDays(1), DateTimeKind.Unspecified), zone);
-
-        // Refresh on an explicit calendar visit; historical slots are retained.
-        if (schedule.IsActive)
-            await slots.RefreshAsync(storeId, shippingMethodId, ct);
 
         var rows = await db.DeliverySlots.AsNoTracking().Where(x => x.DeliveryScheduleId == schedule.Id &&
             x.StartUtc >= startUtc && x.StartUtc < endUtc).OrderBy(x => x.StartUtc).ThenBy(x => x.Id).ToListAsync(ct);

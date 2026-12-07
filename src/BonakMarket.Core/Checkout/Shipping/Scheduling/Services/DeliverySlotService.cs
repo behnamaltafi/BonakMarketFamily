@@ -9,6 +9,32 @@ namespace BonakMarket.Core.Checkout.Shipping.Scheduling;
 public sealed class DeliverySlotService(IDbContextFactory<SmartDbContext> dbFactory) : IDeliverySlotService
 {
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<DeliverySlot>> GetBookableAsync(int storeId, int shippingMethodId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shippingMethodId);
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var schedule = await db.DeliverySchedules.AsNoTracking().SingleOrDefaultAsync(x =>
+            x.StoreId == storeId && x.ShippingMethodId == shippingMethodId && x.IsActive, cancellationToken);
+
+        if (schedule == null)
+            return Array.Empty<DeliverySlot>();
+
+        var now = DateTime.UtcNow;
+        var (zone, earliest, lastDate) = DeliveryCalendar.GetBookingWindow(schedule, now);
+        var slots = await db.DeliverySlots.AsNoTracking()
+            .Where(x => x.DeliveryScheduleId == schedule.Id && x.IsActive &&
+                x.StartUtc > now && x.StartUtc >= earliest)
+            .OrderBy(x => x.StartUtc).ToListAsync(cancellationToken);
+
+        // A rolling horizon is defined in local calendar dates, not 24-hour intervals.
+        return slots.Where(x => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.SpecifyKind(x.StartUtc, DateTimeKind.Utc), zone)) <= lastDate).ToList();
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<DeliverySlot>> RefreshAsync(int storeId, int shippingMethodId,
         CancellationToken cancellationToken = default)
     {

@@ -91,12 +91,8 @@ public class DeliveryRescheduleController(SmartDbContext db, IDeliverySlotServic
         model.CurrentWindow = FormatWindow(order.ScheduledDeliveryStartUtc.Value, order.ScheduledDeliveryEndUtc.Value,
             order.ScheduledDeliveryTimeZoneId ?? context.TimeZoneId);
 
-        // Do not write during the POST's validation phase. The GET refreshes the
-        // rolling calendar; the core transaction revalidates the submitted slot.
-        var windows = initializeVersion
-            ? await slots.RefreshAsync(order.StoreId, context.ShippingMethodId, ct)
-            : await db.DeliverySlots.AsNoTracking().Where(x => x.DeliveryScheduleId == context.Id &&
-                x.IsActive && x.StartUtc > DateTime.UtcNow).OrderBy(x => x.StartUtc).ToListAsync(ct);
+        // Both views are read-only; the core transaction revalidates the submitted slot.
+        var windows = await slots.GetBookableAsync(order.StoreId, context.ShippingMethodId, ct);
 
         model.Choices = windows.Where(x => x.Id != order.DeliverySlotId && x.IsActive && x.AllocatedCount < x.Capacity)
             .Select(x => new SelectListItem(

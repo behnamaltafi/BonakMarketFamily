@@ -106,7 +106,7 @@ public static class DeliveryCalendar
         return startUtc > nowUtc && startUtc >= earliest && localDate <= lastDate;
     }
 
-    private static (TimeZoneInfo Zone, DateTime Earliest, DateOnly LastDate) GetBookingWindow(
+    internal static (TimeZoneInfo Zone, DateTime Earliest, DateOnly LastDate) GetBookingWindow(
         DeliverySchedule schedule, DateTime nowUtc)
     {
         if (nowUtc.Kind != DateTimeKind.Utc)

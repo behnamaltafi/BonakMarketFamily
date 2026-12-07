@@ -23,8 +23,18 @@ internal sealed class DeliveryReservationCleanupInitializer(ITaskStore store) : 
             x.RunPerMachine = false;
         });
 
-        if (task.Enabled && !task.NextRunUtc.HasValue)
-            await store.CalculateFutureSchedulesAsync(new[] { task });
+        var refresh = await store.GetOrAddTaskAsync<DeliverySlotRefreshTask>(x =>
+        {
+            x.Name = "Delivery slot refresh";
+            x.CronExpression = "*/5 * * * *";
+            x.Enabled = true;
+            x.StopOnError = false;
+            x.RunPerMachine = false;
+        });
+
+        var pending = new[] { task, refresh }.Where(x => x.Enabled && !x.NextRunUtc.HasValue).ToArray();
+        if (pending.Length > 0)
+            await store.CalculateFutureSchedulesAsync(pending);
     }
 
     public Task OnFailAsync(Exception exception, bool willRetry)

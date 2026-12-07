@@ -99,7 +99,7 @@ public class StorefrontContractTests
             typeof(ProductCatalogQueries), typeof(ProductCatalogData), typeof(ProductCatalogMapper), typeof(CatalogFacade),
             typeof(CartStateReader), typeof(CartAdjustments), typeof(CartFacade),
             typeof(CheckoutDraftStore), typeof(CheckoutAddressChecks), typeof(CheckoutSessionState),
-            typeof(CheckoutOptions), typeof(OfflineCheckoutEligibility)
+            typeof(CheckoutOptions), typeof(OfflineCheckoutEligibility), typeof(CheckoutConfirmationService)
         };
 
         foreach (var type in collaborators)

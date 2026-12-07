@@ -1,12 +1,9 @@
 #nullable enable
-using System.Text.Json;
-using System.Data;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Core.Checkout.Attributes;
 using BonakMarket.Core.Checkout.Cart.Events;
-using BonakMarket.Core.Stores;
 using BonakMarket.Events;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -35,17 +32,16 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [StorefrontPermission(Permissions.Catalog.DisplayPrice)]
 public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequestContext request,
     CartFacade cartFacade, IShoppingCartService carts, IShippingService shipping, IConfiguration configuration,
-    IOrderCalculationService calculations, IOrderProcessingService processing, IStoreContext stores,
+    IOrderCalculationService calculations, IOrderProcessingService processing,
     ICurrencyService currencies, IEventPublisher events,
     CheckoutDraftStore drafts, CheckoutSessionState sessionState, CheckoutOptions checkoutOptions,
     CheckoutAddressChecks addressChecks, OfflineCheckoutEligibility offlineEligibility,
-    CheckoutPlacementEvidenceStore placementEvidence, CheckoutDeliveryService deliveryScheduling) : StorefrontController
+    CheckoutConfirmationService confirmationService, CheckoutDeliveryService deliveryScheduling) : StorefrontController
 {
     /// <summary>Gets or sets the native contextual logger.</summary>
     public ILogger Logger { get; set; } = NullLogger.Instance;
 
     private const int RevisionConflict = 409;
-    private const string AttemptKey = "BonakMarket.Storefront.OrderAttempt.v1";
     private bool OfflineEnabled => configuration.GetValue<bool>("StorefrontApi:EnableOfflineCheckout") && db.DataProvider.ProviderType == DbSystemType.SqlServer;
     private bool NativeCheckoutEnabled => OfflineEnabled ||
         (db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.AnyReleased &&
@@ -338,8 +334,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!await deliveryScheduling.IsCompleteAsync(draft, ct)) return Error(409, "delivery_slot_required_or_expired");
         if (!CanPlaceWith(draft.Payment.SystemName)) return Error(409, "native_checkout_disabled");
         if (!await offlineEligibility.SupportsAsync(native, draft)) return Error(409, "checkout_requires_browser");
-        var previous = await ReadAttemptAsync(ct);
-        if (previous != null && previous.Status == "started" && !await OrderExistsAsync(previous.SessionId, ct))
+        var previous = await confirmationService.ReadAttemptAsync(ct);
+        if (previous != null && previous.Status == "started" && !await confirmationService.OrderExistsAsync(previous.SessionId, ct))
             return Error(409, "checkout_attempt_requires_reconciliation");
         var billing = draft.BillingAddressId.HasValue ? await addressChecks.GetOwnedAddressAsync(draft.BillingAddressId.Value, ct) : null;
         var delivery = draft.ShippingAddressId.HasValue ? await addressChecks.GetOwnedAddressAsync(draft.ShippingAddressId.Value, ct) : null;
@@ -371,9 +367,9 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     public async Task<ActionResult<CheckoutReviewDto>> Review(Guid id, CancellationToken ct)
     {
         if (!NativeCheckoutEnabled) return Error(409, "native_checkout_disabled");
-        var attempt = await ReadAttemptAsync(ct);
+        var attempt = await confirmationService.ReadAttemptAsync(ct);
         if (attempt?.SessionId == id) return Error(409, "checkout_attempt_exists");
-        if (attempt != null && attempt.Status == "started" && !await OrderExistsAsync(attempt.SessionId, ct))
+        if (attempt != null && attempt.Status == "started" && !await confirmationService.OrderExistsAsync(attempt.SessionId, ct))
             return Error(409, "checkout_attempt_requires_reconciliation");
         var reviewed = await GetReviewAsync(id, null, ct);
         if (reviewed.Error != null) return reviewed.Error;
@@ -394,15 +390,15 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
 
-        var existing = await ReadAttemptAsync(ct);
+        var existing = await confirmationService.ReadAttemptAsync(ct);
         if (existing?.SessionId == id)
         {
             if (!existing.Matches(parsedKey, input)) return Error(409, "idempotency_conflict");
-            return Ok(await GetConfirmationStateAsync(id, existing, ct));
+            return Ok(await confirmationService.GetConfirmationStateAsync(id, existing, ct));
         }
-        if (await StorefrontScope.Orders(db, request.Customer, request.StoreId).AnyAsync(x => x.OrderGuid == id, ct))
+        if (await confirmationService.OwnedOrderExistsAsync(id, ct))
             return Error(409, "order_already_exists");
-        if (existing != null && existing.Status == "started" && !await OrderExistsAsync(existing.SessionId, ct))
+        if (existing != null && existing.Status == "started" && !await confirmationService.OrderExistsAsync(existing.SessionId, ct))
             return Error(409, "checkout_attempt_requires_reconciliation");
 
         var reviewed = await GetReviewAsync(id, input.Revision, ct);
@@ -411,70 +407,23 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var acceptedPrimaryTotal = StorefrontCurrencyDisplay.AcceptedPrimaryTotal(currencies, quote, input);
         if (!acceptedPrimaryTotal.HasValue)
             return Error(409, "order_total_or_cart_changed");
-        if (!await processing.IsMinimumOrderPlacementIntervalValidAsync(request.Customer, stores.CurrentStore))
+        if (!await confirmationService.IsMinimumOrderPlacementIntervalValidAsync())
             return Error(409, "minimum_order_interval");
 
         var attempt = new CheckoutAttempt(id, parsedKey, input.Revision, input.ExpectedOrderTotal.Value,
             input.CurrencyCode, input.CartFingerprint, DateTime.UtcNow);
-        // Serializable reservation also protects across processes when the installed distributed lock is local.
-        await using (var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
-        {
-            var row = await AttemptRows().SingleOrDefaultAsync(ct);
-            var latest = row == null ? null : JsonSerializer.Deserialize<CheckoutAttempt>(row.Value);
-            if (latest != null && (latest.SessionId == id ||
-                latest.Status == "started" && !await OrderExistsAsync(latest.SessionId, ct)))
-                return Error(409, "checkout_attempt_exists");
-            if (row == null)
-            {
-                row = new GenericAttribute { EntityId = request.Customer.Id, KeyGroup = request.Customer.GenericAttributes.EntityName,
-                    StoreId = request.StoreId, Key = AttemptKey, Value = JsonSerializer.Serialize(attempt) };
-                db.GenericAttributes.Add(row);
-            }
-            else row.Value = JsonSerializer.Serialize(attempt);
-            // Preserve the accepted native quote under its own order GUID. The latest
-            // attempt may be replaced by a later checkout; its evidence must not be.
-            await placementEvidence.StageAsync(new CheckoutPlacementEvidence(id, request.Customer.Id,
-                request.StoreId, reviewed.Draft!.Payment!.SystemName, quote.PayableTotal,
-                quote.CurrencyCode, DateTime.UtcNow), ct);
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
-        }
-
-        // From here the server must finish or preserve the durable uncertain state. Client cancellation is not a retry signal.
-        var payment = new ProcessPaymentRequest { CustomerId = request.Customer.Id, StoreId = request.StoreId,
-            OrderGuid = id, PaymentMethodSystemName = reviewed.Draft!.Payment!.SystemName,
-            ExpectedOrderTotal = acceptedPrimaryTotal.Value, ExpectedOrderCurrencyCode = quote.CurrencyCode,
-            DeliveryReservationId = reviewed.Draft.DeliveryReservationId,
-            DeliveryReservationVersion = reviewed.Draft.DeliveryReservationVersion };
-        try
-        {
-            var result = await processing.PlaceOrderAsync(payment, CancellationToken.None);
-            if (!result.Success && result.PlacedOrder == null && !await OrderExistsAsync(id, CancellationToken.None))
-            {
-                var rejected = attempt with { Status = "rejected" };
-                // Update only the attempt row, never flush tracked entities from a rolled-back placement.
-                await AttemptRows().Where(x => x.Value == JsonSerializer.Serialize(attempt))
-                    .ExecuteUpdateAsync(x => x.SetProperty(y => y.Value, JsonSerializer.Serialize(rejected)), CancellationToken.None);
-                await deliveryScheduling.ReleaseAsync(reviewed.Draft!, CancellationToken.None);
-                return Ok(await GetConfirmationStateAsync(id, rejected, CancellationToken.None));
-            }
-        }
-        catch (Exception)
-        {
-            // Preserve the reservation. A failure after native commit can still have produced an order.
-            // Never automatically invoke PlaceOrder again. No payment/request data in the log.
-            Logger.LogWarning("Native checkout attempt {SessionId} requires outcome reconciliation.", id);
-        }
-        return Ok(await GetConfirmationStateAsync(id, attempt, CancellationToken.None));
+        var result = await confirmationService.TryPlaceAsync(attempt, reviewed.Draft!, quote, acceptedPrimaryTotal.Value, ct);
+        if (result == null)
+            return Error(409, "checkout_attempt_exists");
+        return Ok(result);
     }
 
     [HttpGet("{id:guid}/confirmation")]
     public async Task<ActionResult<CheckoutConfirmationDto>> Confirmation(Guid id, CancellationToken ct)
     {
-        var attempt = await ReadAttemptAsync(ct);
-        if (attempt?.SessionId != id && !await StorefrontScope.Orders(db, request.Customer, request.StoreId)
-            .AnyAsync(x => x.OrderGuid == id, ct)) return Error(404, "checkout_attempt_not_found");
-        return Ok(await GetConfirmationStateAsync(id, attempt?.SessionId == id ? attempt : null, ct));
+        var attempt = await confirmationService.ReadAttemptAsync(ct);
+        if (attempt?.SessionId != id && !await confirmationService.OwnedOrderExistsAsync(id, ct)) return Error(404, "checkout_attempt_not_found");
+        return Ok(await confirmationService.GetConfirmationStateAsync(id, attempt?.SessionId == id ? attempt : null, ct));
     }
 
     [HttpDelete("{id:guid}")]
@@ -488,29 +437,6 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
         await drafts.ClearAsync(ct);
         return NoContent();
-    }
-
-    private IQueryable<GenericAttribute> AttemptRows() => db.GenericAttributes.Where(x =>
-        x.EntityId == request.Customer.Id && x.KeyGroup == request.Customer.GenericAttributes.EntityName &&
-        x.StoreId == request.StoreId && x.Key == AttemptKey);
-
-    private async Task<CheckoutAttempt?> ReadAttemptAsync(CancellationToken ct)
-    {
-        var value = await AttemptRows().AsNoTracking().Select(x => x.Value).SingleOrDefaultAsync(ct);
-        return value == null ? null : JsonSerializer.Deserialize<CheckoutAttempt>(value)
-            ?? throw new InvalidOperationException("Invalid checkout attempt.");
-    }
-
-    private Task<bool> OrderExistsAsync(Guid id, CancellationToken ct) => db.Orders.IgnoreQueryFilters().AsNoTracking()
-        .AnyAsync(x => x.OrderGuid == id, ct);
-
-    private async Task<CheckoutConfirmationDto> GetConfirmationStateAsync(Guid id, CheckoutAttempt? attempt, CancellationToken ct)
-    {
-        var order = await StorefrontScope.Orders(db, request.Customer, request.StoreId).AsNoTracking()
-            .FirstOrDefaultAsync(x => x.OrderGuid == id, ct);
-        if (order != null) return new(id, "placed", order.Id, order.OrderNumber, OrderStatusMapping.Payment(order.PaymentStatusId), false);
-        var rejected = attempt?.Status == "rejected";
-        return new(id, rejected ? "rejected" : "requiresReconciliation", null, null, null, !rejected);
     }
 
     private sealed record ReviewResult(CheckoutDraft? Draft = null, CheckoutReviewDto? Review = null, ObjectResult? Error = null);

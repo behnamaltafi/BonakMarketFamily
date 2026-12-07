@@ -213,6 +213,10 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             var reservation = await deliveryScheduling.TrySelectAsync(draft, input.DeliverySlotId, ct);
             if (reservation == null) return Error(409, "delivery_slot_unavailable");
 
+            if (draft.DeliverySlotId == reservation.DeliverySlotId && draft.DeliveryReservationId == reservation.Id &&
+                draft.DeliveryReservationVersion == reservation.Version)
+                return Ok(await ToDto(draft, loaded.Cart!, loaded.Native!, ct));
+
             var next = draft.WithDelivery(reservation.DeliverySlotId, reservation.Id, reservation.Version).Advance();
             await drafts.SaveAsync(next, ct);
             return Ok(await ToDto(next, loaded.Cart!, loaded.Native!, ct));

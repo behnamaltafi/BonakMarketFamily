@@ -28,7 +28,7 @@ Slot allocation is a conditional database update; release and move are transacti
 
 ## Materialization and availability
 
-Configuration save validates rules and reconciles slots in the same transaction. The native refresh task runs every five minutes; the expiry/repair task runs every minute and handles bounded batches. GET availability, admin calendar and reschedule views read persisted slots, with booking cutoff/horizon applied to selectable slots. Selection uses the authoritative atomic allocator, not a preliminary capacity count. Newly opened or previously blocked windows may appear on the next successful refresh. No separate cache or hosted service.
+Configuration save validates rules and reconciles slots in the same transaction. The native refresh task runs every five minutes; the expiry/repair task runs every minute and handles up to five keyset batches of 100 rows per transition, advancing past individual failures within each run. GET availability, admin calendar and reschedule views read persisted slots, with booking cutoff/horizon applied to selectable slots. Selection uses the authoritative atomic allocator, not a preliminary capacity count. Newly opened or previously blocked windows may appear on the next successful refresh. No separate cache or hosted service.
 
 SQL Server is the currently supported scheduling provider. Unique indexes, capacity/window and reservation-state check constraints guard the core invariants. Query indexes support slot and order reservations and promised start dates. Do not delete confirmed/order-linked history. Terminal provisional retention remains an explicit operational policy decision.
 
@@ -40,7 +40,7 @@ Base: /api/storefront/v1/checkout/sessions/{id}
 - PUT /delivery-slot: accepts revision and deliverySlotId; returns updated checkout session.
 - DELETE /delivery-slot?revision=...: releases the current hold; returns updated session.
 
-Existing customer/store permissions, cart/address validation and native shipping quote are authoritative. CheckoutSessionState computes the delivery step together with existing steps. Effective address or method changes invalidate selection; repeating the same choice with a hold preserves it. A prepared review with an expired hold requires restart. Selection and draft saves use separate transactions, serialized by the existing SQL session lock; the next authorized mutation resolves an orphan hold by owned GUID. Exact ID/version is required for review and placement. Draft/hold failure injection and cross-process concurrency still need testing. Existing native payment/eligibility restrictions remain unchanged.
+Existing customer/store permissions, cart/address validation and native shipping quote are authoritative. CheckoutSessionState computes the delivery step together with existing steps. Effective address or method changes invalidate selection; repeating the same address/method with a hold or replaying the same current reservation preserves it without resetting payment or advancing the revision. A prepared review with an expired hold requires restart. Selection and draft saves use separate transactions, serialized by the existing SQL session lock; the next authorized mutation resolves an orphan hold by owned GUID. Exact ID/version is required for review and placement. Draft/hold failure injection and cross-process concurrency still need testing. Existing native payment/eligibility restrictions remain unchanged.
 
 ## Administration
 
@@ -51,6 +51,6 @@ The legacy MVC checkout is not extended with a slot selection UI. Required sched
 ## Verification and release
 
 - Targeted command: dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj --filter "FullyQualifiedName~DeliveryCalendarTests|FullyQualifiedName~DeliverySlotReconcilerTests|FullyQualifiedName~DeliveryReservationSqlTests|FullyQualifiedName~CheckoutSessionContractTests|FullyQualifiedName~OfflineCheckoutContractTests"
-- SQL fixture uses BONAK_DELIVERY_TEST_SQLSERVER only when explicitly configured for a local disposable SQL Server database. Tests cover capacity contention, idempotency, versioning, swap rollback, confirmation/cancellation, rescheduling, check constraints and read-only availability.
+- SQL fixture uses BONAK_DELIVERY_TEST_SQLSERVER only when explicitly configured for a local disposable SQL Server database. Tests cover capacity contention, idempotency, versioning, swap rollback, confirmation/cancellation, rescheduling, check constraints, read-only availability and repeated cleanup.
 - Runtime build/test, migration rerun, Razor/RTL/Persian date editor, native checkout channels, scheduler execution and cross-process/failure-injection tests have not been verified. No application database was migrated by this implementation/review. Existing migration version IDs are preserved because developer environments may have applied them.
 - Existing native Git blobs retain their original BOM, line ending and final-newline style to minimize review noise; several are stored as LF on develop. Verify working-tree CRLF per AGENTS.md with git ls-files --eol in the developer checkout. No repository-wide formatting or attributes changes.

@@ -191,6 +191,30 @@ public sealed class DeliveryReservationSqlTests : ServiceTestBase
     }
 
     [Test]
+    public async Task Cleanup_expires_only_overdue_provisional_allocations()
+    {
+        int expiredSlot = await SeedSlotAsync();
+        int liveSlot = await SeedSlotAsync();
+        var expired = await _reservations.TryHoldAsync(_storeId, 101, _methodId, Guid.NewGuid(), expiredSlot, Ct);
+        var live = await _reservations.TryHoldAsync(_storeId, 102, _methodId, Guid.NewGuid(), liveSlot, Ct);
+
+        await using var db = CreateContext();
+        await db.DeliveryReservations.Where(x => x.Id == expired.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ExpiresAtUtc, DateTime.UtcNow.AddMinutes(-1)), Ct);
+
+        var task = new DeliveryReservationCleanupTask(db, _reservations);
+        await task.Run(null, Ct);
+        await task.Run(null, Ct);
+
+        var status = await db.DeliveryReservations.AsNoTracking().Where(x => x.Id == expired.Id || x.Id == live.Id)
+            .ToDictionaryAsync(x => x.Id, x => x.Status, Ct);
+        Assert.That(status[expired.Id], Is.EqualTo(DeliveryReservationStatus.Expired));
+        Assert.That(status[live.Id], Is.EqualTo(DeliveryReservationStatus.Held));
+        Assert.That(await AllocatedAsync(expiredSlot), Is.Zero);
+        Assert.That(await AllocatedAsync(liveSlot), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task Availability_reads_persisted_slots_without_mutating_the_calendar()
     {
         int availableId = await SeedSlotAsync();

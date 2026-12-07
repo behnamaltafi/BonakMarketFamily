@@ -9,5 +9,6 @@ namespace BonakMarket.Messaging.Contracts;
 /// </summary>
 public interface IOutboxPublisher
 {
+    /// <summary>Stages the message for delivery when the caller commits its unit of work.</summary>
     void Enqueue(MessageEnvelope message, string destination);
 }

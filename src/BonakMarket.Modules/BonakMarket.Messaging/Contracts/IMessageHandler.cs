@@ -12,5 +12,6 @@ namespace BonakMarket.Messaging.Contracts;
 /// </summary>
 public interface IMessageHandler<in TMessage>
 {
+    /// <summary>Handles the message within the processor's application scope.</summary>
     Task HandleAsync(TMessage message, MessageEnvelope envelope, CancellationToken cancellationToken);
 }

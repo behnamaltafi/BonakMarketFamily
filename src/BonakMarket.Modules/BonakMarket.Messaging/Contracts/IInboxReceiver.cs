@@ -10,5 +10,6 @@ namespace BonakMarket.Messaging.Contracts;
 /// </summary>
 public interface IInboxReceiver
 {
+    /// <summary>Persists the message for the specified consumer and reports whether it is new.</summary>
     Task<bool> ReceiveAsync(MessageEnvelope message, string consumerName, CancellationToken cancellationToken = default);
 }

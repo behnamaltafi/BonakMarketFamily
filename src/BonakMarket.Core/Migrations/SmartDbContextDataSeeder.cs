@@ -199,6 +199,20 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
         builder.AddOrUpdate("Admin.Orders.List.DeliverySlotId").Value("Delivery window ID").Value("fa", "شناسه بازه تحویل");
         builder.AddOrUpdate("Admin.Orders.List.DeliveryDateHint").Value("Filters by the scheduled start date in your admin time zone.").Value("fa", "فیلتر براساس تاریخ شروع بازه تحویل در منطقه زمانی مدیر.");
 
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Calendar").Value("Delivery calendar").Value("fa", "تقویم ارسال");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.Reservations").Value("Delivery reservations").Value("fa", "رزروهای تحویل");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.PreviousDay").Value("Previous day").Value("fa", "روز قبل");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.NextDay").Value("Next day").Value("fa", "روز بعد");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.NoSlots").Value("No delivery windows for this day.").Value("fa", "بازه تحویلی برای این روز وجود ندارد.");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.OrderId").Value("Order ID").Value("fa", "شناسه سفارش");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus").Value("Reservation status").Value("fa", "وضعیت رزرو");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationCount").Value("Reservations").Value("fa", "تعداد رزروها");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ExpiresAt").Value("Expires at").Value("fa", "انقضای رزرو");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus.Held").Value("Held").Value("fa", "رزرو موقت");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus.Confirmed").Value("Confirmed").Value("fa", "قطعی");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus.Released").Value("Released").Value("fa", "آزادشده");
+        builder.AddOrUpdate("Admin.Configuration.Shipping.Scheduling.ReservationStatus.Expired").Value("Expired").Value("fa", "منقضی");
+
         MigrateThemeResources(builder);
         MigrateDashboardResources(builder);
         MigrateSettingsResources(builder);

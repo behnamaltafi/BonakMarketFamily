@@ -21,6 +21,9 @@
         <a sm-backto asp-controller="Shipping" asp-action="Edit" asp-route-id="@Model.ShippingMethodId"></a>
         <span>@ViewBag.Title - @Model.MethodName</span>
     </div>
+    <div sm-if="Model.Version > 0" class="options">
+        <a asp-action="Calendar" asp-route-storeId="@Model.StoreId" asp-route-shippingMethodId="@Model.ShippingMethodId" class="btn btn-secondary">@T(key + "Calendar")</a>
+    </div>
 </div>
 
 <form method="get" asp-action="Edit" class="form-inline mb-3">

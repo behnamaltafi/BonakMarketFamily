@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Admin.Models.Shipping;
+using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Shipping;
 using BonakMarket.Core.Checkout.Shipping.Scheduling;
 using BonakMarket.Core.Security;
@@ -13,7 +14,7 @@ namespace BonakMarket.Admin.Controllers;
 
 /// <summary>Native shipping administration for per-store delivery calendars.</summary>
 public class DeliverySchedulingController(SmartDbContext db, IStoreContext stores, IStoreMappingService storeMappings,
-    IDeliveryScheduleConfigurationService schedules, IPermissionService permissions) : AdminController
+    IDeliveryScheduleConfigurationService schedules, IPermissionService permissions, IDeliverySlotService slots) : AdminController
 {
     [Permission(Permissions.Configuration.Shipping.Read)]
     public async Task<IActionResult> Edit(int shippingMethodId, int? storeId)
@@ -123,6 +124,105 @@ public class DeliverySchedulingController(SmartDbContext db, IStoreContext store
 
         ModelState.Clear();
         return View(model);
+    }
+
+    /// <summary>Shows capacity for a local calendar day of a native store/method schedule.</summary>
+    [Permission(Permissions.Configuration.Shipping.Read)]
+    public async Task<IActionResult> Calendar(int shippingMethodId, int storeId, DateTime? date)
+    {
+        var schedule = await FindOperationalScheduleAsync(storeId, shippingMethodId);
+        if (schedule == null)
+            return NotFound();
+
+        var ct = HttpContext.RequestAborted;
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(schedule.TimeZoneId);
+        var localDay = (date ?? TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone)).Date;
+        if (localDay.Year is < 1900 or > 9998)
+            return BadRequest();
+
+        var startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localDay, DateTimeKind.Unspecified), zone);
+        var endUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localDay.AddDays(1), DateTimeKind.Unspecified), zone);
+
+        // Refresh on an explicit calendar visit; historical slots are retained.
+        if (schedule.IsActive)
+            await slots.RefreshAsync(storeId, shippingMethodId, ct);
+
+        var rows = await db.DeliverySlots.AsNoTracking().Where(x => x.DeliveryScheduleId == schedule.Id &&
+            x.StartUtc >= startUtc && x.StartUtc < endUtc).OrderBy(x => x.StartUtc).ThenBy(x => x.Id).ToListAsync(ct);
+
+        return View(new DeliveryCalendarAdminModel
+        {
+            StoreId = storeId, ShippingMethodId = shippingMethodId, Date = localDay,
+            TimeZoneId = schedule.TimeZoneId, Slots = rows,
+            CanReadOrders = await permissions.AuthorizeAsync(Permissions.Order.Read)
+        });
+    }
+
+    /// <summary>Lists versioned reservations scoped to the authorized store and shipping method.</summary>
+    [Permission(Permissions.Order.Read)]
+    public async Task<IActionResult> Reservations(int shippingMethodId, int storeId, int? slotId,
+        DeliveryReservationStatus? status, int? orderId, int page = 1)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Configuration.Shipping.Read))
+            return Forbid();
+
+        var schedule = await FindOperationalScheduleAsync(storeId, shippingMethodId);
+        if (schedule == null)
+            return NotFound();
+
+        if (status.HasValue && !Enum.IsDefined(status.Value))
+            return BadRequest();
+
+        var ct = HttpContext.RequestAborted;
+        if (slotId.HasValue && !await db.DeliverySlots.AnyAsync(x =>
+            x.Id == slotId && x.DeliveryScheduleId == schedule.Id, ct))
+            return NotFound();
+
+        var query = from reservation in db.DeliveryReservations.AsNoTracking()
+                    join slot in db.DeliverySlots.AsNoTracking() on reservation.DeliverySlotId equals slot.Id
+                    where slot.DeliveryScheduleId == schedule.Id
+                    select new DeliveryReservationRowModel
+                    {
+                        Id = reservation.Id, SlotId = slot.Id, OrderId = reservation.OrderId,
+                        CustomerId = reservation.CustomerId, Status = reservation.Status,
+                        StartUtc = slot.StartUtc, EndUtc = slot.EndUtc,
+                        CreatedOnUtc = reservation.CreatedOnUtc, ExpiresAtUtc = reservation.ExpiresAtUtc,
+                        OrderIsVisible = reservation.OrderId.HasValue && db.Orders.Any(o => o.Id == reservation.OrderId && o.StoreId == storeId)
+                    };
+
+        if (slotId.HasValue)
+            query = query.Where(x => x.SlotId == slotId);
+        if (status.HasValue)
+            query = query.Where(x => x.Status == status);
+        if (orderId.HasValue)
+            query = query.Where(x => x.OrderId == orderId);
+
+        var rows = await query.OrderByDescending(x => x.StartUtc).ThenByDescending(x => x.Id)
+            .ToPagedList(Math.Clamp(page, 1, 100000) - 1, 50).LoadAsync(cancelToken: ct);
+
+        return View(new DeliveryReservationsAdminModel
+        {
+            StoreId = storeId, ShippingMethodId = shippingMethodId, SlotId = slotId,
+            Status = status, OrderId = orderId, TimeZoneId = schedule.TimeZoneId, Rows = rows
+        });
+    }
+
+    private async Task<DeliverySchedule> FindOperationalScheduleAsync(int storeId, int shippingMethodId)
+    {
+        // Reuse the native order-grid customer/store authorization rule.
+        var authorizedStoreIds = await storeMappings.GetAuthorizedStoreIdsAsync(
+            "Customer", Services.WorkContext.CurrentCustomer.Id);
+        if (authorizedStoreIds != null && authorizedStoreIds.Length > 0 && !authorizedStoreIds.Contains(storeId))
+            return null;
+
+        var ct = HttpContext.RequestAborted;
+        var method = await db.ShippingMethods.AsNoTracking().SingleOrDefaultAsync(x => x.Id == shippingMethodId, ct);
+        if (method == null || !stores.GetAllStores().Any(x => x.Id == storeId) ||
+            method.LimitedToStores && !await storeMappings.AuthorizeAsync(nameof(ShippingMethod), shippingMethodId, storeId))
+            return null;
+
+        return await db.DeliverySchedules.AsNoTracking().SingleOrDefaultAsync(x =>
+            x.StoreId == storeId && x.ShippingMethodId == shippingMethodId, ct);
     }
 
     private async Task<bool> PrepareAsync(DeliveryScheduleEditModel model, bool chooseDefaultStore)

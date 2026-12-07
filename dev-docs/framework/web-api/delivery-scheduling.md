@@ -93,3 +93,8 @@ Checkout session integration, external payment protection/recovery, admin permis
 
 - OrderListModel and OrderController.OrderList extend existing server-side query/grid paging, with optional scheduled start date range and slot ID. Dates use the existing admin date picker and admin time zone; the exclusive upper boundary is converted from the next local midnight. The optional hidden-by-default column shows the promised local window using its stored time zone. Existing aggregates follow the same filtered query.
 - Extended the SQL Server transaction test to cover a full target, successful move, stale version, internal note, unchanged amount/payment status, shipped/cancelled rejection and release of the moved allocation. No test execution yet.
+
+## Operational delivery views
+
+- Reuse the native admin shipping method configuration route, Order.Read and Shipping.Read permissions, customer/store scope, date editor and IPagedList/pagination tag helper. Calendar shows one local day, slot capacity and remaining places. Reservation list filters by native slot ID, order ID and allocation status, pages in SQL (50 rows), and links visible orders to the existing order edit screen. No parallel order list or scheduling entities were added. Calendar refresh currently uses the existing transactional materializer; optimizing rolling generation and full UI verification remain pending.
+- These are read-only operational views; confirmed rescheduling remains on the existing order detail link with Order.Update. No customer data beyond identifiers is exposed here. Build/Razor and relational query translation are not yet verified.

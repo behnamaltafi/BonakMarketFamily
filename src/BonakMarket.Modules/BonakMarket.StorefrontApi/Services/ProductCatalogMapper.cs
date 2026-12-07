@@ -94,7 +94,7 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
             }
             if (allowed && !product.CallForPrice && !product.CustomerEntersPrice &&
                 item.MinimumQuantity > 0 && item.MinimumQuantity <= item.MaximumQuantity)
-                item.Price = await Price(product, item.MinimumQuantity, options);
+                item.Price = await CalculatePriceAsync(product, item.MinimumQuantity, options);
             // A grouped or configurable product may be priced using another child/variant unit.
             // Do not infer the per-item price until that sale unit is unambiguous.
             if (!item.RequiresConfiguration && product.ProductType == ProductType.SimpleProduct && item.Price?.RetailPrice is decimal retailPrice &&
@@ -171,7 +171,7 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
         return (min, max, allowed);
     }
 
-    private async Task<PriceDto> Price(Product product, int quantity, PriceCalculationOptions options)
+    private async Task<PriceDto> CalculatePriceAsync(Product product, int quantity, PriceCalculationOptions options)
     {
         var result = await prices.CalculatePriceAsync(new PriceCalculationContext(product, quantity, options));
         return new PriceDto(product.Id, result.FinalPrice.Currency.CurrencyCode, result.FinalPrice.Amount,

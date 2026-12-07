@@ -14,10 +14,10 @@ public sealed class CheckoutOptions(StorefrontRequestContext request, CheckoutAd
     IShippingService shipping, IPaymentService payments)
 {
 
-    internal async Task<List<CheckoutShippingOptionDto>?> QuoteShipping(ShoppingCart cart, int addressId, CancellationToken ct)
+    internal async Task<List<CheckoutShippingOptionDto>?> QuoteShippingAsync(ShoppingCart cart, int addressId, CancellationToken ct)
     {
-        var address = await addressChecks.OwnedAddress(addressId, ct);
-        if (address == null || !await addressChecks.ValidAddress(address, true)) return null;
+        var address = await addressChecks.GetOwnedAddressAsync(addressId, ct);
+        if (address == null || !await addressChecks.IsValidAddressAsync(address, true)) return null;
         var quote = await shipping.CreateShippingOptionRequestAsync(cart, address, request.StoreId);
         var result = await shipping.GetShippingOptionsAsync(quote);
         if (result.ShippingOptions.Count == 0) return null;
@@ -25,7 +25,7 @@ public sealed class CheckoutOptions(StorefrontRequestContext request, CheckoutAd
             x.ShippingRateComputationMethodSystemName, x.Name, x.Description, x.Rate)).ToList();
     }
 
-    internal async Task<List<CheckoutPaymentOptionDto>> AvailablePaymentMethods(ShoppingCart cart)
+    internal async Task<List<CheckoutPaymentOptionDto>> GetAvailablePaymentMethodsAsync(ShoppingCart cart)
     {
         if (!cart.Requirements.HasFlag(CheckoutRequirements.Payment)) return [];
         var methods = await payments.LoadActivePaymentProvidersAsync(cart, request.StoreId,

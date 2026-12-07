@@ -43,30 +43,30 @@ public sealed class GuestCartMiddleware(RequestDelegate next)
         var wantsGuest = !bearer && (guestAction || (catalog && header));
         if (!create && !merge && !wantsGuest && !(enabled && cartMutation)) { await next(http); return; }
         if (!http.Request.IsHttps && config.GetValue("Identity:RequireHttps", true))
-        { await Deny(http, 400, "https_required"); return; }
+        { await DenyAsync(http, 400, "https_required"); return; }
         if ((create || merge || wantsGuest) && !enabled)
-        { await Deny(http, 403, "guest_cart_disabled"); return; }
+        { await DenyAsync(http, 403, "guest_cart_disabled"); return; }
         if (create)
         {
-            if (bearer || header) { await Deny(http, 409, "guest_cart_creation_requires_anonymous"); return; }
+            if (bearer || header) { await DenyAsync(http, 409, "guest_cart_creation_requires_anonymous"); return; }
             using var lease = CreationLimiter.AttemptAcquire(http);
             var overload = http.RequestServices.GetRequiredService<IOverloadProtector>();
             if (!lease.IsAcquired || await overload.ForbidNewGuestAsync(http) || await overload.DenyGuestAsync(http))
             {
                 http.Response.Headers["Retry-After"] = "60";
-                await Deny(http, 429, "guest_cart_rate_limited"); return;
+                await DenyAsync(http, 429, "guest_cart_rate_limited"); return;
             }
             http.Items[GuestCartPolicy.CreationAllowed] = true;
             await next(http); return;
         }
-        if (merge && verified == null) { await Deny(http, 401, "authentication_required"); return; }
+        if (merge && verified == null) { await DenyAsync(http, 401, "authentication_required"); return; }
         var hash = (merge || wantsGuest) ? GuestCartPolicy.ReadHash(http.Request) : null;
         if ((merge || wantsGuest) && hash == null)
-        { await Deny(http, 401, header ? "invalid_guest_cart_token" : "guest_cart_token_required"); return; }
+        { await DenyAsync(http, 401, header ? "invalid_guest_cart_token" : "guest_cart_token_required"); return; }
         var locks = http.RequestServices.GetRequiredService<GuestCartSqlLock>();
         if (!locks.Supported)
         {
-            if (merge || wantsGuest) { await Deny(http, 503, "guest_cart_unavailable"); return; }
+            if (merge || wantsGuest) { await DenyAsync(http, 503, "guest_cart_unavailable"); return; }
             await next(http); return;
         }
         IAsyncDisposable customerLease = null, guestLease = null;
@@ -79,7 +79,7 @@ public sealed class GuestCartMiddleware(RequestDelegate next)
         {
             if (guestLease != null) await guestLease.DisposeAsync();
             if (customerLease != null) await customerLease.DisposeAsync();
-            await Deny(http, 409, "cart_busy"); return;
+            await DenyAsync(http, 409, "cart_busy"); return;
         }
         catch
         {
@@ -98,16 +98,16 @@ public sealed class GuestCartMiddleware(RequestDelegate next)
                 x.StoreId == store && x.RevokedOnUtc == null && x.MergedOnUtc == null && x.ExpiresOnUtc > DateTime.UtcNow, http.RequestAborted);
             var customer = token == null ? null : await db.Customers.IncludeCustomerRoles()
                 .FirstOrDefaultAsync(x => x.Id == token.CustomerId, http.RequestAborted);
-            if (!GuestCartPolicy.IsGuest(customer)) { await Deny(http, 401, "invalid_guest_cart_token"); return; }
+            if (!GuestCartPolicy.IsGuest(customer)) { await DenyAsync(http, 401, "invalid_guest_cart_token"); return; }
             if (await http.RequestServices.GetRequiredService<IOverloadProtector>().DenyGuestAsync(http, customer))
-            { await Deny(http, 429, "guest_cart_rate_limited"); return; }
+            { await DenyAsync(http, 429, "guest_cart_rate_limited"); return; }
             http.RequestServices.GetRequiredService<IWorkContext>().CurrentCustomer = customer;
             http.Items[typeof(GuestCartToken)] = token;
         }
         await next(http);
     }
 
-    private static async Task Deny(HttpContext http, int status, string code)
+    private static async Task DenyAsync(HttpContext http, int status, string code)
     {
         http.Response.StatusCode = status;
         http.Response.Headers.CacheControl = "no-store";

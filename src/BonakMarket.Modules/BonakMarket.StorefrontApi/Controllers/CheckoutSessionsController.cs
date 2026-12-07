@@ -78,10 +78,10 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 
         var native = await GetNativeCartAsync();
         var draft = drafts.Read();
-        if (draft == null || draft.ExpiresAt <= DateTime.UtcNow || !await addressChecks.AddressesCurrent(draft, ct) ||
+        if (draft == null || draft.ExpiresAt <= DateTime.UtcNow || !await addressChecks.AreAddressesCurrentAsync(draft, ct) ||
             (draft.PreparedCartFingerprint != null && !await deliveryScheduling.IsCompleteAsync(draft, ct)) ||
             (draft.PreparedCartFingerprint == null ? !draft.IsCurrent(state.Revision, DateTime.UtcNow) :
-                draft.PreparedCartFingerprint != await sessionState.RawCartFingerprint(ct) || !sessionState.NativeSelectionsMatch(draft)))
+                draft.PreparedCartFingerprint != await sessionState.GetRawCartFingerprintAsync(ct) || !sessionState.NativeSelectionsMatch(draft)))
         {
             if (draft != null && !await deliveryScheduling.ReleaseAsync(draft, ct))
                 return Error(409, "delivery_reservation_conflict");
@@ -121,11 +121,11 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (needsBilling != input.BillingAddressId.HasValue || native.IsShippingRequired != input.ShippingAddressId.HasValue)
             return Error(422, "checkout_addresses_required");
 
-        var billing = input.BillingAddressId.HasValue ? await addressChecks.OwnedAddress(input.BillingAddressId.Value, ct) : null;
-        var delivery = input.ShippingAddressId.HasValue ? await addressChecks.OwnedAddress(input.ShippingAddressId.Value, ct) : null;
+        var billing = input.BillingAddressId.HasValue ? await addressChecks.GetOwnedAddressAsync(input.BillingAddressId.Value, ct) : null;
+        var delivery = input.ShippingAddressId.HasValue ? await addressChecks.GetOwnedAddressAsync(input.ShippingAddressId.Value, ct) : null;
         if ((input.BillingAddressId.HasValue && billing == null) || (input.ShippingAddressId.HasValue && delivery == null))
             return Error(404, "address_not_found");
-        if ((billing != null && !await addressChecks.ValidAddress(billing, false)) || (delivery != null && !await addressChecks.ValidAddress(delivery, true)))
+        if ((billing != null && !await addressChecks.IsValidAddressAsync(billing, false)) || (delivery != null && !await addressChecks.IsValidAddressAsync(delivery, true)))
             return Error(422, "invalid_checkout_address");
 
         var billingFingerprint = CheckoutAddressChecks.AddressFingerprint(billing);
@@ -149,7 +149,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var native = loaded.Native!;
         if (!native.IsShippingRequired) return Ok(Array.Empty<CheckoutShippingOptionDto>());
         if (!CheckoutSessionState.AddressesComplete(draft, native)) return Error(422, "checkout_addresses_required");
-        var options = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
+        var options = await checkoutOptions.QuoteShippingAsync(native, draft.ShippingAddressId!.Value, ct);
         if (options == null) return Error(422, "shipping_unavailable");
         return Ok(options.Select(x => StorefrontCurrencyDisplay.Shipping(currencies, x)).ToList());
     }
@@ -165,7 +165,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var native = loaded.Native!;
         if (!native.IsShippingRequired) return Error(422, "shipping_not_required");
         if (!CheckoutSessionState.AddressesComplete(draft, native)) return Error(422, "checkout_addresses_required");
-        var options = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
+        var options = await checkoutOptions.QuoteShippingAsync(native, draft.ShippingAddressId!.Value, ct);
         var matches = options?.Where(x => x.Id == input.ShippingMethodId &&
             string.Equals(x.Provider, input.Provider, StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches?.Count != 1) return Error(422, "shipping_option_unavailable");
@@ -272,7 +272,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             draft.Shipping.Id <= 0 || !CheckoutSessionState.ShippingComplete(draft, native))
             return false;
 
-        var options = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
+        var options = await checkoutOptions.QuoteShippingAsync(native, draft.ShippingAddressId!.Value, ct);
         return options?.Count(x => x.Id == draft.Shipping.Id && x.Rate == draft.Shipping.Rate &&
             string.Equals(x.Provider, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase)) == 1;
     }
@@ -284,7 +284,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (loaded.Error != null) return loaded.Error;
         if (!CheckoutSessionState.ShippingComplete(loaded.Draft!, loaded.Native!)) return Error(422, "checkout_shipping_required");
         if (!await deliveryScheduling.IsCompleteAsync(loaded.Draft!, ct)) return Error(422, "delivery_slot_required_or_expired");
-        var available = await checkoutOptions.AvailablePaymentMethods(loaded.Native!);
+        var available = await checkoutOptions.GetAvailablePaymentMethodsAsync(loaded.Native!);
         return Ok(available);
     }
 
@@ -302,13 +302,13 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!native.Requirements.HasFlag(CheckoutRequirements.Payment)) return Error(422, "payment_not_required");
         if (native.IsShippingRequired)
         {
-            var offered = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
+            var offered = await checkoutOptions.QuoteShippingAsync(native, draft.ShippingAddressId!.Value, ct);
             if (offered == null || !offered.Any(x => x.Id == draft.Shipping!.Id &&
                 string.Equals(x.Provider, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase) &&
                 x.Rate == draft.Shipping.Rate))
                 return Error(409, "shipping_rate_changed");
         }
-        var available = await checkoutOptions.AvailablePaymentMethods(native);
+        var available = await checkoutOptions.GetAvailablePaymentMethodsAsync(native);
         var method = available.FirstOrDefault(x => string.Equals(x.SystemName, input.SystemName, StringComparison.OrdinalIgnoreCase));
         if (method == null) return Error(422, "payment_method_unavailable");
         var next = (draft with { Payment = method }).Advance();
@@ -341,8 +341,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var previous = await ReadAttemptAsync(ct);
         if (previous != null && previous.Status == "started" && !await OrderExistsAsync(previous.SessionId, ct))
             return Error(409, "checkout_attempt_requires_reconciliation");
-        var billing = draft.BillingAddressId.HasValue ? await addressChecks.OwnedAddress(draft.BillingAddressId.Value, ct) : null;
-        var delivery = draft.ShippingAddressId.HasValue ? await addressChecks.OwnedAddress(draft.ShippingAddressId.Value, ct) : null;
+        var billing = draft.BillingAddressId.HasValue ? await addressChecks.GetOwnedAddressAsync(draft.BillingAddressId.Value, ct) : null;
+        var delivery = draft.ShippingAddressId.HasValue ? await addressChecks.GetOwnedAddressAsync(draft.ShippingAddressId.Value, ct) : null;
         ShippingOption? selected = null;
         if (native.IsShippingRequired)
         {
@@ -362,7 +362,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         ga.OfferedShippingOptions = selected == null ? null : new List<ShippingOption> { selected };
         ga.SelectedPaymentMethod = draft.Payment.SystemName;
         ga.CheckoutOrderData = null;
-        var next = (draft with { PreparedCartFingerprint = await sessionState.RawCartFingerprint(ct) }).Advance();
+        var next = (draft with { PreparedCartFingerprint = await sessionState.GetRawCartFingerprintAsync(ct) }).Advance();
         await drafts.SaveAsync(next, ct);
         return Ok(new CheckoutReviewPreparedDto(next.Id, next.Revision));
     }
@@ -522,7 +522,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (draft.ExpiresAt <= DateTime.UtcNow || revision.HasValue && revision != draft.Revision)
             return new(Error: Error(409, "stale_checkout_revision"));
         if (draft.PreparedCartFingerprint == null || !sessionState.NativeSelectionsMatch(draft) ||
-            draft.PreparedCartFingerprint != await sessionState.RawCartFingerprint(ct) || !await addressChecks.AddressesCurrent(draft, ct))
+            draft.PreparedCartFingerprint != await sessionState.GetRawCartFingerprintAsync(ct) || !await addressChecks.AreAddressesCurrentAsync(draft, ct))
             return new(Error: Error(409, "checkout_review_stale"));
         var native = await GetNativeCartAsync();
         if (!await deliveryScheduling.IsCompleteAsync(draft, ct)) return new(Error: Error(409, "delivery_slot_required_or_expired"));
@@ -530,7 +530,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!await offlineEligibility.SupportsAsync(native, draft)) return new(Error: Error(409, "checkout_requires_browser"));
         if (native.IsShippingRequired)
         {
-            var offered = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
+            var offered = await checkoutOptions.QuoteShippingAsync(native, draft.ShippingAddressId!.Value, ct);
             if (offered?.Count(x => x.Id == draft.Shipping!.Id &&
                 string.Equals(x.Provider, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase) &&
                 x.Rate == draft.Shipping.Rate) != 1) return new(Error: Error(409, "shipping_rate_changed"));
@@ -580,13 +580,13 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var state = await cartFacade.StateAsync(ct);
         if (!draft.IsCurrent(state.Revision, DateTime.UtcNow)) return new(Error: Error(409, "checkout_cart_changed"));
         if (!state.Checkout.CanStart) return new(Error: Error(422, "checkout_not_ready"));
-        if (!await addressChecks.AddressesCurrent(draft, ct)) return new(Error: Error(409, "checkout_address_changed"));
+        if (!await addressChecks.AreAddressesCurrentAsync(draft, ct)) return new(Error: Error(409, "checkout_address_changed"));
         return new(draft, state, await GetNativeCartAsync());
     }
 
     private async Task<CheckoutSessionDto> ToDtoAsync(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct)
     {
-        var dto = await sessionState.ToDto(draft, state, native, ct,
+        var dto = await sessionState.ToDtoAsync(draft, state, native, ct,
             () => Url.RouteUrl("Checkout") ?? Url.Content("~/checkout") ?? "/checkout");
         return dto.ShippingMethod == null ? dto : dto with
         {

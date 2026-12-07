@@ -16,7 +16,7 @@ namespace BonakMarket.StorefrontApi.Services;
 public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestContext request, CheckoutAddressChecks addressChecks, CheckoutDeliveryService deliveryScheduling)
 {
 
-    internal async Task<string> RawCartFingerprint(CancellationToken ct)
+    internal async Task<string> GetRawCartFingerprintAsync(CancellationToken ct)
     {
         var rows = await StorefrontScope.Cart(db, request.Customer, request.StoreId).AsNoTracking().OrderBy(x => x.Id)
             .Select(x => new { x.Id, x.ProductId, x.Quantity, x.Active, x.ParentItemId, x.BundleItemId,
@@ -46,16 +46,16 @@ public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestCon
     internal static bool ShippingComplete(CheckoutDraft draft, ShoppingCart cart) =>
         AddressesComplete(draft, cart) && (!cart.IsShippingRequired || draft.Shipping != null);
 
-    internal async Task<CheckoutSessionDto> ToDto(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct, Func<string> checkoutUrl)
+    internal async Task<CheckoutSessionDto> ToDtoAsync(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct, Func<string> checkoutUrl)
     {
         var blockers = state.Checkout.Blockers.ToList();
         var expired = draft.ExpiresAt <= DateTime.UtcNow;
         if (expired) blockers.Add("checkout_session_expired");
         if (draft.PreparedCartFingerprint == null
             ? !string.Equals(draft.CartRevision, state.Revision, StringComparison.Ordinal)
-            : draft.PreparedCartFingerprint != await RawCartFingerprint(ct) || !NativeSelectionsMatch(draft))
+            : draft.PreparedCartFingerprint != await GetRawCartFingerprintAsync(ct) || !NativeSelectionsMatch(draft))
             blockers.Add("checkout_cart_changed");
-        if (!await addressChecks.AddressesCurrent(draft, ct)) blockers.Add("checkout_address_changed");
+        if (!await addressChecks.AreAddressesCurrentAsync(draft, ct)) blockers.Add("checkout_address_changed");
         var status = expired ? "expired" : blockers.Count > 0 ? "stale" : "inProgress";
         var completed = new List<string>();
         var needsBilling = native.Requirements.HasFlag(CheckoutRequirements.BillingAddress);

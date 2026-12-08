@@ -49,6 +49,9 @@ See [order evidence](README.sales-reconciliation.md) for native order associatio
 ## Applied payment enrollment
 See [payment automation](README.payment-automation.md) for the opt-in existing PaymentGateway Outbox/Inbox subscription. No changes to checkout or payment API.
 
+## Automatic receipt and settlement
+See [receipt automation](README.receipt-automation.md) for the opt-in full-payment single-invoice workflow, durable receipt submission and read-back.
+
 ## Scheduled order dispatch
 See [native order dispatch](README.order-dispatch.md) for explicit order staging and the bounded scheduled worker. No automatic checkout enrolment or financial effects are enabled.
 

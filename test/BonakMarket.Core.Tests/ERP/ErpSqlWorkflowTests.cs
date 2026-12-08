@@ -931,4 +931,47 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         Assert.That(await db.Set<ErpSyncRun>().CountAsync(x => x.CorrelationId == order.ReferenceKey, Ct), Is.EqualTo(1));
     }
 
+    [Test]
+    public async Task Receipt_intent_binds_invoice_before_post_and_readback_never_resubmits()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var payment = new ErpAppliedPaymentEvidence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 120000,
+            new DateOnly(2024, 3, 20), new string('A', 64));
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateReceipt", payment.PaymentId, payment, null, 42, 1) with
+        {
+            Payment = payment, Dispatch = new(payment.BusinessDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid()),
+            ExternalCustomerId = 23
+        };
+        var journal = new ErpSalesWriteJournal(db);
+        int runId;
+        await using (var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Ct))
+        {
+            var run = await journal.ReserveInTransactionAsync(connection, evidence, "AwaitingInvoice", true, Ct);
+            runId = run.Id;
+            await tx.CommitAsync(Ct);
+        }
+        var plan = new ErpReceiptDispatchEvidence(201, 202, 1, 12000m, "IRT", "BM-P-42");
+        int calls = 0;
+        await journal.SubmitReceiptAsync(runId, evidence, plan, async token =>
+        {
+            calls++;
+            await using var observer = CreateContext();
+            var pending = await new ErpSalesWriteJournal(observer).GetEvidenceAsync(company, connection.SourceCode, "CreateReceipt", payment.PaymentId, token);
+            Assert.That(pending.Status.Status, Is.EqualTo("Pending"));
+            Assert.That(pending.Evidence.Receipt, Is.EqualTo(plan));
+            return new(true, new[] { new ErpSalesWriteDocument(301, "401", "Receipt") }, null);
+        }, Ct);
+        var reported = await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateReceipt", payment.PaymentId, Ct);
+        Assert.That(reported.Status.Status, Is.EqualTo("ReceiptReported"));
+        await journal.SaveReceiptVerifiedAsync(runId, reported.Evidence, Ct);
+        var verified = await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateReceipt", payment.PaymentId, Ct);
+        Assert.That(verified.Status.Status, Is.EqualTo("Reconciled"));
+        Assert.That(verified.Evidence.Receipt, Is.EqualTo(plan));
+        Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.SubmitReceiptAsync(runId, evidence, plan,
+            _ => throw new AssertionException("Receipt must never be resubmitted"), Ct));
+        Assert.That(calls, Is.EqualTo(1));
+    }
+
 }

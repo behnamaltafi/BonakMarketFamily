@@ -41,6 +41,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ErpNativeOrderGuard>();
         services.AddScoped<ErpNativeOrderQueue>();
         services.AddScoped<ErpPaymentAutomation>();
+        services.AddScoped<ErpReceiptAutomation>();
         services.AddMessageHandler<PaymentAppliedMessage, ErpPaymentAppliedHandler>(
             PaymentAppliedMessage.MessageType, PaymentAppliedMessage.Version, ErpPaymentAppliedHandler.ConsumerName);
         services.AddScoped<ErpNativeOrderQueueRunner>();

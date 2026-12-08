@@ -21,4 +21,6 @@ public sealed record ErpSalesWriteEvidence(
     public ErpQueuedOrderDispatch? Dispatch { get; init; }
     /// <summary>Present only when enrollment originated from a verified applied-payment message.</summary>
     public ErpAppliedPaymentEvidence? Payment { get; init; }
+    /// <summary>Exact invoice and receipt request bound before the automatic treasury submission.</summary>
+    public ErpReceiptDispatchEvidence? Receipt { get; init; }
 }

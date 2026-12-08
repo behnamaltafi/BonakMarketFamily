@@ -9,7 +9,7 @@ namespace BonakMarket.ERP.Services;
 
 /// <summary>Consumes the existing durable payment fact. Only local transactional work is allowed here.</summary>
 public sealed class ErpPaymentAppliedHandler(SmartDbContext db, ErpPaymentAutomation automation,
-    ErpOperationRouter router, ErpNativeOrderQueue queue, ErpSalesWriteJournal journal) : IMessageHandler<PaymentAppliedMessage>
+    ErpOperationRouter router, ErpNativeOrderQueue queue, ErpSalesWriteJournal journal, ErpReceiptAutomation receipts) : IMessageHandler<PaymentAppliedMessage>
 {
     public const string ConsumerName = "erp.payment-applied";
 
@@ -28,6 +28,7 @@ public sealed class ErpPaymentAppliedHandler(SmartDbContext db, ErpPaymentAutoma
         var route = await router.ResolveAsync(policy.CompanyCode, "Orders", ct);
         var evidence = await queue.PreparePaymentAsync(route, policy.SourceCode, message.OrderId, message.StoreId, payment, ct);
         await journal.ReserveInTransactionAsync(route.Connection, evidence, "Queued", true, ct);
+        await receipts.StageAsync(policy, evidence, route.Connection, ct);
     }
 
     internal static bool ValidEnvelope(PaymentAppliedMessage message, MessageEnvelope envelope)

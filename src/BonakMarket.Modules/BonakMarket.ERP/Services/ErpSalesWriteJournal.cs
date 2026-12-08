@@ -98,25 +98,59 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         return run;
     }
 
-    internal async Task<ErpSalesWriteResult> SubmitQueuedAsync(int runId, ErpSalesWriteEvidence evidence,
+    internal Task<ErpSalesWriteResult> SubmitQueuedAsync(int runId, ErpSalesWriteEvidence evidence,
+        Func<CancellationToken, Task<ErpSalesWriteResult>> submit, CancellationToken ct)
+        => ClaimAndSubmitAsync(runId, evidence, evidence, "CreateOrder", "Queued", submit, ct);
+
+    internal Task<ErpSalesWriteResult> SubmitReceiptAsync(int runId, ErpSalesWriteEvidence evidence,
+        ErpReceiptDispatchEvidence receipt, Func<CancellationToken, Task<ErpSalesWriteResult>> submit, CancellationToken ct)
+    {
+        if (evidence.Payment == null || evidence.Receipt != null || receipt == null)
+            throw new ErpIntegrationException("erp_receipt_evidence_missing");
+        return ClaimAndSubmitAsync(runId, evidence, evidence with { Receipt = receipt }, "CreateReceipt", "AwaitingInvoice", submit, ct);
+    }
+
+    private async Task<ErpSalesWriteResult> ClaimAndSubmitAsync(int runId, ErpSalesWriteEvidence evidence,
+        ErpSalesWriteEvidence bound, string operation, string status,
         Func<CancellationToken, Task<ErpSalesWriteResult>> submit, CancellationToken ct)
     {
         EnsureIndependentScope();
-        if (evidence.Dispatch == null)
+        if (evidence.Dispatch == null || evidence.Operation != operation)
             throw new ErpIntegrationException("invalid_sales_evidence");
         using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
         {
-            var rows = await EvidenceRows(runId).AsNoTracking().Take(2).ToListAsync(ct);
+            DetachEvidence(runId);
+            var rows = await EvidenceRows(runId).Take(2).ToListAsync(ct);
             if (rows.Count != 1 || !string.Equals(JsonSerializer.Serialize(Parse(rows[0].Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
                 throw new ErpIntegrationException("sales_evidence_changed");
-            var affected = await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Operation == "CreateOrder" &&
-                x.Status == "Queued" && x.CorrelationId == evidence.CorrelationId && x.ConnectionId == evidence.Dispatch.ConnectionId)
+            var affected = await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Operation == operation &&
+                x.Status == status && x.CorrelationId == evidence.CorrelationId && x.ConnectionId == evidence.Dispatch.ConnectionId)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Pending"), ct);
             if (affected != 1)
                 throw new ErpIntegrationException("sales_evidence_changed");
+            rows[0].Value = JsonSerializer.Serialize(bound);
+            await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
-        return await SubmitAsync(runId, evidence, submit, ct);
+        return await SubmitAsync(runId, bound, submit, ct);
+    }
+
+    internal async Task SaveReceiptVerifiedAsync(int runId, ErpSalesWriteEvidence evidence, CancellationToken ct)
+    {
+        EnsureIndependentScope();
+        using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        DetachEvidence(runId);
+        var run = await db.Set<ErpSyncRun>().SingleAsync(x => x.Id == runId, ct);
+        var attr = await EvidenceRows(runId).SingleAsync(ct);
+        if (run.Operation != "CreateReceipt" || run.Status != "ReceiptReported" || evidence.Receipt == null ||
+            !string.Equals(JsonSerializer.Serialize(Parse(attr.Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
+            throw new ErpIntegrationException("sales_evidence_changed");
+        attr.Value = JsonSerializer.Serialize(evidence with { VerifiedUtc = DateTime.UtcNow });
+        run.Status = "Reconciled";
+        run.ErrorCode = null;
+        run.FinishedUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     private async Task<ErpSalesWriteResult> SubmitAsync(int runId, ErpSalesWriteEvidence evidence,
@@ -127,7 +161,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
             var result = await submit(ct);
             using var finish = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             await FinishAsync(runId, evidence with { Documents = result.Documents },
-                result.ReportedSuccess ? "ReportedSuccess" : "ReviewRequired", result.ErrorCode, finish.Token);
+                result.ReportedSuccess ? (evidence.Receipt != null ? "ReceiptReported" : "ReportedSuccess") : "ReviewRequired", result.ErrorCode, finish.Token);
             return result;
         }
         catch

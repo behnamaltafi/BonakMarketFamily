@@ -16,13 +16,25 @@ public sealed class ErpNativeOrderQueueRunner(SmartDbContext db, IServiceScopeFa
     {
         var ids = await db.Set<ErpSyncRun>().AsNoTracking().Where(x => x.Operation == "CreateOrder" && x.Status == "Queued")
             .OrderBy(x => x.Id).Select(x => x.Id).Take(5).ToArrayAsync(ct);
+        await RunBatchAsync(ids, false, ct);
+        var receipts = await db.Set<ErpSyncRun>().AsNoTracking()
+            .Where(x => x.Operation == "CreateReceipt" && (x.Status == "AwaitingInvoice" || x.Status == "ReceiptReported"))
+            .OrderBy(x => x.AttemptNumber ?? 0).ThenBy(x => x.Id).Select(x => x.Id).Take(5).ToArrayAsync(ct);
+        await RunBatchAsync(receipts, true, ct);
+    }
+
+    private async Task RunBatchAsync(int[] ids, bool receipt, CancellationToken ct)
+    {
         foreach (var id in ids)
         {
             ct.ThrowIfCancellationRequested();
             await using var scope = scopes.CreateAsyncScope();
             try
             {
-                await scope.ServiceProvider.GetRequiredService<ErpNativeOrderQueue>().DispatchAsync(id, ct);
+                if (receipt)
+                    await scope.ServiceProvider.GetRequiredService<ErpReceiptAutomation>().ProcessAsync(id, ct);
+                else
+                    await scope.ServiceProvider.GetRequiredService<ErpNativeOrderQueue>().DispatchAsync(id, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -34,7 +46,7 @@ public sealed class ErpNativeOrderQueueRunner(SmartDbContext db, IServiceScopeFa
             }
             catch (Exception ex)
             {
-                Logger.LogWarning("ERP queued order {RunId} failed: {Code}", id,
+                Logger.LogWarning("ERP queued sales operation {RunId} failed: {Code}", id,
                     ex is ErpIntegrationException erp ? erp.Code : "queued_order_failed");
             }
         }

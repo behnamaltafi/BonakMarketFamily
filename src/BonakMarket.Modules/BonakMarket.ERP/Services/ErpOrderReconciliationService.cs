@@ -50,7 +50,7 @@ public sealed class ErpOrderReconciliationService(ErpOperationRouter router, Erp
         return await journal.GetEvidenceAsync(orders.Connection.CompanyCode, sourceCode, "CreateOrder", correlationId, ct);
     }
 
-    private static async Task<IReadOnlyList<T>> ReadAllAsync<T>(Func<int, int, Task<ErpPage<T>>> read, CancellationToken ct)
+    internal static async Task<IReadOnlyList<T>> ReadAllAsync<T>(Func<int, int, Task<ErpPage<T>>> read, CancellationToken ct)
     {
         const int pageSize = 100;
         var rows = new List<T>();

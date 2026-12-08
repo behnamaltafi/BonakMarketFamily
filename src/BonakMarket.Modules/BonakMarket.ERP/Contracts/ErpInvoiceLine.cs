@@ -11,4 +11,9 @@ public sealed record ErpInvoiceLine(
     [property: JsonPropertyName("GoodsRef")] int ProductId,
     [property: JsonPropertyName("TotalQty")] decimal? Quantity,
     [property: JsonPropertyName("UnitPrice")] decimal? UnitPrice,
-    [property: JsonPropertyName("NetAmount")] decimal? NetAmount);
+    [property: JsonPropertyName("NetAmount")] decimal? NetAmount)
+{
+    [JsonPropertyName("CustRef")] public int? CustomerId { get; init; }
+    [JsonPropertyName("IsDeleted")] public bool? IsDeleted { get; init; }
+    [JsonPropertyName("IsPrize")] public int? IsPrize { get; init; }
+}

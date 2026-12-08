@@ -31,7 +31,7 @@ ERP now declares project/module dependencies on existing Messaging and PaymentGa
 }
 ```
 
-All defaults disabled. Choose a real store ID, exact company/source, an explicit activation instant and verified business timezone. Only orders created AND paid after that instant qualify, with an existing linked ERP customer, simple mapped products and verified historical sale-unit mapping. Existing order write flag and routes must also be enabled. Historical orders and other payment methods are not automatically enrolled. While disabled, events are acknowledged without enrollment; there is no automatic replay/backfill on activation. Failures with enabled policy are surfaced through native Inbox retries/dead-letter; fix configuration/mapping before an authorized retry. Existing customer registration policy is unchanged. Pending/unknown effects are never retried. No ERP writes executed during development.
+All defaults disabled. Choose a real store ID, exact company/source, an explicit activation instant and verified business timezone. Only orders created AND paid after that instant qualify, with an existing linked ERP customer, simple mapped products and verified historical sale-unit mapping. Existing order write flag and routes must also be enabled. Historical orders and other payment methods are not automatically enrolled. While disabled, events are acknowledged without enrollment; there is no automatic replay/backfill on activation. Failures with enabled policy are surfaced through native Inbox retries/dead-letter; fix configuration/mapping before an authorized retry. Existing customer registration policy is unchanged. When receipt automation is separately enabled, the same inbox transaction reserves an AwaitingInvoice receipt intent by payment GUID. See README.receipt-automation.md. Pending/unknown effects are never retried. No ERP writes executed during development.
 
 | Requirement | Native source | Reuse decision | Verification |
 |---|---|---|---|
@@ -39,6 +39,6 @@ All defaults disabled. Choose a real store ID, exact company/source, an explicit
 | Local consumption | Messaging/Contracts/IMessageHandler.cs, Services/InboxProcessor.cs | Same context/transaction, no remote work | rollback and duplicate reservation SQL tests |
 | ERP order | ERP/Services/ErpNativeOrderQueue.cs, ErpSalesWriteJournal.cs, ErpNativeOrderGuard.cs | Existing queue and single submission guard | paid/source/quantity policy, activation and route change |
 | ERP settings | Existing server configuration, ERP connection route and provider settings | Explicit store binding; independent opt-in; no client-supplied tenant/source | disabled policy, changed fingerprint |
-| Finance | Varanegar PDF section 11 | Receipt automation separately controlled; never assume a receipt from order submission | later phase and actual ERP verification |
+| Finance | Varanegar PDF section 11 | Receipt automation separately controlled; reuse combined receipt/settlement endpoint | exact amount, invoice identity, no duplicate settlement and actual ERP verification |
 
 Build, module installation, isolated SQL Server transaction tests and real non-production ERP contract verification are required before enabling.

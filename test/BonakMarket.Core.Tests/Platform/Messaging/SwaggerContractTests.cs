@@ -227,6 +227,15 @@ public class SwaggerContractTests
         Assert.That(storefront.Components.Schemas["InstantSearchDto"].Properties.Keys, Does.Contain("categories").And.Contain("brands"));
         Assert.That(facets.Responses.ContainsKey("404"), Is.False);
         Assert.That(suggestions.Responses.ContainsKey("404"), Is.False);
+        var related = storefront.Paths["/api/storefront/v1/products/{id}/related"].Operations[OperationType.Get];
+        Assert.That(related.Security.Any(x => x.Count == 0), Is.True);
+        Assert.That(related.Responses.ContainsKey("404"), Is.True);
+        Assert.That(related.Parameters.Select(x => x.Name), Is.EquivalentTo(new[] { "id", "limit" }).IgnoreCase);
+        var crossSells = storefront.Paths["/api/storefront/v1/cart/cross-sells"].Operations[OperationType.Get];
+        Assert.That(crossSells.Security.Any(x => x.Count == 0), Is.False);
+        Assert.That(crossSells.Security.SelectMany(s => s.Keys).Select(k => k.Reference.Id),
+            Is.EquivalentTo(new[] { "Bearer", "GuestCartToken" }));
+        Assert.That(crossSells.Parameters.Select(x => x.Name), Does.Contain("limit").IgnoreCase);
         var quote = storefront.Paths["/api/storefront/v1/products/{id}/quote"].Operations[OperationType.Post];
         Assert.That(quote.Security.Any(x => x.Count == 0), Is.True);
         Assert.That(quote.Responses["200"].Content, Is.Not.Empty);

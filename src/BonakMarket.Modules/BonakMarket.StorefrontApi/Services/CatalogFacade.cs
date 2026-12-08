@@ -138,6 +138,42 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
         return (await mapper.MapAsync(new[] { product }, true, false, ct: ct))[0];
     }
 
+    /// <summary>Returns configured related products, or null if the source is not visible.</summary>
+    public async Task<List<ProductDto>> RelatedAsync(int id, int limit, CancellationToken ct)
+    {
+        var source = StorefrontScope.Products(db, request.Customer, request.StoreId, forDetail: true);
+        if (!await source.AnyAsync(x => x.Id == id, ct))
+        {
+            return null;
+        }
+
+        var visible = StorefrontScope.Products(db, request.Customer, request.StoreId).AsNoTracking();
+        var relations = db.Set<RelatedProduct>().AsNoTracking().ApplyProductId1Filter(id);
+        var products = await ProductRecommendationQueries.Related(visible, relations, id)
+            .Take(Math.Clamp(limit, 1, StorefrontLimits.MaxPageSize)).ToListAsync(ct);
+        return await mapper.MapAsync(products, true, ct: ct);
+    }
+
+    /// <summary>Returns visible cross-sells for active cart items, excluding all products already in the cart.</summary>
+    public async Task<List<ProductDto>> CrossSellsAsync(IReadOnlyList<CartItemDto> cartItems, int limit, CancellationToken ct)
+    {
+        var activeIds = cartItems.Where(x => x.Active && x.ParentItemId == null)
+            .Select(x => x.ProductId).Distinct().ToArray();
+        if (limit <= 0 || activeIds.Length == 0)
+        {
+            return new List<ProductDto>();
+        }
+
+        var excludedIds = cartItems.Select(x => x.ProductId).Distinct().ToArray();
+        var sourceIds = StorefrontScope.Products(db, request.Customer, request.StoreId, forDetail: true)
+            .Where(x => activeIds.Contains(x.Id)).Select(x => x.Id);
+        var visible = StorefrontScope.Products(db, request.Customer, request.StoreId).AsNoTracking();
+        var products = await ProductRecommendationQueries.CrossSells(visible,
+                db.Set<CrossSellProduct>().AsNoTracking(), sourceIds, excludedIds)
+            .Take(Math.Min(limit, StorefrontLimits.MaxPageSize)).ToListAsync(ct);
+        return await mapper.MapAsync(products, true, ct: ct);
+    }
+
     public async Task<ProductDetailDto> DetailAsync(int id, CancellationToken ct)
     {
         var product = await StorefrontScope.Products(db, request.Customer, request.StoreId, forDetail: true)

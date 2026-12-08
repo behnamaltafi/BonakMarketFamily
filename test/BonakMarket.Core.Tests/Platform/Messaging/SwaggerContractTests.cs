@@ -12,6 +12,14 @@ using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi.Any;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Formatters;
+using Microsoft.AspNetCore.Routing;
+using BonakMarket.StorefrontApi.Models;
+using BonakMarket.PaymentGateway.Controllers;
 using NUnit.Framework;
 using BonakMarket.Identity.Controllers;
 using BonakMarket.Identity.Models;
@@ -93,6 +101,36 @@ public class SwaggerContractTests
     }
 
     [Test]
+    public void Storefront_result_filter_serializes_camel_case_and_utc_without_changing_file_or_error_results()
+    {
+        var filter = typeof(StorefrontController).GetCustomAttributes(true)
+            .OfType<IAlwaysRunResultFilter>().Single();
+        var action = new ActionContext(new DefaultHttpContext(), new RouteData(), new ActionDescriptor());
+        var result = new OkObjectResult(new PageDto<DateTime>(new[]
+        {
+            new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Unspecified)
+        }, 1, 20, 1, 1));
+        var context = new ResultExecutingContext(action, new List<IFilterMetadata>(), result, new object());
+        filter.OnResultExecuting(context);
+
+        var formatter = result.Formatters.OfType<SystemTextJsonOutputFormatter>().Single();
+        Assert.That(result.ContentTypes, Is.EqualTo(new[] { "application/json" }));
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result.Value, formatter.SerializerOptions));
+        Assert.That(json.RootElement.GetProperty("items")[0].GetString(), Is.EqualTo("2026-12-08T10:00:00Z"));
+        Assert.That(json.RootElement.GetProperty("page").GetInt32(), Is.EqualTo(1));
+        Assert.That(json.RootElement.GetProperty("hasNextPage").GetBoolean(), Is.False);
+
+        var error = new BadRequestObjectResult(new ProblemDetails { Status = 400 });
+        filter.OnResultExecuting(new ResultExecutingContext(action, new List<IFilterMetadata>(), error, new object()));
+        Assert.That(error.Formatters, Is.Empty);
+
+        var file = new FileContentResult(Array.Empty<byte>(), "application/octet-stream");
+        var fileContext = new ResultExecutingContext(action, new List<IFilterMetadata>(), file, new object());
+        filter.OnResultExecuting(fileContext);
+        Assert.That(fileContext.Result, Is.SameAs(file));
+    }
+
+    [Test]
     public void Generated_documents_separate_customer_routes_security_and_schemas()
     {
         var services = new ServiceCollection();
@@ -104,6 +142,7 @@ public class SwaggerContractTests
             parts.ApplicationParts.Clear();
             parts.ApplicationParts.Add(new AssemblyPart(typeof(SmsLoginApiController).Assembly));
             parts.ApplicationParts.Add(new AssemblyPart(typeof(StorefrontController).Assembly));
+            parts.ApplicationParts.Add(new AssemblyPart(typeof(StorefrontPaymentsController).Assembly));
         });
         // Simulate inherited OData Basic security registration, which must not leak.
         services.AddSwaggerGen(o =>
@@ -257,5 +296,27 @@ public class SwaggerContractTests
         Assert.That(coupon.Responses.ContainsKey("204"), Is.False);
         var transfer = storefront.Paths["/api/storefront/v1/wishlist/items/{id}/cart"].Operations[OperationType.Post];
         Assert.That(transfer.Responses.ContainsKey("200"), Is.True);
+
+        foreach (var operation in storefront.Paths.Values.SelectMany(x => x.Operations.Values))
+        {
+            Assert.That(operation.Parameters.Where(x => x.In == ParameterLocation.Query)
+                .All(x => x.Name == JsonNamingPolicy.CamelCase.ConvertName(x.Name)), Is.True);
+            if (operation.RequestBody != null)
+                Assert.That(operation.RequestBody.Required, Is.True);
+        }
+
+        Assert.That(products.Responses["200"].Content.Keys, Is.EqualTo(new[] { "application/json" }));
+        Assert.That(quote.RequestBody.Content.Keys, Is.EqualTo(new[] { "application/json" }));
+        Assert.That(((OpenApiInteger)products.Parameters.Single(x => x.Name == "page").Schema.Default).Value, Is.EqualTo(1));
+        Assert.That(((OpenApiInteger)products.Parameters.Single(x => x.Name == "pageSize").Schema.Default).Value, Is.EqualTo(20));
+        Assert.That(products.Parameters.Single(x => x.Name == "sort").Schema.Type, Is.EqualTo("string"));
+        var page = storefront.Components.Schemas["ProductDtoPageDto"];
+        Assert.That(page.Required, Is.SupersetOf(new[] { "items", "page", "pageSize", "totalCount", "totalPages", "hasNextPage", "hasPreviousPage" }));
+        Assert.That(storefront.Components.Schemas["ProductDto"].Required, Does.Contain("name").And.Contain("allowedQuantities"));
+        Assert.That(storefront.Components.Schemas["CheckoutSessionDto"].Properties["status"].Enum, Is.Not.Empty);
+        Assert.That(storefront.Paths["/api/storefront/v1/orders/{id}/returns"].Operations[OperationType.Post].Responses.Keys, Does.Contain("201").And.Not.Contain("200"));
+        Assert.That(storefront.Paths["/api/storefront/v1/checkout/sessions/{id}"].Operations[OperationType.Delete].Responses.Keys, Does.Contain("204").And.Not.Contain("200"));
+        Assert.That(storefront.Paths["/api/storefront/v1/checkout/sessions/{id}/delivery-slot"].Operations[OperationType.Delete].Parameters.Single(x => x.Name == "revision").Required, Is.True);
+        Assert.That(storefront.Paths["/api/storefront/v1/orders/{orderId}/payments"].Operations[OperationType.Post].Parameters.Single(x => x.Name == "Idempotency-Key").Required, Is.True);
     }
 }

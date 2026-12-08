@@ -897,4 +897,38 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
             Is.EqualTo("BlockedBeforeSubmit"));
     }
 
+    [Test]
+    public async Task Payment_inbox_reservation_rolls_back_with_outer_transaction_and_replay_is_idempotent()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var order = new ErpOrderRequest(Guid.NewGuid(), "BM-43", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", order.ReferenceKey, order, order, 43, 1) with
+        {
+            Dispatch = new(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid()),
+            Payment = new(Guid.NewGuid(), order.ReferenceKey, Guid.NewGuid(), 120000, order.OrderDate, new string('A', 64))
+        };
+        var journal = new ErpSalesWriteJournal(db);
+        await using (var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Ct))
+        {
+            await journal.ReserveInTransactionAsync(connection, evidence, "Queued", true, Ct);
+            await tx.RollbackAsync(Ct);
+        }
+        db.ChangeTracker.Clear();
+        Assert.That(await db.Set<ErpSyncRun>().AnyAsync(x => x.CorrelationId == order.ReferenceKey, Ct), Is.False);
+
+        await using (var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Ct))
+        {
+            var first = await journal.ReserveInTransactionAsync(connection, evidence, "Queued", true, Ct);
+            var duplicate = await journal.ReserveInTransactionAsync(connection, evidence, "Queued", true, Ct);
+            Assert.That(duplicate.Id, Is.EqualTo(first.Id));
+            Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+                await journal.ReserveInTransactionAsync(connection, evidence with { RequestFingerprint = new string('B', 64) }, "Queued", true, Ct));
+            await tx.CommitAsync(Ct);
+        }
+        Assert.That(await db.Set<ErpSyncRun>().CountAsync(x => x.CorrelationId == order.ReferenceKey, Ct), Is.EqualTo(1));
+    }
+
 }

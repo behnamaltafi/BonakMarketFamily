@@ -33,10 +33,48 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
     private async Task<ErpSyncRun> ReserveAsync(ErpConnection connection, ErpSalesWriteEvidence evidence, string status, CancellationToken ct)
     {
         EnsureIndependentScope();
+        using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var run = await ReserveInTransactionAsync(connection, evidence, status, false, ct);
+        await tx.CommitAsync(ct);
+        return run;
+    }
+
+    // Inbox uses ReadCommitted; a SQL Server HOLDLOCK range read serializes reservations
+    // with independent/manual reservations even across different company routes.
+    // The caller owns the transaction and its commit. No external effect occurs here.
+    internal async Task<ErpSyncRun> ReserveInTransactionAsync(ErpConnection connection, ErpSalesWriteEvidence evidence,
+        string status, bool allowSamePayment, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction == null)
+            throw new ErpIntegrationException("sales_reservation_transaction_required");
         var operation = evidence.Operation;
         var correlationId = evidence.CorrelationId;
         if (correlationId == Guid.Empty || evidence.CompanyCode != connection.CompanyCode || evidence.SourceCode != connection.SourceCode)
             throw new ErpIntegrationException("invalid_sales_correlation");
+
+        var candidates = db.Set<ErpSyncRun>()
+            .FromSqlInterpolated($"SELECT * FROM [ErpSyncRun] WITH (UPDLOCK, HOLDLOCK) WHERE [Operation] = {operation} AND [CorrelationId] = {correlationId}")
+            .AsNoTracking();
+        if (operation is not ("CreateOrder" or "CreateReceipt"))
+            candidates = candidates.Where(x => db.Set<ErpConnection>().Any(c => c.Id == x.ConnectionId && c.CompanyCode == connection.CompanyCode));
+        var existing = await candidates.Take(2).ToListAsync(ct);
+        if (existing.Count != 0)
+        {
+            if (allowSamePayment && existing.Count == 1 && evidence.Payment != null && existing[0].ConnectionId == connection.Id)
+            {
+                var rows = await EvidenceRows(existing[0].Id).AsNoTracking().Take(2).ToListAsync(ct);
+                if (rows.Count == 1)
+                {
+                    var saved = Parse(rows[0].Value);
+                    if (saved.Payment == evidence.Payment && saved.CompanyCode == evidence.CompanyCode &&
+                        saved.SourceCode == evidence.SourceCode && saved.LocalOrderId == evidence.LocalOrderId &&
+                        saved.StoreId == evidence.StoreId && saved.RequestFingerprint == evidence.RequestFingerprint &&
+                        saved.Dispatch == evidence.Dispatch)
+                        return existing[0];
+                }
+            }
+            throw new ErpIntegrationException("sales_write_already_attempted");
+        }
 
         var run = new ErpSyncRun
         {
@@ -46,31 +84,17 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
             Status = status,
             StartedUtc = DateTime.UtcNow
         };
-
-        // Serializable intent insertion also protects against loss of the session lock.
-        // An order GUID cannot be sent through two different company routes.
-        using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
+        db.Set<ErpSyncRun>().Add(run);
+        await db.SaveChangesAsync(ct);
+        db.GenericAttributes.Add(new GenericAttribute
         {
-            var company = connection.CompanyCode;
-            if (await db.Set<ErpSyncRun>().AsNoTracking().AnyAsync(x => x.Operation == operation &&
-                x.CorrelationId == correlationId && (operation == "CreateOrder" ||
-                    db.Set<ErpConnection>().Any(c => c.Id == x.ConnectionId && c.CompanyCode == company)), ct))
-                throw new ErpIntegrationException("sales_write_already_attempted");
-
-            db.Set<ErpSyncRun>().Add(run);
-            await db.SaveChangesAsync(ct);
-            db.GenericAttributes.Add(new GenericAttribute
-            {
-                EntityId = run.Id,
-                KeyGroup = nameof(ErpSyncRun),
-                Key = EvidenceKey,
-                StoreId = 0,
-                Value = JsonSerializer.Serialize(evidence)
-            });
-            await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-        }
-
+            EntityId = run.Id,
+            KeyGroup = nameof(ErpSyncRun),
+            Key = EvidenceKey,
+            StoreId = 0,
+            Value = JsonSerializer.Serialize(evidence)
+        });
+        await db.SaveChangesAsync(ct);
         return run;
     }
 

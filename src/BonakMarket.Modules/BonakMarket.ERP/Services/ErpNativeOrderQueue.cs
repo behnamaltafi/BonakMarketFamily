@@ -10,7 +10,7 @@ namespace BonakMarket.ERP.Services;
 
 /// <summary>Explicitly stage a paid native order and dispatch it outside the checkout and inbox transactions.</summary>
 public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter router, ErpProviderResolver providers,
-    ErpOperationLock locks, ErpNativeOrderGuard nativeOrders, ErpSalesWriteJournal journal)
+    ErpOperationLock locks, ErpNativeOrderGuard nativeOrders, ErpSalesWriteJournal journal, ErpPaymentAutomation automation = null)
 {
     /// <summary>Build a local request preview, with no external HTTP or durable reservation.</summary>
     public async Task<ErpNativeOrderPreview> PrepareAsync(string companyCode, string sourceCode, int orderId, int storeId, DateOnly orderDate, CancellationToken ct)
@@ -65,6 +65,17 @@ public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter ro
         return (request, evidence);
     }
 
+    // The local inbox transaction owns commit; no session lock or HTTP is taken here.
+    internal async Task<ErpSalesWriteEvidence> PreparePaymentAsync(
+        (ErpOperationConfiguration Route, ErpConnection Connection) route,
+        string sourceCode, int orderId, int storeId, ErpAppliedPaymentEvidence payment, CancellationToken ct)
+    {
+        var (request, evidence) = await PrepareCoreAsync(route, route, sourceCode, orderId, storeId, payment.BusinessDate, ct);
+        if (request.ReferenceKey != payment.OrderGuid)
+            throw new ErpIntegrationException("erp_payment_identity_mismatch");
+        return evidence with { Payment = payment };
+    }
+
     internal static string PreviewFingerprint(ErpSalesWriteEvidence evidence)
         => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(evidence)));
 
@@ -99,6 +110,9 @@ public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter ro
             if (current.Connection.SourceCode != evidence.SourceCode || current.Connection.Id != dispatch.ConnectionId ||
                 current.Connection.ConfigurationVersion != dispatch.ConfigurationVersion || current.Route.Revision != dispatch.RouteRevision)
                 throw new ErpIntegrationException("queued_order_configuration_changed");
+
+            if (evidence.Payment != null)
+                await automation.RevalidateAsync(evidence, ct);
 
             var request = await nativeOrders.BuildAsync(current.Connection, evidence.LocalOrderId.Value, evidence.StoreId.Value, dispatch.OrderDate, ct);
             var rebuilt = ErpSalesEvidencePolicy.Create(current.Connection, "CreateOrder", request.ReferenceKey,

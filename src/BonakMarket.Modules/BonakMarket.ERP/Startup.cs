@@ -12,6 +12,8 @@ using BonakMarket.ERP.Contracts;
 using BonakMarket.ERP.Domain;
 using BonakMarket.ERP.Providers.Varanegar;
 using BonakMarket.ERP.Services;
+using BonakMarket.Messaging.Contracts;
+using BonakMarket.PaymentGateway.Contracts;
 
 namespace BonakMarket.ERP;
 internal sealed class Startup : StarterBase
@@ -38,6 +40,9 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ErpSalesWriteJournal>();
         services.AddScoped<ErpNativeOrderGuard>();
         services.AddScoped<ErpNativeOrderQueue>();
+        services.AddScoped<ErpPaymentAutomation>();
+        services.AddMessageHandler<PaymentAppliedMessage, ErpPaymentAppliedHandler>(
+            PaymentAppliedMessage.MessageType, PaymentAppliedMessage.Version, ErpPaymentAppliedHandler.ConsumerName);
         services.AddScoped<ErpNativeOrderQueueRunner>();
         services.AddScoped<ErpOrderReconciliationService>();
         services.AddScoped<ErpProviderResolver>();

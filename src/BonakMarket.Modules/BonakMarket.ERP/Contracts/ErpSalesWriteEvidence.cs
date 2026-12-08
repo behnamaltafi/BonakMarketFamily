@@ -19,4 +19,6 @@ public sealed record ErpSalesWriteEvidence(
 {
     /// <summary>Present only for explicitly queued native request-only orders.</summary>
     public ErpQueuedOrderDispatch? Dispatch { get; init; }
+    /// <summary>Present only when enrollment originated from a verified applied-payment message.</summary>
+    public ErpAppliedPaymentEvidence? Payment { get; init; }
 }

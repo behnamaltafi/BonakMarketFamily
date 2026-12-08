@@ -15,4 +15,8 @@ public sealed record ErpSalesWriteEvidence(
     IReadOnlyList<ErpOrderQuantity> ExpectedQuantities,
     IReadOnlyList<ErpSalesWriteDocument> Documents,
     IReadOnlyList<ErpObservedInvoice> Invoices,
-    DateTime? VerifiedUtc);
+    DateTime? VerifiedUtc)
+{
+    /// <summary>Present only for explicitly queued native request-only orders.</summary>
+    public ErpQueuedOrderDispatch? Dispatch { get; init; }
+}

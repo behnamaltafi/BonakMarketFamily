@@ -23,6 +23,15 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
     internal async Task<ErpSalesWriteResult> ExecuteAsync(ErpConnection connection, ErpSalesWriteEvidence evidence,
         Func<CancellationToken, Task<ErpSalesWriteResult>> submit, CancellationToken ct)
     {
+        var run = await ReserveAsync(connection, evidence, "Pending", ct);
+        return await SubmitAsync(run.Id, evidence, submit, ct);
+    }
+
+    internal Task<ErpSyncRun> EnqueueAsync(ErpConnection connection, ErpSalesWriteEvidence evidence, CancellationToken ct)
+        => ReserveAsync(connection, evidence, "Queued", ct);
+
+    private async Task<ErpSyncRun> ReserveAsync(ErpConnection connection, ErpSalesWriteEvidence evidence, string status, CancellationToken ct)
+    {
         EnsureIndependentScope();
         var operation = evidence.Operation;
         var correlationId = evidence.CorrelationId;
@@ -34,7 +43,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
             ConnectionId = connection.Id,
             Operation = operation,
             CorrelationId = correlationId,
-            Status = "Pending",
+            Status = status,
             StartedUtc = DateTime.UtcNow
         };
 
@@ -62,11 +71,38 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
             await tx.CommitAsync(ct);
         }
 
+        return run;
+    }
+
+    internal async Task<ErpSalesWriteResult> SubmitQueuedAsync(int runId, ErpSalesWriteEvidence evidence,
+        Func<CancellationToken, Task<ErpSalesWriteResult>> submit, CancellationToken ct)
+    {
+        EnsureIndependentScope();
+        if (evidence.Dispatch == null)
+            throw new ErpIntegrationException("invalid_sales_evidence");
+        using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
+        {
+            var stored = await EvidenceRows(runId).AsNoTracking().SingleAsync(ct);
+            if (!string.Equals(JsonSerializer.Serialize(Parse(stored.Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
+                throw new ErpIntegrationException("sales_evidence_changed");
+            var affected = await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Operation == "CreateOrder" &&
+                x.Status == "Queued" && x.CorrelationId == evidence.CorrelationId && x.ConnectionId == evidence.Dispatch.ConnectionId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Pending"), ct);
+            if (affected != 1)
+                throw new ErpIntegrationException("sales_evidence_changed");
+            await tx.CommitAsync(ct);
+        }
+        return await SubmitAsync(runId, evidence, submit, ct);
+    }
+
+    private async Task<ErpSalesWriteResult> SubmitAsync(int runId, ErpSalesWriteEvidence evidence,
+        Func<CancellationToken, Task<ErpSalesWriteResult>> submit, CancellationToken ct)
+    {
         try
         {
             var result = await submit(ct);
             using var finish = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await FinishAsync(run.Id, evidence with { Documents = result.Documents },
+            await FinishAsync(runId, evidence with { Documents = result.Documents },
                 result.ReportedSuccess ? "ReportedSuccess" : "ReviewRequired", result.ErrorCode, finish.Token);
             return result;
         }
@@ -74,11 +110,11 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         {
             // The request may have been accepted even when the response or local save failed.
             // A Pending row also blocks a replay if the database cannot be reached.
-            DetachEvidence(run.Id);
+            DetachEvidence(runId);
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             try
             {
-                await db.Set<ErpSyncRun>().Where(x => x.Id == run.Id && x.Status == "Pending")
+                await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Status == "Pending")
                     .ExecuteUpdateAsync(x => x.SetProperty(r => r.Status, "ReviewRequired")
                         .SetProperty(r => r.ErrorCode, "erp_write_outcome_unknown")
                         .SetProperty(r => r.FinishedUtc, (DateTime?)DateTime.UtcNow), cleanup.Token);

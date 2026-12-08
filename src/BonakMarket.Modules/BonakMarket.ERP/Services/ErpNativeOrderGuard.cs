@@ -16,18 +16,27 @@ public sealed class ErpNativeOrderGuard(SmartDbContext db, ErpProviderResolver p
 {
     internal async Task ValidateAsync(ErpConnection connection, int orderId, int storeId, ErpOrderRequest request, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        var expected = await BuildAsync(connection, orderId, storeId, request.OrderDate, ct);
+        var supplied = ErpSalesEvidencePolicy.Aggregate(request.Lines.Select(x => new ErpOrderQuantity(x.ProductId, x.Quantity)));
+        if (request.ReferenceKey != expected.ReferenceKey || request.CustomerId != expected.CustomerId ||
+            !ErpSalesEvidencePolicy.Aggregate(expected.Lines.Select(x => new ErpOrderQuantity(x.ProductId, x.Quantity))).SequenceEqual(supplied))
+            throw new ErpIntegrationException("native_order_quantity_mismatch");
+    }
+
+    // Derive only a request-only order; never reconstruct historical prices or payment amounts.
+    internal async Task<ErpOrderRequest> BuildAsync(ErpConnection connection, int orderId, int storeId, DateOnly orderDate, CancellationToken ct)
+    {
         if (orderId <= 0 || storeId <= 0)
             throw new ErpIntegrationException("invalid_native_order_scope");
-        ArgumentNullException.ThrowIfNull(request);
         var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x => x.Id == orderId && x.StoreId == storeId, ct);
-        if (order == null || order.Deleted || order.OrderGuid == Guid.Empty || order.OrderGuid != request.ReferenceKey ||
-            order.OrderStatus == OrderStatus.Cancelled || order.PaymentStatus != PaymentStatus.Paid)
+        if (order == null || order.Deleted || order.OrderGuid == Guid.Empty || order.OrderStatus == OrderStatus.Cancelled || order.PaymentStatus != PaymentStatus.Paid)
             throw new ErpIntegrationException("native_order_not_eligible");
 
         var mappings = await db.Set<ErpCustomerMapping>().AsNoTracking().Where(x =>
             x.CustomerId == order.CustomerId && x.CompanyCode == connection.CompanyCode && x.SourceCode == connection.SourceCode &&
             x.Status == ErpCustomerSyncStatus.Linked).Take(2).ToListAsync(ct);
-        if (mappings.Count != 1 || ParseId(mappings[0].ErpCustomerId) != request.CustomerId)
+        if (mappings.Count != 1)
             throw new ErpIntegrationException("native_order_customer_mapping_mismatch");
 
         var items = await db.Set<OrderItem>().AsNoTracking().Where(x => x.OrderId == orderId)
@@ -74,9 +83,9 @@ public sealed class ErpNativeOrderGuard(SmartDbContext db, ErpProviderResolver p
             expected.Add(new(ParseId(mapping.ExternalId), checked(item.Quantity * factor.Value)));
         }
 
-        var supplied = ErpSalesEvidencePolicy.Aggregate(request.Lines.Select(x => new ErpOrderQuantity(x.ProductId, x.Quantity)));
-        if (!ErpSalesEvidencePolicy.Aggregate(expected).SequenceEqual(supplied))
-            throw new ErpIntegrationException("native_order_quantity_mismatch");
+        var lines = ErpSalesEvidencePolicy.Aggregate(expected).Select(x => new ErpOrderLine(x.ProductId, x.Quantity)).ToArray();
+        return new ErpOrderRequest(order.OrderGuid, "BM-" + order.Id.ToString(CultureInfo.InvariantCulture), orderDate,
+            ParseId(mappings[0].ErpCustomerId), lines);
     }
 
     private static int ParseId(string value)

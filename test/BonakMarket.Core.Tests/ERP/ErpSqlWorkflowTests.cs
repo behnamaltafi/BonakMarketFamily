@@ -796,4 +796,65 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
             Is.EqualTo("sales_evidence_unavailable"));
     }
 
+
+    [Test]
+    public async Task Queued_order_reserves_global_reference_and_transitions_once_before_submit()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var reference = Guid.NewGuid();
+        var order = new ErpOrderRequest(reference, "BM-43", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", reference, order, order, 43, 1) with
+        {
+            Dispatch = new ErpQueuedOrderDispatch(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid())
+        };
+        var journal = new ErpSalesWriteJournal(db);
+        var queued = await journal.EnqueueAsync(connection, evidence, Ct);
+        Assert.That((await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct)).Status.Status,
+            Is.EqualTo("Queued"));
+        var calls = 0;
+        Func<CancellationToken, Task<ErpSalesWriteResult>> submit = async token =>
+        {
+            calls++;
+            await using var observer = CreateContext();
+            var pending = await new ErpSalesWriteJournal(observer).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, token);
+            Assert.That(pending.Status.Status, Is.EqualTo("Pending"));
+            return new(true, new[] { new ErpSalesWriteDocument(101, "201", "Order") }, null);
+        };
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await journal.ExecuteAsync(connection, evidence, submit, Ct)).Code, Is.EqualTo("sales_write_already_attempted"));
+        Assert.That(calls, Is.Zero);
+        await journal.SubmitQueuedAsync(queued.Id, evidence, submit, Ct);
+        Assert.That((await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct)).Status.Status,
+            Is.EqualTo("ReportedSuccess"));
+        Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.SubmitQueuedAsync(queued.Id, evidence, submit, Ct));
+        Assert.That(calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Queued_order_withdrawal_never_authorizes_submit_or_new_reservation()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var reference = Guid.NewGuid();
+        var order = new ErpOrderRequest(reference, "BM-43", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", reference, order, order, 43, 1) with
+        {
+            Dispatch = new ErpQueuedOrderDispatch(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid())
+        };
+        var journal = new ErpSalesWriteJournal(db);
+        var queued = await journal.EnqueueAsync(connection, evidence, Ct);
+        var queue = new ErpNativeOrderQueue(db, null, null, new ErpOperationLock(db), null, journal);
+        await queue.WithdrawAsync(company, connection.SourceCode, reference, 43, 1, Ct);
+        Assert.That((await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct)).Status.Status,
+            Is.EqualTo("Withdrawn"));
+        Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.SubmitQueuedAsync(queued.Id, evidence,
+            _ => throw new AssertionException("Withdrawn order must not submit"), Ct));
+        Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.EnqueueAsync(connection, evidence, Ct));
+    }
+
 }

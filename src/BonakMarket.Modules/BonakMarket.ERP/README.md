@@ -46,6 +46,9 @@ See [sales operations](README.sales.md) for standalone paged reads and safe prev
 ## Order evidence and reconciliation
 See [order evidence](README.sales-reconciliation.md) for native order association, durable returned document identities and bounded read-back. Unknown outcomes remain blocked.
 
+## Scheduled order dispatch
+See [native order dispatch](README.order-dispatch.md) for explicit order staging and the bounded scheduled worker. No automatic checkout enrolment or financial effects are enabled.
+
 ## Scheduled catalog application
 See [catalog application](README.catalog-application.md) for opt-in public base-price application and draft-only stock synchronization. Live stock remains native until order reconciliation is implemented.
 

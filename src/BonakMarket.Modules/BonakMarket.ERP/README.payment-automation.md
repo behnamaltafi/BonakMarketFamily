@@ -20,6 +20,7 @@ ERP now declares project/module dependencies on existing Messaging and PaymentGa
             "SourceCode": null,
             "BusinessTimeZone": "Asia/Tehran",
             "EnableReceipt": false,
+            "GatewayCaptureAccountingApproved": false,
             "MerchantAccountId": null,
             "BankAccountId": null,
             "ReceiptCurrencyCode": null
@@ -31,7 +32,7 @@ ERP now declares project/module dependencies on existing Messaging and PaymentGa
 }
 ```
 
-All defaults disabled. Choose a real store ID, exact company/source, an explicit activation instant and verified business timezone. Only orders created AND paid after that instant qualify, with an existing linked ERP customer, simple mapped products and verified historical sale-unit mapping. Existing order write flag and routes must also be enabled. Historical orders and other payment methods are not automatically enrolled. While disabled, events are acknowledged without enrollment; there is no automatic replay/backfill on activation. Failures with enabled policy are surfaced through native Inbox retries/dead-letter; fix configuration/mapping before an authorized retry. Existing customer registration policy is unchanged. When receipt automation is separately enabled, the same inbox transaction reserves an AwaitingInvoice receipt intent by payment GUID. See README.receipt-automation.md. Pending/unknown effects are never retried. No ERP writes executed during development.
+All defaults disabled. For automatic accounting receipts finance must explicitly approve recording a verified gateway capture in the mapped clearing account (GatewayCaptureAccountingApproved). A gateway payment success is not proof of funds credited to a bank account; if actual bank credit is required, leave receipt automation off until bank reconciliation is integrated. Choose a real store ID, exact company/source, an explicit activation instant and verified business timezone. Only orders created AND paid after that instant qualify, with an existing linked ERP customer, simple mapped products and verified historical sale-unit mapping. Existing order write flag and routes must also be enabled. Historical orders and other payment methods are not automatically enrolled. While disabled, events are acknowledged without enrollment; there is no automatic replay/backfill on activation. Failures with enabled policy are surfaced through native Inbox retries/dead-letter; fix configuration/mapping before an authorized retry. Existing customer registration policy is unchanged. When receipt automation is separately enabled, the same inbox transaction reserves an AwaitingInvoice receipt intent by payment GUID. See README.receipt-automation.md. Pending/unknown effects are never retried. No ERP writes executed during development.
 
 | Requirement | Native source | Reuse decision | Verification |
 |---|---|---|---|

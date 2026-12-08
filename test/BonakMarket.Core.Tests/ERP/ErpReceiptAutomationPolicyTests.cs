@@ -56,6 +56,10 @@ public sealed class ErpReceiptAutomationPolicyTests
         var receipts = new[] { new ErpReceiptLine(301, 401, null, 23, 0m, 0m, 12000m) };
         var settlements = new[] { new ErpSettlement(1, 201, 301, 12000m, null) };
         Assert.DoesNotThrow(() => ErpReceiptAutomationPolicy.VerifyReceipt(Evidence(), receipts, settlements, Invoice(12000)));
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.VerifyReceipt(Evidence(),
+            new[] { receipts[0] with { CashAmount = null } }, settlements, Invoice(12000)));
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.VerifyReceipt(Evidence(),
+            new[] { receipts[0] with { ChequeAmount = null } }, settlements, Invoice(12000)));
         Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.VerifyReceipt(Evidence(), receipts,
             new[] { settlements[0] with { ReceiptId = 302 } }, Invoice(12000)));
         Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.VerifyReceipt(Evidence(), receipts,

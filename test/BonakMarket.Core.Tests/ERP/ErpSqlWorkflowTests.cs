@@ -1017,11 +1017,13 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         Assert.That(calls, Is.EqualTo(1));
     }
 
+    [TestCase("PublicPriceSync", false, false)]
+    [TestCase("PublicPriceSync", true, false)]
     [TestCase("DraftStockSync", false, false)]
     [TestCase("DraftStockSync", true, false)]
     [TestCase("LiveStockSync", false, false)]
     [TestCase("LiveStockSync", true, false)]
-    public async Task Disabled_or_unscheduled_inventory_route_never_reads_or_writes_stock(string operation,
+    public async Task Disabled_or_unscheduled_application_route_never_fetches_or_writes(string operation,
         bool enabled, bool scheduled)
     {
         var (_, company) = await SeedAsync();
@@ -1042,7 +1044,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         provider.Setup(x => x.GetApplicationSettings(It.IsAny<ErpConnection>()))
             .Returns(new ErpCatalogApplicationSettings
             {
-                EnableDraftStockSync = true, EnableLiveStockSync = true,
+                EnablePublicPriceSync = true, EnableDraftStockSync = true, EnableLiveStockSync = true,
                 StockInSmallestUnitVerified = true, NativeSmallestUnitId = 1,
                 ErpSmallestUnitName = "unit", StockWarehouseId = 0
             });

@@ -34,9 +34,9 @@ public sealed class ErpCatalogApplicationService(SmartDbContext db, ErpProviderR
             (!price && !live && !policy.EnableDraftStockSync))
             throw new ErpIntegrationException("catalog_application_disabled");
 
-        // A stock route is the effective administrator switch. Do not fetch or write stock
-        // through a disabled, unscheduled or differently routed operation.
-        if (!price && !await db.Set<ErpOperationConfiguration>().AsNoTracking().AnyAsync(x =>
+        // The operation route is the effective administrator switch, including public price writes.
+        // Do not fetch or apply any disabled, unscheduled or differently routed application.
+        if (!await db.Set<ErpOperationConfiguration>().AsNoTracking().AnyAsync(x =>
             x.CompanyCode == c.CompanyCode && x.ConnectionId == c.Id && x.Operation == operation &&
             x.Enabled && x.ScheduleEnabled, ct))
             throw new ErpIntegrationException("catalog_application_disabled");
@@ -108,7 +108,7 @@ public sealed class ErpCatalogApplicationService(SmartDbContext db, ErpProviderR
 
                 if (price)
                 {
-                    if (product.CustomerEntersPrice || product.CallForPrice || product.IsTaxExempt ||
+                    if (product.CustomerEntersPrice || product.CallForPrice || product.IsTaxExempt || product.IsGiftCard ||
                         !sourceById.TryGetValue(mapping.ExternalId, out var source))
                         continue;
                     var factor = ErpCatalogApplicationPolicy.UnitsPerSaleUnit(policy, source, product.QuantityUnitId);

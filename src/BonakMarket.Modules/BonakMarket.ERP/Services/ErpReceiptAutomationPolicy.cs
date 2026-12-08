@@ -55,7 +55,7 @@ public static class ErpReceiptAutomationPolicy
         var number = int.Parse(document.Number, System.Globalization.CultureInfo.InvariantCulture);
         if (receipts.Count != 1 || receipts[0].ReceiptId != document.Id || receipts[0].Number != number ||
             receipts[0].CustomerId != evidence.ExternalCustomerId || receipts[0].DepositAmount != plan.Amount ||
-            receipts[0].CashAmount.GetValueOrDefault() != 0 || receipts[0].ChequeAmount.GetValueOrDefault() != 0 ||
+            receipts[0].CashAmount != 0m || receipts[0].ChequeAmount != 0m ||
             settlements.Count == 0 || settlements.Any(x => x.Id <= 0 || x.InvoiceId != plan.InvoiceId ||
                 x.ReceiptId != document.Id || x.Amount is not > 0) ||
             settlements.Select(x => x.Id).Distinct().Count() != settlements.Count ||

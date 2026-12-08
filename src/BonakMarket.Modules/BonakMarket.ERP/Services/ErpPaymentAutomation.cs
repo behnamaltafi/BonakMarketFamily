@@ -27,7 +27,7 @@ public sealed class ErpPaymentAutomation(SmartDbContext db, IConfiguration confi
             string.IsNullOrWhiteSpace(policy.SourceCode) || policy.SourceCode.Length > 80 ||
             string.IsNullOrWhiteSpace(policy.BusinessTimeZone))
             throw new ErpIntegrationException("erp_payment_policy_unverified");
-        if (policy.EnableReceipt && (policy.MerchantAccountId == null || policy.MerchantAccountId == Guid.Empty ||
+        if (policy.EnableReceipt && (!policy.GatewayCaptureAccountingApproved || policy.MerchantAccountId == null || policy.MerchantAccountId == Guid.Empty ||
             policy.BankAccountId is not > 0 || policy.ReceiptCurrencyCode is not ("IRR" or "IRT")))
             throw new ErpIntegrationException("erp_receipt_policy_unverified");
     }

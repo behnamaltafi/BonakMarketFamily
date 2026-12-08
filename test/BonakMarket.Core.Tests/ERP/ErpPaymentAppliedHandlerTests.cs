@@ -45,4 +45,18 @@ public sealed class ErpPaymentAppliedHandlerTests
         policy.EnableReceipt = true;
         Assert.Throws<ErpIntegrationException>(() => ErpPaymentAutomation.ValidatePolicy(policy));
     }
+    [Test]
+    public void Automatic_receipt_requires_explicit_finance_approval_of_capture_accounting()
+    {
+        var policy = new ErpPaymentAutomationSettings
+        {
+            Enabled = true, SaleUnitsAndDefaultsVerified = true, ApprovedFromUtc = DateTimeOffset.UtcNow,
+            CompanyCode = "company", SourceCode = "source", BusinessTimeZone = "UTC",
+            EnableReceipt = true, MerchantAccountId = Guid.NewGuid(), BankAccountId = 1, ReceiptCurrencyCode = "IRR"
+        };
+        Assert.Throws<ErpIntegrationException>(() => ErpPaymentAutomation.ValidatePolicy(policy));
+        policy.GatewayCaptureAccountingApproved = true;
+        Assert.DoesNotThrow(() => ErpPaymentAutomation.ValidatePolicy(policy));
+    }
+
 }

@@ -30,7 +30,7 @@ public sealed class ErpNativeOrderGuard(SmartDbContext db, ErpProviderResolver p
         if (orderId <= 0 || storeId <= 0)
             throw new ErpIntegrationException("invalid_native_order_scope");
         var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x => x.Id == orderId && x.StoreId == storeId, ct);
-        if (order == null || order.Deleted || order.OrderGuid == Guid.Empty || order.OrderStatus == OrderStatus.Cancelled || order.PaymentStatus != PaymentStatus.Paid)
+        if (order == null || order.Deleted || order.OrderGuid == Guid.Empty || order.OrderStatus == OrderStatus.Cancelled || order.PaymentStatus != PaymentStatus.Paid || order.RefundedAmount != 0 || !order.PaidDateUtc.HasValue)
             throw new ErpIntegrationException("native_order_not_eligible");
 
         var mappings = await db.Set<ErpCustomerMapping>().AsNoTracking().Where(x =>
@@ -55,6 +55,9 @@ public sealed class ErpNativeOrderGuard(SmartDbContext db, ErpProviderResolver p
 
         var policy = providers.Resolve<IErpCatalogApplicationProvider>(connection.Provider).GetApplicationSettings(connection);
         ErpCatalogApplicationPolicy.ValidateUnitMapping(policy);
+        if (policy.MaxSnapshotAgeMinutes is < 1 or > 10080)
+            throw new ErpIntegrationException("invalid_catalog_application_settings");
+        var now = DateTime.UtcNow;
         var expected = new List<ErpOrderQuantity>();
         foreach (var item in items)
         {
@@ -65,6 +68,9 @@ public sealed class ErpNativeOrderGuard(SmartDbContext db, ErpProviderResolver p
                 !string.IsNullOrWhiteSpace(item.AttributeDescription) || item.AttributeSelection.HasAttributes ||
                 item.AttributeSelection.GetGiftCardInfo() != null || !mapping.ActiveForSale)
                 throw new ErpIntegrationException("native_order_items_not_supported");
+
+            if (mapping.LastSeenUtc > now || mapping.LastSeenUtc < now.AddMinutes(-policy.MaxSnapshotAgeMinutes))
+                throw new ErpIntegrationException("native_order_catalog_snapshot_stale");
 
             ErpProduct source;
             try

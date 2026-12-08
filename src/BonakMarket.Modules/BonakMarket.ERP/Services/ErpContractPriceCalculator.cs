@@ -17,8 +17,17 @@ public sealed class ErpContractPriceCalculator(ErpContractPriceReader reader, IC
         var product = context.Product;
         var customer = context.Options.Customer;
         if (customer != null && customer.Id > 0 && customer.Active && !customer.Deleted && customer.IsRegistered() &&
-            currencies.PrimaryCurrency.CurrencyCode == "IRR" && Eligible(product, context))
+            currencies.PrimaryCurrency.CurrencyCode == "IRR" && await reader.HasEnabledRouteAsync(CancellationToken.None))
         {
+            // Even a native fallback must not become a shared role-based cached response
+            // while personalized pricing is enabled.
+            displayControl.MarkRequestAsUncacheable();
+            if (!Eligible(product, context))
+            {
+                await next(context);
+                return;
+            }
+
             var amount = await reader.GetAmountAsync(product, customer.Id, context.Options.Store.Id,
                 context.Options.IsGrossPrice, context.Options.BatchContext.ProductIds, CancellationToken.None);
             // Do not share a personalized price via native output caching.
@@ -26,7 +35,6 @@ public sealed class ErpContractPriceCalculator(ErpContractPriceReader reader, IC
                 !(await context.Options.BatchContext.Attributes.GetOrLoadAsync(product.Id)).Any() &&
                 !(await context.Options.BatchContext.AttributeCombinations.GetOrLoadAsync(product.Id)).Any())
             {
-                displayControl.MarkRequestAsUncacheable();
                 context.FinalPrice = amount.Value;
                 context.RegularPrice = amount.Value;
 

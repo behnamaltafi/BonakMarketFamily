@@ -14,15 +14,20 @@ public sealed class ErpContractPriceReader(SmartDbContext db, ErpProviderResolve
     private readonly Dictionary<(int StoreId, int CustomerId, int ProductId), PriceSource> _sources = new();
     private bool? _anyEnabled;
 
+    internal async Task<bool> HasEnabledRouteAsync(CancellationToken ct)
+    {
+        _anyEnabled ??= await db.Set<ErpOperationConfiguration>().AsNoTracking()
+            .AnyAsync(x => x.Operation == ErpContractPriceSync.Operation && x.Enabled && x.ScheduleEnabled, ct);
+        return _anyEnabled.Value;
+    }
+
     internal async Task<decimal?> GetAmountAsync(Product product, int customerId, int storeId, bool grossPrice,
         IReadOnlyList<int> batchProductIds, CancellationToken ct)
     {
         if (customerId <= 0 || storeId <= 0 || product.Id <= 0)
             return null;
         // Default-off installations do not scan customer/product mappings per listing.
-        _anyEnabled ??= await db.Set<ErpOperationConfiguration>().AsNoTracking()
-            .AnyAsync(x => x.Operation == ErpContractPriceSync.Operation && x.Enabled && x.ScheduleEnabled, ct);
-        if (!_anyEnabled.Value)
+        if (!await HasEnabledRouteAsync(ct))
             return null;
         if (_sources.Count >= 200)
             _sources.Clear();

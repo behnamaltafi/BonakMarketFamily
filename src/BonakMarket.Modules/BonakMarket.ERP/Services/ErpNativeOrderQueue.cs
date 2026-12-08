@@ -112,7 +112,11 @@ public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter ro
                 throw new ErpIntegrationException("queued_order_configuration_changed");
 
             if (evidence.Payment != null)
+            {
+                if (automation == null)
+                    throw new ErpIntegrationException("erp_payment_policy_unverified");
                 await automation.RevalidateAsync(evidence, ct);
+            }
 
             var request = await nativeOrders.BuildAsync(current.Connection, evidence.LocalOrderId.Value, evidence.StoreId.Value, dispatch.OrderDate, ct);
             var rebuilt = ErpSalesEvidencePolicy.Create(current.Connection, "CreateOrder", request.ReferenceKey,

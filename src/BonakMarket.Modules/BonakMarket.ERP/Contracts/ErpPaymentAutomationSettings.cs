@@ -7,6 +7,8 @@ public sealed class ErpPaymentAutomationSettings
 {
     public bool Enabled { get; set; }
     public bool EnableReceipt { get; set; }
+    /// <summary>Finance approved verified gateway capture as an accounting receipt in the mapped clearing account, not proof of bank deposit.</summary>
+    public bool GatewayCaptureAccountingApproved { get; set; }
     public bool SaleUnitsAndDefaultsVerified { get; set; }
     public DateTimeOffset? ApprovedFromUtc { get; set; }
     public string? CompanyCode { get; set; }

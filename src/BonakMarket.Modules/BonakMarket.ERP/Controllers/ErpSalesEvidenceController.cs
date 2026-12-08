@@ -47,6 +47,28 @@ public sealed class ErpSalesEvidenceController(ErpSalesWriteJournal journal, Erp
             var evidence = await FindNativeEvidenceAsync(order, companyCode, sourceCode, ct);
             if (evidence == null)
                 return NotFound();
+            if (evidence.Evidence.Payment != null)
+            {
+                var paymentId = evidence.Evidence.Payment.PaymentId;
+                if (await Services.DbContext.Set<ErpSyncRun>().AsNoTracking()
+                    .AnyAsync(x => x.Operation == "CreateReceipt" && x.CorrelationId == paymentId, ct))
+                {
+                    ViewBag.ReceiptRequested = true;
+                    try
+                    {
+                        var receipt = await journal.GetEvidenceAsync(evidence.Evidence.CompanyCode, evidence.Evidence.SourceCode,
+                            "CreateReceipt", paymentId, ct);
+                        if (receipt.Evidence.Payment != evidence.Evidence.Payment ||
+                            receipt.Evidence.LocalOrderId != order.Id || receipt.Evidence.StoreId != order.StoreId)
+                            throw new ErpIntegrationException("erp_receipt_order_evidence_mismatch");
+                        ViewBag.ReceiptEvidence = receipt;
+                    }
+                    catch (ErpIntegrationException ex)
+                    {
+                        NotifyError(ex.Code);
+                    }
+                }
+            }
             return View(evidence);
         }
         catch (ErpIntegrationException ex)

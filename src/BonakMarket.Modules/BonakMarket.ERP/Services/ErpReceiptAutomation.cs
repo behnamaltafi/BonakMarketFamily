@@ -9,7 +9,7 @@ namespace BonakMarket.ERP.Services;
 
 /// <summary>Queues and submits one full deposit/settlement after independent order and invoice verification.</summary>
 public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter router, ErpProviderResolver providers,
-    ErpOperationLock locks, ErpSalesWriteJournal journal, ErpPaymentAutomation payments)
+    ErpOperationLock locks, ErpSalesWriteJournal journal, ErpPaymentAutomation payments, ErpNativeOrderGuard nativeOrders)
 {
     internal async Task StageAsync(ErpPaymentAutomationSettings policy, ErpSalesWriteEvidence order,
         ErpConnection orderConnection, CancellationToken ct)
@@ -65,6 +65,12 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
         var reported = target.Status == "ReceiptReported";
         try
         {
+            var since = reported ? target.FinishedUtc ?? target.StartedUtc : target.StartedUtc;
+            if (since < DateTime.UtcNow.AddDays(-7))
+            {
+                await WaitAsync(runId, target.Status, since, ct);
+                return;
+            }
             if (!target.CorrelationId.HasValue)
                 throw new ErpIntegrationException("erp_receipt_evidence_missing");
             var saved = await journal.GetEvidenceAsync(target.CompanyCode, target.SourceCode, "CreateReceipt", target.CorrelationId.Value, ct);
@@ -100,6 +106,7 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
             if (order.Status.Status is not ("ReportedSuccess" or "Reconciled"))
                 throw new ErpIntegrationException("erp_receipt_order_not_verified");
 
+            await ValidateOrderSnapshotAsync(orderRoute.Connection, order.Evidence, ct);
             var known = ErpSalesEvidencePolicy.OrderDocuments(order.Evidence.Documents);
             // Split invoices, partial receipts and freight adjustments are deliberately not inferred.
             if (known.Count != 1)
@@ -135,6 +142,10 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
             var amount = ErpReceiptAutomationPolicy.ConvertAmount(evidence.Payment.AmountRial, policy.ReceiptCurrencyCode);
             if (reported)
             {
+                if (evidence.Receipt == null || evidence.Receipt.InvoiceId != invoice.Id ||
+                    evidence.Receipt.InvoiceNumber != invoice.Number || evidence.Receipt.Amount != amount ||
+                    evidence.Receipt.BankAccountId != policy.BankAccountId || evidence.Receipt.CurrencyCode != policy.ReceiptCurrencyCode)
+                    throw new ErpIntegrationException("erp_receipt_evidence_mismatch");
                 var document = ErpReceiptAutomationPolicy.ReceiptDocument(evidence.Documents);
                 var receipts = await ErpOrderReconciliationService.ReadAllAsync((skip, take) =>
                     providers.Resolve<IErpSalesProvider>(receiptRoute.Connection.Provider)
@@ -165,13 +176,14 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
 
             // Revalidate local money immediately before the durable submission transition.
             await payments.RevalidateAsync(evidence, ct);
+            await ValidateOrderSnapshotAsync(orderRoute.Connection, order.Evidence, ct);
             await journal.SubmitReceiptAsync(runId, evidence, plan, submit, ct);
         }
         catch (ErpIntegrationException ex) when (ex.Code != "operation_already_running")
         {
             // Read/transport unavailability can be retried before submission or during read-back.
             // Any attempted POST belongs exclusively to the journal and is never replayed here.
-            if (ex.Code.StartsWith("http_", StringComparison.Ordinal) || ex.Code is "erp_timeout" or "erp_unavailable")
+            if (ErpCustomerRetryPolicy.IsTransient(ex.Code))
             {
                 await WaitAsync(runId, target.Status, reported ? target.FinishedUtc ?? target.StartedUtc : target.StartedUtc, ct);
                 return;
@@ -182,6 +194,21 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
                     .SetProperty(x => x.FinishedUtc, (DateTime?)DateTime.UtcNow), ct);
             throw;
         }
+    }
+
+    private async Task ValidateOrderSnapshotAsync(ErpConnection connection, ErpSalesWriteEvidence evidence, CancellationToken ct)
+    {
+        if (evidence.Payment == null || evidence.Dispatch == null || evidence.LocalOrderId is not > 0 || evidence.StoreId is not > 0 ||
+            evidence.Dispatch.ConnectionId != connection.Id || evidence.Dispatch.ConfigurationVersion != connection.ConfigurationVersion)
+            throw new ErpIntegrationException("erp_receipt_order_evidence_mismatch");
+
+        var request = await nativeOrders.BuildAsync(connection, evidence.LocalOrderId.Value, evidence.StoreId.Value,
+            evidence.Dispatch.OrderDate, ct);
+        var rebuilt = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", request.ReferenceKey, request, request,
+            evidence.LocalOrderId, evidence.StoreId);
+        if (rebuilt.CorrelationId != evidence.CorrelationId || rebuilt.RequestFingerprint != evidence.RequestFingerprint ||
+            !rebuilt.ExpectedQuantities.SequenceEqual(evidence.ExpectedQuantities))
+            throw new ErpIntegrationException("erp_receipt_order_evidence_mismatch");
     }
 
     private async Task WaitAsync(int runId, string status, DateTime sinceUtc, CancellationToken ct)

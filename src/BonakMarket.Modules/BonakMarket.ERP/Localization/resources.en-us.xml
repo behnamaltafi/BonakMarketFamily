@@ -344,4 +344,16 @@
     <LocaleResource Name="SalesEvidence.Status.Withdrawn"><Value>Withdrawn before submission</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.BlockedBeforeSubmit"><Value>Blocked before submission</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.BlockedHint"><Value>Preflight validation failed before submission. No new ERP request was sent. Review the error and original approval; automatic requeue is disabled.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentAutomation"><Value>Applied payment / ERP treasury</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentId"><Value>Payment ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentAmountRial"><Value>Verified payment (IRR)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptStatus"><Value>ERP receipt status</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptUnavailable"><Value>Receipt evidence unavailable; investigate</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptNotRequested"><Value>No automatic receipt requested</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.InvoiceIdentity"><Value>Invoice ID / number</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptAmount"><Value>ERP receipt amount</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptReference"><Value>Receipt reference</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptIdentity"><Value>Receipt ID / number</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.AwaitingInvoice"><Value>Waiting for verified invoice</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReceiptReported"><Value>Receipt reported; checking settlement</Value></LocaleResource>
 </Language>

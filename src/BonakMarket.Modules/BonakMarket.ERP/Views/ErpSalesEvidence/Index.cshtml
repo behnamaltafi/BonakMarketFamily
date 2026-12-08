@@ -4,6 +4,7 @@
 @{
     Layout = "_ConfigureModule";
     var preview = ViewBag.OrderPreview as ErpNativeOrderPreview;
+    var receipt = ViewBag.ReceiptEvidence as ErpSalesEvidenceResult;
 }
 <partial name="_ErpNavigation" />
 <h4 class="mb-2">@T("Plugins.ERP.SalesEvidence.Title")</h4>
@@ -153,6 +154,57 @@
             </tbody>
         </table>
     </div></div>
+    @if (evidence.Payment != null)
+    {
+        <h5>@T("Plugins.ERP.SalesEvidence.PaymentAutomation")</h5>
+        <div class="card card-body mb-3">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">@T("Plugins.ERP.SalesEvidence.PaymentId")</dt><dd class="col-sm-8">@evidence.Payment.PaymentId</dd>
+                <dt class="col-sm-4">@T("Plugins.ERP.SalesEvidence.PaymentAmountRial")</dt><dd class="col-sm-8">@evidence.Payment.AmountRial</dd>
+                <dt class="col-sm-4">@T("Plugins.ERP.SalesEvidence.ReceiptStatus")</dt>
+                <dd class="col-sm-8">
+                    @if (receipt != null)
+                    {
+                        @T("Plugins.ERP.SalesEvidence.Status." + receipt.Status.Status)
+                    }
+                    else if (ViewBag.ReceiptRequested == true)
+                    {
+                        @T("Plugins.ERP.SalesEvidence.ReceiptUnavailable")
+                    }
+                    else
+                    {
+                        @T("Plugins.ERP.SalesEvidence.ReceiptNotRequested")
+                    }
+                </dd>
+                @if (receipt != null)
+                {
+                    <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Error")</dt><dd class="col-sm-8">@receipt.Status.ErrorCode</dd>
+                    <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.LastSynced")</dt><dd class="col-sm-8">@receipt.Evidence.VerifiedUtc</dd>
+                    @if (receipt.Evidence.Receipt != null)
+                    {
+                        <dt class="col-sm-4">@T("Plugins.ERP.SalesEvidence.InvoiceIdentity")</dt>
+                        <dd class="col-sm-8">@receipt.Evidence.Receipt.InvoiceId / @receipt.Evidence.Receipt.InvoiceNumber</dd>
+                        <dt class="col-sm-4">@T("Plugins.ERP.SalesEvidence.ReceiptAmount")</dt>
+                        <dd class="col-sm-8">@receipt.Evidence.Receipt.Amount @receipt.Evidence.Receipt.CurrencyCode</dd>
+                        <dt class="col-sm-4">@T("Plugins.ERP.SalesEvidence.ReceiptReference")</dt>
+                        <dd class="col-sm-8">@receipt.Evidence.Receipt.ReferenceNo</dd>
+                    }
+                    @foreach (var document in receipt.Evidence.Documents)
+                    {
+                        <dt class="col-sm-4">@T("Plugins.ERP.SalesEvidence.ReceiptIdentity")</dt><dd class="col-sm-8">@document.Id / @document.Number</dd>
+                    }
+                }
+            </dl>
+            @if (receipt != null && (receipt.Status.Status is "Pending" or "ReviewRequired"))
+            {
+                <p class="text-warning mb-0">@T("Plugins.ERP.SalesEvidence.UnknownHint")</p>
+            }
+            else if (receipt != null && receipt.Status.Status == "BlockedBeforeSubmit")
+            {
+                <p class="text-warning mb-0">@T("Plugins.ERP.SalesEvidence.BlockedHint")</p>
+            }
+        </div>
+    }
     <h5>@T("Plugins.ERP.SalesEvidence.Invoices")</h5>
     <p class="text-muted">@T("Plugins.ERP.SalesEvidence.InvoiceHint")</p>
     <div class="card"><div class="table-responsive">

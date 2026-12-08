@@ -974,4 +974,47 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         Assert.That(calls, Is.EqualTo(1));
     }
 
+    [Test]
+    public async Task Order_and_receipt_intent_rollback_together_and_uncertain_receipt_cannot_be_replayed()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var order = new ErpOrderRequest(Guid.NewGuid(), "BM-42", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var payment = new ErpAppliedPaymentEvidence(Guid.NewGuid(), order.ReferenceKey, Guid.NewGuid(), 120000,
+            order.OrderDate, new string('A', 64));
+        var orderEvidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", order.ReferenceKey, order, order, 42, 1) with
+        {
+            Payment = payment, Dispatch = new(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid())
+        };
+        var receiptEvidence = orderEvidence with { Operation = "CreateReceipt", CorrelationId = payment.PaymentId };
+        var journal = new ErpSalesWriteJournal(db);
+        await using (var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Ct))
+        {
+            await journal.ReserveInTransactionAsync(connection, orderEvidence, "Queued", true, Ct);
+            await journal.ReserveInTransactionAsync(connection, receiptEvidence, "AwaitingInvoice", true, Ct);
+            await tx.RollbackAsync(Ct);
+        }
+        db.ChangeTracker.Clear();
+        Assert.That(await db.Set<ErpSyncRun>().AnyAsync(x => x.CorrelationId == order.ReferenceKey || x.CorrelationId == payment.PaymentId, Ct), Is.False);
+        int runId;
+        await using (var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Ct))
+        {
+            await journal.ReserveInTransactionAsync(connection, orderEvidence, "Queued", true, Ct);
+            runId = (await journal.ReserveInTransactionAsync(connection, receiptEvidence, "AwaitingInvoice", true, Ct)).Id;
+            await tx.CommitAsync(Ct);
+        }
+        var plan = new ErpReceiptDispatchEvidence(201, 202, 1, 12000m, "IRT", "BM-P-42");
+        int calls = 0;
+        var error = Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.SubmitReceiptAsync(runId, receiptEvidence, plan,
+            _ => { calls++; throw new ErpIntegrationException("timeout"); }, Ct));
+        Assert.That(error.Code, Is.EqualTo("erp_write_outcome_unknown"));
+        Assert.That((await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateReceipt", payment.PaymentId, Ct)).Status.Status,
+            Is.EqualTo("ReviewRequired"));
+        Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.SubmitReceiptAsync(runId, receiptEvidence, plan,
+            _ => throw new AssertionException("Unknown receipt cannot be replayed"), Ct));
+        Assert.That(calls, Is.EqualTo(1));
+    }
+
 }

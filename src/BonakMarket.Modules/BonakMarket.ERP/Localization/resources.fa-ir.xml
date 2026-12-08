@@ -344,4 +344,16 @@
     <LocaleResource Name="SalesEvidence.Status.Withdrawn"><Value>انصراف پیش از ارسال</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.BlockedBeforeSubmit"><Value>متوقف پیش از ارسال</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.BlockedHint"><Value>اعتبارسنجی پیش از ارسال ناموفق بود. درخواست جدیدی به ERP ارسال نشد. خطا و تأیید اولیه را بررسی کنید؛ بازگشت خودکار به صف غیرفعال است.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentAutomation"><Value>پرداخت موفق و خزانه‌داری ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentId"><Value>شناسه پرداخت</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentAmountRial"><Value>مبلغ تأییدشده پرداخت (ریال)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptStatus"><Value>وضعیت دریافت ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptUnavailable"><Value>اطلاعات دریافت در دسترس نیست؛ بررسی شود</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptNotRequested"><Value>ثبت خودکار دریافت درخواست نشده است</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.InvoiceIdentity"><Value>شناسه و شماره فاکتور</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptAmount"><Value>مبلغ دریافت ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptReference"><Value>مرجع دریافت</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptIdentity"><Value>شناسه و شماره دریافت</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.AwaitingInvoice"><Value>در انتظار فاکتور تأییدشده</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReceiptReported"><Value>دریافت اعلام‌شده؛ در انتظار تطبیق تسویه</Value></LocaleResource>
 </Language>

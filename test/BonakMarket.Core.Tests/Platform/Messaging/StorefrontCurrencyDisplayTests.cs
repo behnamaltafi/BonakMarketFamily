@@ -38,7 +38,7 @@ public class StorefrontCurrencyDisplayTests
     public void Unknown_or_hidden_prices_stay_unknown()
     {
         var summary = new CartSummaryDto(1, 1, 1, null, null, null, null, null, null, null,
-            null, null, null, null, null, null);
+            null, null, null, null, null, null, PayableTotal: null);
         var service = new Mock<ICurrencyService>(MockBehavior.Strict);
         Assert.That(StorefrontCurrencyDisplay.Summary(service.Object, summary), Is.EqualTo(summary));
         Assert.That(StorefrontCurrencyDisplay.GiftCard(service.Object,

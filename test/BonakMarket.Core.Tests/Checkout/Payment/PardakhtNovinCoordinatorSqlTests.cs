@@ -349,7 +349,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             var row = await ReadAttemptAsync(snapshot.OrderId);
             Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
             Assert.That(row.ConfirmationStartedOnUtc, Is.Not.Null);
-            return Reply($"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012","amount":1000}""");
+            return Reply($$"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012","amount":1000}""");
         });
         using var http = new HttpClient(handler);
         var coordinator = Coordinator(db, http);

@@ -187,11 +187,11 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                     switch (parameter.Name)
                     {
                         case "page":
-                            parameter.Schema.Default = new OpenApiInteger(1);
+                            parameter.Schema.Default = new OpenApiInteger(StorefrontLimits.DefaultPage);
                             parameter.Description ??= "One-based page number.";
                             break;
                         case "pageSize":
-                            parameter.Schema.Default = new OpenApiInteger(20);
+                            parameter.Schema.Default = new OpenApiInteger(StorefrontLimits.DefaultPageSize);
                             parameter.Description ??= "Number of items per page (1–100).";
                             break;
                         case "includePrice":
@@ -242,6 +242,24 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             {
                 content.Clear();
                 content.Add("application/json", json);
+            }
+            else if (content != null)
+            {
+                foreach (var form in content.Values)
+                {
+                    if (form.Schema?.Properties == null)
+                        continue;
+                    foreach (var property in form.Schema.Properties.ToArray())
+                    {
+                        var name = JsonNamingPolicy.CamelCase.ConvertName(property.Key);
+                        if (name == property.Key)
+                            continue;
+                        form.Schema.Properties.Remove(property.Key);
+                        form.Schema.Properties.Add(name, property.Value);
+                        if (form.Schema.Required.Remove(property.Key))
+                            form.Schema.Required.Add(name);
+                    }
+                }
             }
         }
     }

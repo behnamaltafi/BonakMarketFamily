@@ -34,6 +34,9 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
     public async Task<IActionResult> SaveOperation(OperationModel model, CancellationToken ct)
     {
         if (!ModelState.IsValid) return BadRequest("invalid_operation");
+        if ((model.Operation is "DraftStockSync" or "LiveStockSync") &&
+            !await Services.Permissions.AuthorizeAsync(Permissions.Catalog.Product.Update))
+            return StatusCode(403);
         var connection = await db.Set<ErpConnection>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == model.ConnectionId, ct);
         if (connection == null) return NotFound();
         var company = connection.CompanyCode;

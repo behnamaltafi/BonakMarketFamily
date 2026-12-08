@@ -1017,4 +1017,45 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         Assert.That(calls, Is.EqualTo(1));
     }
 
+    [TestCase("DraftStockSync", false, false)]
+    [TestCase("DraftStockSync", true, false)]
+    [TestCase("LiveStockSync", false, false)]
+    [TestCase("LiveStockSync", true, false)]
+    public async Task Disabled_or_unscheduled_inventory_route_never_reads_or_writes_stock(string operation,
+        bool enabled, bool scheduled)
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking()
+            .SingleAsync(x => x.CompanyCode == company, Ct);
+        db.Set<ErpOperationConfiguration>().Add(new ErpOperationConfiguration
+        {
+            CompanyCode = company, ConnectionId = connection.Id, Operation = operation,
+            Enabled = enabled, ScheduleEnabled = scheduled
+        });
+        await db.SaveChangesAsync(Ct);
+
+        // The provider may retain opt-in settings from an earlier configuration;
+        // the administrator's effective route switch still takes precedence.
+        var provider = new Mock<IErpCatalogApplicationProvider>(MockBehavior.Strict);
+        provider.SetupGet(x => x.SystemName).Returns(connection.Provider);
+        provider.Setup(x => x.GetApplicationSettings(It.IsAny<ErpConnection>()))
+            .Returns(new ErpCatalogApplicationSettings
+            {
+                EnableDraftStockSync = true, EnableLiveStockSync = true,
+                StockInSmallestUnitVerified = true, NativeSmallestUnitId = 1,
+                ErpSmallestUnitName = "unit", StockWarehouseId = 0
+            });
+        var resolver = new ErpProviderResolver(new IErpProvider[] { provider.Object });
+        var application = new ErpCatalogApplicationService(db, resolver, null, null);
+
+        var error = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await application.RunPageAsync(connection, operation, 0, 100, Ct));
+        Assert.That(error.Code, Is.EqualTo("catalog_application_disabled"));
+        provider.Verify(x => x.GetStockForProductsAsync(It.IsAny<ErpConnection>(),
+            It.IsAny<IReadOnlyList<string>>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.That(await db.Set<ErpSyncRun>().AnyAsync(x =>
+            x.ConnectionId == connection.Id && x.Operation == operation, Ct), Is.False);
+    }
+
 }

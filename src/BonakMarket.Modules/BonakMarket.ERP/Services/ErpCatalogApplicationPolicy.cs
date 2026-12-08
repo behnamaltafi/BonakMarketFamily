@@ -13,12 +13,7 @@ public static class ErpCatalogApplicationPolicy
         if (!settings.EnablePublicPriceSync && !settings.EnableDraftStockSync)
             return;
 
-        if (settings.NativeSmallestUnitId is not > 0 || !ValidName(settings.ErpSmallestUnitName) ||
-            (settings.NativePackUnitId.HasValue != (settings.ErpPackUnitName != null)) ||
-            (settings.NativePackUnitId.HasValue && (settings.NativePackUnitId <= 0 ||
-                settings.NativePackUnitId == settings.NativeSmallestUnitId || !ValidName(settings.ErpPackUnitName) ||
-                string.Equals(settings.ErpSmallestUnitName, settings.ErpPackUnitName, StringComparison.Ordinal))))
-            throw new ErpIntegrationException("catalog_unit_mapping_unverified");
+        ValidateUnitMapping(settings);
 
         if (settings.EnablePublicPriceSync &&
             (!settings.PublicPricePerSmallestUnitVerified || !settings.PublicPriceIncludesTax.HasValue))
@@ -28,6 +23,18 @@ public static class ErpCatalogApplicationPolicy
             (!settings.StockInSmallestUnitVerified || settings.StockWarehouseId is not >= 0 ||
                 settings.MaxSnapshotAgeMinutes is < 1 or > 10080))
             throw new ErpIntegrationException("catalog_stock_basis_unverified");
+    }
+
+    /// <summary>Validate explicit quantity mappings without enabling any catalog write.</summary>
+    public static void ValidateUnitMapping(ErpCatalogApplicationSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.NativeSmallestUnitId is not > 0 || !ValidName(settings.ErpSmallestUnitName) ||
+            (settings.NativePackUnitId.HasValue != (settings.ErpPackUnitName != null)) ||
+            (settings.NativePackUnitId.HasValue && (settings.NativePackUnitId <= 0 ||
+                settings.NativePackUnitId == settings.NativeSmallestUnitId || !ValidName(settings.ErpPackUnitName) ||
+                string.Equals(settings.ErpSmallestUnitName, settings.ErpPackUnitName, StringComparison.Ordinal))))
+            throw new ErpIntegrationException("catalog_unit_mapping_unverified");
     }
 
     /// <summary>Get the number of ERP smallest units in the explicitly mapped native sale unit.</summary>

@@ -1,0 +1,18 @@
+#nullable enable
+
+namespace BonakMarket.ERP.Contracts;
+
+/// <summary>Source-bound command evidence, without raw requests, credentials or response text.</summary>
+public sealed record ErpSalesWriteEvidence(
+    string CompanyCode,
+    string SourceCode,
+    string Operation,
+    Guid CorrelationId,
+    string RequestFingerprint,
+    int? LocalOrderId,
+    int? StoreId,
+    int? ExternalCustomerId,
+    IReadOnlyList<ErpOrderQuantity> ExpectedQuantities,
+    IReadOnlyList<ErpSalesWriteDocument> Documents,
+    IReadOnlyList<ErpObservedInvoice> Invoices,
+    DateTime? VerifiedUtc);

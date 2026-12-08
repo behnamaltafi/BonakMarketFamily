@@ -1,4 +1,7 @@
+using System.Data;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using BonakMarket.Core.Common;
 using BonakMarket.Core.Data;
 using BonakMarket.ERP.Contracts;
 using BonakMarket.ERP.Domain;
@@ -8,6 +11,8 @@ namespace BonakMarket.ERP.Services;
 /// <summary>Records durable intent before a single external submission. Does not authorize automatic replay.</summary>
 public sealed class ErpSalesWriteJournal(SmartDbContext db)
 {
+    private const string EvidenceKey = "BonakMarket.ERP.SalesEvidence.v1";
+
     internal void EnsureIndependentScope()
     {
         if (db.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null || db.ChangeTracker.HasChanges())
@@ -15,16 +20,14 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
     }
 
     // Caller holds the company application lock shared with route/configuration edits.
-    internal async Task<ErpSalesWriteResult> ExecuteAsync(ErpConnection connection, string operation, Guid correlationId,
+    internal async Task<ErpSalesWriteResult> ExecuteAsync(ErpConnection connection, ErpSalesWriteEvidence evidence,
         Func<CancellationToken, Task<ErpSalesWriteResult>> submit, CancellationToken ct)
     {
         EnsureIndependentScope();
-        if (correlationId == Guid.Empty)
+        var operation = evidence.Operation;
+        var correlationId = evidence.CorrelationId;
+        if (correlationId == Guid.Empty || evidence.CompanyCode != connection.CompanyCode || evidence.SourceCode != connection.SourceCode)
             throw new ErpIntegrationException("invalid_sales_correlation");
-        var company = connection.CompanyCode;
-        if (await db.Set<ErpSyncRun>().AsNoTracking().AnyAsync(x => x.Operation == operation &&
-            x.CorrelationId == correlationId && db.Set<ErpConnection>().Any(c => c.Id == x.ConnectionId && c.CompanyCode == company), ct))
-            throw new ErpIntegrationException("sales_write_already_attempted");
 
         var run = new ErpSyncRun
         {
@@ -34,29 +37,48 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
             Status = "Pending",
             StartedUtc = DateTime.UtcNow
         };
-        db.Set<ErpSyncRun>().Add(run);
-        await db.SaveChangesAsync(ct);
+
+        // Serializable intent insertion also protects against loss of the session lock.
+        // An order GUID cannot be sent through two different company routes.
+        using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
+        {
+            var company = connection.CompanyCode;
+            if (await db.Set<ErpSyncRun>().AsNoTracking().AnyAsync(x => x.Operation == operation &&
+                x.CorrelationId == correlationId && (operation == "CreateOrder" ||
+                    db.Set<ErpConnection>().Any(c => c.Id == x.ConnectionId && c.CompanyCode == company)), ct))
+                throw new ErpIntegrationException("sales_write_already_attempted");
+
+            db.Set<ErpSyncRun>().Add(run);
+            await db.SaveChangesAsync(ct);
+            db.GenericAttributes.Add(new GenericAttribute
+            {
+                EntityId = run.Id,
+                KeyGroup = nameof(ErpSyncRun),
+                Key = EvidenceKey,
+                StoreId = 0,
+                Value = JsonSerializer.Serialize(evidence)
+            });
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
 
         try
         {
             var result = await submit(ct);
             using var finish = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            run.Status = result.ReportedSuccess ? "ReportedSuccess" : "ReviewRequired";
-            run.ErrorCode = result.ErrorCode;
-            run.Rows = result.Documents.Count;
-            run.FinishedUtc = DateTime.UtcNow;
-            await db.SaveChangesAsync(finish.Token);
+            await FinishAsync(run.Id, evidence with { Documents = result.Documents },
+                result.ReportedSuccess ? "ReportedSuccess" : "ReviewRequired", result.ErrorCode, finish.Token);
             return result;
         }
         catch
         {
             // The request may have been accepted even when the response or local save failed.
             // A Pending row also blocks a replay if the database cannot be reached.
-            db.Entry(run).State = EntityState.Detached;
+            DetachEvidence(run.Id);
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             try
             {
-                await db.Set<ErpSyncRun>().Where(x => x.Id == run.Id)
+                await db.Set<ErpSyncRun>().Where(x => x.Id == run.Id && x.Status == "Pending")
                     .ExecuteUpdateAsync(x => x.SetProperty(r => r.Status, "ReviewRequired")
                         .SetProperty(r => r.ErrorCode, "erp_write_outcome_unknown")
                         .SetProperty(r => r.FinishedUtc, (DateTime?)DateTime.UtcNow), cleanup.Token);
@@ -69,11 +91,96 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         }
     }
 
+    private IQueryable<GenericAttribute> EvidenceRows(int runId) => db.GenericAttributes.Where(x =>
+        x.EntityId == runId && x.KeyGroup == nameof(ErpSyncRun) && x.Key == EvidenceKey && x.StoreId == 0);
+
+    private void DetachEvidence(int runId)
+    {
+        foreach (var entry in db.ChangeTracker.Entries<ErpSyncRun>().Where(x => x.Entity.Id == runId).ToArray())
+            entry.State = EntityState.Detached;
+        foreach (var entry in db.ChangeTracker.Entries<GenericAttribute>().Where(x =>
+            x.Entity.EntityId == runId && x.Entity.KeyGroup == nameof(ErpSyncRun) && x.Entity.Key == EvidenceKey).ToArray())
+            entry.State = EntityState.Detached;
+    }
+
+    private async Task FinishAsync(int runId, ErpSalesWriteEvidence evidence, string status, string errorCode, CancellationToken ct)
+    {
+        DetachEvidence(runId);
+        using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var run = await db.Set<ErpSyncRun>().SingleAsync(x => x.Id == runId, ct);
+        var attribute = await EvidenceRows(runId).SingleAsync(ct);
+        if (run.Status != "Pending")
+            throw new ErpIntegrationException("sales_evidence_changed");
+        run.Status = status;
+        run.ErrorCode = errorCode;
+        run.Rows = evidence.Documents.Count;
+        run.FinishedUtc = DateTime.UtcNow;
+        attribute.Value = JsonSerializer.Serialize(evidence);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    private IQueryable<ErpSyncRun> Runs(string companyCode, string operation, Guid correlationId)
+        => db.Set<ErpSyncRun>().AsNoTracking().Where(x => x.Operation == operation && x.CorrelationId == correlationId &&
+            db.Set<ErpConnection>().Any(c => c.Id == x.ConnectionId && c.CompanyCode == companyCode));
+
     /// <summary>Return metadata for a known company and operation. No external response or PII is stored.</summary>
     public async Task<ErpSalesWriteStatus> GetStatusAsync(string companyCode, string operation, Guid correlationId, CancellationToken ct)
-        => await db.Set<ErpSyncRun>().AsNoTracking()
-            .Where(x => x.Operation == operation && x.CorrelationId == correlationId &&
-                db.Set<ErpConnection>().Any(c => c.Id == x.ConnectionId && c.CompanyCode == companyCode))
+        => await Runs(companyCode, operation, correlationId)
             .Select(x => new ErpSalesWriteStatus(correlationId, x.Operation, x.Status, x.ErrorCode, x.StartedUtc, x.FinishedUtc))
             .SingleOrDefaultAsync(ct);
+
+    /// <summary>Read exact source-bound evidence. Legacy, missing or ambiguous evidence cannot authorize reconciliation.</summary>
+    public async Task<ErpSalesEvidenceResult> GetEvidenceAsync(string companyCode, string sourceCode, string operation, Guid correlationId, CancellationToken ct)
+    {
+        var rows = await Runs(companyCode, operation, correlationId)
+            .Join(db.GenericAttributes.AsNoTracking().Where(x => x.KeyGroup == nameof(ErpSyncRun) && x.Key == EvidenceKey && x.StoreId == 0),
+                run => run.Id, attr => attr.EntityId, (run, attr) => new { Run = run, attr.Value })
+            .Take(2).ToListAsync(ct);
+        if (rows.Count != 1)
+            throw new ErpIntegrationException("sales_evidence_unavailable");
+        var row = rows[0];
+        var evidence = Parse(row.Value);
+        if (evidence.CompanyCode != companyCode || evidence.SourceCode != sourceCode ||
+            evidence.Operation != operation || evidence.CorrelationId != correlationId)
+            throw new ErpIntegrationException("sales_evidence_source_mismatch");
+        return new(new(correlationId, operation, row.Run.Status, row.Run.ErrorCode, row.Run.StartedUtc, row.Run.FinishedUtc), evidence);
+    }
+
+    // Called after read-back and only while holding the company lock. No HTTP inside the transaction.
+    internal async Task SaveVerifiedAsync(ErpSalesWriteEvidence original, IReadOnlyList<ErpObservedInvoice> invoices, CancellationToken ct)
+    {
+        EnsureIndependentScope();
+        using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var id = await Runs(original.CompanyCode, original.Operation, original.CorrelationId).Select(x => x.Id).SingleAsync(ct);
+        DetachEvidence(id);
+        var run = await db.Set<ErpSyncRun>().SingleAsync(x => x.Id == id, ct);
+        var attr = await EvidenceRows(id).SingleAsync(ct);
+        if (run.Status is not ("ReportedSuccess" or "Reconciled") ||
+            !string.Equals(JsonSerializer.Serialize(Parse(attr.Value)), JsonSerializer.Serialize(original), StringComparison.Ordinal))
+            throw new ErpIntegrationException("sales_evidence_changed");
+
+        attr.Value = JsonSerializer.Serialize(original with { Invoices = invoices, VerifiedUtc = DateTime.UtcNow });
+        run.Status = "Reconciled";
+        run.ErrorCode = null;
+        run.FinishedUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    private static ErpSalesWriteEvidence Parse(string json)
+    {
+        try
+        {
+            var evidence = JsonSerializer.Deserialize<ErpSalesWriteEvidence>(json);
+            if (evidence == null || evidence.CorrelationId == Guid.Empty || evidence.RequestFingerprint?.Length != 64 ||
+                evidence.ExpectedQuantities == null || evidence.Documents == null || evidence.Invoices == null)
+                throw new JsonException();
+            return evidence;
+        }
+        catch (JsonException)
+        {
+            throw new ErpIntegrationException("invalid_sales_evidence");
+        }
+    }
 }

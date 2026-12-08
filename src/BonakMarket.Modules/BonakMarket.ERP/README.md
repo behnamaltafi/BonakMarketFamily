@@ -43,6 +43,9 @@ See [standalone customer operations](README.customers.md) for lookup and explici
 ## Sales, treasury and distribution reads
 See [sales operations](README.sales.md) for standalone paged reads and safe previews. See [explicit sales writes](README.sales-writes.md) for opt-in standalone order, receipt and distribution commands. No automatic checkout integration.
 
+## Order evidence and reconciliation
+See [order evidence](README.sales-reconciliation.md) for native order association, durable returned document identities and bounded read-back. Unknown outcomes remain blocked.
+
 ## Scheduled catalog application
 See [catalog application](README.catalog-application.md) for opt-in public base-price application and draft-only stock synchronization. Live stock remains native until order reconciliation is implemented.
 

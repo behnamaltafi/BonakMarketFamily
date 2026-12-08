@@ -38,6 +38,7 @@ public static class StorefrontSwaggerConfiguration
             o.DocInclusionPredicate((name, api) => Includes(name, api, previous));
             o.DocumentFilter<StorefrontDocumentFilter>();
             o.OperationFilter<StorefrontOperationFilter>();
+            o.SchemaFilter<StorefrontSchemaFilter>();
         });
         return services;
     }

@@ -667,4 +667,133 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         });
         Assert.That(error.Code, Is.EqualTo("operation_already_running"));
     }
+
+    [Test]
+    public async Task Sales_intent_is_durable_before_submit_and_document_evidence_survives_a_new_scope()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var reference = Guid.NewGuid();
+        var order = new ErpOrderRequest(reference, "BM-101", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", reference, order, order, 42, 1);
+        var journal = new ErpSalesWriteJournal(db);
+        await using (var lease = await new ErpOperationLock(db).AcquireAsync(ErpOperationLock.ProductsKey(company), Ct))
+        {
+            await journal.ExecuteAsync(connection, evidence, async token =>
+            {
+                await using var observer = CreateContext();
+                var pending = await new ErpSalesWriteJournal(observer).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, token);
+                Assert.That(pending.Status.Status, Is.EqualTo("Pending"));
+                Assert.That(pending.Evidence.LocalOrderId, Is.EqualTo(42));
+                Assert.That(pending.Evidence.RequestFingerprint, Is.EqualTo(evidence.RequestFingerprint));
+                return new ErpSalesWriteResult(true, new[] { new ErpSalesWriteDocument(101, "201", "Order") }, null);
+            }, Ct);
+        }
+
+        await using var readDb = CreateContext();
+        var saved = await new ErpSalesWriteJournal(readDb).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct);
+        Assert.That(saved.Status.Status, Is.EqualTo("ReportedSuccess"));
+        Assert.That(saved.Evidence.Documents.Single().Id, Is.EqualTo(101));
+        Assert.That(saved.Evidence.ExpectedQuantities.Single(), Is.EqualTo(new ErpOrderQuantity(50, 12m)));
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await new ErpSalesWriteJournal(readDb).GetEvidenceAsync(company, "different-source", "CreateOrder", reference, Ct)).Code,
+            Is.EqualTo("sales_evidence_source_mismatch"));
+
+        var (_, otherCompany) = await SeedAsync();
+        await using var otherDb = CreateContext();
+        var other = await otherDb.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == otherCompany, Ct);
+        var otherEvidence = ErpSalesEvidencePolicy.Create(other, "CreateOrder", reference, order, order, 42, 1);
+        await using var otherLease = await new ErpOperationLock(otherDb).AcquireAsync(ErpOperationLock.ProductsKey(otherCompany), Ct);
+        bool submitted = false;
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await new ErpSalesWriteJournal(otherDb).ExecuteAsync(other, otherEvidence, _ =>
+            {
+                submitted = true;
+                return Task.FromResult(new ErpSalesWriteResult(true, Array.Empty<ErpSalesWriteDocument>(), null));
+            }, Ct)).Code, Is.EqualTo("sales_write_already_attempted"));
+        Assert.That(submitted, Is.False);
+    }
+
+    [Test]
+    public async Task Sales_unknown_outcome_preserves_evidence_and_blocks_replay()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var reference = Guid.NewGuid();
+        var order = new ErpOrderRequest(reference, "BM-102", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", reference, order, order, null, null);
+        var journal = new ErpSalesWriteJournal(db);
+        await using var lease = await new ErpOperationLock(db).AcquireAsync(ErpOperationLock.ProductsKey(company), Ct);
+
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.ExecuteAsync(connection, evidence,
+            _ => throw new ErpIntegrationException("timeout"), Ct)).Code, Is.EqualTo("erp_write_outcome_unknown"));
+        var saved = await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct);
+        Assert.That(saved.Status.Status, Is.EqualTo("ReviewRequired"));
+        Assert.That(saved.Evidence.RequestFingerprint, Is.EqualTo(evidence.RequestFingerprint));
+        Assert.That(saved.Evidence.Documents, Is.Empty);
+
+        bool submitted = false;
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await journal.ExecuteAsync(connection, evidence, _ =>
+            {
+                submitted = true;
+                return Task.FromResult(new ErpSalesWriteResult(true, Array.Empty<ErpSalesWriteDocument>(), null));
+            }, Ct)).Code, Is.EqualTo("sales_write_already_attempted"));
+        Assert.That(submitted, Is.False);
+    }
+
+    [Test]
+    public async Task Sales_reconciliation_observes_invoices_and_rejects_ambiguous_legacy_run()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        foreach (var operation in new[] { "Orders", "Invoices" })
+            db.Set<ErpOperationConfiguration>().Add(new ErpOperationConfiguration
+            {
+                CompanyCode = company, ConnectionId = connection.Id, Operation = operation, Enabled = true
+            });
+        await db.SaveChangesAsync(Ct);
+
+        var reference = Guid.NewGuid();
+        var order = new ErpOrderRequest(reference, "BM-103", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", reference, order, order, 43, 1);
+        var journal = new ErpSalesWriteJournal(db);
+        await using (var lease = await new ErpOperationLock(db).AcquireAsync(ErpOperationLock.ProductsKey(company), Ct))
+        {
+            await journal.ExecuteAsync(connection, evidence, _ => Task.FromResult(new ErpSalesWriteResult(true,
+                new[] { new ErpSalesWriteDocument(101, "201", "Order") }, null)), Ct);
+        }
+
+        var provider = new Mock<IErpSalesProvider>(MockBehavior.Strict);
+        provider.SetupGet(x => x.SystemName).Returns(connection.Provider);
+        provider.Setup(x => x.GetOrdersAsync(It.IsAny<ErpConnection>(), 0, 100, 101, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ErpPage<ErpOrderItem>(new[] { new ErpOrderItem(1, 101, 201, null, 125, 50, 12m, null, null, null) }));
+        provider.Setup(x => x.GetInvoicesAsync(It.IsAny<ErpConnection>(), 0, 100, 101, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ErpPage<ErpInvoice>(new[] { new ErpInvoice(301, 401, null, 125, 101, 100m, null) }));
+        var resolver = new ErpProviderResolver(new IErpProvider[] { provider.Object });
+        var reconciliation = new ErpOrderReconciliationService(new ErpOperationRouter(db, resolver), resolver,
+            new ErpOperationLock(db), journal);
+        var verified = await reconciliation.ReconcileAsync(company, connection.SourceCode, reference, Ct);
+        Assert.That(verified.Status.Status, Is.EqualTo("Reconciled"));
+        Assert.That(verified.Evidence.VerifiedUtc, Is.Not.Null);
+        Assert.That(verified.Evidence.Invoices.Single(), Is.EqualTo(new ErpObservedInvoice(301, 401, 101)));
+
+        // A legacy run without metadata must not be hidden by an inner join.
+        db.Set<ErpSyncRun>().Add(new ErpSyncRun
+        {
+            ConnectionId = connection.Id, Operation = "CreateOrder", CorrelationId = reference,
+            Status = "ReportedSuccess", StartedUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync(Ct);
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct)).Code,
+            Is.EqualTo("sales_evidence_unavailable"));
+    }
+
 }

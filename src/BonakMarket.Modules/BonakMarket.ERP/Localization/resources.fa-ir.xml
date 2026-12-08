@@ -308,4 +308,21 @@
     <LocaleResource Name="Admin.Operation.Distributions"><Value>توزیع</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.PublicPriceSync"><Value>اعمال قیمت عمومی</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.DraftStockSync"><Value>اعمال موجودی پیش‌نویس</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Title"><Value>تطبیق سفارش‌ها</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Hint"><Value>سفارش داخلی و شرکت و منبع ERP آن را جستجو کنید. تطبیق فقط اطلاعات سفارش و فاکتور را از ERP می‌خواند و هیچ درخواست ثبت یا ابطالی ارسال نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.LocalOrder"><Value>شناسه سفارش داخلی</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Documents"><Value>اسناد خارجی اعلام‌شده</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentType"><Value>نوع سند</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentId"><Value>شناسه سند</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentNumber"><Value>شماره سند</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Invoices"><Value>فاکتورهای مشاهده‌شده</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ExternalOrder"><Value>شناسه سفارش خارجی</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.InvoiceHint"><Value>نتیجه مربوط به زمان آخرین بررسی است. خالی بودن فهرست به معنی نبود قطعی فاکتور نیست و این اطلاعات تأیید تسویه محسوب نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.UnknownHint"><Value>نتیجه عملیات خارجی نامشخص است. مرجع اصلی را در ERP بررسی کنید؛ این صفحه درخواست را دوباره ارسال نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Reconcile"><Value>تطبیق با ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReconciledMessage"><Value>شناسه‌ها و تعداد اقلام سفارش تطبیق داده شد و فاکتورهای مشاهده‌شده در زمان بررسی ثبت شدند.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Pending"><Value>در انتظار تعیین تکلیف</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReviewRequired"><Value>نیازمند بررسی</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReportedSuccess"><Value>موفقیت اعلام‌شده (تأیید نشده)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Reconciled"><Value>تطبیق‌شده</Value></LocaleResource>
 </Language>

@@ -133,11 +133,14 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
     /// <summary>Read exact source-bound evidence. Legacy, missing or ambiguous evidence cannot authorize reconciliation.</summary>
     public async Task<ErpSalesEvidenceResult> GetEvidenceAsync(string companyCode, string sourceCode, string operation, Guid correlationId, CancellationToken ct)
     {
-        var rows = await Runs(companyCode, operation, correlationId)
-            .Join(db.GenericAttributes.AsNoTracking().Where(x => x.KeyGroup == nameof(ErpSyncRun) && x.Key == EvidenceKey && x.StoreId == 0),
-                run => run.Id, attr => attr.EntityId, (run, attr) => new { Run = run, attr.Value })
+        // Include legacy runs with no metadata in ambiguity detection.
+        var rows = await (from run in Runs(companyCode, operation, correlationId)
+            join attr in db.GenericAttributes.AsNoTracking().Where(x => x.KeyGroup == nameof(ErpSyncRun) && x.Key == EvidenceKey && x.StoreId == 0)
+                on run.Id equals attr.EntityId into matches
+            from attr in matches.DefaultIfEmpty()
+            select new { Run = run, Value = attr == null ? null : attr.Value })
             .Take(2).ToListAsync(ct);
-        if (rows.Count != 1)
+        if (rows.Count != 1 || string.IsNullOrEmpty(rows[0].Value))
             throw new ErpIntegrationException("sales_evidence_unavailable");
         var row = rows[0];
         var evidence = Parse(row.Value);

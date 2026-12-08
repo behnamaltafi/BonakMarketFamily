@@ -10,13 +10,18 @@ Trusted server caller resolves the company and source from an authorized store c
 
 Configure enabled Orders and Invoices routes to the same immutable source namespace. ErpOrderReconciliationService.ReconcileAsync reads the saved successful evidence by company/source/GUID. It recognizes only documented order types (request or candidate English Order), verifies all returned order IDs/numbers, rejects missing/duplicate/unexpected rows, verifies the customer and exact aggregate quantity of each product across warehouse splits, and records the invoice IDs/numbers observed via OrderRef. Reads are bounded to 100 documents, 1000 rows per document and 10000 total rows. No write request is sent. Reconciled means the request-only order was observed; it does not mean invoice generation, receipt settlement, inventory reservation or payment completion. An invoice list is a point-in-time observation and may be empty; repeat read-back to refresh it. The source contract excludes cancelled orders and does not expose ReferenceKey in ThirdPartyOrderItemFullOData. Missing orders, uncertain responses and unrecognized/split invoice document types cannot be resolved by assuming absence or matching similar orders; they remain blocked for manual ERP investigation. No retry or cancel inference.
 
+## Administration
+
+Admin / Settings / ERP Integration / Order reconciliation displays native-order evidence by explicit order ID/company/source. The controller requires configuration and native order read permission, rejects impersonation, and applies the same authorized-store query predicate as the native OrderController list. The Verify against ERP POST also requires order update permission and inherits native antiforgery protection. It only reads ERP and saves local observation metadata. No button permits replay, manual attachment of a guessed external ID, or cancellation. English and Persian resources are included.
+
 ## Native reuse audit
 
 | Requirement | Source | Decision | Verification |
 |---|---|---|---|
-| Durable evidence | Core/Common/Domain/GenericAttribute.cs; StorefrontApi/Services/CheckoutPlacementEvidenceStore.cs; ERP/Domain/ErpSyncRun.cs | Native metadata scoped to existing run, serializable insert and atomic completion; no separate table | SQL Server concurrent intent, rollback, crash and duplicate evidence tests required |
+| Durable evidence | Core/Common/Domain/GenericAttribute.cs; StorefrontApi/Services/CheckoutPlacementEvidenceStore.cs; ERP/Domain/ErpSyncRun.cs | Native metadata scoped to existing run, serializable insert and atomic completion; no separate table | SQL Server persistence, cross-company duplicate intent and ambiguous legacy evidence tests; concurrent/crash tests remain required |
 | Native order scope | Core/Checkout/Orders/Domain/Order.cs and OrderItem.cs; ERP customer/product mapping, catalog policy | Read actual paid order and exact current source IDs/quantities; no native writes | cross-store/customer/source mismatch and quantity tests |
 | External reconciliation | Varanegar PDF sections 9.6, 13 and 35; existing sales providers and routing | Read exact reported IDs, verify quantities and observe invoice references | split order, wrong customer, missing/duplicate rows, unverified document type |
+| Admin evidence | Web/Areas/Admin/Controllers/OrderController.cs, OrderQueryExtensions.ApplyCustomerFilter, ERP admin navigation | Reuse native order permissions, store access, antiforgery and localization | deny read/update/impersonation, invalid request, store scope smoke |
 | Automatic external effects | Messaging README, native checkout ownership | Preserve local-only inbox transaction; defer automatic dispatch until evidence and lifecycle are verified | future integration and concurrency tests |
 
 Build, relational SQL tests and deployed read-only ERP fixture tests are required before enabling. No ERP calls, schema migration or build/test execution performed during this implementation.

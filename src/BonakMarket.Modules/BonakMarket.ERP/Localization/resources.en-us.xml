@@ -308,4 +308,21 @@
     <LocaleResource Name="Admin.Operation.Distributions"><Value>Distributions</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.PublicPriceSync"><Value>Public price application</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.DraftStockSync"><Value>Draft stock application</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Title"><Value>Order reconciliation</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Hint"><Value>Search a native order and its configured ERP company/source. Verification reads the external order and invoices; it never submits a write to ERP.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.LocalOrder"><Value>Local order ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Documents"><Value>Reported external documents</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentType"><Value>Document type</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentId"><Value>Document ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentNumber"><Value>Document number</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Invoices"><Value>Observed invoices</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ExternalOrder"><Value>External order ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.InvoiceHint"><Value>Point-in-time observation only. An empty list does not prove that no invoice exists; this is not settlement evidence.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.UnknownHint"><Value>The external outcome is uncertain. Investigate the original reference in ERP; this page never retries a submission.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Reconcile"><Value>Verify against ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReconciledMessage"><Value>The reported order identities and quantities were verified; invoices observed at the time of verification were recorded.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Pending"><Value>Pending / uncertain</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReviewRequired"><Value>Review required</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReportedSuccess"><Value>Reported success (not verified)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Reconciled"><Value>Verified read-back</Value></LocaleResource>
 </Language>

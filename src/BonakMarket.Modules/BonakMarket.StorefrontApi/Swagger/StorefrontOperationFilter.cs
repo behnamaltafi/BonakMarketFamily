@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi.Any;
+using System.Text.Json;
+using BonakMarket.StorefrontApi.Models;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using BonakMarket.StorefrontApi.Security;
@@ -20,7 +23,8 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         var tag = route.EndsWith("/share") ? "Sharing" :
             route.Contains("/reviews") ? "Reviews" :
             route.Contains("/return-options") || route.Contains("/returns") ? "Returns" :
-            route.Contains("/shipments") ? "Shipments" : null;
+            route.Contains("/shipments") ? "Shipments" :
+            route.Contains("/payments") ? "Payments" : null;
         operation.Tags = new List<OpenApiTag> { new() { Name = tag ?? (section switch
         {
             "products" => "Products",
@@ -39,6 +43,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             "bootstrap" => "Storefront",
             "pages" => "Pages",
             "me" => "Customer Services",
+            "payments" => "Payments",
             _ => "Commerce"
         }) } };
         DescribeOperation(operation, route);
@@ -48,6 +53,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         ApplySecurity(operation, context);
         ApplyResponseMetadata(operation, route, section, method, tag);
         DescribeProblemResponses(operation);
+        NormalizeContract(operation, route, method);
     }
 
     private static void DescribeOperation(OpenApiOperation operation, string route)
@@ -56,7 +62,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         {
             case "products":
                 operation.Summary = "List and search products";
-                operation.Description = "Optional search text (max 200 characters), 1-based page (1–10000), pageSize (1–100). Filters: categoryIds, brandIds (repeat query parameter, OR within a dimension), minPrice, maxPrice, inStock, hasDiscount, hasTierPrice and showOnHomePage. For nonblank searches, omitted inStock follows admin availability settings; true selects sellable products, false selects unavailable products. PriceAsc/PriceDesc and bounds use catalog base-currency prices before customer-specific pricing/tax. DiscountDesc and ProfitMarginDesc use native indicative calculated prices; unavailable values sort last. These two sorts require at most 1000 matching products or return 422; narrow the filters. Price/discount/tier filtering and price sorting require price-display permission. List prices are indicative unit prices at pricingQuantity (the minimum supported order quantity). Use quote for the selected configuration. BestSellers sorts by purchased quantity during the last 90 days in the current store; only products with qualifying sales are returned. showOnHomePage=true uses native homepage display order unless an explicit sort is supplied. Retail price and saving use native pricing; per-item consumer price is nullable. hasTierPrice indicates a configured eligible quantity tier greater than one, not a guaranteed discount. isFeatured uses visible native category/brand mappings. profitMarginPercentage is the gross resale margin using the same sale-unit native retail and final prices; nullable.";
+                operation.Description = "Optional search text (max 200 characters), 1-based page (1–10000), pageSize (1–100). Filters: categoryIds, brandIds (repeat query parameter, OR within a dimension), minPrice, maxPrice, inStock, hasDiscount, hasTierPrice and showOnHomePage. For nonblank searches, omitted inStock follows admin availability settings; true selects sellable products, false selects unavailable products. PriceAsc/PriceDesc use native catalog prices before customer-specific pricing/tax. Send minPrice and maxPrice in the current working currency; the server converts bounds to base currency. DiscountDesc and ProfitMarginDesc use native indicative calculated prices; unavailable values sort last. These two sorts require at most 1000 matching products or return 422; narrow the filters. Price/discount/tier filtering and price sorting require price-display permission. List prices are indicative unit prices at pricingQuantity (the minimum supported order quantity). Use quote for the selected configuration. BestSellers sorts by purchased quantity during the last 90 days in the current store; only products with qualifying sales are returned. showOnHomePage=true uses native homepage display order unless an explicit sort is supplied. Retail price and saving use native pricing; per-item consumer price is nullable. hasTierPrice indicates a configured eligible quantity tier greater than one, not a guaranteed discount. isFeatured uses visible native category/brand mappings. profitMarginPercentage is the gross resale margin using the same sale-unit native retail and final prices; nullable.";
                 break;
             case "me/frequently-purchased":
                 operation.Summary = "Frequently purchased products";
@@ -68,7 +74,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                 break;
             case "products/facets":
                 operation.Summary = "Available product filters";
-                operation.Description = "Returns total matching products and category/brand counts for the same filters as the product list. Counts are conjunctive and use direct category mappings; lists may be truncated. Send search, categoryIds, brandIds, minPrice, maxPrice, inStock, hasDiscount, hasTierPrice and showOnHomePage as needed. No paging, sorting or price projection. Price/discount/tier filters require price-display permission. Includes availability counts and nullable priceRange (base currency, only when permitted). Counts and bounds respect all supplied filters; clear a filter to see its alternatives.";
+                operation.Description = "Returns total matching products and category/brand counts for the same filters as the product list. Counts are conjunctive and use direct category mappings; lists may be truncated. Send search, categoryIds, brandIds, minPrice, maxPrice, inStock, hasDiscount, hasTierPrice and showOnHomePage as needed. No paging, sorting or price projection. Price/discount/tier filters require price-display permission. Includes availability counts and nullable priceRange (current working currency, only when permitted). Counts and bounds respect all supplied filters; clear a filter to see its alternatives.";
                 break;
             case "products/{id}":
                 operation.Summary = "Product details and purchase options";
@@ -165,6 +171,79 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         if (route.StartsWith("checkout/sessions") && route != "checkout/sessions")
             AddResponse(operation, "409", "Checkout expired, cart/address/rate changed, or stale draft revision.");
         if (tag == "Sharing") AddResponse(operation, "429", "Sharing rate limit exceeded.");
+    }
+
+    private static void NormalizeContract(OpenApiOperation operation, string route, string method)
+    {
+        if (operation.Parameters != null)
+        {
+            foreach (var parameter in operation.Parameters)
+            {
+                if (parameter.In == ParameterLocation.Query)
+                    parameter.Name = JsonNamingPolicy.CamelCase.ConvertName(parameter.Name);
+
+                if (parameter.In == ParameterLocation.Query && parameter.Schema != null)
+                {
+                    switch (parameter.Name)
+                    {
+                        case "page":
+                            parameter.Schema.Default = new OpenApiInteger(1);
+                            parameter.Description ??= "One-based page number.";
+                            break;
+                        case "pageSize":
+                            parameter.Schema.Default = new OpenApiInteger(20);
+                            parameter.Description ??= "Number of items per page (1–100).";
+                            break;
+                        case "includePrice":
+                            parameter.Schema.Default = new OpenApiBoolean(true);
+                            break;
+                        case "sort" when route == "products":
+                            parameter.Schema = new OpenApiSchema
+                            {
+                                Type = "string",
+                                Enum = Enum.GetNames<CatalogSort>().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList(),
+                                Default = new OpenApiString(nameof(CatalogSort.Initial))
+                            };
+                            break;
+                    }
+                }
+
+                if (method == "POST" && route.EndsWith("/payments") &&
+                    string.Equals(parameter.Name, "Idempotency-Key", StringComparison.OrdinalIgnoreCase))
+                {
+                    parameter.Required = true;
+                    parameter.Description = "A stable UUID for this payment attempt. Reuse the same key for recovery.";
+                }
+                if (method == "DELETE" && route.EndsWith("/delivery-slot") && parameter.Name == "revision")
+                    parameter.Required = true;
+            }
+        }
+
+        // Retain genuine binary endpoints. DTO responses are JSON, not OData or XML.
+        var binary = route.StartsWith("downloads/") && (route.EndsWith("/file") || route.EndsWith("/license"));
+        if (!binary)
+        {
+            foreach (var response in operation.Responses.Where(x => x.Key.StartsWith("2", StringComparison.Ordinal)))
+            {
+                var content = response.Value.Content;
+                if (content == null || !content.TryGetValue("application/json", out var json))
+                    continue;
+                content.Clear();
+                content.Add("application/json", json);
+            }
+        }
+
+        // All currently documented body/form actions require an input object.
+        if (operation.RequestBody != null)
+        {
+            operation.RequestBody.Required = true;
+            var content = operation.RequestBody.Content;
+            if (content != null && content.TryGetValue("application/json", out var json))
+            {
+                content.Clear();
+                content.Add("application/json", json);
+            }
+        }
     }
 
     private static void DescribeProblemResponses(OpenApiOperation operation)

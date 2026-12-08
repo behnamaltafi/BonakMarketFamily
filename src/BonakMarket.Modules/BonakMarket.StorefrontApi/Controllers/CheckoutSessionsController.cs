@@ -224,7 +224,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 
     /// <summary>Releases only the current provisional allocation and invalidates payment selection.</summary>
     [HttpDelete("{id:guid}/delivery-slot")]
-    public Task<ActionResult<CheckoutSessionDto>> ClearDeliverySlot(Guid id, [FromQuery] int revision, CancellationToken ct)
+    public Task<ActionResult<CheckoutSessionDto>> ClearDeliverySlot(Guid id, [FromQuery, Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired, System.ComponentModel.DataAnnotations.Range(1, int.MaxValue)] int revision, CancellationToken ct)
         => WithDeliveryErrorsAsync<CheckoutSessionDto>(async () =>
         {
             await using var handle = await drafts.AcquireAsync(ct);
@@ -474,6 +474,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     }
 
     [HttpDelete("{id:guid}")]
+    [ProducesResponseType(204)]
     public async Task<IActionResult> Abandon(Guid id, CancellationToken ct)
     {
         await using var handle = await drafts.AcquireAsync(ct);

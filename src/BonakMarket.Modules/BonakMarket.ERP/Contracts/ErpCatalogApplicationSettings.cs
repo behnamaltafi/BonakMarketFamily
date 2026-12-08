@@ -6,6 +6,8 @@ public sealed class ErpCatalogApplicationSettings
 {
     public bool EnablePublicPriceSync { get; set; }
     public bool EnableDraftStockSync { get; set; }
+    /// <summary>Allow published stock reductions only, never automatic replenishment.</summary>
+    public bool EnableLiveStockSync { get; set; }
     public bool PublicPricePerSmallestUnitVerified { get; set; }
     public bool StockInSmallestUnitVerified { get; set; }
     public bool? PublicPriceIncludesTax { get; set; }

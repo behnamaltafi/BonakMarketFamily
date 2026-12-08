@@ -7,8 +7,8 @@ namespace BonakMarket.ERP.Services;
 
 public static class ErpOperations
 {
-    public static readonly string[] ReadOperations = ["Products", "Prices", "Inventory", "Categories", "Warehouses", "Customers", "Orders", "Invoices", "InvoiceDetails", "ReturnedInvoices", "Receipts", "Settlements", "Distributions", "PublicPriceSync", "DraftStockSync"];
-    public static readonly string[] ScheduledOperations = ["Products", "PublicPriceSync", "DraftStockSync"];
+    public static readonly string[] ReadOperations = ["Products", "Prices", "Inventory", "Categories", "Warehouses", "Customers", "Orders", "Invoices", "InvoiceDetails", "ReturnedInvoices", "Receipts", "Settlements", "Distributions", "PublicPriceSync", "DraftStockSync", "LiveStockSync"];
+    public static readonly string[] ScheduledOperations = ["Products", "PublicPriceSync", "DraftStockSync", "LiveStockSync"];
     public static Type Capability(string operation) => operation switch
     {
         "Products" => typeof(IErpProductProvider),
@@ -26,6 +26,7 @@ public static class ErpOperations
         "Distributions" => typeof(IErpSalesProvider),
         "PublicPriceSync" => typeof(IErpCatalogApplicationProvider),
         "DraftStockSync" => typeof(IErpCatalogApplicationProvider),
+        "LiveStockSync" => typeof(IErpCatalogApplicationProvider),
         _ => throw new ErpIntegrationException("unsupported_operation")
     };
 }
@@ -39,11 +40,12 @@ public sealed class ErpOperationRouter(SmartDbContext db, ErpProviderResolver pr
             throw new ErpIntegrationException("unsupported_provider_operation");
         if (route.ScheduleEnabled && !ErpOperations.ScheduledOperations.Contains(route.Operation))
             throw new ErpIntegrationException("operation_schedule_not_supported");
-        if (route.Enabled && (route.Operation is "PublicPriceSync" or "DraftStockSync"))
+        if (route.Enabled && (route.Operation is "PublicPriceSync" or "DraftStockSync" or "LiveStockSync"))
         {
             var policy = providers.Resolve<IErpCatalogApplicationProvider>(connection.Provider).GetApplicationSettings(connection);
             if ((route.Operation == "PublicPriceSync" && !policy.EnablePublicPriceSync) ||
-                (route.Operation == "DraftStockSync" && !policy.EnableDraftStockSync))
+                (route.Operation == "DraftStockSync" && !policy.EnableDraftStockSync) ||
+                (route.Operation == "LiveStockSync" && !policy.EnableLiveStockSync))
                 throw new ErpIntegrationException("catalog_application_disabled");
         }
         if (route.BatchSize is < 1 or > 100 || route.IntervalMinutes is < 1 or > 10080)

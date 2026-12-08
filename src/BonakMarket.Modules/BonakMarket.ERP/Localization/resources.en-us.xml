@@ -356,4 +356,27 @@
     <LocaleResource Name="SalesEvidence.ReceiptIdentity"><Value>Receipt ID / number</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.AwaitingInvoice"><Value>Waiting for verified invoice</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.ReceiptReported"><Value>Receipt reported; checking settlement</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Title"><Value>Inventory synchronization</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Ownership"><Value>Inventory ownership</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.ExternalHint"><Value>Leave both switches off to let a database job or another external process manage stock. ERP stock reads remain available; the ERP scheduler will not change product stock.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.EnableDraft"><Value>Update eligible draft inventory</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.DraftHint"><Value>Only unpublished, purchase-disabled simple products without order history.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.EnableLive"><Value>Reduce published inventory from ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.LiveHint"><Value>Only decreases eligible local stock. Never automatically increases available stock or replaces native order reservations.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SingleWriterHint"><Value>Choose one stock synchronization owner. Saving applies both stock routes for this company; do not run the external stock job concurrently with enabled ERP stock application.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.OtherConnectionHint"><Value>Another connection owns an enabled stock route for this company. Saving disables it or moves the selected route to this connection.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Basis"><Value>Stock source and units</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Warehouse"><Value>ERP warehouse ID</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.WarehouseHint"><Value>Use zero only for an explicitly verified aggregate warehouse row.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SnapshotAge"><Value>Maximum product snapshot age (minutes)</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.VerifiedUnits"><Value>I verified stock is in the smallest ERP unit and the selected warehouse is correct.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.NativeUnit"><Value>Smallest native unit ID / ERP unit name</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.PackUnit"><Value>Native pack unit ID / ERP pack name</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SharedUnitsHint"><Value>Unit mappings are shared with pricing and order export. Configure them in the existing connection options. Changing the stock provider policy may invalidate previously pinned order configuration.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Schedule"><Value>Stock schedule</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.ScheduleHint"><Value>The existing ERP scheduler runs enabled routes using this interval and batch size. Saving with both switches off disables both stock schedules without changing price or order routes.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.CurrentRoutes"><Value>Current company stock routes</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Saved"><Value>Inventory synchronization settings saved.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.OperationsHint"><Value>To enable or disable stock writes for a company, use Inventory synchronization in Connections.</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.LiveStockSync"><Value>Published stock reduction</Value></LocaleResource>
 </Language>

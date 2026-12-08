@@ -22,6 +22,10 @@
                     <td><span class="badge @(c.Enabled ? "badge-success" : "badge-secondary")">@T(c.Enabled ? "Plugins.ERP.Admin.Enabled" : "Plugins.ERP.Admin.Disabled")</span></td>
                     <td class="text-nowrap">
                         <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@c.Id">@T("Admin.Common.Configure")</a>
+                        @if (c.Provider == "Varanegar")
+                        {
+                            <a class="btn btn-sm btn-outline-secondary" asp-action="InventorySettings" asp-route-id="@c.Id">@T("Plugins.ERP.InventorySettings.Title")</a>
+                        }
                         <a class="btn btn-sm btn-outline-secondary" asp-action="Catalog" asp-route-id="@c.Id">@T("Plugins.ERP.Admin.Catalog")</a>
                     </td>
                 </tr>

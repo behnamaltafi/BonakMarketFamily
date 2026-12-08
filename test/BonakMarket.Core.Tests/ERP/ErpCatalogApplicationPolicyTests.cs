@@ -53,4 +53,30 @@ public class ErpCatalogApplicationPolicyTests
         Assert.That(Assert.Throws<ErpIntegrationException>(() => ErpCatalogApplicationPolicy.Validate(policy)).Code,
             Is.EqualTo("catalog_stock_basis_unverified"));
     }
+    [Test]
+    public void Live_stock_only_lowers_local_quantity_and_never_restores_reservations()
+    {
+        var source = Product();
+        var stock = new ErpStock("1", "11", null, 25.5m, 12, false, null, true);
+        Assert.That(ErpCatalogApplicationPolicy.LiveStockCeiling(source, stock, 12m, 7), Is.EqualTo(2));
+        Assert.That(ErpCatalogApplicationPolicy.LiveStockCeiling(source, stock, 12m, 2), Is.Null);
+        Assert.That(ErpCatalogApplicationPolicy.LiveStockCeiling(source, stock, 12m, 1), Is.Null);
+        Assert.That(ErpCatalogApplicationPolicy.LiveStockCeiling(source, stock, 12m, -1), Is.Null);
+        Assert.That(ErpCatalogApplicationPolicy.LiveStockCeiling(source, stock with { AvailableQuantity = 0 }, 12m, 2), Is.EqualTo(0));
+        Assert.That(ErpCatalogApplicationPolicy.LiveStockCeiling(source, stock with { IsBatch = true }, 12m, 7), Is.Null);
+    }
+
+    [Test]
+    public void Live_stock_is_off_by_default_and_requires_verified_basis_when_enabled()
+    {
+        var policy = new ErpCatalogApplicationSettings();
+        Assert.That(policy.EnableLiveStockSync, Is.False);
+        Assert.DoesNotThrow(() => ErpCatalogApplicationPolicy.Validate(policy));
+        policy = Policy();
+        policy.EnableDraftStockSync = false;
+        policy.EnableLiveStockSync = true;
+        policy.StockInSmallestUnitVerified = false;
+        Assert.Throws<ErpIntegrationException>(() => ErpCatalogApplicationPolicy.Validate(policy));
+    }
+
 }

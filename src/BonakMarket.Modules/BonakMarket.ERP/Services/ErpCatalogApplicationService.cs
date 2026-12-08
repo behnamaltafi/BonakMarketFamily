@@ -27,9 +27,18 @@ public sealed class ErpCatalogApplicationService(SmartDbContext db, ErpProviderR
         var provider = providers.Resolve<IErpCatalogApplicationProvider>(c.Provider);
         var policy = provider.GetApplicationSettings(c);
         var price = operation == "PublicPriceSync";
-        if (!price && operation != "DraftStockSync")
+        var live = operation == "LiveStockSync";
+        if (!price && !live && operation != "DraftStockSync")
             throw new ErpIntegrationException("unsupported_operation");
-        if ((price && !policy.EnablePublicPriceSync) || (!price && !policy.EnableDraftStockSync))
+        if ((price && !policy.EnablePublicPriceSync) || (live && !policy.EnableLiveStockSync) ||
+            (!price && !live && !policy.EnableDraftStockSync))
+            throw new ErpIntegrationException("catalog_application_disabled");
+
+        // A stock route is the effective administrator switch. Do not fetch or write stock
+        // through a disabled, unscheduled or differently routed operation.
+        if (!price && !await db.Set<ErpOperationConfiguration>().AsNoTracking().AnyAsync(x =>
+            x.CompanyCode == c.CompanyCode && x.ConnectionId == c.Id && x.Operation == operation &&
+            x.Enabled && x.ScheduleEnabled, ct))
             throw new ErpIntegrationException("catalog_application_disabled");
 
         await VerifyNativePolicyAsync(policy, price, ct);
@@ -83,7 +92,7 @@ public sealed class ErpCatalogApplicationService(SmartDbContext db, ErpProviderR
                 .Where(x => nativeIds.Contains(x.ProductId)).Select(x => x.ProductId).Distinct().ToListAsync(ct)).ToHashSet();
             var combinations = (await db.Set<ProductVariantAttributeCombination>().AsNoTracking()
                 .Where(x => nativeIds.Contains(x.ProductId)).Select(x => x.ProductId).Distinct().ToListAsync(ct)).ToHashSet();
-            var orderedProducts = price ? new HashSet<int>() : (await db.Set<OrderItem>().AsNoTracking()
+            var orderedProducts = price || live ? new HashSet<int>() : (await db.Set<OrderItem>().AsNoTracking()
                 .Where(x => nativeIds.Contains(x.ProductId)).Select(x => x.ProductId).Distinct().ToListAsync(ct)).ToHashSet();
 
             var sourceById = sourceProducts.ToDictionary(x => x.ExternalId, StringComparer.Ordinal);
@@ -113,11 +122,12 @@ public sealed class ErpCatalogApplicationService(SmartDbContext db, ErpProviderR
                 }
                 else
                 {
-                    // Absolute ERP stock cannot safely replace stock decremented by unsent native orders.
-                    // Even unpublished products with order history are excluded. The native stock hook
-                    // must not change draft publication or buy-button state.
-                    if (product.Published || !product.DisableBuyButton || product.ManageInventoryMethod != ManageInventoryMethod.ManageStock ||
-                        product.LowStockActivity != LowStockActivity.Nothing || orderedProducts.Contains(product.Id) ||
+                    // Drafts can be initialized only before order history exists. Published products
+                    // may only be reduced, because the native checkout already decrements inventory.
+                    if (product.IsGiftCard || product.ManageInventoryMethod != ManageInventoryMethod.ManageStock ||
+                        product.LowStockActivity != LowStockActivity.Nothing ||
+                        (live ? !product.Published || product.DisableBuyButton || product.BackorderMode != BackorderMode.NoBackorders
+                            : product.Published || !product.DisableBuyButton || orderedProducts.Contains(product.Id)) ||
                         !mapping.ActiveForSale || mapping.LastSeenUtc < now.AddMinutes(-policy.MaxSnapshotAgeMinutes) ||
                         !initialMappingById.TryGetValue(mapping.ExternalId, out var before) ||
                         before.ProductId != mapping.ProductId || before.LastSeenUtc != mapping.LastSeenUtc ||
@@ -126,7 +136,10 @@ public sealed class ErpCatalogApplicationService(SmartDbContext db, ErpProviderR
 
                     var source = ReadSnapshot(mapping);
                     var factor = ErpCatalogApplicationPolicy.UnitsPerSaleUnit(policy, source, product.QuantityUnitId);
-                    var quantity = factor.HasValue ? ErpCatalogApplicationPolicy.DraftStock(source, stock, factor.Value) : null;
+                    var quantity = factor.HasValue
+                        ? (live ? ErpCatalogApplicationPolicy.LiveStockCeiling(source, stock, factor.Value, product.StockQuantity)
+                            : ErpCatalogApplicationPolicy.DraftStock(source, stock, factor.Value))
+                        : null;
                     if (quantity.HasValue && quantity.Value != product.StockQuantity)
                     {
                         touched.Add(product.Id);

@@ -9,6 +9,7 @@ using BonakMarket.ERP.Authentication;
 using BonakMarket.ERP.Contracts;
 using BonakMarket.ERP.Infrastructure;
 using BonakMarket.ERP.Services;
+using BonakMarket.ERP.Providers.Varanegar;
 using BonakMarket.Web.Controllers;
 using BonakMarket.Scheduling;
 using BonakMarket.ERP.Tasks;
@@ -21,7 +22,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
     public async Task<IActionResult> Index(CancellationToken ct)
         => View(new ErpIndexModel(await db.Set<ErpConnection>().AsNoTracking().OrderBy(x => x.CompanyCode)
             .Select(x => new ErpConnectionListItem(x.Id, x.CompanyCode, x.Code, x.Name, x.Provider, x.Enabled, x.SourceCode)).ToListAsync(ct),
-            await db.Set<ErpSyncRun>().AsNoTracking().Where(x => x.Operation == "Products").OrderByDescending(x => x.Id).Take(50).ToListAsync(ct)));
+            await db.Set<ErpSyncRun>().AsNoTracking().Where(x => x.Operation == "Products" || x.Operation == "PublicPriceSync" || x.Operation == "DraftStockSync" || x.Operation == "LiveStockSync").OrderByDescending(x => x.Id).Take(50).ToListAsync(ct)));
 
     public async Task<IActionResult> Operations(CancellationToken ct)
         => View(new OperationsModel(await db.Set<ErpOperationConfiguration>().AsNoTracking().OrderBy(x => x.CompanyCode).ThenBy(x => x.Operation).ToListAsync(ct),
@@ -42,6 +43,9 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         {
         await using var lease = await operationLock.AcquireAsync(ErpOperationLock.ProductsKey(company), ct);
         using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        // Re-read after the company lock so a concurrent inventory settings save cannot be bypassed.
+        connection = await db.Set<ErpConnection>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == model.ConnectionId, ct);
+        if (connection == null) return NotFound();
         var route = await db.Set<ErpOperationConfiguration>().SingleOrDefaultAsync(x => x.CompanyCode == company && x.Operation == model.Operation, ct);
         var isNew = route == null;
         route ??= new ErpOperationConfiguration { CompanyCode = company, Operation = model.Operation };
@@ -224,6 +228,117 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         catch (ErpIntegrationException ex) { return Conflict(new { error = ex.Code }); }
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpGet]
+    public async Task<IActionResult> InventorySettings(int id, CancellationToken ct)
+    {
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (connection == null) return NotFound();
+        if (connection.Provider != "Varanegar") return BadRequest("unsupported_provider_operation");
+        var policy = ErpSettingsJson.Read<VaranegarSettings>(connection.ProviderSettingsJson).CatalogApplication;
+        var routes = await InventoryRoutes(connection.CompanyCode).AsNoTracking().ToListAsync(ct);
+        var draft = routes.SingleOrDefault(x => x.Operation == "DraftStockSync");
+        var live = routes.SingleOrDefault(x => x.Operation == "LiveStockSync");
+        var schedule = live?.Enabled == true ? live : draft ?? live;
+        return View(new InventorySettingsModel
+        {
+            Id = id, ConfigurationVersion = connection.ConfigurationVersion,
+            CompanyCode = connection.CompanyCode, SourceCode = connection.SourceCode, ConnectionName = connection.Name,
+            DraftRevision = draft?.Revision, LiveRevision = live?.Revision,
+            EnableDraft = draft?.Enabled == true && draft.ScheduleEnabled && draft.ConnectionId == id,
+            EnableLive = live?.Enabled == true && live.ScheduleEnabled && live.ConnectionId == id,
+            StockWarehouseId = policy.StockWarehouseId, StockInSmallestUnitVerified = policy.StockInSmallestUnitVerified,
+            MaxSnapshotAgeMinutes = policy.MaxSnapshotAgeMinutes, NativeSmallestUnitId = policy.NativeSmallestUnitId,
+            ErpSmallestUnitName = policy.ErpSmallestUnitName, NativePackUnitId = policy.NativePackUnitId,
+            ErpPackUnitName = policy.ErpPackUnitName,
+            IntervalMinutes = schedule?.IntervalMinutes ?? 60, BatchSize = schedule?.BatchSize ?? 100,
+            Routes = routes
+        });
+    }
+
+    [HttpPost]
+    [Permission(Permissions.Catalog.Product.Update)]
+    public async Task<IActionResult> SaveInventorySettings(InventorySettingsModel model, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || model.Id <= 0) return BadRequest("invalid_inventory_settings");
+        var initial = await db.Set<ErpConnection>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == model.Id, ct);
+        if (initial == null) return NotFound();
+        if (initial.Provider != "Varanegar") return BadRequest("unsupported_provider_operation");
+        try
+        {
+            await using var lease = await operationLock.AcquireAsync(ErpOperationLock.ProductsKey(initial.CompanyCode), ct);
+            using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            var connection = await db.Set<ErpConnection>().SingleAsync(x => x.Id == model.Id, ct);
+            var routes = await InventoryRoutes(connection.CompanyCode).ToListAsync(ct);
+            var draft = routes.SingleOrDefault(x => x.Operation == "DraftStockSync");
+            var live = routes.SingleOrDefault(x => x.Operation == "LiveStockSync");
+            if (connection.ConfigurationVersion != model.ConfigurationVersion ||
+                draft?.Revision != model.DraftRevision || live?.Revision != model.LiveRevision)
+                return Conflict("connection_changed_reload");
+
+            // Turning off synchronization is always allowed without rewriting provider options.
+            // Enabling validates the existing shared unit mapping and explicitly approved stock basis.
+            if (model.EnableDraft || model.EnableLive)
+            {
+                if (!connection.Enabled) throw new ErpIntegrationException("connection_disabled");
+                var providerSettings = ErpSettingsJson.Read<VaranegarSettings>(connection.ProviderSettingsJson);
+                var policy = providerSettings.CatalogApplication;
+                var before = ErpSettingsJson.Write(providerSettings);
+                policy.EnableDraftStockSync |= model.EnableDraft;
+                policy.EnableLiveStockSync |= model.EnableLive;
+                policy.StockWarehouseId = model.StockWarehouseId;
+                policy.StockInSmallestUnitVerified = model.StockInSmallestUnitVerified;
+                policy.MaxSnapshotAgeMinutes = model.MaxSnapshotAgeMinutes;
+                ErpCatalogApplicationPolicy.Validate(policy);
+                var after = ErpSettingsJson.Write(providerSettings);
+                if (before != after)
+                {
+                    connection.ProviderSettingsJson = after;
+                    connection.ConfigurationVersion = Guid.NewGuid();
+                }
+                resolver.Resolve<IErpProviderConfiguration>(connection.Provider).Validate(connection);
+            }
+
+            ApplyStockRoute(draft, "DraftStockSync", model.EnableDraft);
+            ApplyStockRoute(live, "LiveStockSync", model.EnableLive);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+
+            void ApplyStockRoute(ErpOperationConfiguration route, string operation, bool enabled)
+            {
+                if (route == null)
+                {
+                    if (!enabled) return;
+                    route = new ErpOperationConfiguration { CompanyCode = connection.CompanyCode, Operation = operation };
+                    db.Set<ErpOperationConfiguration>().Add(route);
+                }
+                if (enabled)
+                {
+                    route.ConnectionId = connection.Id;
+                    route.IntervalMinutes = model.IntervalMinutes;
+                    route.BatchSize = model.BatchSize;
+                }
+                route.Enabled = enabled;
+                route.ScheduleEnabled = enabled;
+                route.NextOffset = 0;
+                route.LastSucceededUtc = null;
+                route.NextRunUtc = enabled ? DateTime.UtcNow : null;
+                route.Revision = Guid.NewGuid();
+                if (enabled) router.Validate(route, connection);
+            }
+        }
+        catch (ErpIntegrationException ex)
+        {
+            NotifyError(LocalizeError(ex.Code));
+            return RedirectToAction(nameof(InventorySettings), new { id = model.Id });
+        }
+        NotifySuccess(T("Plugins.ERP.InventorySettings.Saved"));
+        return RedirectToAction(nameof(InventorySettings), new { id = model.Id });
+    }
+
+    private IQueryable<ErpOperationConfiguration> InventoryRoutes(string companyCode)
+        => db.Set<ErpOperationConfiguration>().Where(x => x.CompanyCode == companyCode &&
+            (x.Operation == "DraftStockSync" || x.Operation == "LiveStockSync"));
 
     // Explicit read-only test of saved configuration, even when disabled.
     [HttpPost]

@@ -356,4 +356,27 @@
     <LocaleResource Name="SalesEvidence.ReceiptIdentity"><Value>شناسه و شماره دریافت</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.AwaitingInvoice"><Value>در انتظار فاکتور تأییدشده</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.ReceiptReported"><Value>دریافت اعلام‌شده؛ در انتظار تطبیق تسویه</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Title"><Value>همگام‌سازی موجودی</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Ownership"><Value>مدیریت موجودی</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.ExternalHint"><Value>اگر موجودی را با Job دیتابیس یا فرایند دیگری به‌روز می‌کنید، هر دو گزینه را خاموش بگذارید. خواندن موجودی ERP همچنان فعال است؛ زمان‌بندی ERP موجودی کالا را تغییر نمی‌دهد.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.EnableDraft"><Value>به‌روزرسانی موجودی پیش‌نویس‌ها</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.DraftHint"><Value>فقط کالاهای ساده منتشرنشده، غیرفعال برای خرید و بدون سابقه سفارش.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.EnableLive"><Value>کاهش موجودی کالاهای فعال از ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.LiveHint"><Value>فقط موجودی محلی واجد شرایط را کاهش می‌دهد؛ موجودی قابل فروش را خودکار افزایش نمی‌دهد و رزروهای سفارش را بازنویسی نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SingleWriterHint"><Value>فقط یک متولی همگام‌سازی موجودی انتخاب کنید. ذخیره، هر دو مسیر موجودی این شرکت را تنظیم می‌کند؛ Job خارجی و همگام‌سازی ERP را هم‌زمان فعال نکنید.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.OtherConnectionHint"><Value>اتصال دیگری مسیر فعال موجودی این شرکت را دارد. ذخیره، آن مسیر را غیرفعال می‌کند یا مسیر انتخابی را به این اتصال منتقل می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Basis"><Value>منبع و واحد موجودی</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Warehouse"><Value>شناسه انبار ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.WarehouseHint"><Value>صفر فقط برای ردیف تجمیعی تأییدشده انبارها مجاز است.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SnapshotAge"><Value>حداکثر عمر اطلاعات کالا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.VerifiedUnits"><Value>تأیید می‌کنم موجودی در کوچک‌ترین واحد ERP است و انبار انتخابی صحیح است.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.NativeUnit"><Value>شناسه کوچک‌ترین واحد محلی / نام واحد ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.PackUnit"><Value>شناسه واحد بسته‌بندی محلی / نام بسته ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SharedUnitsHint"><Value>نگاشت واحدها با قیمت و ارسال سفارش مشترک است؛ آن را در تنظیمات اتصال تعریف کنید. تغییر سیاست موجودی اتصال ممکن است تنظیمات تثبیت‌شده سفارش‌های در صف را نامعتبر کند.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Schedule"><Value>زمان‌بندی موجودی</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.ScheduleHint"><Value>Job موجود ERP مسیرهای فعال را با این فاصله و اندازه دسته اجرا می‌کند. خاموش کردن هر دو گزینه زمان‌بندی موجودی را بدون تغییر مسیر قیمت یا سفارش غیرفعال می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.CurrentRoutes"><Value>مسیرهای فعلی موجودی شرکت</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Saved"><Value>تنظیمات همگام‌سازی موجودی ذخیره شد.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.OperationsHint"><Value>برای فعال یا غیرفعال کردن تغییر موجودی شرکت، از تنظیمات همگام‌سازی موجودی در اتصالات استفاده کنید.</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.LiveStockSync"><Value>کاهش موجودی کالاهای فعال</Value></LocaleResource>
 </Language>

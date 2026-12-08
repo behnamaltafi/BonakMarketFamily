@@ -10,7 +10,7 @@ public static class ErpCatalogApplicationPolicy
     {
         if (settings == null)
             throw new ErpIntegrationException("invalid_catalog_application_settings");
-        if (!settings.EnablePublicPriceSync && !settings.EnableDraftStockSync)
+        if (!settings.EnablePublicPriceSync && !settings.EnableDraftStockSync && !settings.EnableLiveStockSync)
             return;
 
         ValidateUnitMapping(settings);
@@ -19,7 +19,7 @@ public static class ErpCatalogApplicationPolicy
             (!settings.PublicPricePerSmallestUnitVerified || !settings.PublicPriceIncludesTax.HasValue))
             throw new ErpIntegrationException("catalog_price_basis_unverified");
 
-        if (settings.EnableDraftStockSync &&
+        if ((settings.EnableDraftStockSync || settings.EnableLiveStockSync) &&
             (!settings.StockInSmallestUnitVerified || settings.StockWarehouseId is not >= 0 ||
                 settings.MaxSnapshotAgeMinutes is < 1 or > 10080))
             throw new ErpIntegrationException("catalog_stock_basis_unverified");
@@ -77,6 +77,13 @@ public static class ErpCatalogApplicationPolicy
             return null;
         var quantity = decimal.Floor(stock.AvailableQuantity / factor);
         return quantity <= int.MaxValue ? (int)quantity : null;
+    }
+
+    /// <summary>Choose a stock ceiling without ever restoring locally decremented quantities.</summary>
+    public static int? LiveStockCeiling(ErpProduct source, ErpStock stock, decimal factor, int localQuantity)
+    {
+        var available = DraftStock(source, stock, factor);
+        return available.HasValue && available.Value < localQuantity ? available.Value : null;
     }
 
     private static bool ValidName(string value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 100 && !value.Any(char.IsControl);

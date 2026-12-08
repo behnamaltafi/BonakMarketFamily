@@ -49,6 +49,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ErpProviderResolver>();
         services.AddScoped<ErpCatalogService>();
         services.AddScoped<ErpCatalogApplicationService>();
+        services.AddScoped<ErpContractPriceSync>();
         services.AddScoped<ErpCustomerService>();
         services.AddScoped<ErpLocalCustomerReader>();
         services.AddScoped<ErpCustomerMappingService>();

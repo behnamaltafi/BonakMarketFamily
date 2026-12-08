@@ -7,8 +7,8 @@ namespace BonakMarket.ERP.Services;
 
 public static class ErpOperations
 {
-    public static readonly string[] ReadOperations = ["Products", "Prices", "Inventory", "Categories", "Warehouses", "Customers", "Orders", "Invoices", "InvoiceDetails", "ReturnedInvoices", "Receipts", "Settlements", "Distributions", "PublicPriceSync", "DraftStockSync", "LiveStockSync"];
-    public static readonly string[] ScheduledOperations = ["Products", "PublicPriceSync", "DraftStockSync", "LiveStockSync"];
+    public static readonly string[] ReadOperations = ["Products", "Prices", "Inventory", "Categories", "Warehouses", "Customers", "Orders", "Invoices", "InvoiceDetails", "ReturnedInvoices", "Receipts", "Settlements", "Distributions", "PublicPriceSync", "DraftStockSync", "LiveStockSync", "ContractPriceSync"];
+    public static readonly string[] ScheduledOperations = ["Products", "PublicPriceSync", "DraftStockSync", "LiveStockSync", "ContractPriceSync"];
     public static Type Capability(string operation) => operation switch
     {
         "Products" => typeof(IErpProductProvider),
@@ -27,6 +27,7 @@ public static class ErpOperations
         "PublicPriceSync" => typeof(IErpCatalogApplicationProvider),
         "DraftStockSync" => typeof(IErpCatalogApplicationProvider),
         "LiveStockSync" => typeof(IErpCatalogApplicationProvider),
+        "ContractPriceSync" => typeof(IErpContractPriceProvider),
         _ => throw new ErpIntegrationException("unsupported_operation")
     };
 }
@@ -48,6 +49,10 @@ public sealed class ErpOperationRouter(SmartDbContext db, ErpProviderResolver pr
                 (route.Operation == "LiveStockSync" && !policy.EnableLiveStockSync))
                 throw new ErpIntegrationException("catalog_application_disabled");
         }
+        if (route.Enabled && route.Operation == "ContractPriceSync" &&
+            (!providers.Resolve<IErpContractPriceProvider>(connection.Provider).GetContractPricingSettings(connection).Enabled ||
+                !route.ScheduleEnabled || route.BatchSize > 10))
+            throw new ErpIntegrationException("erp_contract_price_policy_unverified");
         if (route.BatchSize is < 1 or > 100 || route.IntervalMinutes is < 1 or > 10080)
             throw new ErpIntegrationException("invalid_operation_schedule");
     }

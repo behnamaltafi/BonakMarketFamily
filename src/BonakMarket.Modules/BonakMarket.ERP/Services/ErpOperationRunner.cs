@@ -5,7 +5,7 @@ using BonakMarket.ERP.Infrastructure;
 
 namespace BonakMarket.ERP.Services;
 
-public sealed class ErpOperationRunner(SmartDbContext db, ErpOperationRouter router, ErpCatalogService catalog, ErpOperationLock locks, ErpCatalogApplicationService application)
+public sealed class ErpOperationRunner(SmartDbContext db, ErpOperationRouter router, ErpCatalogService catalog, ErpOperationLock locks, ErpCatalogApplicationService application, ErpContractPriceSync contractPrices)
 {
     public async Task<int> StageProductsAsync(string company, int expectedConnectionId, int skip, int take, CancellationToken ct)
     {
@@ -32,7 +32,9 @@ public sealed class ErpOperationRunner(SmartDbContext db, ErpOperationRouter rou
             if (current.Route.Revision != route.Revision) return;
             var count = route.Operation == "Products"
                 ? await catalog.StageProductsAsync(current.Connection, route.NextOffset, route.BatchSize, ct)
-                : await application.RunPageAsync(current.Connection, route.Operation, route.NextOffset, route.BatchSize, ct);
+                : route.Operation == ErpContractPriceSync.Operation
+                    ? await contractPrices.RunPageAsync(current.Connection, route, ct)
+                    : await application.RunPageAsync(current.Connection, route.Operation, route.NextOffset, route.BatchSize, ct);
             var completed = count < route.BatchSize;
             var now = DateTime.UtcNow;
             var offset = completed ? 0 : checked(route.NextOffset + count);

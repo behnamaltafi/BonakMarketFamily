@@ -5,6 +5,8 @@ public sealed class VaranegarSettings
 {
     /// <summary>Verified, opt-in catalog application policy. Existing connections default to read-only.</summary>
     public ErpCatalogApplicationSettings CatalogApplication { get; set; } = new();
+    /// <summary>Opt-in exact-customer contract pricing policy.</summary>
+    public ErpContractPricingSettings ContractPricing { get; set; } = new();
     public string ODataPrefix { get; set; } = "odata/";
     /// <summary>Confirmed source price denomination (IRR or IRT); null until verified with ERP.</summary>
     public string PriceCurrencyCode { get; set; }

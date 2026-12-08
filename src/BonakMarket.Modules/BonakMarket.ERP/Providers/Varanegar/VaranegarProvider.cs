@@ -7,7 +7,7 @@ using BonakMarket.ERP.Services;
 namespace BonakMarket.ERP.Providers.Varanegar;
 
 public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPolicy endpoints) :
-    IErpProductProvider, IErpPriceProvider, IErpInventoryProvider, IErpCategoryProvider, IErpWarehouseProvider, IErpProviderConfiguration, IErpCatalogApplicationProvider
+    IErpProductProvider, IErpPriceProvider, IErpInventoryProvider, IErpCategoryProvider, IErpWarehouseProvider, IErpProviderConfiguration, IErpContractPriceProvider
 {
     public string SystemName => "Varanegar";
     public string DefaultSettingsJson => ErpSettingsJson.Write(new VaranegarSettings());
@@ -16,6 +16,7 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         var s = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
         VaranegarPriceCurrency.Validate(s.PriceCurrencyCode);
         ErpCatalogApplicationPolicy.Validate(s.CatalogApplication);
+        ErpContractPricePolicy.Validate(s.ContractPricing, s.CatalogApplication, s.PriceCurrencyCode);
         if (s.CatalogApplication.EnablePublicPriceSync && s.PriceCurrencyCode is not ("IRR" or "IRT"))
             throw new ErpIntegrationException("catalog_price_basis_unverified");
         var root = endpoints.ValidateBase(c.BaseUrl);
@@ -55,7 +56,47 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
         var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
         var rows = await odata.ReadAsync<PriceRow>(c, settings.PricesPath, skip, take, ct);
-        return new(rows.Select(x => new ErpPrice(Id(x.Id), Id(x.GoodsRef), ValidPrice(x.SalePrice),
+        return new(rows.Select(x => MapPrice(x, code)).ToArray());
+    }
+
+    /// <inheritdoc />
+    public ErpContractPricingSettings GetContractPricingSettings(ErpConnection c)
+    {
+        if (!c.Enabled) throw new ErpIntegrationException("connection_disabled");
+        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        ErpContractPricePolicy.Validate(settings.ContractPricing, settings.CatalogApplication, settings.PriceCurrencyCode);
+        return settings.ContractPricing;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ErpPrice>> GetProductPricesAsync(ErpConnection c, string productId, CancellationToken ct)
+    {
+        if (!GetContractPricingSettings(c).Enabled || !int.TryParse(productId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ||
+            id <= 0 || id.ToString(CultureInfo.InvariantCulture) != productId)
+            throw new ErpIntegrationException("erp_contract_price_policy_unverified");
+        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var rates = new List<ErpPrice>();
+        var seen = new HashSet<int>();
+        var filter = "GoodsRef eq " + productId;
+        for (var skip = 0; skip <= 1000; skip += 100)
+        {
+            var rows = await odata.ReadAsync<PriceRow>(c, settings.PricesPath, skip, 100, "Id", filter, ct, requireSamePath: true);
+            foreach (var row in rows)
+            {
+                if (row.GoodsRef != id || row.Id is not > 0 || !seen.Add(row.Id.Value))
+                    throw new ErpIntegrationException("erp_contract_price_feed_invalid");
+                if (rates.Count == 1000)
+                    throw new ErpIntegrationException("erp_contract_price_limit");
+                rates.Add(MapPrice(row, code));
+            }
+            if (rows.Count < 100) return rates;
+        }
+        throw new ErpIntegrationException("erp_contract_price_limit");
+    }
+
+    private static ErpPrice MapPrice(PriceRow x, string code)
+        => new ErpPrice(Id(x.Id), Id(x.GoodsRef), ValidPrice(x.SalePrice),
             ValidPrice(x.UserPrice), ValidPrice(x.ManufacturerPrice), x.StartDate, x.EndDate,
             OptionalId(x.DCRef), OptionalId(x.CustRef), OptionalId(x.CustCtgrRef), OptionalId(x.CustActRef),
             OptionalId(x.CustLevelRef), OptionalId(x.PaymentTypeRef), OptionalId(x.PaymentUsanceRef),
@@ -64,8 +105,7 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         {
             SourcePriceCurrencyCode = code,
             RialPrices = VaranegarPriceCurrency.Normalize(code, x.SalePrice, x.UserPrice, x.ManufacturerPrice)
-        }).ToArray());
-    }
+        };
 
     public async Task<ErpPage<ErpStock>> GetInventoryAsync(ErpConnection c, int skip, int take, CancellationToken ct)
     {

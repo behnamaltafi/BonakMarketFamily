@@ -60,6 +60,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ErpOperationRunner>();
         services.AddScoped<ErpDraftProductService>();
         services.AddSingleton<ErpSecrets>();
+        services.AddSingleton<ErpProtectedMetadata>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, ErpModelConfigurer>();
     }
 

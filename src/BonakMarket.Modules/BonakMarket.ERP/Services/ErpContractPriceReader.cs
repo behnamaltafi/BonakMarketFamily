@@ -8,7 +8,7 @@ using BonakMarket.ERP.Domain;
 namespace BonakMarket.ERP.Services;
 
 /// <summary>Reads local rate snapshots using only the trusted native calculation customer and store.</summary>
-public sealed class ErpContractPriceReader(SmartDbContext db, ErpProviderResolver providers)
+public sealed class ErpContractPriceReader(SmartDbContext db, ErpProviderResolver providers, ErpProtectedMetadata metadata)
 {
     // Scoped to the native request/unit of work, not shared between customers or stores.
     private readonly Dictionary<(int StoreId, int CustomerId, int ProductId), PriceSource> _sources = new();
@@ -53,7 +53,7 @@ public sealed class ErpContractPriceReader(SmartDbContext db, ErpProviderResolve
                 return null;
             var units = provider.GetApplicationSettings(source.Connection);
             var now = DateTime.UtcNow;
-            var snapshot = JsonSerializer.Deserialize<ErpContractPriceSnapshot>(source.SnapshotJson);
+            var snapshot = metadata.Read<ErpContractPriceSnapshot>(ErpProtectedMetadata.PricesPurpose, source.MappingId, source.SnapshotJson);
             var catalog = JsonSerializer.Deserialize<ErpProduct>(source.CatalogJson);
             if (snapshot == null || catalog == null || !source.ActiveForSale || !catalog.ActiveForSale ||
                 snapshot.MappingId != source.MappingId || snapshot.ProductId != product.Id ||

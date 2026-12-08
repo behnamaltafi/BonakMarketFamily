@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Common;
 using BonakMarket.Core.Data;
@@ -8,7 +7,7 @@ using BonakMarket.ERP.Domain;
 namespace BonakMarket.ERP.Services;
 
 /// <summary>Stages bounded complete product rate snapshots in the existing ERP operation scheduler.</summary>
-public sealed class ErpContractPriceSync(SmartDbContext db, ErpProviderResolver providers)
+public sealed class ErpContractPriceSync(SmartDbContext db, ErpProviderResolver providers, ErpProtectedMetadata metadata)
 {
     internal const string Operation = "ContractPriceSync";
     internal const string KeyGroup = "ErpContractPrice";
@@ -97,10 +96,10 @@ public sealed class ErpContractPriceSync(SmartDbContext db, ErpProviderResolver 
                     db.GenericAttributes.Add(new GenericAttribute
                     {
                         EntityId = snapshot.MappingId, KeyGroup = KeyGroup, Key = Key, StoreId = 0,
-                        Value = JsonSerializer.Serialize(snapshot)
+                        Value = metadata.Protect(ErpProtectedMetadata.PricesPurpose, snapshot.MappingId, snapshot)
                     });
                 else
-                    existing[0].Value = JsonSerializer.Serialize(snapshot);
+                    existing[0].Value = metadata.Protect(ErpProtectedMetadata.PricesPurpose, snapshot.MappingId, snapshot);
                 applied++;
             }
             run.Status = "Succeeded";

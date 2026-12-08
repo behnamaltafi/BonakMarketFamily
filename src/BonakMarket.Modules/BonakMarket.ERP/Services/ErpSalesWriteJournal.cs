@@ -9,7 +9,7 @@ using BonakMarket.ERP.Domain;
 namespace BonakMarket.ERP.Services;
 
 /// <summary>Records durable intent before a single external submission. Does not authorize automatic replay.</summary>
-public sealed class ErpSalesWriteJournal(SmartDbContext db)
+public sealed class ErpSalesWriteJournal(SmartDbContext db, ErpProtectedMetadata metadata)
 {
     private const string EvidenceKey = "BonakMarket.ERP.SalesEvidence.v1";
 
@@ -65,7 +65,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
                 var rows = await EvidenceRows(existing[0].Id).AsNoTracking().Take(2).ToListAsync(ct);
                 if (rows.Count == 1)
                 {
-                    var saved = Parse(rows[0].Value);
+                    var saved = Parse(existing[0].Id, rows[0].Value);
                     if (saved.Payment == evidence.Payment && saved.CompanyCode == evidence.CompanyCode &&
                         saved.SourceCode == evidence.SourceCode && saved.LocalOrderId == evidence.LocalOrderId &&
                         saved.StoreId == evidence.StoreId && saved.RequestFingerprint == evidence.RequestFingerprint &&
@@ -92,7 +92,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
             KeyGroup = nameof(ErpSyncRun),
             Key = EvidenceKey,
             StoreId = 0,
-            Value = JsonSerializer.Serialize(evidence)
+            Value = metadata.Protect(ErpProtectedMetadata.SalesPurpose, run.Id, evidence)
         });
         await db.SaveChangesAsync(ct);
         return run;
@@ -121,14 +121,14 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         {
             DetachEvidence(runId);
             var rows = await EvidenceRows(runId).Take(2).ToListAsync(ct);
-            if (rows.Count != 1 || !string.Equals(JsonSerializer.Serialize(Parse(rows[0].Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
+            if (rows.Count != 1 || !string.Equals(JsonSerializer.Serialize(Parse(runId, rows[0].Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
                 throw new ErpIntegrationException("sales_evidence_changed");
             var affected = await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Operation == operation &&
                 x.Status == status && x.CorrelationId == evidence.CorrelationId && x.ConnectionId == evidence.Dispatch.ConnectionId)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Pending"), ct);
             if (affected != 1)
                 throw new ErpIntegrationException("sales_evidence_changed");
-            rows[0].Value = JsonSerializer.Serialize(bound);
+            rows[0].Value = metadata.Protect(ErpProtectedMetadata.SalesPurpose, runId, bound);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
@@ -143,9 +143,9 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         var run = await db.Set<ErpSyncRun>().SingleAsync(x => x.Id == runId, ct);
         var attr = await EvidenceRows(runId).SingleAsync(ct);
         if (run.Operation != "CreateReceipt" || run.Status != "ReceiptReported" || evidence.Receipt == null ||
-            !string.Equals(JsonSerializer.Serialize(Parse(attr.Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
+            !string.Equals(JsonSerializer.Serialize(Parse(runId, attr.Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
             throw new ErpIntegrationException("sales_evidence_changed");
-        attr.Value = JsonSerializer.Serialize(evidence with { VerifiedUtc = DateTime.UtcNow });
+        attr.Value = metadata.Protect(ErpProtectedMetadata.SalesPurpose, runId, evidence with { VerifiedUtc = DateTime.UtcNow });
         run.Status = "Reconciled";
         run.ErrorCode = null;
         run.FinishedUtc = DateTime.UtcNow;
@@ -209,7 +209,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         run.ErrorCode = errorCode;
         run.Rows = evidence.Documents.Count;
         run.FinishedUtc = DateTime.UtcNow;
-        attribute.Value = JsonSerializer.Serialize(evidence);
+        attribute.Value = metadata.Protect(ErpProtectedMetadata.SalesPurpose, runId, evidence);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
@@ -237,7 +237,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         if (rows.Count != 1 || string.IsNullOrEmpty(rows[0].Value))
             throw new ErpIntegrationException("sales_evidence_unavailable");
         var row = rows[0];
-        var evidence = Parse(row.Value);
+        var evidence = Parse(row.Run.Id, row.Value);
         if (evidence.CompanyCode != companyCode || evidence.SourceCode != sourceCode ||
             evidence.Operation != operation || evidence.CorrelationId != correlationId)
             throw new ErpIntegrationException("sales_evidence_source_mismatch");
@@ -254,10 +254,10 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         var run = await db.Set<ErpSyncRun>().SingleAsync(x => x.Id == id, ct);
         var attr = await EvidenceRows(id).SingleAsync(ct);
         if (run.Status is not ("ReportedSuccess" or "Reconciled") ||
-            !string.Equals(JsonSerializer.Serialize(Parse(attr.Value)), JsonSerializer.Serialize(original), StringComparison.Ordinal))
+            !string.Equals(JsonSerializer.Serialize(Parse(id, attr.Value)), JsonSerializer.Serialize(original), StringComparison.Ordinal))
             throw new ErpIntegrationException("sales_evidence_changed");
 
-        attr.Value = JsonSerializer.Serialize(original with { Invoices = invoices, VerifiedUtc = DateTime.UtcNow });
+        attr.Value = metadata.Protect(ErpProtectedMetadata.SalesPurpose, id, original with { Invoices = invoices, VerifiedUtc = DateTime.UtcNow });
         run.Status = "Reconciled";
         run.ErrorCode = null;
         run.FinishedUtc = DateTime.UtcNow;
@@ -265,17 +265,17 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
         await tx.CommitAsync(ct);
     }
 
-    private static ErpSalesWriteEvidence Parse(string json)
+    private ErpSalesWriteEvidence Parse(int runId, string value)
     {
         try
         {
-            var evidence = JsonSerializer.Deserialize<ErpSalesWriteEvidence>(json);
+            var evidence = metadata.Read<ErpSalesWriteEvidence>(ErpProtectedMetadata.SalesPurpose, runId, value);
             if (evidence == null || evidence.CorrelationId == Guid.Empty || evidence.RequestFingerprint?.Length != 64 ||
                 evidence.ExpectedQuantities == null || evidence.Documents == null || evidence.Invoices == null)
                 throw new JsonException();
             return evidence;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or ErpIntegrationException)
         {
             throw new ErpIntegrationException("invalid_sales_evidence");
         }

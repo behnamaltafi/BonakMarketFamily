@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using FluentMigrator;
@@ -33,6 +34,7 @@ namespace BonakMarket.Core.Tests.ERP;
 public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
+    private readonly ErpProtectedMetadata _metadata = new(new EphemeralDataProtectionProvider());
     private DataSettings _previousSettings;
     private string _database;
     private string _masterConnection;
@@ -678,13 +680,13 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         var order = new ErpOrderRequest(reference, "BM-101", new DateOnly(2024, 3, 20), 125,
             new[] { new ErpOrderLine(50, 12m) });
         var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", reference, order, order, 42, 1);
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         await using (var lease = await new ErpOperationLock(db).AcquireAsync(ErpOperationLock.ProductsKey(company), Ct))
         {
             await journal.ExecuteAsync(connection, evidence, async token =>
             {
                 await using var observer = CreateContext();
-                var pending = await new ErpSalesWriteJournal(observer).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, token);
+                var pending = await new ErpSalesWriteJournal(observer, _metadata).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, token);
                 Assert.That(pending.Status.Status, Is.EqualTo("Pending"));
                 Assert.That(pending.Evidence.LocalOrderId, Is.EqualTo(42));
                 Assert.That(pending.Evidence.RequestFingerprint, Is.EqualTo(evidence.RequestFingerprint));
@@ -693,12 +695,12 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         }
 
         await using var readDb = CreateContext();
-        var saved = await new ErpSalesWriteJournal(readDb).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct);
+        var saved = await new ErpSalesWriteJournal(readDb, _metadata).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct);
         Assert.That(saved.Status.Status, Is.EqualTo("ReportedSuccess"));
         Assert.That(saved.Evidence.Documents.Single().Id, Is.EqualTo(101));
         Assert.That(saved.Evidence.ExpectedQuantities.Single(), Is.EqualTo(new ErpOrderQuantity(50, 12m)));
         Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
-            await new ErpSalesWriteJournal(readDb).GetEvidenceAsync(company, "different-source", "CreateOrder", reference, Ct)).Code,
+            await new ErpSalesWriteJournal(readDb, _metadata).GetEvidenceAsync(company, "different-source", "CreateOrder", reference, Ct)).Code,
             Is.EqualTo("sales_evidence_source_mismatch"));
 
         var (_, otherCompany) = await SeedAsync();
@@ -708,7 +710,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         await using var otherLease = await new ErpOperationLock(otherDb).AcquireAsync(ErpOperationLock.ProductsKey(otherCompany), Ct);
         bool submitted = false;
         Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () =>
-            await new ErpSalesWriteJournal(otherDb).ExecuteAsync(other, otherEvidence, _ =>
+            await new ErpSalesWriteJournal(otherDb, _metadata).ExecuteAsync(other, otherEvidence, _ =>
             {
                 submitted = true;
                 return Task.FromResult(new ErpSalesWriteResult(true, Array.Empty<ErpSalesWriteDocument>(), null));
@@ -726,7 +728,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         var order = new ErpOrderRequest(reference, "BM-102", new DateOnly(2024, 3, 20), 125,
             new[] { new ErpOrderLine(50, 12m) });
         var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", reference, order, order, null, null);
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         await using var lease = await new ErpOperationLock(db).AcquireAsync(ErpOperationLock.ProductsKey(company), Ct);
 
         Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.ExecuteAsync(connection, evidence,
@@ -763,7 +765,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         var order = new ErpOrderRequest(reference, "BM-103", new DateOnly(2024, 3, 20), 125,
             new[] { new ErpOrderLine(50, 12m) });
         var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", reference, order, order, 43, 1);
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         await using (var lease = await new ErpOperationLock(db).AcquireAsync(ErpOperationLock.ProductsKey(company), Ct))
         {
             await journal.ExecuteAsync(connection, evidence, _ => Task.FromResult(new ErpSalesWriteResult(true,
@@ -810,7 +812,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         {
             Dispatch = new ErpQueuedOrderDispatch(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid())
         };
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         var queued = await journal.EnqueueAsync(connection, evidence, Ct);
         Assert.That((await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, Ct)).Status.Status,
             Is.EqualTo("Queued"));
@@ -819,7 +821,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         {
             calls++;
             await using var observer = CreateContext();
-            var pending = await new ErpSalesWriteJournal(observer).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, token);
+            var pending = await new ErpSalesWriteJournal(observer, _metadata).GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", reference, token);
             Assert.That(pending.Status.Status, Is.EqualTo("Pending"));
             return new(true, new[] { new ErpSalesWriteDocument(101, "201", "Order") }, null);
         };
@@ -846,7 +848,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         {
             Dispatch = new ErpQueuedOrderDispatch(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid())
         };
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         var queued = await journal.EnqueueAsync(connection, evidence, Ct);
         var queue = new ErpNativeOrderQueue(db, null, null, new ErpOperationLock(db), null, journal);
         await queue.WithdrawAsync(company, connection.SourceCode, reference, 43, 1, Ct);
@@ -876,7 +878,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         {
             Dispatch = new ErpQueuedOrderDispatch(order.OrderDate, connection.Id, connection.ConfigurationVersion, route.Revision)
         };
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         var queued = await journal.EnqueueAsync(connection, evidence, Ct);
         route.Revision = Guid.NewGuid();
         await db.SaveChangesAsync(Ct);
@@ -910,7 +912,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
             Dispatch = new(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid()),
             Payment = new(Guid.NewGuid(), order.ReferenceKey, Guid.NewGuid(), 120000, order.OrderDate, new string('A', 64))
         };
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         await using (var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Ct))
         {
             await journal.ReserveInTransactionAsync(connection, evidence, "Queued", true, Ct);
@@ -944,7 +946,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
             Payment = payment, Dispatch = new(payment.BusinessDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid()),
             ExternalCustomerId = 23
         };
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         int runId;
         await using (var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Ct))
         {
@@ -958,7 +960,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         {
             calls++;
             await using var observer = CreateContext();
-            var pending = await new ErpSalesWriteJournal(observer).GetEvidenceAsync(company, connection.SourceCode, "CreateReceipt", payment.PaymentId, token);
+            var pending = await new ErpSalesWriteJournal(observer, _metadata).GetEvidenceAsync(company, connection.SourceCode, "CreateReceipt", payment.PaymentId, token);
             Assert.That(pending.Status.Status, Is.EqualTo("Pending"));
             Assert.That(pending.Evidence.Receipt, Is.EqualTo(plan));
             return new(true, new[] { new ErpSalesWriteDocument(301, "401", "Receipt") }, null);
@@ -989,7 +991,7 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
             Payment = payment, Dispatch = new(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid())
         };
         var receiptEvidence = orderEvidence with { Operation = "CreateReceipt", CorrelationId = payment.PaymentId };
-        var journal = new ErpSalesWriteJournal(db);
+        var journal = new ErpSalesWriteJournal(db, _metadata);
         await using (var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Ct))
         {
             await journal.ReserveInTransactionAsync(connection, orderEvidence, "Queued", true, Ct);
@@ -1132,9 +1134,9 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         provider.Setup(x => x.GetProductPricesAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ErpPrice>)new[] { Rate("1", "12", 1000m), Rate("2", "13", 800m) });
         var resolver = new ErpProviderResolver(new IErpProvider[] { provider.Object });
-        var sync = new ErpContractPriceSync(db, resolver);
+        var sync = new ErpContractPriceSync(db, resolver, _metadata);
         Assert.That(await sync.RunPageAsync(connection, route, Ct), Is.EqualTo(1));
-        var reader = new ErpContractPriceReader(db, resolver);
+        var reader = new ErpContractPriceReader(db, resolver, _metadata);
         Assert.That(await reader.GetAmountAsync(product, customerId, 1, false, new[] { product.Id }, Ct), Is.EqualTo(1000m));
         Assert.That(await reader.GetAmountAsync(product, secondCustomerId, 1, false, new[] { product.Id }, Ct), Is.EqualTo(800m));
         Assert.That(await reader.GetAmountAsync(product, customerId, 2, false, new[] { product.Id }, Ct), Is.Null);
@@ -1145,16 +1147,48 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         provider.Setup(x => x.GetProductPricesAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ErpPrice>)Array.Empty<ErpPrice>());
         Assert.That(await sync.RunPageAsync(connection, route, Ct), Is.EqualTo(1));
-        Assert.That(await new ErpContractPriceReader(db, resolver).GetAmountAsync(product, customerId, 1, false, new[] { product.Id }, Ct), Is.Null);
+        Assert.That(await new ErpContractPriceReader(db, resolver, _metadata).GetAmountAsync(product, customerId, 1, false, new[] { product.Id }, Ct), Is.Null);
 
         // A disabled route takes effect even with the connection provider flag still enabled.
         route.Enabled = false;
         route.ScheduleEnabled = false;
         route.Revision = Guid.NewGuid();
         await db.SaveChangesAsync(Ct);
-        Assert.That(await new ErpContractPriceReader(db, resolver).GetAmountAsync(product, customerId, 1, false, new[] { product.Id }, Ct), Is.Null);
+        Assert.That(await new ErpContractPriceReader(db, resolver, _metadata).GetAmountAsync(product, customerId, 1, false, new[] { product.Id }, Ct), Is.Null);
         Assert.ThrowsAsync<ErpIntegrationException>(async () => await sync.RunPageAsync(connection, route, Ct));
         provider.Verify(x => x.GetProductPricesAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Test]
+    public async Task Generic_attribute_tampering_cannot_authorize_queued_sales_submission()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var order = new ErpOrderRequest(Guid.NewGuid(), "BM-42", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", order.ReferenceKey, order, order, 42, 1) with
+        {
+            Dispatch = new(order.OrderDate, connection.Id, connection.ConfigurationVersion, Guid.NewGuid())
+        };
+        var journal = new ErpSalesWriteJournal(db, _metadata);
+        var queued = await journal.EnqueueAsync(connection, evidence, Ct);
+        var attr = await db.GenericAttributes.SingleAsync(x => x.KeyGroup == nameof(ErpSyncRun) && x.EntityId == queued.Id, Ct);
+        Assert.That(attr.Value, Does.Not.Contain("RequestFingerprint"));
+        attr.Value = System.Text.Json.JsonSerializer.Serialize(evidence);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var calls = 0;
+        var error = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await journal.SubmitQueuedAsync(queued.Id, evidence, _ =>
+            {
+                calls++;
+                throw new AssertionException("Tampered evidence must not authorize submission.");
+            }, Ct));
+        Assert.That(error.Code, Is.EqualTo("invalid_sales_evidence"));
+        Assert.That(calls, Is.Zero);
+        Assert.That((await journal.GetStatusAsync(company, "CreateOrder", order.ReferenceKey, Ct)).Status, Is.EqualTo("Queued"));
+        Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.EnqueueAsync(connection, evidence, Ct));
     }
 
 }

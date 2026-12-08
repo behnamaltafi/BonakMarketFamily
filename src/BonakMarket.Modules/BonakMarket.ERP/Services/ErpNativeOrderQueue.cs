@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
 using BonakMarket.ERP.Contracts;
@@ -10,13 +12,42 @@ namespace BonakMarket.ERP.Services;
 public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter router, ErpProviderResolver providers,
     ErpOperationLock locks, ErpNativeOrderGuard nativeOrders, ErpSalesWriteJournal journal)
 {
-    /// <summary>Reserve one native order GUID for scheduled request-only submission, without sending HTTP.</summary>
-    public async Task EnqueueAsync(string companyCode, string sourceCode, int orderId, int storeId, DateOnly orderDate, CancellationToken ct)
+    /// <summary>Build a local request preview, with no external HTTP or durable reservation.</summary>
+    public async Task<ErpNativeOrderPreview> PrepareAsync(string companyCode, string sourceCode, int orderId, int storeId, DateOnly orderDate, CancellationToken ct)
     {
         journal.EnsureIndependentScope();
         var initial = await router.ResolveAsync(companyCode, "Orders", ct);
         await using var lease = await locks.AcquireAsync(ErpOperationLock.ProductsKey(initial.Route.CompanyCode), ct);
         var current = await router.ResolveAsync(companyCode, "Orders", ct);
+        var (request, evidence) = await PrepareCoreAsync(initial, current, sourceCode, orderId, storeId, orderDate, ct);
+        if (await db.Set<ErpSyncRun>().AsNoTracking().AnyAsync(x => x.Operation == "CreateOrder" && x.CorrelationId == request.ReferenceKey, ct))
+            throw new ErpIntegrationException("sales_write_already_attempted");
+        return new(request, PreviewFingerprint(evidence));
+    }
+
+    /// <summary>Reserve one native order GUID for scheduled request-only submission, without sending HTTP.</summary>
+    public Task EnqueueAsync(string companyCode, string sourceCode, int orderId, int storeId, DateOnly orderDate, CancellationToken ct)
+        => EnqueueAsync(companyCode, sourceCode, orderId, storeId, orderDate, null, ct);
+
+    /// <summary>Reserve a native order only if the optional reviewed preview fingerprint still matches.</summary>
+    public async Task EnqueueAsync(string companyCode, string sourceCode, int orderId, int storeId, DateOnly orderDate,
+        string expectedFingerprint, CancellationToken ct)
+    {
+        journal.EnsureIndependentScope();
+        var initial = await router.ResolveAsync(companyCode, "Orders", ct);
+        await using var lease = await locks.AcquireAsync(ErpOperationLock.ProductsKey(initial.Route.CompanyCode), ct);
+        var current = await router.ResolveAsync(companyCode, "Orders", ct);
+        var (_, evidence) = await PrepareCoreAsync(initial, current, sourceCode, orderId, storeId, orderDate, ct);
+        if (expectedFingerprint != null && !string.Equals(expectedFingerprint, PreviewFingerprint(evidence), StringComparison.Ordinal))
+            throw new ErpIntegrationException("queued_order_preview_changed");
+        await journal.EnqueueAsync(current.Connection, evidence, ct);
+    }
+
+    private async Task<(ErpOrderRequest Request, ErpSalesWriteEvidence Evidence)> PrepareCoreAsync(
+        (ErpOperationConfiguration Route, ErpConnection Connection) initial,
+        (ErpOperationConfiguration Route, ErpConnection Connection) current,
+        string sourceCode, int orderId, int storeId, DateOnly orderDate, CancellationToken ct)
+    {
         if (current.Connection.SourceCode != sourceCode || current.Connection.Id != initial.Connection.Id ||
             current.Connection.ConfigurationVersion != initial.Connection.ConfigurationVersion ||
             current.Route.Revision != initial.Route.Revision)
@@ -31,8 +62,11 @@ public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter ro
         {
             Dispatch = new(orderDate, current.Connection.Id, current.Connection.ConfigurationVersion, current.Route.Revision)
         };
-        await journal.EnqueueAsync(current.Connection, evidence, ct);
+        return (request, evidence);
     }
+
+    internal static string PreviewFingerprint(ErpSalesWriteEvidence evidence)
+        => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(evidence)));
 
     /// <summary>Process a queued order once. Uncertain POST outcomes remain non-replayable.</summary>
     internal async Task DispatchAsync(int runId, CancellationToken ct)
@@ -93,7 +127,8 @@ public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter ro
         journal.EnsureIndependentScope();
         await using var lease = await locks.AcquireAsync(ErpOperationLock.ProductsKey(companyCode), ct);
         var saved = await journal.GetEvidenceAsync(companyCode, sourceCode, "CreateOrder", correlationId, ct);
-        if (saved.Status.Status != "Queued" || saved.Evidence.LocalOrderId != orderId || saved.Evidence.StoreId != storeId)
+        if (saved.Status.Status != "Queued" || saved.Evidence.Dispatch == null ||
+            saved.Evidence.LocalOrderId != orderId || saved.Evidence.StoreId != storeId)
             throw new ErpIntegrationException("queued_order_not_withdrawable");
         var affected = await db.Set<ErpSyncRun>().Where(x => x.Operation == "CreateOrder" && x.Status == "Queued" &&
             x.CorrelationId == correlationId && x.ConnectionId == saved.Evidence.Dispatch.ConnectionId)

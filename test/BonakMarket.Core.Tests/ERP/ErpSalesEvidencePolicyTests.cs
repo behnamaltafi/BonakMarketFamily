@@ -55,4 +55,21 @@ public class ErpSalesEvidencePolicyTests
         Assert.That(Assert.Throws<ErpIntegrationException>(() => ErpSalesEvidencePolicy.VerifyOrders(evidence, Items())).Code,
             Is.EqualTo("order_document_type_unverified"));
     }
+    [Test]
+    public void Preview_fingerprint_binds_exact_route_source_and_request()
+    {
+        var evidence = Evidence() with
+        {
+            Dispatch = new ErpQueuedOrderDispatch(new DateOnly(2024, 3, 20), 1, Guid.NewGuid(), Guid.NewGuid())
+        };
+        var original = ErpNativeOrderQueue.PreviewFingerprint(evidence);
+        Assert.That(original, Is.EqualTo(ErpNativeOrderQueue.PreviewFingerprint(evidence)));
+        Assert.That(ErpNativeOrderQueue.PreviewFingerprint(evidence with { SourceCode = "changed" }), Is.Not.EqualTo(original));
+        Assert.That(ErpNativeOrderQueue.PreviewFingerprint(evidence with { RequestFingerprint = new string('B', 64) }), Is.Not.EqualTo(original));
+        Assert.That(ErpNativeOrderQueue.PreviewFingerprint(evidence with
+        {
+            Dispatch = evidence.Dispatch with { RouteRevision = Guid.NewGuid() }
+        }), Is.Not.EqualTo(original));
+    }
+
 }

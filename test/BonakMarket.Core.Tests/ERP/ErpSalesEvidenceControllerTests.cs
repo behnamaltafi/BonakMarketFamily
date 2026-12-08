@@ -34,6 +34,9 @@ public sealed class ErpSalesEvidenceControllerTests
         var controller = Controller(true, false, false);
         var result = await controller.Reconcile(1, "company", "source", CancellationToken.None);
         Assert.That(result, Is.TypeOf<StatusCodeResult>().With.Property("StatusCode").EqualTo(403));
+        Assert.That(await controller.Prepare(1, "company", "source", "2024-03-20", CancellationToken.None), Is.TypeOf<StatusCodeResult>().With.Property("StatusCode").EqualTo(403));
+        Assert.That(await controller.Enqueue(1, "company", "source", "2024-03-20", new string('A', 64), true, CancellationToken.None), Is.TypeOf<StatusCodeResult>().With.Property("StatusCode").EqualTo(403));
+        Assert.That(await controller.Withdraw(1, "company", "source", true, CancellationToken.None), Is.TypeOf<StatusCodeResult>().With.Property("StatusCode").EqualTo(403));
     }
 
     [Test]
@@ -42,6 +45,17 @@ public sealed class ErpSalesEvidenceControllerTests
         var controller = Controller(true, true, false);
         Assert.That(await controller.Reconcile(0, "company", "source", CancellationToken.None), Is.TypeOf<BadRequestObjectResult>());
         Assert.That(await controller.Reconcile(1, "company", "", CancellationToken.None), Is.TypeOf<BadRequestObjectResult>());
+    }
+
+    [Test]
+    public async Task Enqueue_requires_explicit_confirmation_valid_date_and_fingerprint()
+    {
+        var controller = Controller(true, true, false);
+        var ct = CancellationToken.None;
+        Assert.That(await controller.Prepare(1, "company", "source", "1403/01/01", ct), Is.TypeOf<BadRequestObjectResult>());
+        Assert.That(await controller.Enqueue(1, "company", "source", "2024-03-20", new string('A', 64), false, ct), Is.TypeOf<BadRequestObjectResult>());
+        Assert.That(await controller.Enqueue(1, "company", "source", "2024-03-20", new string('X', 64), true, ct), Is.TypeOf<BadRequestObjectResult>());
+        Assert.That(await controller.Withdraw(1, "company", "source", false, ct), Is.TypeOf<BadRequestObjectResult>());
     }
 
     [Test]
@@ -63,6 +77,6 @@ public sealed class ErpSalesEvidenceControllerTests
         work.SetupGet(x => x.CurrentImpersonator).Returns(impersonating ? new Customer { Id = 99 } : null);
         var common = new Mock<ICommonServices>();
         common.SetupGet(x => x.WorkContext).Returns(work.Object);
-        return new ErpSalesEvidenceController(null, null, permission.Object) { Services = common.Object };
+        return new ErpSalesEvidenceController(null, null, permission.Object, null) { Services = common.Object };
     }
 }

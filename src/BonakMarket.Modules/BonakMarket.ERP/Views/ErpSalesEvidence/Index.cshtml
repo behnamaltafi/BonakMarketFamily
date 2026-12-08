@@ -1,6 +1,9 @@
-@model BonakMarket.ERP.Contracts.ErpSalesEvidenceResult
+@using System.Globalization
+@using BonakMarket.ERP.Contracts
+@model ErpSalesEvidenceResult
 @{
     Layout = "_ConfigureModule";
+    var preview = ViewBag.OrderPreview as ErpNativeOrderPreview;
 }
 <partial name="_ErpNavigation" />
 <h4 class="mb-2">@T("Plugins.ERP.SalesEvidence.Title")</h4>
@@ -24,6 +27,59 @@
         </div>
     </div>
 </form>
+@if (Model == null && ViewBag.CanQueue == true)
+{
+    <div class="card card-body mb-3">
+        <h5>@T("Plugins.ERP.SalesEvidence.PrepareTitle")</h5>
+        <p class="text-muted">@T("Plugins.ERP.SalesEvidence.PrepareHint")</p>
+        <form method="post" asp-action="Prepare">
+            <input type="hidden" name="orderId" value="@ViewBag.OrderId" />
+            <input type="hidden" name="companyCode" value="@ViewBag.CompanyCode" />
+            <input type="hidden" name="sourceCode" value="@ViewBag.SourceCode" />
+            <div class="form-row align-items-end">
+                <div class="form-group col-md-4">
+                    <label for="erp-order-date">@T("Plugins.ERP.SalesEvidence.OrderDate")</label>
+                    <input id="erp-order-date" class="form-control" type="date" name="orderDate" value="@(preview?.Request.OrderDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" required />
+                </div>
+                <div class="form-group col-md-auto">
+                    <button class="btn btn-outline-primary" type="submit">@T("Plugins.ERP.SalesEvidence.Prepare")</button>
+                </div>
+            </div>
+        </form>
+        @if (preview != null)
+        {
+            <hr />
+            <dl class="row">
+                <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.ExternalId")</dt><dd class="col-sm-8">@preview.Request.CustomerId</dd>
+                <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Reference")</dt><dd class="col-sm-8">@preview.Request.ReferenceNo</dd>
+                <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Correlation")</dt><dd class="col-sm-8">@preview.Request.ReferenceKey</dd>
+            </dl>
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead><tr><th>@T("Plugins.ERP.SalesEvidence.ProductId")</th><th>@T("Plugins.ERP.SalesEvidence.Quantity")</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in preview.Request.Lines)
+                        {
+                            <tr><td>@line.ProductId</td><td>@line.Quantity</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <form method="post" asp-action="Enqueue">
+                <input type="hidden" name="orderId" value="@ViewBag.OrderId" />
+                <input type="hidden" name="companyCode" value="@ViewBag.CompanyCode" />
+                <input type="hidden" name="sourceCode" value="@ViewBag.SourceCode" />
+                <input type="hidden" name="orderDate" value="@preview.Request.OrderDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                <input type="hidden" name="fingerprint" value="@preview.Fingerprint" />
+                <div class="form-check mb-3">
+                    <input class="form-check-input" id="queue-confirm" type="checkbox" name="confirmed" value="true" required />
+                    <label class="form-check-label" for="queue-confirm">@T("Plugins.ERP.SalesEvidence.QueueConfirm")</label>
+                </div>
+                <button class="btn btn-primary" type="submit">@T("Plugins.ERP.SalesEvidence.Enqueue")</button>
+            </form>
+        }
+    </div>
+}
 @if (Model != null)
 {
     var evidence = Model.Evidence;
@@ -45,6 +101,23 @@
         @if (status.Status is "Pending" or "ReviewRequired")
         {
             <p class="text-warning mb-0">@T("Plugins.ERP.SalesEvidence.UnknownHint")</p>
+        }
+        else if (status.Status == "Queued")
+        {
+            <p class="text-muted">@T("Plugins.ERP.SalesEvidence.QueuedHint")</p>
+            @if (ViewBag.CanReconcile == true)
+            {
+                <form method="post" asp-action="Withdraw" class="mt-2">
+                    <input type="hidden" name="orderId" value="@evidence.LocalOrderId" />
+                    <input type="hidden" name="companyCode" value="@evidence.CompanyCode" />
+                    <input type="hidden" name="sourceCode" value="@evidence.SourceCode" />
+                    <div class="form-check mb-2">
+                        <input id="withdraw-confirm" type="checkbox" class="form-check-input" name="confirmed" value="true" required />
+                        <label class="form-check-label" for="withdraw-confirm">@T("Plugins.ERP.SalesEvidence.WithdrawConfirm")</label>
+                    </div>
+                    <button type="submit" class="btn btn-outline-danger">@T("Plugins.ERP.SalesEvidence.Withdraw")</button>
+                </form>
+            }
         }
         else if (ViewBag.CanReconcile == true && (status.Status is "ReportedSuccess" or "Reconciled"))
         {

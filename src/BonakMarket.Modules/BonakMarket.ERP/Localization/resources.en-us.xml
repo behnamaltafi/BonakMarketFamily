@@ -325,4 +325,21 @@
     <LocaleResource Name="SalesEvidence.Status.ReviewRequired"><Value>Review required</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.ReportedSuccess"><Value>Reported success (not verified)</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.Reconciled"><Value>Verified read-back</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PrepareTitle"><Value>Prepare order dispatch</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PrepareHint"><Value>Create a local preview before queuing. Verify the ERP business date and historical sale units. This preview does not contact ERP.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.OrderDate"><Value>ERP business date (Gregorian)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Prepare"><Value>Prepare local preview</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ProductId"><Value>ERP product ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Quantity"><Value>Quantity in smallest ERP unit</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueueConfirm"><Value>I verified the company, source, ERP customer, historical sale units, quantities and business date. I authorize scheduled submission of this request only (ActionType 1).</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Enqueue"><Value>Queue order for ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedMessage"><Value>Order queued for scheduled ERP submission.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedHint"><Value>The worker will validate and submit the approved request. No ERP submission has been reserved yet.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawConfirm"><Value>I confirm withdrawal of this local queued request. It cannot be requeued automatically and no external order will be cancelled.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Withdraw"><Value>Withdraw queued request</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawnMessage"><Value>The local queued request was withdrawn.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedActivity"><Value>Queued native order {0} for ERP submission.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawnActivity"><Value>Withdrew queued ERP request for native order {0}.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Queued"><Value>Queued for submission</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Withdrawn"><Value>Withdrawn before submission</Value></LocaleResource>
 </Language>

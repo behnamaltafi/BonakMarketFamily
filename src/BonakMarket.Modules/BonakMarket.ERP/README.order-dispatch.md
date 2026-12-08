@@ -11,6 +11,10 @@ The existing ERP scheduler now processes a maximum of five explicitly queued ord
 
 The native Messaging module's local inbox consumers explicitly forbid external HTTP inside their transaction. This is the ERP-owned external dispatch step, not a second general message broker. No atomic producer/checkout event or Inbox registration is added. A trusted caller may enqueue after authorization and verified data; this is not yet a full transactional outbox integration. Native order changes after last validation and before HTTP cannot be ruled out without a checkout lifecycle fence. Do not enable for uncontrolled order edits; monitor and reconcile. The read-back service and Admin order reconciliation continue to work after submission.
 
+## Admin workflow
+
+ERP Integration / Order reconciliation: search a native order by ID, company and source. If no CreateOrder reservation exists, an authorized order-update operator can enter the ERP business date (Gregorian ISO date), prepare a local preview, inspect the ERP customer and product IDs and smallest-unit quantities, and explicitly confirm historical units, source and date. The exact preview fingerprint binds the request and route versions; a stale preview cannot reserve the order. The worker sends the request later. The same page displays Queued, Pending, ReviewRequired, ReportedSuccess, Reconciled and Withdrawn. Withdrawal is allowed only before Pending and requires explicit confirmation. Both admin state-changing actions reuse native Order.Update permission, store scope, antiforgery and native EditOrder activity logging. No raw payload or financial data is shown.
+
 ## Native reuse audit
 
 | Requirement | Native source | Decision | Verification |
@@ -19,6 +23,6 @@ The native Messaging module's local inbox consumers explicitly forbid external H
 | Durable dispatch | ERP Services/ErpSalesWriteJournal.cs, Domain/ErpSyncRun.cs, Core/Common/Domain/GenericAttribute.cs | Extend existing intent/status and evidence; no separate queue table | serializable claim, crash after Pending, global duplicate |
 | Mapping and order eligibility | Core Order/OrderItem, ERP ErpNativeOrderGuard and ErpCatalogApplicationPolicy | Reuse exact native IDs and quantity mapping | changed order/source/quantity rejects |
 | External effect | ERP VaranegarSalesWriteProvider and ErpHttpClient.PostOnceAsync; Messaging README | Reuse one-shot external POST outside transaction; no local inbox HTTP | uncertain outcome never retries |
-| Authorization | Trusted application caller, native ERP order reconciliation | Explicit enqueue/withdraw methods; no new public API or implicit scan | server-side store scope and operator UI verification |
+| Authorization | Trusted application caller, native ERP order reconciliation | Explicit admin preview/enqueue/withdraw using native Order.Read/Update, store ACL and antiforgery; no public API or implicit scan | preview fingerprint, read-only admin/impersonation denial, server-side store scope and operator UI verification |
 
 Build, isolated SQL Server tests, real non-production ERP contract verification and operator activation walkthrough remain required. No live ERP request or schema change was performed.

@@ -60,9 +60,10 @@ public sealed class ErpNativeOrderGuard(SmartDbContext db, ErpProviderResolver p
         {
             var product = products[item.ProductId];
             var mapping = linked[item.ProductId];
-            if (product.Deleted || product.IsSystemProduct || product.IsDownload || product.IsRecurring ||
+            if (product.Deleted || product.IsSystemProduct || product.IsDownload || product.IsRecurring || product.IsGiftCard ||
                 product.ProductType != ProductType.SimpleProduct || product.ParentGroupedProductId != 0 ||
-                !string.IsNullOrWhiteSpace(item.AttributeDescription) || !mapping.ActiveForSale)
+                !string.IsNullOrWhiteSpace(item.AttributeDescription) || item.AttributeSelection.HasAttributes ||
+                item.AttributeSelection.GetGiftCardInfo() != null || !mapping.ActiveForSale)
                 throw new ErpIntegrationException("native_order_items_not_supported");
 
             ErpProduct source;

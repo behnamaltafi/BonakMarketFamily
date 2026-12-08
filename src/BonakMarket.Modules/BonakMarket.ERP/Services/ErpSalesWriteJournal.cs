@@ -82,8 +82,8 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db)
             throw new ErpIntegrationException("invalid_sales_evidence");
         using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
         {
-            var stored = await EvidenceRows(runId).AsNoTracking().SingleAsync(ct);
-            if (!string.Equals(JsonSerializer.Serialize(Parse(stored.Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
+            var rows = await EvidenceRows(runId).AsNoTracking().Take(2).ToListAsync(ct);
+            if (rows.Count != 1 || !string.Equals(JsonSerializer.Serialize(Parse(rows[0].Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
                 throw new ErpIntegrationException("sales_evidence_changed");
             var affected = await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Operation == "CreateOrder" &&
                 x.Status == "Queued" && x.CorrelationId == evidence.CorrelationId && x.ConnectionId == evidence.Dispatch.ConnectionId)

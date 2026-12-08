@@ -325,4 +325,21 @@
     <LocaleResource Name="SalesEvidence.Status.ReviewRequired"><Value>نیازمند بررسی</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.ReportedSuccess"><Value>موفقیت اعلام‌شده (تأیید نشده)</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.Reconciled"><Value>تطبیق‌شده</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PrepareTitle"><Value>آماده‌سازی ارسال سفارش</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PrepareHint"><Value>قبل از ورود به صف، پیش‌نمایش محلی را بررسی کنید. تاریخ کاری ERP و واحد فروش زمان خرید را تأیید کنید. این پیش‌نمایش به ERP متصل نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.OrderDate"><Value>تاریخ کاری ERP (میلادی)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Prepare"><Value>پیش‌نمایش محلی</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ProductId"><Value>شناسه کالای ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Quantity"><Value>تعداد در کوچک‌ترین واحد ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueueConfirm"><Value>شرکت، منبع، مشتری ERP، واحد فروش زمان خرید، تعداد و تاریخ کاری را بررسی کرده‌ام و ارسال زمان‌بندی‌شده همین درخواست (ActionType 1) را تأیید می‌کنم.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Enqueue"><Value>افزودن سفارش به صف ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedMessage"><Value>سفارش برای ارسال زمان‌بندی‌شده به ERP وارد صف شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedHint"><Value>پردازشگر درخواست تأییدشده را دوباره بررسی و سپس ارسال می‌کند. هنوز قصد ارسال قطعی به ERP ثبت نشده است.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawConfirm"><Value>انصراف از درخواست محلی در صف را تأیید می‌کنم. سفارش به‌طور خودکار دوباره وارد صف نمی‌شود و هیچ سفارش خارجی ابطال نخواهد شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Withdraw"><Value>انصراف از ارسال</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawnMessage"><Value>درخواست محلی از صف ارسال خارج شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedActivity"><Value>سفارش داخلی {0} برای ارسال به ERP وارد صف شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawnActivity"><Value>درخواست در صف ERP برای سفارش داخلی {0} لغو شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Queued"><Value>در صف ارسال</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Withdrawn"><Value>انصراف پیش از ارسال</Value></LocaleResource>
 </Language>

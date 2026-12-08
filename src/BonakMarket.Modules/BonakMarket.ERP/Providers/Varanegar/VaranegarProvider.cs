@@ -23,6 +23,12 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
             endpoints.Relative(root, string.IsNullOrEmpty(prefix) ? path : prefix + "/" + path.TrimStart('/'));
         }
         endpoints.Relative(root, s.CustomerWritePath);
+        foreach (var path in new[] { s.OrderWritePath, s.OrderCancelPath, s.OrderPreviewPath, s.ReceiptWritePath, s.SettlementWritePath, s.DistributionWritePath, s.DistributionExitReportPath, s.StockExitPath })
+            endpoints.Relative(root, path);
+        if (s.SalesCurrencyCode != null && s.SalesCurrencyCode is not ("IRR" or "IRT"))
+            throw new ErpIntegrationException("invalid_sales_currency_code");
+        if (s.EnableReceiptWrites && s.SalesCurrencyCode == null)
+            throw new ErpIntegrationException("sales_currency_unverified");
     }
 
     public async Task<ErpPage<ErpProduct>> GetProductsAsync(ErpConnection c, int skip, int take, CancellationToken ct)

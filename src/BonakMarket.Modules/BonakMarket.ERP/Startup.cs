@@ -33,6 +33,9 @@ internal sealed class Startup : StarterBase
         services.AddScoped<IErpProvider, VaranegarCustomerProvider>();
         services.AddScoped<IErpProvider, VaranegarSalesProvider>();
         services.AddScoped<ErpSalesService>();
+        services.AddScoped<IErpProvider, VaranegarSalesWriteProvider>();
+        services.AddScoped<ErpSalesWriteService>();
+        services.AddScoped<ErpSalesWriteJournal>();
         services.AddScoped<ErpProviderResolver>();
         services.AddScoped<ErpCatalogService>();
         services.AddScoped<ErpCustomerService>();

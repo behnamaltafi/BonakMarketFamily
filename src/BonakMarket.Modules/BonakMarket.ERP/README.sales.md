@@ -1,6 +1,6 @@
 # ERP sales, treasury and distribution reads
 
-Phase 1: company-routed standalone reads only. Configure the relevant enabled routes under ERP Integration / Operations. The existing connection settings, endpoint allowlist, authentication, bounded HTTP transport and OData paging are reused. Preview returns only status/count, including direct connection preview; no customer, financial or distribution data is exposed by admin preview. No new public endpoint, schedule, persistence, dependency or schema change.
+Phase 1: company-routed standalone reads. See [sales writes](README.sales-writes.md) for phase 2 explicit commands. Configure the relevant enabled routes under ERP Integration / Operations. The existing connection settings, endpoint allowlist, authentication, bounded HTTP transport and OData paging are reused. Preview returns only status/count, including direct connection preview; no customer, financial or distribution data is exposed by admin preview. No new public endpoint, schedule, persistence, dependency or schema change.
 
 | Route | Varanegar entity | Optional exact filter | Document page |
 |---|---|---|---|

@@ -299,4 +299,11 @@
     <LocaleResource Name="Plugins.ERP.Title" AppendRootKey="false"><Value>یکپارچه‌سازی ERP</Value></LocaleResource>
     <LocaleResource Name="Plugins.ERP.Yes" AppendRootKey="false"><Value>بله</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.BonakMarket.ERP" AppendRootKey="false"><Value>یکپارچه‌سازی ERP</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Orders"><Value>سفارش‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Invoices"><Value>فاکتورها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.InvoiceDetails"><Value>اقلام فاکتور</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.ReturnedInvoices"><Value>برگشت فاکتور</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Receipts"><Value>دریافت‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Settlements"><Value>تسویه‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Distributions"><Value>توزیع</Value></LocaleResource>
 </Language>

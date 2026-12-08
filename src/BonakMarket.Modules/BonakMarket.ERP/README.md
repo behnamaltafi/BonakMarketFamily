@@ -40,6 +40,9 @@ Connections default disabled. Company code + connection code identify a connecti
 ## Customer provider
 See [standalone customer operations](README.customers.md) for lookup and explicitly enabled create/update, and [customer mapping](README.customer-mapping.md) and [customer monitoring](README.customer-monitoring.md) and [profile preview](README.customer-profile.md) and [purchase customer preparation](README.customer-purchase.md). See the [ERP test guide](README.customer-tests.md) for executable scenarios and merge gates for persistent customer relationships and reconciliation. No login, checkout or automatic event integration is included.
 
+## Sales, treasury and distribution reads
+See [sales operations](README.sales.md) for standalone paged reads and safe previews. No automatic checkout or external writes are introduced by this phase.
+
 ## Not yet enabled
 Live price/stock application, cursor/delta sync and full snapshot consistency, automatic customer registration, order/receipt writes, reconciliation and retry queue require subsequent phases. Varanegar CreateOrder supports ActionType 1 (request only) and 5 (request + special invoice), plus free-invoice actions in revision history. Stable ReferenceKey, multiple external order IDs, Persian date, smallest unit quantities and MessageType semantics must be implemented before writes. Do not use a live write as a test.
 No new dependencies. Build and validate the migration on a disposable SQL Server database before deployment. Real endpoint fixtures, authentication parameters and currency/unit/warehouse policies are required before production rollout.

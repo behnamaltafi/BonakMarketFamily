@@ -17,7 +17,7 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         VaranegarPriceCurrency.Validate(s.PriceCurrencyCode);
         var root = endpoints.ValidateBase(c.BaseUrl);
         var prefix = s.ODataPrefix?.Trim('/');
-        foreach (var path in new[] { s.ProductsPath, s.PricesPath, s.InventoryPath, s.CategoriesPath, s.WarehousesPath, s.CustomersPath })
+        foreach (var path in new[] { s.ProductsPath, s.PricesPath, s.InventoryPath, s.CategoriesPath, s.WarehousesPath, s.CustomersPath, s.OrdersPath, s.InvoicesPath, s.InvoiceDetailsPath, s.ReturnedInvoicesPath, s.ReceiptsPath, s.SettlementsPath, s.DistributionsPath })
         {
             endpoints.Relative(root, path);
             endpoints.Relative(root, string.IsNullOrEmpty(prefix) ? path : prefix + "/" + path.TrimStart('/'));

@@ -7,7 +7,7 @@ namespace BonakMarket.ERP.Services;
 
 public static class ErpOperations
 {
-    public static readonly string[] ReadOperations = ["Products", "Prices", "Inventory", "Categories", "Warehouses", "Customers"];
+    public static readonly string[] ReadOperations = ["Products", "Prices", "Inventory", "Categories", "Warehouses", "Customers", "Orders", "Invoices", "InvoiceDetails", "ReturnedInvoices", "Receipts", "Settlements", "Distributions"];
     public static Type Capability(string operation) => operation switch
     {
         "Products" => typeof(IErpProductProvider),
@@ -16,6 +16,13 @@ public static class ErpOperations
         "Categories" => typeof(IErpCategoryProvider),
         "Warehouses" => typeof(IErpWarehouseProvider),
         "Customers" => typeof(IErpCustomerProvider),
+        "Orders" => typeof(IErpSalesProvider),
+        "Invoices" => typeof(IErpSalesProvider),
+        "InvoiceDetails" => typeof(IErpSalesProvider),
+        "ReturnedInvoices" => typeof(IErpSalesProvider),
+        "Receipts" => typeof(IErpSalesProvider),
+        "Settlements" => typeof(IErpSalesProvider),
+        "Distributions" => typeof(IErpSalesProvider),
         _ => throw new ErpIntegrationException("unsupported_operation")
     };
 }

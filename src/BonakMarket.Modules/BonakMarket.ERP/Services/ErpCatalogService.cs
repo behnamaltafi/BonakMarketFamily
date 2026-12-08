@@ -19,6 +19,13 @@ public sealed class ErpCatalogService(SmartDbContext db, ErpProviderResolver res
             "Inventory" => (await resolver.Resolve<IErpInventoryProvider>(connection.Provider).GetInventoryAsync(connection, skip, take, ct)).Items,
             "Categories" => (await resolver.Resolve<IErpCategoryProvider>(connection.Provider).GetCategoriesAsync(connection, skip, take, ct)).Items,
             "Warehouses" => (await resolver.Resolve<IErpWarehouseProvider>(connection.Provider).GetWarehousesAsync(connection, skip, take, ct)).Items,
+            "Orders" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetOrdersAsync(connection, skip, take, null, ct)).Items.Count },
+            "Invoices" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetInvoicesAsync(connection, skip, take, null, ct)).Items.Count },
+            "InvoiceDetails" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetInvoiceDetailsAsync(connection, skip, take, null, ct)).Items.Count },
+            "ReturnedInvoices" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetReturnedInvoicesAsync(connection, skip, take, null, ct)).Items.Count },
+            "Receipts" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetReceiptsAsync(connection, skip, take, null, ct)).Items.Count },
+            "Settlements" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetSettlementsAsync(connection, skip, take, null, ct)).Items.Count },
+            "Distributions" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetDistributionsAsync(connection, skip, take, null, ct)).Items.Count },
             _ => throw new ErpIntegrationException("unsupported_operation")
         };
     }

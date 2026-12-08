@@ -31,6 +31,8 @@ internal sealed class Startup : StarterBase
         services.AddScoped<VaranegarODataClient>();
         services.AddScoped<IErpProvider, VaranegarProvider>();
         services.AddScoped<IErpProvider, VaranegarCustomerProvider>();
+        services.AddScoped<IErpProvider, VaranegarSalesProvider>();
+        services.AddScoped<ErpSalesService>();
         services.AddScoped<ErpProviderResolver>();
         services.AddScoped<ErpCatalogService>();
         services.AddScoped<ErpCustomerService>();

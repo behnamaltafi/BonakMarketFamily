@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi.Any;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace BonakMarket.StorefrontApi.Swagger;
@@ -44,6 +45,47 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
             if (responseDto && state == NullabilityState.NotNull &&
                 (ignore == null || ignore.Condition == JsonIgnoreCondition.Never))
                 schema.Required.Add(name);
+
+            // Publish existing wire values; do not rename states or change domain enums.
+            switch (type.Name, name)
+            {
+                case ("CheckoutSessionDto", "status"):
+                    SetValues(value, "expired", "stale", "inProgress", "reviewPrepared", "readyForReview");
+                    break;
+                case ("CheckoutSessionDto", "currentStep"):
+                    SetValues(value, "restart", "addresses", "shippingMethod", "deliverySlot", "paymentMethod", "review");
+                    break;
+                case ("CheckoutSessionDto", "completedSteps") when value.Items != null:
+                    SetValues(value.Items, "addresses", "shippingMethod", "deliverySlot", "paymentMethod");
+                    break;
+                case ("CheckoutConfirmationDto", "status"):
+                    SetValues(value, "placed", "rejected", "requiresReconciliation");
+                    break;
+                case ("ProductDto", "availability"):
+                case ("ProductDetailDto", "availability"):
+                    SetValues(value, "available", "out_of_stock", "unavailable");
+                    break;
+                case ("CartLineDto", "availability"):
+                    SetValues(value, "available", "price_on_request", "validation_failed", "unavailable");
+                    break;
+                case ("CartStateDto", "cartType"):
+                    SetValues(value, "guest", "customer");
+                    break;
+                case ("StorefrontPaymentDto", "status"):
+                    SetValues(value, "created", "initiating", "awaiting_payment", "verifying", "succeeded", "failed", "cancelled", "expired", "unknown");
+                    break;
+                case ("StorefrontPaymentDto", "applicationStatus"):
+                    SetValues(value, "not_applied", "applied", "requires_review", "unknown");
+                    break;
+                case ("StorefrontPaymentHandoffDto", "method"):
+                    SetValues(value, "GET", "POST");
+                    break;
+            }
         }
+    }
+
+    private static void SetValues(OpenApiSchema schema, params string[] values)
+    {
+        schema.Enum = values.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
     }
 }

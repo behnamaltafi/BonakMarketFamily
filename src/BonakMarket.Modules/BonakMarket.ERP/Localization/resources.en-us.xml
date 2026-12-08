@@ -405,4 +405,5 @@
     <LocaleResource Name="ContractPricing.ScheduleHint"><Value>The existing ERP scheduler reads exact product rates in bounded batches. No network request is performed while calculating a cart or product price. The whole scan must fit within the approved freshness window.</Value></LocaleResource>
     <LocaleResource Name="ContractPricing.Saved"><Value>Customer contract pricing settings saved.</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.ContractPriceSync"><Value>Customer contract rate synchronization</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.ConfigurationHint"><Value>Changing provider policy rotates the saved connection version. Orders already queued against the old version may require review. Switching pricing off only disables its route.</Value></LocaleResource>
 </Language>

@@ -405,4 +405,5 @@
     <LocaleResource Name="ContractPricing.ScheduleHint"><Value>Job موجود ERP نرخ‌ها را در دسته‌های محدود برای کالاهای مشخص دریافت می‌کند. هنگام محاسبه قیمت محصول یا سبد خرید هیچ درخواست شبکه‌ای انجام نمی‌شود. زمان کامل همگام‌سازی باید در بازه اعتبار تأییدشده بگنجد.</Value></LocaleResource>
     <LocaleResource Name="ContractPricing.Saved"><Value>تنظیمات قیمت‌گذاری اختصاصی مشتریان ذخیره شد.</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.ContractPriceSync"><Value>همگام‌سازی نرخ قراردادی مشتریان</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.ConfigurationHint"><Value>تغییر سیاست اتصال، نسخه تنظیمات را عوض می‌کند و سفارش‌های قبلاً در صف ممکن است نیازمند بررسی باشند. خاموش کردن قیمت‌گذاری فقط مسیر مربوط به آن را غیرفعال می‌کند.</Value></LocaleResource>
 </Language>

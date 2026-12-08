@@ -1058,4 +1058,99 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
             x.ConnectionId == connection.Id && x.Operation == operation, Ct), Is.False);
     }
 
+    [Test]
+    public async Task Contract_price_snapshots_are_customer_and_store_scoped_and_disabled_route_ignores_saved_rates()
+    {
+        var (customerId, company) = await SeedAsync();
+        var (secondCustomerId, _) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var now = DateTime.UtcNow;
+        var unit = new BonakMarket.Core.Common.QuantityUnit { Name = "unit-" + company, NamePlural = "units" };
+        var template = new BonakMarket.Core.Catalog.Products.ProductTemplate { Name = "test", ViewPath = "Product" };
+        db.Add(unit);
+        db.Add(template);
+        await db.SaveChangesAsync(Ct);
+        var product = new BonakMarket.Core.Catalog.Products.Product
+        {
+            Name = "Contract product", Sku = company,
+            ProductTemplateId = template.Id, QuantityUnitId = unit.Id,
+            ProductType = BonakMarket.Core.Catalog.Products.ProductType.SimpleProduct,
+            Published = true, Price = 1500m, CreatedOnUtc = now, UpdatedOnUtc = now,
+            OrderMinimumQuantity = 1, OrderMaximumQuantity = 50, QuantityStep = 1
+        };
+        db.Products.Add(product);
+        await db.SaveChangesAsync(Ct);
+        var catalog = new ErpProduct("125", company, product.Name, true, true, null, null, null, null,
+            null, "unit", "pack", 12m, null, null, 1500m, null, null, null, null);
+        var mapping = new ErpCatalogProduct
+        {
+            CompanyCode = company, SourceCode = connection.SourceCode, ConnectionId = connection.Id,
+            ProductId = product.Id, ExternalId = "125", Name = product.Name, Sku = product.Sku,
+            ActiveForSale = true, LastSeenUtc = now, SnapshotJson = System.Text.Json.JsonSerializer.Serialize(catalog)
+        };
+        var route = new ErpOperationConfiguration
+        {
+            CompanyCode = company, ConnectionId = connection.Id, Operation = ErpContractPriceSync.Operation,
+            Enabled = true, ScheduleEnabled = true, BatchSize = 5
+        };
+        db.Add(mapping);
+        db.Add(route);
+        db.AddRange(new[] { customerId, secondCustomerId }.Select((id, i) => new ErpCustomerMapping
+        {
+            CustomerId = id, CompanyCode = company, SourceCode = connection.SourceCode,
+            ErpCustomerId = (12 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ReferenceCode = Guid.NewGuid().ToString("N"), Status = ErpCustomerSyncStatus.Linked,
+            CreatedOnUtc = now, UpdatedOnUtc = now
+        }));
+        await db.SaveChangesAsync(Ct);
+
+        var policy = new ErpContractPricingSettings
+        {
+            Enabled = true, StoreId = 1, SemanticsVerified = true, NativeFallbackApproved = true,
+            IncludesTax = false, DateCalendar = "Gregorian", BusinessTimeZone = "UTC"
+        };
+        var units = new ErpCatalogApplicationSettings { NativeSmallestUnitId = unit.Id, ErpSmallestUnitName = "unit" };
+        var provider = new Mock<IErpContractPriceProvider>(MockBehavior.Strict);
+        provider.SetupGet(x => x.SystemName).Returns(connection.Provider);
+        provider.Setup(x => x.GetContractPricingSettings(It.IsAny<ErpConnection>())).Returns(policy);
+        provider.Setup(x => x.GetApplicationSettings(It.IsAny<ErpConnection>())).Returns(units);
+        var today = DateOnly.FromDateTime(now);
+        ErpPrice Rate(string id, string customer, decimal amount) => new(
+            ExternalId: id, ProductExternalId: "125", SalePrice: amount, ConsumerPrice: null, ManufacturerPrice: null,
+            StartDate: today.AddDays(-1).ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture),
+            EndDate: today.AddDays(1).ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture),
+            DistributionId: null, CustomerId: customer, CustomerCategoryId: null, CustomerActivityId: null,
+            CustomerLevelId: null, PaymentTypeId: null, PaymentUsanceId: null, OrderTypeId: null, StateId: null,
+            CountyId: null, AreaId: null, MainCustomerTypeId: null, SubCustomerTypeId: null, RateCode: null)
+        { SourcePriceCurrencyCode = "IRR", RialPrices = new ErpRialPrices(amount, null, null) };
+
+        provider.Setup(x => x.GetProductPricesAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<ErpPrice>)new[] { Rate("1", "12", 1000m), Rate("2", "13", 800m) });
+        var resolver = new ErpProviderResolver(new IErpProvider[] { provider.Object });
+        var sync = new ErpContractPriceSync(db, resolver);
+        Assert.That(await sync.RunPageAsync(connection, route, Ct), Is.EqualTo(1));
+        var reader = new ErpContractPriceReader(db, resolver);
+        Assert.That(await reader.GetAmountAsync(product, customerId, 1, false, new[] { product.Id }, Ct), Is.EqualTo(1000m));
+        Assert.That(await reader.GetAmountAsync(product, secondCustomerId, 1, false, new[] { product.Id }, Ct), Is.EqualTo(800m));
+        Assert.That(await reader.GetAmountAsync(product, customerId, 2, false, new[] { product.Id }, Ct), Is.Null);
+        Assert.That(await reader.GetAmountAsync(product, customerId, 1, true, new[] { product.Id }, Ct), Is.Null);
+        Assert.That(await db.Products.AsNoTracking().Where(x => x.Id == product.Id).Select(x => x.Price).SingleAsync(Ct), Is.EqualTo(1500m));
+
+        // Complete empty feed replaces the earlier snapshot, not a merge that leaves obsolete rates.
+        provider.Setup(x => x.GetProductPricesAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<ErpPrice>)Array.Empty<ErpPrice>());
+        Assert.That(await sync.RunPageAsync(connection, route, Ct), Is.EqualTo(1));
+        Assert.That(await new ErpContractPriceReader(db, resolver).GetAmountAsync(product, customerId, 1, false, new[] { product.Id }, Ct), Is.Null);
+
+        // A disabled route takes effect even with the connection provider flag still enabled.
+        route.Enabled = false;
+        route.ScheduleEnabled = false;
+        route.Revision = Guid.NewGuid();
+        await db.SaveChangesAsync(Ct);
+        Assert.That(await new ErpContractPriceReader(db, resolver).GetAmountAsync(product, customerId, 1, false, new[] { product.Id }, Ct), Is.Null);
+        Assert.ThrowsAsync<ErpIntegrationException>(async () => await sync.RunPageAsync(connection, route, Ct));
+        provider.Verify(x => x.GetProductPricesAsync(It.IsAny<ErpConnection>(), "125", It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
 }

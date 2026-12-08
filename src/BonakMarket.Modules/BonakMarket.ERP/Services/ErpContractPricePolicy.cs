@@ -17,6 +17,7 @@ public static class ErpContractPricePolicy
         if (!policy.SemanticsVerified || !policy.NativeFallbackApproved || policy.StoreId is not > 0 ||
             !policy.IncludesTax.HasValue || currencyCode is not ("IRR" or "IRT") ||
             policy.DateCalendar is not ("Persian" or "Gregorian") || policy.MaxAgeMinutes is < 1 or > 10080 ||
+            units.MaxSnapshotAgeMinutes is < 1 or > 10080 ||
             string.IsNullOrWhiteSpace(policy.BusinessTimeZone))
             throw new ErpIntegrationException("erp_contract_price_policy_unverified");
         _ = BusinessDate(policy, DateTime.UtcNow);
@@ -78,6 +79,7 @@ public static class ErpContractPricePolicy
         ErpContractRate selected = null;
         foreach (var rate in rates)
         {
+            if (rate == null) return null;
             if (rate.CustomerId != null && rate.CustomerId != customerId)
                 continue;
             // Pure public rows never compete with exact customer rates under the approved policy.

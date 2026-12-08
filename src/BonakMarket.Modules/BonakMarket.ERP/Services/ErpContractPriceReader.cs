@@ -12,12 +12,20 @@ public sealed class ErpContractPriceReader(SmartDbContext db, ErpProviderResolve
 {
     // Scoped to the native request/unit of work, not shared between customers or stores.
     private readonly Dictionary<(int StoreId, int CustomerId, int ProductId), PriceSource> _sources = new();
+    private bool? _anyEnabled;
 
     internal async Task<decimal?> GetAmountAsync(Product product, int customerId, int storeId, bool grossPrice,
         IReadOnlyList<int> batchProductIds, CancellationToken ct)
     {
         if (customerId <= 0 || storeId <= 0 || product.Id <= 0)
             return null;
+        // Default-off installations do not scan customer/product mappings per listing.
+        _anyEnabled ??= await db.Set<ErpOperationConfiguration>().AsNoTracking()
+            .AnyAsync(x => x.Operation == ErpContractPriceSync.Operation && x.Enabled && x.ScheduleEnabled, ct);
+        if (!_anyEnabled.Value)
+            return null;
+        if (_sources.Count >= 200)
+            _sources.Clear();
         var key = (storeId, customerId, product.Id);
         if (!_sources.TryGetValue(key, out var source))
         {
@@ -31,8 +39,8 @@ public sealed class ErpContractPriceReader(SmartDbContext db, ErpProviderResolve
             return null;
         try
         {
-            if (source.Mapping.CompanyCode != source.Connection.CompanyCode || source.Mapping.SourceCode != source.Connection.SourceCode ||
-                source.Customer.CompanyCode != source.Mapping.CompanyCode || source.Customer.SourceCode != source.Mapping.SourceCode)
+            if (source.CompanyCode != source.Connection.CompanyCode || source.SourceCode != source.Connection.SourceCode ||
+                source.CustomerCompanyCode != source.CompanyCode || source.CustomerSourceCode != source.SourceCode)
                 return null;
             var provider = providers.Resolve<IErpContractPriceProvider>(source.Connection.Provider);
             var policy = provider.GetContractPricingSettings(source.Connection);
@@ -41,19 +49,19 @@ public sealed class ErpContractPriceReader(SmartDbContext db, ErpProviderResolve
             var units = provider.GetApplicationSettings(source.Connection);
             var now = DateTime.UtcNow;
             var snapshot = JsonSerializer.Deserialize<ErpContractPriceSnapshot>(source.SnapshotJson);
-            var catalog = JsonSerializer.Deserialize<ErpProduct>(source.Mapping.SnapshotJson);
-            if (snapshot == null || catalog == null || !source.Mapping.ActiveForSale || !catalog.ActiveForSale ||
-                snapshot.MappingId != source.Mapping.Id || snapshot.ProductId != product.Id ||
-                snapshot.ExternalId != source.Mapping.ExternalId || catalog.ExternalId != source.Mapping.ExternalId ||
+            var catalog = JsonSerializer.Deserialize<ErpProduct>(source.CatalogJson);
+            if (snapshot == null || catalog == null || !source.ActiveForSale || !catalog.ActiveForSale ||
+                snapshot.MappingId != source.MappingId || snapshot.ProductId != product.Id ||
+                snapshot.ExternalId != source.ExternalId || catalog.ExternalId != source.ExternalId ||
                 snapshot.ConfigurationVersion != source.Connection.ConfigurationVersion ||
                 snapshot.RouteRevision != source.RouteRevision ||
                 snapshot.FetchedUtc > now || snapshot.FetchedUtc < now.AddMinutes(-policy.MaxAgeMinutes) ||
-                source.Mapping.LastSeenUtc > now ||
-                source.Mapping.LastSeenUtc < now.AddMinutes(-units.MaxSnapshotAgeMinutes))
+                source.LastSeenUtc > now ||
+                source.LastSeenUtc < now.AddMinutes(-units.MaxSnapshotAgeMinutes))
                 return null;
             var factor = ErpCatalogApplicationPolicy.UnitsPerSaleUnit(units, catalog, product.QuantityUnitId);
             return factor.HasValue
-                ? ErpContractPricePolicy.Resolve(snapshot.Rates, source.Customer.ErpCustomerId,
+                ? ErpContractPricePolicy.Resolve(snapshot.Rates, source.ErpCustomerId,
                     ErpContractPricePolicy.BusinessDate(policy, now), factor.Value)
                 : null;
         }
@@ -80,14 +88,20 @@ public sealed class ErpContractPriceReader(SmartDbContext db, ErpProviderResolve
                               customer.ErpCustomerId != null &&
                               attribute.KeyGroup == ErpContractPriceSync.KeyGroup && attribute.Key == ErpContractPriceSync.Key &&
                               attribute.StoreId == 0
-                          select new PriceSource(mapping, connection, customer, route.Revision, attribute.Value)).ToListAsync(ct);
+                          select new PriceSource(mapping.Id, mapping.ProductId.Value, mapping.CompanyCode, mapping.SourceCode,
+                              mapping.ExternalId, mapping.ActiveForSale, mapping.LastSeenUtc, mapping.SnapshotJson,
+                              new ErpConnection { Id = connection.Id, CompanyCode = connection.CompanyCode, SourceCode = connection.SourceCode,
+                                  Provider = connection.Provider, Enabled = connection.Enabled, ConfigurationVersion = connection.ConfigurationVersion,
+                                  ProviderSettingsJson = connection.ProviderSettingsJson },
+                              customer.CompanyCode, customer.SourceCode, customer.ErpCustomerId, route.Revision, attribute.Value)).ToListAsync(ct);
         foreach (var id in ids)
         {
-            var matches = rows.Where(x => x.Mapping.ProductId == id).Take(2).ToArray();
+            var matches = rows.Where(x => x.ProductId == id).Take(2).ToArray();
             _sources[(storeId, customerId, id)] = matches.Length == 1 ? matches[0] : null;
         }
     }
 
-    private sealed record PriceSource(ErpCatalogProduct Mapping, ErpConnection Connection, ErpCustomerMapping Customer,
-        Guid RouteRevision, string SnapshotJson);
+    private sealed record PriceSource(int MappingId, int ProductId, string CompanyCode, string SourceCode, string ExternalId,
+        bool ActiveForSale, DateTime LastSeenUtc, string CatalogJson, ErpConnection Connection,
+        string CustomerCompanyCode, string CustomerSourceCode, string ErpCustomerId, Guid RouteRevision, string SnapshotJson);
 }

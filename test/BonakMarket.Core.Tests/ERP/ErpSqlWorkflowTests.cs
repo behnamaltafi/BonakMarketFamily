@@ -1054,6 +1054,8 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         var error = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
             await application.RunPageAsync(connection, operation, 0, 100, Ct));
         Assert.That(error.Code, Is.EqualTo("catalog_application_disabled"));
+        provider.Verify(x => x.GetProductsAsync(It.IsAny<ErpConnection>(), It.IsAny<int>(),
+            It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         provider.Verify(x => x.GetStockForProductsAsync(It.IsAny<ErpConnection>(),
             It.IsAny<IReadOnlyList<string>>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.That(await db.Set<ErpSyncRun>().AnyAsync(x =>

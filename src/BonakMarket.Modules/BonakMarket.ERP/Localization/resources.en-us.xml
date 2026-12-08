@@ -406,4 +406,44 @@
     <LocaleResource Name="ContractPricing.Saved"><Value>Customer contract pricing settings saved.</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.ContractPriceSync"><Value>Customer contract rate synchronization</Value></LocaleResource>
     <LocaleResource Name="ContractPricing.ConfigurationHint"><Value>Changing provider policy rotates the saved connection version. Orders already queued against the old version may require review. Switching pricing off only disables its route.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableDraft" AppendRootKey="false"><Value>Enable draft inventory synchronization</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableDraft.Hint" AppendRootKey="false"><Value>Only unpublished, purchase-disabled simple products without order history.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableLive" AppendRootKey="false"><Value>Enable published stock reduction</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableLive.Hint" AppendRootKey="false"><Value>Only reduce eligible native stock. Do not run a separate SQL stock job concurrently.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockInSmallestUnitVerified" AppendRootKey="false"><Value>Stock basis verified</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockInSmallestUnitVerified.Hint" AppendRootKey="false"><Value>Confirm smallest ERP unit and warehouse.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockWarehouseId" AppendRootKey="false"><Value>ERP warehouse ID</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockWarehouseId.Hint" AppendRootKey="false"><Value>Zero means an explicitly approved aggregate row.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.MaxSnapshotAgeMinutes" AppendRootKey="false"><Value>Maximum snapshot age (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.MaxSnapshotAgeMinutes.Hint" AppendRootKey="false"><Value>Do not use catalog snapshots older than this limit.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.IntervalMinutes" AppendRootKey="false"><Value>Interval (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>Interval between completed inventory sweeps.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.BatchSize" AppendRootKey="false"><Value>Batch size</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.BatchSize.Hint" AppendRootKey="false"><Value>Number of mapped products per scheduled page.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.Enabled" AppendRootKey="false"><Value>Enable customer contract pricing</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.Enabled.Hint" AppendRootKey="false"><Value>Use a verified exact customer rate only.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.StoreId" AppendRootKey="false"><Value>Native store</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.StoreId.Hint" AppendRootKey="false"><Value>Store authorized to use the configured source rates.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.SemanticsVerified" AppendRootKey="false"><Value>Verified contract semantics</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.SemanticsVerified.Hint" AppendRootKey="false"><Value>Confirm smallest-unit price, date range, scope and priority with ERP administrator.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.NativeFallbackApproved" AppendRootKey="false"><Value>Native fallback approved</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.NativeFallbackApproved.Hint" AppendRootKey="false"><Value>Use native pricing when the contract is unresolved.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IncludesTax" AppendRootKey="false"><Value>Source tax basis</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IncludesTax.Hint" AppendRootKey="false"><Value>Must match the native store tax setting.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.DateCalendar" AppendRootKey="false"><Value>Source date calendar</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.DateCalendar.Hint" AppendRootKey="false"><Value>Select the verified ERP calendar.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BusinessTimeZone" AppendRootKey="false"><Value>Business time zone</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BusinessTimeZone.Hint" AppendRootKey="false"><Value>Time zone used to determine contract validity dates.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.MaxAgeMinutes" AppendRootKey="false"><Value>Maximum snapshot age (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.MaxAgeMinutes.Hint" AppendRootKey="false"><Value>Do not apply stale contract rates.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IntervalMinutes" AppendRootKey="false"><Value>Interval (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>Interval between completed contract-rate sweeps.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BatchSize" AppendRootKey="false"><Value>Batch size</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BatchSize.Hint" AppendRootKey="false"><Value>Maximum number of mapped products in one scheduled page.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_policy_unverified"><Value>Contract price policy is not verified.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_policy_invalid"><Value>Contract price policy is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_timezone_invalid"><Value>The contract business time zone is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_store_or_currency_invalid"><Value>Select a valid store with IRR primary currency.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_receipt_policy_unverified"><Value>Receipt accounting policy has not been approved.</Value></LocaleResource>
+    <LocaleResource Name="Errors.native_order_catalog_snapshot_stale"><Value>The order product mapping snapshot is stale.</Value></LocaleResource>
 </Language>

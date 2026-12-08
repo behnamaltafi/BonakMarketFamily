@@ -406,4 +406,44 @@
     <LocaleResource Name="ContractPricing.Saved"><Value>تنظیمات قیمت‌گذاری اختصاصی مشتریان ذخیره شد.</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.ContractPriceSync"><Value>همگام‌سازی نرخ قراردادی مشتریان</Value></LocaleResource>
     <LocaleResource Name="ContractPricing.ConfigurationHint"><Value>تغییر سیاست اتصال، نسخه تنظیمات را عوض می‌کند و سفارش‌های قبلاً در صف ممکن است نیازمند بررسی باشند. خاموش کردن قیمت‌گذاری فقط مسیر مربوط به آن را غیرفعال می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableDraft" AppendRootKey="false"><Value>فعال‌سازی همگام‌سازی موجودی پیش‌نویس</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableDraft.Hint" AppendRootKey="false"><Value>فقط کالاهای ساده منتشرنشده، غیرفعال برای خرید و بدون سابقه سفارش.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableLive" AppendRootKey="false"><Value>فعال‌سازی کاهش موجودی کالاهای فعال</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableLive.Hint" AppendRootKey="false"><Value>فقط موجودی محلی واجد شرایط را کاهش می‌دهد؛ Job موجودی دیتابیس را هم‌زمان اجرا نکنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockInSmallestUnitVerified" AppendRootKey="false"><Value>تأیید مبنای موجودی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockInSmallestUnitVerified.Hint" AppendRootKey="false"><Value>کوچک‌ترین واحد ERP و انبار را تأیید کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockWarehouseId" AppendRootKey="false"><Value>شناسه انبار ERP</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockWarehouseId.Hint" AppendRootKey="false"><Value>صفر به معنی ردیف تجمیعی تأییدشده است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.MaxSnapshotAgeMinutes" AppendRootKey="false"><Value>حداکثر عمر اطلاعات کالا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.MaxSnapshotAgeMinutes.Hint" AppendRootKey="false"><Value>از اطلاعات کالای قدیمی‌تر از این حد استفاده نشود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.IntervalMinutes" AppendRootKey="false"><Value>فاصله اجرا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>فاصله میان دوره‌های کامل همگام‌سازی موجودی.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.BatchSize" AppendRootKey="false"><Value>اندازه دسته</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.BatchSize.Hint" AppendRootKey="false"><Value>تعداد کالاهای نگاشت‌شده در هر صفحه زمان‌بندی.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.Enabled" AppendRootKey="false"><Value>فعال‌سازی قیمت قراردادی مشتری</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.Enabled.Hint" AppendRootKey="false"><Value>فقط نرخ دقیق و تأییدشده مشتری را اعمال کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.StoreId" AppendRootKey="false"><Value>فروشگاه محلی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.StoreId.Hint" AppendRootKey="false"><Value>فروشگاهی که مجاز به استفاده از نرخ‌های این منبع است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.SemanticsVerified" AppendRootKey="false"><Value>تأیید مبنای قرارداد</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.SemanticsVerified.Hint" AppendRootKey="false"><Value>مبنای واحد قیمت، تاریخ، محدوده و اولویت را با مدیر ERP تأیید کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.NativeFallbackApproved" AppendRootKey="false"><Value>تأیید قیمت جایگزین بومی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.NativeFallbackApproved.Hint" AppendRootKey="false"><Value>وقتی قرارداد قابل تطبیق نیست از قیمت‌گذاری بومی استفاده شود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IncludesTax" AppendRootKey="false"><Value>مبنای مالیات نرخ قرارداد</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IncludesTax.Hint" AppendRootKey="false"><Value>باید با تنظیمات مالیات فروشگاه مطابقت داشته باشد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.DateCalendar" AppendRootKey="false"><Value>تقویم تاریخ منبع</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.DateCalendar.Hint" AppendRootKey="false"><Value>تقویم تأییدشده ERP را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BusinessTimeZone" AppendRootKey="false"><Value>منطقه زمانی کسب‌وکار</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BusinessTimeZone.Hint" AppendRootKey="false"><Value>منطقه زمانی تعیین تاریخ اعتبار قرارداد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.MaxAgeMinutes" AppendRootKey="false"><Value>حداکثر عمر نرخ (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.MaxAgeMinutes.Hint" AppendRootKey="false"><Value>نرخ‌های قدیمی اعمال نشوند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IntervalMinutes" AppendRootKey="false"><Value>فاصله اجرا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>فاصله میان دوره‌های کامل دریافت نرخ.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BatchSize" AppendRootKey="false"><Value>اندازه دسته</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BatchSize.Hint" AppendRootKey="false"><Value>حداکثر تعداد کالاهای نگاشت‌شده در هر صفحه زمان‌بندی.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_policy_unverified"><Value>سیاست قیمت قراردادی تأیید نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_policy_invalid"><Value>سیاست قیمت قراردادی نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_timezone_invalid"><Value>منطقه زمانی قرارداد نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_store_or_currency_invalid"><Value>فروشگاه معتبر با ارز پایه ریال انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_receipt_policy_unverified"><Value>سیاست حسابداری ثبت دریافت تأیید نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.native_order_catalog_snapshot_stale"><Value>اطلاعات نگاشت کالای سفارش قدیمی است.</Value></LocaleResource>
 </Language>

@@ -206,6 +206,18 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         {
             await using var lease = await operationLock.AcquireAsync(ErpOperationLock.ProductsKey(candidate.CompanyCode), ct);
             using var tx = await db.Database.BeginTransactionAsync(ct);
+            // Connection options also control active catalog write routes. Do not let the
+            // generic JSON editor bypass the native permission on the dedicated settings pages.
+            var catalogOptIn = candidate.Provider == "Varanegar" &&
+                HasCatalogOptIn(ErpSettingsJson.Read<VaranegarSettings>(candidate.ProviderSettingsJson));
+            var activeCatalogRoute = current.Id != 0 && await db.Set<ErpOperationConfiguration>().AsNoTracking()
+                .AnyAsync(x => x.ConnectionId == current.Id && x.Enabled &&
+                    (x.Operation == "PublicPriceSync" || x.Operation == "DraftStockSync" ||
+                        x.Operation == "LiveStockSync" || x.Operation == "ContractPriceSync"), ct);
+            if ((catalogOptIn || activeCatalogRoute) &&
+                !await Services.Permissions.AuthorizeAsync(Permissions.Catalog.Product.Update))
+                return StatusCode(403);
+
             if (current.Id == 0) db.Set<ErpConnection>().Add(candidate);
             else
             {
@@ -423,6 +435,12 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         await tx.CommitAsync(ct);
         return RedirectToAction(nameof(Catalog), new { id = row.ConnectionId });
     }
+
+    internal static bool HasCatalogOptIn(VaranegarSettings settings)
+        => settings.CatalogApplication?.EnablePublicPriceSync == true ||
+            settings.CatalogApplication?.EnableDraftStockSync == true ||
+            settings.CatalogApplication?.EnableLiveStockSync == true ||
+            settings.ContractPricing?.Enabled == true;
 
     private string LocalizeError(string code)
     {

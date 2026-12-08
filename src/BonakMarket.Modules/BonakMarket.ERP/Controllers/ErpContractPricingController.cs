@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Checkout.Tax;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Security;
@@ -16,7 +15,6 @@ using BonakMarket.Web.Controllers;
 namespace BonakMarket.ERP.Controllers;
 
 [Permission("configuration.setting")]
-[Permission(Permissions.Catalog.Product.Update)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ErpContractPricingController(SmartDbContext db, ErpProviderResolver providers,
     ErpOperationRouter router, ErpOperationLock locks) : AdminController
@@ -25,6 +23,7 @@ public sealed class ErpContractPricingController(SmartDbContext db, ErpProviderR
     [HttpGet]
     public async Task<IActionResult> Index(int id, CancellationToken ct)
     {
+        if (!await Services.Permissions.AuthorizeAsync(Permissions.Catalog.Product.Update)) return StatusCode(403);
         var connection = await db.Set<ErpConnection>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (connection == null) return NotFound();
         if (connection.Provider != "Varanegar") return BadRequest("unsupported_provider_operation");
@@ -60,6 +59,7 @@ public sealed class ErpContractPricingController(SmartDbContext db, ErpProviderR
     [HttpPost]
     public async Task<IActionResult> Save(ContractPricingModel model, CancellationToken ct)
     {
+        if (!await Services.Permissions.AuthorizeAsync(Permissions.Catalog.Product.Update)) return StatusCode(403);
         if (!ModelState.IsValid || model.Id <= 0) return BadRequest("invalid_contract_pricing_settings");
         var initial = await db.Set<ErpConnection>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == model.Id, ct);
         if (initial == null) return NotFound();
@@ -130,7 +130,8 @@ public sealed class ErpContractPricingController(SmartDbContext db, ErpProviderR
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            var message = T("Plugins.ERP.Errors." + ex.Code);
+            NotifyError(message.IsResourceNotFound ? T("Plugins.ERP.Errors.Generic", ex.Code).ToString() : message.ToString());
             return RedirectToAction(nameof(Index), new { id = model.Id });
         }
         NotifySuccess(T("Plugins.ERP.ContractPricing.Saved"));

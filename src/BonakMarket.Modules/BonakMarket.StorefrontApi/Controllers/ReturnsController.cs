@@ -64,6 +64,7 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
     }
 
     [HttpPost("orders/{id:int}/returns")]
+    [ProducesResponseType(typeof(List<int>), 201)]
     public async Task<ActionResult<List<int>>> Create(int id, [FromBody] ReturnRequest input, CancellationToken ct)
     {
         if (input.Items == null || input.Items.Count == 0 || input.Items.Any(x => x == null || x.Quantity < 1) ||

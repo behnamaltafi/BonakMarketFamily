@@ -51,4 +51,4 @@ No checkout, native order/payment status, login, storefront contract, public end
 | External events | BonakMarket.Messaging/README.md | Preserve local-only handler contract; no external HTTP in inbox | future external-effect contract |
 | ERP command contracts | Varanegar PDF sections 9–11, 21, 31–34 | Candidate standalone adapters, opt-in and fail closed | disposable ERP fixtures and read-back |
 
-Build and targeted provider tests are mandatory before merge. No tests or actual ERP requests were executed in the editing environment. SQL Server journal tests, explicit operator reconciliation, external identity mapping, source currency verification and native price/stock application remain open merge gates for automated production use.
+Build and targeted provider tests are mandatory before merge. No tests or actual ERP requests were executed in the editing environment. SQL Server journal tests, explicit operator reconciliation, external identity mapping, source currency verification and live stock/order reconciliation remain open merge gates for automated production use. See README.catalog-application.md for restricted scheduled catalog application.

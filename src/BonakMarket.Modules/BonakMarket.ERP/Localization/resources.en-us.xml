@@ -118,13 +118,13 @@
     <LocaleResource Name="Admin.ProviderHint"><Value>Customer writes remain disabled unless explicitly enabled after verification.</Value></LocaleResource>
     <LocaleResource Name="Admin.TestConnection"><Value>Test saved connection (read only)</Value></LocaleResource>
     <LocaleResource Name="Admin.RegisterScheduler"><Value>Register native scheduler</Value></LocaleResource>
-    <LocaleResource Name="Admin.OperationsHint"><Value>One connection per company and operation. Product staging uses its configured schedule. The native ERP scheduler also processes due customer lookup retries; it never creates customers. Customer preview returns no personal data. Customer writes are disabled by default; no admin write action is available.</Value></LocaleResource>
+    <LocaleResource Name="Admin.OperationsHint"><Value>One connection per company and operation. Product staging, public price and draft stock application use their configured schedules; application requires explicit verified settings. The native ERP scheduler also processes due customer lookup retries; it never creates customers. Customer preview returns no personal data. Customer writes are disabled by default; no admin write action is available.</Value></LocaleResource>
     <LocaleResource Name="Admin.SaveRoute"><Value>Save / replace route</Value></LocaleResource>
     <LocaleResource Name="Admin.SelectCompany"><Value>Select a company</Value></LocaleResource>
     <LocaleResource Name="Admin.SelectConnection"><Value>Select a connection</Value></LocaleResource>
     <LocaleResource Name="Admin.Interval"><Value>Interval (minutes)</Value></LocaleResource>
     <LocaleResource Name="Admin.BatchSize"><Value>Batch size</Value></LocaleResource>
-    <LocaleResource Name="Admin.ScheduleProducts"><Value>Schedule products</Value></LocaleResource>
+    <LocaleResource Name="Admin.ScheduleProducts"><Value>Enable schedule (supported catalog operations)</Value></LocaleResource>
     <LocaleResource Name="Admin.Scheduled"><Value>Scheduled</Value></LocaleResource>
     <LocaleResource Name="Admin.NextOffset"><Value>Next offset</Value></LocaleResource>
     <LocaleResource Name="Admin.LastComplete"><Value>Last completed (UTC)</Value></LocaleResource>
@@ -306,4 +306,6 @@
     <LocaleResource Name="Admin.Operation.Receipts"><Value>Receipts</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.Settlements"><Value>Settlements</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.Distributions"><Value>Distributions</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.PublicPriceSync"><Value>Public price application</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.DraftStockSync"><Value>Draft stock application</Value></LocaleResource>
 </Language>

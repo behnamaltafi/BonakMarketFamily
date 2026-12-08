@@ -26,6 +26,8 @@ public sealed class ErpCatalogService(SmartDbContext db, ErpProviderResolver res
             "Receipts" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetReceiptsAsync(connection, skip, take, null, ct)).Items.Count },
             "Settlements" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetSettlementsAsync(connection, skip, take, null, ct)).Items.Count },
             "Distributions" => new { success = true, sampleCount = (await resolver.Resolve<IErpSalesProvider>(connection.Provider).GetDistributionsAsync(connection, skip, take, null, ct)).Items.Count },
+            "PublicPriceSync" => new { success = true, sampleCount = (await resolver.Resolve<IErpCatalogApplicationProvider>(connection.Provider).GetProductsAsync(connection, skip, take, ct)).Items.Count },
+            "DraftStockSync" => new { success = true, sampleCount = (await resolver.Resolve<IErpCatalogApplicationProvider>(connection.Provider).GetInventoryAsync(connection, skip, take, ct)).Items.Count },
             _ => throw new ErpIntegrationException("unsupported_operation")
         };
     }

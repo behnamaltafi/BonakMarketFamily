@@ -1,6 +1,10 @@
+using BonakMarket.ERP.Contracts;
+
 namespace BonakMarket.ERP.Providers.Varanegar;
 public sealed class VaranegarSettings
 {
+    /// <summary>Verified, opt-in catalog application policy. Existing connections default to read-only.</summary>
+    public ErpCatalogApplicationSettings CatalogApplication { get; set; } = new();
     public string ODataPrefix { get; set; } = "odata/";
     /// <summary>Confirmed source price denomination (IRR or IRT); null until verified with ERP.</summary>
     public string PriceCurrencyCode { get; set; }

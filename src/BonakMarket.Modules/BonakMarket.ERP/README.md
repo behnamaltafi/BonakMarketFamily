@@ -43,8 +43,11 @@ See [standalone customer operations](README.customers.md) for lookup and explici
 ## Sales, treasury and distribution reads
 See [sales operations](README.sales.md) for standalone paged reads and safe previews. See [explicit sales writes](README.sales-writes.md) for opt-in standalone order, receipt and distribution commands. No automatic checkout integration.
 
+## Scheduled catalog application
+See [catalog application](README.catalog-application.md) for opt-in public base-price application and draft-only stock synchronization. Live stock remains native until order reconciliation is implemented.
+
 ## Not yet enabled
-Live price/stock application, cursor/delta sync and full snapshot consistency, automatic customer registration, automatic order/receipt orchestration, full external identity reconciliation and retry queue require subsequent phases. Varanegar CreateOrder supports ActionType 1 (request only) and 5 (request + special invoice), plus free-invoice actions in revision history. Stable ReferenceKey, multiple external order IDs, Persian date, smallest unit quantities and MessageType semantics must be implemented before writes. Do not use a live write as a test.
+Automatic live stock increases/replacement, customer-specific price application, cursor/delta sync and full snapshot consistency, automatic customer registration, automatic order/receipt orchestration, full external identity reconciliation and retry queue require subsequent phases. Varanegar CreateOrder supports ActionType 1 (request only) and 5 (request + special invoice), plus free-invoice actions in revision history. Stable ReferenceKey, multiple external order IDs, Persian date, smallest unit quantities and MessageType semantics must be implemented before writes. Do not use a live write as a test.
 No new dependencies. Build and validate the migration on a disposable SQL Server database before deployment. Real endpoint fixtures, authentication parameters and currency/unit/warehouse policies are required before production rollout.
 
 ## Tests

@@ -12,7 +12,7 @@ public sealed class VaranegarSalesProvider(VaranegarODataClient odata) : IErpSal
 
     public Task<ErpPage<ErpOrderItem>> GetOrdersAsync(ErpConnection c, int skip, int take, int? orderId, CancellationToken ct)
         => ReadAsync<ErpOrderItem>(c, Settings(c).OrdersPath, "OrderItemId", "OrderId", orderId, skip, take,
-            x => x.ItemId > 0, x => x.OrderId, ct);
+            x => x.ItemId > 0 && x.OrderId > 0, x => x.OrderId, ct);
 
     public Task<ErpPage<ErpInvoice>> GetInvoicesAsync(ErpConnection c, int skip, int take, int? orderId, CancellationToken ct)
         => ReadAsync<ErpInvoice>(c, Settings(c).InvoicesPath, "Id", "OrderRef", orderId, skip, take,

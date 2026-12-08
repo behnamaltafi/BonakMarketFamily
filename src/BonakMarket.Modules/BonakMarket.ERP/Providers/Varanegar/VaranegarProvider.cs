@@ -7,7 +7,7 @@ using BonakMarket.ERP.Services;
 namespace BonakMarket.ERP.Providers.Varanegar;
 
 public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPolicy endpoints) :
-    IErpProductProvider, IErpPriceProvider, IErpInventoryProvider, IErpCategoryProvider, IErpWarehouseProvider, IErpProviderConfiguration
+    IErpProductProvider, IErpPriceProvider, IErpInventoryProvider, IErpCategoryProvider, IErpWarehouseProvider, IErpProviderConfiguration, IErpCatalogApplicationProvider
 {
     public string SystemName => "Varanegar";
     public string DefaultSettingsJson => ErpSettingsJson.Write(new VaranegarSettings());
@@ -15,6 +15,9 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
     {
         var s = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
         VaranegarPriceCurrency.Validate(s.PriceCurrencyCode);
+        ErpCatalogApplicationPolicy.Validate(s.CatalogApplication);
+        if (s.CatalogApplication.EnablePublicPriceSync && s.PriceCurrencyCode is not ("IRR" or "IRT"))
+            throw new ErpIntegrationException("catalog_price_basis_unverified");
         var root = endpoints.ValidateBase(c.BaseUrl);
         var prefix = s.ODataPrefix?.Trim('/');
         foreach (var path in new[] { s.ProductsPath, s.PricesPath, s.InventoryPath, s.CategoriesPath, s.WarehousesPath, s.CustomersPath, s.OrdersPath, s.InvoicesPath, s.InvoiceDetailsPath, s.ReturnedInvoicesPath, s.ReceiptsPath, s.SettlementsPath, s.DistributionsPath })
@@ -69,7 +72,47 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
         var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
         var rows = await odata.ReadAsync<StockRow>(c, settings.InventoryPath, skip, take, ct);
-        return new(rows.Select(x => new ErpStock(Id(x.Id), Id(x.GoodsRef),
+        return new(rows.Select(x => MapStock(x, code)).ToArray());
+    }
+
+    /// <inheritdoc />
+    public ErpCatalogApplicationSettings GetApplicationSettings(ErpConnection c)
+    {
+        if (!c.Enabled) throw new ErpIntegrationException("connection_disabled");
+        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        ErpCatalogApplicationPolicy.Validate(settings.CatalogApplication);
+        if (settings.CatalogApplication.EnablePublicPriceSync && settings.PriceCurrencyCode is not ("IRR" or "IRT"))
+            throw new ErpIntegrationException("catalog_price_basis_unverified");
+        return settings.CatalogApplication;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ErpStock>> GetStockForProductsAsync(ErpConnection c, IReadOnlyList<string> productIds, int warehouseId, CancellationToken ct)
+    {
+        if (warehouseId < 0 || productIds == null || productIds.Count is < 1 or > 100 ||
+            productIds.Distinct(StringComparer.Ordinal).Count() != productIds.Count)
+            throw new ErpIntegrationException("invalid_catalog_stock_scope");
+        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var ids = productIds.Select(x => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 &&
+            id.ToString(CultureInfo.InvariantCulture) == x ? id : throw new ErpIntegrationException("invalid_external_id")).ToArray();
+        var result = new List<ErpStock>();
+        foreach (var chunk in ids.Chunk(20))
+        {
+            var filter = "StockDCRef eq " + warehouseId.ToString(CultureInfo.InvariantCulture) + " and (" +
+                string.Join(" or ", chunk.Select(x => "GoodsRef eq " + x.ToString(CultureInfo.InvariantCulture))) + ")";
+            var rows = await odata.ReadAsync<StockRow>(c, settings.InventoryPath, 0, 100, "Id", filter, ct, requireSamePath: true);
+            // Do not infer uniqueness from a truncated result; never convert a missing row into zero.
+            if (rows.Count == 100 || rows.Any(x => x.StockDCRef != warehouseId || !x.GoodsRef.HasValue || !chunk.Contains(x.GoodsRef.Value)) ||
+                rows.Select(x => x.GoodsRef).Distinct().Count() != rows.Count)
+                throw new ErpIntegrationException("ambiguous_catalog_stock");
+            result.AddRange(rows.Select(x => MapStock(x, code)));
+        }
+        return result;
+    }
+
+    private static ErpStock MapStock(StockRow x, string code)
+        => new ErpStock(Id(x.Id), Id(x.GoodsRef),
             x.StockDCRef is > 0 ? x.StockDCRef.Value.ToString(CultureInfo.InvariantCulture) : x.StockDCRef == 0 ? null : throw new ErpIntegrationException("invalid_warehouse"),
             x.OnHandQty ?? throw new ErpIntegrationException("missing_quantity"),
             x.CartonType, x.IsBatch ?? throw new ErpIntegrationException("missing_batch_flag"),
@@ -77,8 +120,7 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         {
             SourcePriceCurrencyCode = code,
             RialPrices = VaranegarPriceCurrency.Normalize(code, x.SalePrice, null, null)
-        }).ToArray());
-    }
+        };
 
     public async Task<ErpPage<ErpCategory>> GetCategoriesAsync(ErpConnection c, int skip, int take, CancellationToken ct)
         => new((await odata.ReadAsync<CategoryRow>(c, ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson).CategoriesPath, skip, take, ct))

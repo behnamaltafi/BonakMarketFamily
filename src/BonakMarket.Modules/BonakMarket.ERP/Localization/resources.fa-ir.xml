@@ -118,13 +118,13 @@
     <LocaleResource Name="Admin.ProviderHint"><Value>ثبت مشتری تا زمان فعال‌سازی صریح پس از تأیید قرارداد، غیرفعال است.</Value></LocaleResource>
     <LocaleResource Name="Admin.TestConnection"><Value>آزمایش اتصال ذخیره‌شده (فقط خواندنی)</Value></LocaleResource>
     <LocaleResource Name="Admin.RegisterScheduler"><Value>ثبت زمان‌بند</Value></LocaleResource>
-    <LocaleResource Name="Admin.OperationsHint"><Value>برای هر شرکت و عملیات یک اتصال تعریف می‌شود. آماده‌سازی کالا طبق زمان‌بندی انجام می‌شود. زمان‌بند ERP تلاش‌های مجدد جستجوی مشتری را نیز اجرا می‌کند، اما مشتری ایجاد نمی‌کند. پیش‌نمایش مشتری اطلاعات شخصی نمایش نمی‌دهد. ثبت مشتری به‌صورت پیش‌فرض غیرفعال است و عملیات مدیریتی ثبت ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Admin.OperationsHint"><Value>برای هر شرکت و عملیات یک اتصال تعریف کنید. ورود کالا، اعمال قیمت عمومی و موجودی پیش‌نویس با تنظیمات تأییدشده و زمان‌بندی فعال اجرا می‌شوند. جستجوی مجدد مشتری نیز زمان‌بندی می‌شود؛ ثبت خودکار مشتری انجام نمی‌شود. پیش‌نمایش فروش و مالی فقط تعداد رکورد را نشان می‌دهد.</Value></LocaleResource>
     <LocaleResource Name="Admin.SaveRoute"><Value>ذخیره یا جایگزینی مسیر</Value></LocaleResource>
     <LocaleResource Name="Admin.SelectCompany"><Value>انتخاب شرکت</Value></LocaleResource>
     <LocaleResource Name="Admin.SelectConnection"><Value>انتخاب اتصال</Value></LocaleResource>
     <LocaleResource Name="Admin.Interval"><Value>فاصله اجرا (دقیقه)</Value></LocaleResource>
     <LocaleResource Name="Admin.BatchSize"><Value>اندازه دسته</Value></LocaleResource>
-    <LocaleResource Name="Admin.ScheduleProducts"><Value>زمان‌بندی کالاها</Value></LocaleResource>
+    <LocaleResource Name="Admin.ScheduleProducts"><Value>فعال‌سازی زمان‌بندی عملیات پشتیبانی‌شده کاتالوگ</Value></LocaleResource>
     <LocaleResource Name="Admin.Scheduled"><Value>زمان‌بندی</Value></LocaleResource>
     <LocaleResource Name="Admin.NextOffset"><Value>موقعیت بعدی</Value></LocaleResource>
     <LocaleResource Name="Admin.LastComplete"><Value>آخرین تکمیل (UTC)</Value></LocaleResource>
@@ -306,4 +306,6 @@
     <LocaleResource Name="Admin.Operation.Receipts"><Value>دریافت‌ها</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.Settlements"><Value>تسویه‌ها</Value></LocaleResource>
     <LocaleResource Name="Admin.Operation.Distributions"><Value>توزیع</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.PublicPriceSync"><Value>اعمال قیمت عمومی</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.DraftStockSync"><Value>اعمال موجودی پیش‌نویس</Value></LocaleResource>
 </Language>

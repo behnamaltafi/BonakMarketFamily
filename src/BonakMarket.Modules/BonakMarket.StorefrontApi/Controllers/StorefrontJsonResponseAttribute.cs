@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Formatters;
@@ -14,7 +15,7 @@ internal sealed class StorefrontJsonResponseAttribute : Attribute, IAlwaysRunRes
 
     internal static JsonSerializerOptions CreateOptions()
     {
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
         // All Storefront DateTime DTO values are UTC instants (including checkout expiry).
         // SQL Server may materialize UTC timestamps with an unspecified DateTimeKind.
         options.Converters.Add(new UtcDateTimeConverter());

@@ -150,12 +150,13 @@ public sealed class ErpCatalogApplicationService(SmartDbContext db, ErpProviderR
                 entry.State = EntityState.Detached;
             db.Entry(run).State = EntityState.Detached;
             var cancelled = ex is OperationCanceledException && ct.IsCancellationRequested;
+            var errorCode = ex is ErpIntegrationException erp ? erp.Code : cancelled ? "cancelled" : "catalog_application_failed";
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             try
             {
                 await db.Set<ErpSyncRun>().Where(x => x.Id == run.Id)
                     .ExecuteUpdateAsync(x => x.SetProperty(r => r.Status, cancelled ? "Cancelled" : "Failed")
-                        .SetProperty(r => r.ErrorCode, ex is ErpIntegrationException erp ? erp.Code : cancelled ? "cancelled" : "catalog_application_failed")
+                        .SetProperty(r => r.ErrorCode, errorCode)
                         .SetProperty(r => r.FinishedUtc, (DateTime?)DateTime.UtcNow), cleanup.Token);
             }
             catch { /* The next page marks a stale Running record interrupted. */ }

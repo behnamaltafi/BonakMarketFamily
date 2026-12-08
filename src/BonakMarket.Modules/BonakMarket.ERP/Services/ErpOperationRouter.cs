@@ -39,7 +39,7 @@ public sealed class ErpOperationRouter(SmartDbContext db, ErpProviderResolver pr
             throw new ErpIntegrationException("unsupported_provider_operation");
         if (route.ScheduleEnabled && !ErpOperations.ScheduledOperations.Contains(route.Operation))
             throw new ErpIntegrationException("operation_schedule_not_supported");
-        if (route.Enabled && route.Operation is "PublicPriceSync" or "DraftStockSync")
+        if (route.Enabled && (route.Operation is "PublicPriceSync" or "DraftStockSync"))
         {
             var policy = providers.Resolve<IErpCatalogApplicationProvider>(connection.Provider).GetApplicationSettings(connection);
             if ((route.Operation == "PublicPriceSync" && !policy.EnablePublicPriceSync) ||

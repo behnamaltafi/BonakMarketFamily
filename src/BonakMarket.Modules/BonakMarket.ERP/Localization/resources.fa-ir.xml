@@ -118,13 +118,13 @@
     <LocaleResource Name="Admin.ProviderHint"><Value>ثبت مشتری تا زمان فعال‌سازی صریح پس از تأیید قرارداد، غیرفعال است.</Value></LocaleResource>
     <LocaleResource Name="Admin.TestConnection"><Value>آزمایش اتصال ذخیره‌شده (فقط خواندنی)</Value></LocaleResource>
     <LocaleResource Name="Admin.RegisterScheduler"><Value>ثبت زمان‌بند</Value></LocaleResource>
-    <LocaleResource Name="Admin.OperationsHint"><Value>برای هر شرکت و عملیات یک اتصال تعریف می‌شود. آماده‌سازی کالا طبق زمان‌بندی انجام می‌شود. زمان‌بند ERP تلاش‌های مجدد جستجوی مشتری را نیز اجرا می‌کند، اما مشتری ایجاد نمی‌کند. پیش‌نمایش مشتری اطلاعات شخصی نمایش نمی‌دهد. ثبت مشتری به‌صورت پیش‌فرض غیرفعال است و عملیات مدیریتی ثبت ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Admin.OperationsHint"><Value>برای هر شرکت و عملیات یک اتصال تعریف کنید. ورود کالا، اعمال قیمت عمومی و موجودی پیش‌نویس با تنظیمات تأییدشده و زمان‌بندی فعال اجرا می‌شوند. جستجوی مجدد مشتری نیز زمان‌بندی می‌شود؛ ثبت خودکار مشتری انجام نمی‌شود. پیش‌نمایش فروش و مالی فقط تعداد رکورد را نشان می‌دهد.</Value></LocaleResource>
     <LocaleResource Name="Admin.SaveRoute"><Value>ذخیره یا جایگزینی مسیر</Value></LocaleResource>
     <LocaleResource Name="Admin.SelectCompany"><Value>انتخاب شرکت</Value></LocaleResource>
     <LocaleResource Name="Admin.SelectConnection"><Value>انتخاب اتصال</Value></LocaleResource>
     <LocaleResource Name="Admin.Interval"><Value>فاصله اجرا (دقیقه)</Value></LocaleResource>
     <LocaleResource Name="Admin.BatchSize"><Value>اندازه دسته</Value></LocaleResource>
-    <LocaleResource Name="Admin.ScheduleProducts"><Value>زمان‌بندی کالاها</Value></LocaleResource>
+    <LocaleResource Name="Admin.ScheduleProducts"><Value>فعال‌سازی زمان‌بندی عملیات پشتیبانی‌شده کاتالوگ</Value></LocaleResource>
     <LocaleResource Name="Admin.Scheduled"><Value>زمان‌بندی</Value></LocaleResource>
     <LocaleResource Name="Admin.NextOffset"><Value>موقعیت بعدی</Value></LocaleResource>
     <LocaleResource Name="Admin.LastComplete"><Value>آخرین تکمیل (UTC)</Value></LocaleResource>
@@ -299,4 +299,151 @@
     <LocaleResource Name="Plugins.ERP.Title" AppendRootKey="false"><Value>یکپارچه‌سازی ERP</Value></LocaleResource>
     <LocaleResource Name="Plugins.ERP.Yes" AppendRootKey="false"><Value>بله</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.BonakMarket.ERP" AppendRootKey="false"><Value>یکپارچه‌سازی ERP</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Orders"><Value>سفارش‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Invoices"><Value>فاکتورها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.InvoiceDetails"><Value>اقلام فاکتور</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.ReturnedInvoices"><Value>برگشت فاکتور</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Receipts"><Value>دریافت‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Settlements"><Value>تسویه‌ها</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Distributions"><Value>توزیع</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.PublicPriceSync"><Value>اعمال قیمت عمومی</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.DraftStockSync"><Value>اعمال موجودی پیش‌نویس</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Title"><Value>تطبیق سفارش‌ها</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Hint"><Value>سفارش داخلی و شرکت و منبع ERP آن را جستجو کنید. تطبیق فقط اطلاعات سفارش و فاکتور را از ERP می‌خواند و هیچ درخواست ثبت یا ابطالی ارسال نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.LocalOrder"><Value>شناسه سفارش داخلی</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Documents"><Value>اسناد خارجی اعلام‌شده</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentType"><Value>نوع سند</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentId"><Value>شناسه سند</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentNumber"><Value>شماره سند</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Invoices"><Value>فاکتورهای مشاهده‌شده</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ExternalOrder"><Value>شناسه سفارش خارجی</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.InvoiceHint"><Value>نتیجه مربوط به زمان آخرین بررسی است. خالی بودن فهرست به معنی نبود قطعی فاکتور نیست و این اطلاعات تأیید تسویه محسوب نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.UnknownHint"><Value>نتیجه عملیات خارجی نامشخص است. مرجع اصلی را در ERP بررسی کنید؛ این صفحه درخواست را دوباره ارسال نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Reconcile"><Value>تطبیق با ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReconciledMessage"><Value>شناسه‌ها و تعداد اقلام سفارش تطبیق داده شد و فاکتورهای مشاهده‌شده در زمان بررسی ثبت شدند.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Pending"><Value>در انتظار تعیین تکلیف</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReviewRequired"><Value>نیازمند بررسی</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReportedSuccess"><Value>موفقیت اعلام‌شده (تأیید نشده)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Reconciled"><Value>تطبیق‌شده</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PrepareTitle"><Value>آماده‌سازی ارسال سفارش</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PrepareHint"><Value>قبل از ورود به صف، پیش‌نمایش محلی را بررسی کنید. تاریخ کاری ERP و واحد فروش زمان خرید را تأیید کنید. این پیش‌نمایش به ERP متصل نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.OrderDate"><Value>تاریخ کاری ERP (میلادی)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Prepare"><Value>پیش‌نمایش محلی</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ProductId"><Value>شناسه کالای ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Quantity"><Value>تعداد در کوچک‌ترین واحد ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueueConfirm"><Value>شرکت، منبع، مشتری ERP، واحد فروش زمان خرید، تعداد و تاریخ کاری را بررسی کرده‌ام و ارسال زمان‌بندی‌شده همین درخواست (ActionType 1) را تأیید می‌کنم.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Enqueue"><Value>افزودن سفارش به صف ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedMessage"><Value>سفارش برای ارسال زمان‌بندی‌شده به ERP وارد صف شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedHint"><Value>پردازشگر درخواست تأییدشده را دوباره بررسی و سپس ارسال می‌کند. هنوز قصد ارسال قطعی به ERP ثبت نشده است.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawConfirm"><Value>انصراف از درخواست محلی در صف را تأیید می‌کنم. سفارش به‌طور خودکار دوباره وارد صف نمی‌شود و هیچ سفارش خارجی ابطال نخواهد شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Withdraw"><Value>انصراف از ارسال</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawnMessage"><Value>درخواست محلی از صف ارسال خارج شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedActivity"><Value>سفارش داخلی {0} برای ارسال به ERP وارد صف شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawnActivity"><Value>درخواست در صف ERP برای سفارش داخلی {0} لغو شد.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Queued"><Value>در صف ارسال</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Withdrawn"><Value>انصراف پیش از ارسال</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.BlockedBeforeSubmit"><Value>متوقف پیش از ارسال</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.BlockedHint"><Value>اعتبارسنجی پیش از ارسال ناموفق بود. درخواست جدیدی به ERP ارسال نشد. خطا و تأیید اولیه را بررسی کنید؛ بازگشت خودکار به صف غیرفعال است.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentAutomation"><Value>پرداخت موفق و خزانه‌داری ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentId"><Value>شناسه پرداخت</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentAmountRial"><Value>مبلغ تأییدشده پرداخت (ریال)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptStatus"><Value>وضعیت دریافت ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptUnavailable"><Value>اطلاعات دریافت در دسترس نیست؛ بررسی شود</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptNotRequested"><Value>ثبت خودکار دریافت درخواست نشده است</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.InvoiceIdentity"><Value>شناسه و شماره فاکتور</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptAmount"><Value>مبلغ دریافت ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptReference"><Value>مرجع دریافت</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptIdentity"><Value>شناسه و شماره دریافت</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.AwaitingInvoice"><Value>در انتظار فاکتور تأییدشده</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReceiptReported"><Value>دریافت اعلام‌شده؛ در انتظار تطبیق تسویه</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Title"><Value>همگام‌سازی موجودی</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Ownership"><Value>مدیریت موجودی</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.ExternalHint"><Value>اگر موجودی را با Job دیتابیس یا فرایند دیگری به‌روز می‌کنید، هر دو گزینه را خاموش بگذارید. خواندن موجودی ERP همچنان فعال است؛ زمان‌بندی ERP موجودی کالا را تغییر نمی‌دهد.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.EnableDraft"><Value>به‌روزرسانی موجودی پیش‌نویس‌ها</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.DraftHint"><Value>فقط کالاهای ساده منتشرنشده، غیرفعال برای خرید و بدون سابقه سفارش.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.EnableLive"><Value>کاهش موجودی کالاهای فعال از ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.LiveHint"><Value>فقط موجودی محلی واجد شرایط را کاهش می‌دهد؛ موجودی قابل فروش را خودکار افزایش نمی‌دهد و رزروهای سفارش را بازنویسی نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SingleWriterHint"><Value>فقط یک متولی همگام‌سازی موجودی انتخاب کنید. ذخیره، هر دو مسیر موجودی این شرکت را تنظیم می‌کند؛ Job خارجی و همگام‌سازی ERP را هم‌زمان فعال نکنید.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.OtherConnectionHint"><Value>اتصال دیگری مسیر فعال موجودی این شرکت را دارد. ذخیره، آن مسیر را غیرفعال می‌کند یا مسیر انتخابی را به این اتصال منتقل می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Basis"><Value>منبع و واحد موجودی</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Warehouse"><Value>شناسه انبار ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.WarehouseHint"><Value>صفر فقط برای ردیف تجمیعی تأییدشده انبارها مجاز است.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SnapshotAge"><Value>حداکثر عمر اطلاعات کالا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.VerifiedUnits"><Value>تأیید می‌کنم موجودی در کوچک‌ترین واحد ERP است و انبار انتخابی صحیح است.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.NativeUnit"><Value>شناسه کوچک‌ترین واحد محلی / نام واحد ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.PackUnit"><Value>شناسه واحد بسته‌بندی محلی / نام بسته ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SharedUnitsHint"><Value>نگاشت واحدها با قیمت و ارسال سفارش مشترک است؛ آن را در تنظیمات اتصال تعریف کنید. تغییر سیاست موجودی اتصال ممکن است تنظیمات تثبیت‌شده سفارش‌های در صف را نامعتبر کند.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Schedule"><Value>زمان‌بندی موجودی</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.ScheduleHint"><Value>Job موجود ERP مسیرهای فعال را با این فاصله و اندازه دسته اجرا می‌کند. خاموش کردن هر دو گزینه زمان‌بندی موجودی را بدون تغییر مسیر قیمت یا سفارش غیرفعال می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.CurrentRoutes"><Value>مسیرهای فعلی موجودی شرکت</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Saved"><Value>تنظیمات همگام‌سازی موجودی ذخیره شد.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.OperationsHint"><Value>برای فعال یا غیرفعال کردن تغییر موجودی شرکت، از تنظیمات همگام‌سازی موجودی در اتصالات استفاده کنید.</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.LiveStockSync"><Value>کاهش موجودی کالاهای فعال</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Title"><Value>قیمت‌گذاری اختصاصی مشتریان</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Policy"><Value>سیاست قیمت‌گذاری</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Enable"><Value>استفاده از نرخ قراردادی تأییدشده مشتری از ERP</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.EnableHint"><Value>خاموش: قیمت‌گذاری بومی. روشن: مشتری واردشده و دارای نگاشت معتبر می‌تواند نرخ قراردادی منطبق دریافت کند؛ قیمت عمومی و مهمان بومی باقی می‌ماند.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.OtherConnection"><Value>مسیر قیمت این شرکت متعلق به اتصال دیگری است؛ ذخیره آن را غیرفعال یا منتقل می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.ConnectionDisabled"><Value>پیش از فعال‌سازی قیمت قراردادی، اتصال را فعال کنید.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Store"><Value>فروشگاه محلی</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.SelectStore"><Value>انتخاب فروشگاه</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.IncludesTax"><Value>مبنای مالیات نرخ قرارداد</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Unverified"><Value>تأیید نشده</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.TaxIncluded"><Value>با مالیات</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.TaxExcluded"><Value>بدون مالیات</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.DateCalendar"><Value>تقویم تاریخ‌های منبع</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Persian"><Value>شمسی</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Gregorian"><Value>میلادی</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.TimeZone"><Value>منطقه زمانی کسب‌وکار</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Currency"><Value>واحد پول تأییدشده منبع</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.VerifySemantics"><Value>مبنای نرخ قراردادی را با مدیر ERP تأیید کرده‌ام.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.SemanticsHint"><Value>تأیید کنید SalePrice برای کوچک‌ترین واحد است، مقدار خالی یا صفر به معنی بدون محدودیت است، تاریخ ابتدا و انتها شامل بازه است، نرخ دقیق مشتری بر نرخ عمومی اولویت دارد و قرارداد جایگزین تخفیف ردیف کالا می‌شود. اولویت قواعد ترکیبی حدس زده نمی‌شود. تنظیمات کش را نیز پیش از فعال‌سازی بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Fallback"><Value>در صورت نبود نرخ قراردادی قابل تأیید، قیمت‌گذاری بومی مجاز باشد.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.FallbackHint"><Value>برای نرخ ناموجود، منقضی، مبهم، پشتیبانی‌نشده، قدیمی یا ناقص و کالاهای دارای قیمت پلکانی یا ویژه بومی، قیمت‌گذاری بومی استفاده می‌شود. اگر قابل قبول نیست، قابلیت را غیرفعال نگه دارید.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Schedule"><Value>زمان‌بندی دریافت نرخ قرارداد</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.MaxAge"><Value>حداکثر عمر نرخ ذخیره‌شده (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.ScheduleHint"><Value>Job موجود ERP نرخ‌ها را در دسته‌های محدود برای کالاهای مشخص دریافت می‌کند. هنگام محاسبه قیمت محصول یا سبد خرید هیچ درخواست شبکه‌ای انجام نمی‌شود. زمان کامل همگام‌سازی باید در بازه اعتبار تأییدشده بگنجد.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Saved"><Value>تنظیمات قیمت‌گذاری اختصاصی مشتریان ذخیره شد.</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.ContractPriceSync"><Value>همگام‌سازی نرخ قراردادی مشتریان</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.ConfigurationHint"><Value>تغییر سیاست اتصال، نسخه تنظیمات را عوض می‌کند و سفارش‌های قبلاً در صف ممکن است نیازمند بررسی باشند. خاموش کردن قیمت‌گذاری فقط مسیر مربوط به آن را غیرفعال می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableDraft" AppendRootKey="false"><Value>فعال‌سازی همگام‌سازی موجودی پیش‌نویس</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableDraft.Hint" AppendRootKey="false"><Value>فقط کالاهای ساده منتشرنشده، غیرفعال برای خرید و بدون سابقه سفارش.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableLive" AppendRootKey="false"><Value>فعال‌سازی کاهش موجودی کالاهای فعال</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableLive.Hint" AppendRootKey="false"><Value>فقط موجودی محلی واجد شرایط را کاهش می‌دهد؛ Job موجودی دیتابیس را هم‌زمان اجرا نکنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockInSmallestUnitVerified" AppendRootKey="false"><Value>تأیید مبنای موجودی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockInSmallestUnitVerified.Hint" AppendRootKey="false"><Value>کوچک‌ترین واحد ERP و انبار را تأیید کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockWarehouseId" AppendRootKey="false"><Value>شناسه انبار ERP</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockWarehouseId.Hint" AppendRootKey="false"><Value>صفر به معنی ردیف تجمیعی تأییدشده است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.MaxSnapshotAgeMinutes" AppendRootKey="false"><Value>حداکثر عمر اطلاعات کالا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.MaxSnapshotAgeMinutes.Hint" AppendRootKey="false"><Value>از اطلاعات کالای قدیمی‌تر از این حد استفاده نشود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.IntervalMinutes" AppendRootKey="false"><Value>فاصله اجرا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>فاصله میان دوره‌های کامل همگام‌سازی موجودی.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.BatchSize" AppendRootKey="false"><Value>اندازه دسته</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.BatchSize.Hint" AppendRootKey="false"><Value>تعداد کالاهای نگاشت‌شده در هر صفحه زمان‌بندی.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.Enabled" AppendRootKey="false"><Value>فعال‌سازی قیمت قراردادی مشتری</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.Enabled.Hint" AppendRootKey="false"><Value>فقط نرخ دقیق و تأییدشده مشتری را اعمال کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.StoreId" AppendRootKey="false"><Value>فروشگاه محلی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.StoreId.Hint" AppendRootKey="false"><Value>فروشگاهی که مجاز به استفاده از نرخ‌های این منبع است.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.SemanticsVerified" AppendRootKey="false"><Value>تأیید مبنای قرارداد</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.SemanticsVerified.Hint" AppendRootKey="false"><Value>مبنای واحد قیمت، تاریخ، محدوده و اولویت را با مدیر ERP تأیید کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.NativeFallbackApproved" AppendRootKey="false"><Value>تأیید قیمت جایگزین بومی</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.NativeFallbackApproved.Hint" AppendRootKey="false"><Value>وقتی قرارداد قابل تطبیق نیست از قیمت‌گذاری بومی استفاده شود.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IncludesTax" AppendRootKey="false"><Value>مبنای مالیات نرخ قرارداد</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IncludesTax.Hint" AppendRootKey="false"><Value>باید با تنظیمات مالیات فروشگاه مطابقت داشته باشد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.DateCalendar" AppendRootKey="false"><Value>تقویم تاریخ منبع</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.DateCalendar.Hint" AppendRootKey="false"><Value>تقویم تأییدشده ERP را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BusinessTimeZone" AppendRootKey="false"><Value>منطقه زمانی کسب‌وکار</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BusinessTimeZone.Hint" AppendRootKey="false"><Value>منطقه زمانی تعیین تاریخ اعتبار قرارداد.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.MaxAgeMinutes" AppendRootKey="false"><Value>حداکثر عمر نرخ (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.MaxAgeMinutes.Hint" AppendRootKey="false"><Value>نرخ‌های قدیمی اعمال نشوند.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IntervalMinutes" AppendRootKey="false"><Value>فاصله اجرا (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>فاصله میان دوره‌های کامل دریافت نرخ.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BatchSize" AppendRootKey="false"><Value>اندازه دسته</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BatchSize.Hint" AppendRootKey="false"><Value>حداکثر تعداد کالاهای نگاشت‌شده در هر صفحه زمان‌بندی.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_policy_unverified"><Value>سیاست قیمت قراردادی تأیید نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_policy_invalid"><Value>سیاست قیمت قراردادی نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_timezone_invalid"><Value>منطقه زمانی قرارداد نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_store_or_currency_invalid"><Value>فروشگاه معتبر با ارز پایه ریال انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_receipt_policy_unverified"><Value>سیاست حسابداری ثبت دریافت تأیید نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.native_order_catalog_snapshot_stale"><Value>اطلاعات نگاشت کالای سفارش قدیمی است.</Value></LocaleResource>
 </Language>

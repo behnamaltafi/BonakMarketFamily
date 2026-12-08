@@ -118,13 +118,13 @@
     <LocaleResource Name="Admin.ProviderHint"><Value>Customer writes remain disabled unless explicitly enabled after verification.</Value></LocaleResource>
     <LocaleResource Name="Admin.TestConnection"><Value>Test saved connection (read only)</Value></LocaleResource>
     <LocaleResource Name="Admin.RegisterScheduler"><Value>Register native scheduler</Value></LocaleResource>
-    <LocaleResource Name="Admin.OperationsHint"><Value>One connection per company and operation. Product staging uses its configured schedule. The native ERP scheduler also processes due customer lookup retries; it never creates customers. Customer preview returns no personal data. Customer writes are disabled by default; no admin write action is available.</Value></LocaleResource>
+    <LocaleResource Name="Admin.OperationsHint"><Value>One connection per company and operation. Product staging, public price and draft stock application use their configured schedules; application requires explicit verified settings. The native ERP scheduler also processes due customer lookup retries; it never creates customers. Customer preview returns no personal data. Customer writes are disabled by default; no admin write action is available.</Value></LocaleResource>
     <LocaleResource Name="Admin.SaveRoute"><Value>Save / replace route</Value></LocaleResource>
     <LocaleResource Name="Admin.SelectCompany"><Value>Select a company</Value></LocaleResource>
     <LocaleResource Name="Admin.SelectConnection"><Value>Select a connection</Value></LocaleResource>
     <LocaleResource Name="Admin.Interval"><Value>Interval (minutes)</Value></LocaleResource>
     <LocaleResource Name="Admin.BatchSize"><Value>Batch size</Value></LocaleResource>
-    <LocaleResource Name="Admin.ScheduleProducts"><Value>Schedule products</Value></LocaleResource>
+    <LocaleResource Name="Admin.ScheduleProducts"><Value>Enable schedule (supported catalog operations)</Value></LocaleResource>
     <LocaleResource Name="Admin.Scheduled"><Value>Scheduled</Value></LocaleResource>
     <LocaleResource Name="Admin.NextOffset"><Value>Next offset</Value></LocaleResource>
     <LocaleResource Name="Admin.LastComplete"><Value>Last completed (UTC)</Value></LocaleResource>
@@ -299,4 +299,151 @@
     <LocaleResource Name="Plugins.ERP.Title" AppendRootKey="false"><Value>ERP Integration</Value></LocaleResource>
     <LocaleResource Name="Plugins.ERP.Yes" AppendRootKey="false"><Value>Yes</Value></LocaleResource>
     <LocaleResource Name="Plugins.FriendlyName.BonakMarket.ERP" AppendRootKey="false"><Value>ERP Integration</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Orders"><Value>Orders</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Invoices"><Value>Invoices</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.InvoiceDetails"><Value>Invoice items</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.ReturnedInvoices"><Value>Returned invoices</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Receipts"><Value>Receipts</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Settlements"><Value>Settlements</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.Distributions"><Value>Distributions</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.PublicPriceSync"><Value>Public price application</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.DraftStockSync"><Value>Draft stock application</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Title"><Value>Order reconciliation</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Hint"><Value>Search a native order and its configured ERP company/source. Verification reads the external order and invoices; it never submits a write to ERP.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.LocalOrder"><Value>Local order ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Documents"><Value>Reported external documents</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentType"><Value>Document type</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentId"><Value>Document ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.DocumentNumber"><Value>Document number</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Invoices"><Value>Observed invoices</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ExternalOrder"><Value>External order ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.InvoiceHint"><Value>Point-in-time observation only. An empty list does not prove that no invoice exists; this is not settlement evidence.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.UnknownHint"><Value>The external outcome is uncertain. Investigate the original reference in ERP; this page never retries a submission.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Reconcile"><Value>Verify against ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReconciledMessage"><Value>The reported order identities and quantities were verified; invoices observed at the time of verification were recorded.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Pending"><Value>Pending / uncertain</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReviewRequired"><Value>Review required</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReportedSuccess"><Value>Reported success (not verified)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Reconciled"><Value>Verified read-back</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PrepareTitle"><Value>Prepare order dispatch</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PrepareHint"><Value>Create a local preview before queuing. Verify the ERP business date and historical sale units. This preview does not contact ERP.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.OrderDate"><Value>ERP business date (Gregorian)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Prepare"><Value>Prepare local preview</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ProductId"><Value>ERP product ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Quantity"><Value>Quantity in smallest ERP unit</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueueConfirm"><Value>I verified the company, source, ERP customer, historical sale units, quantities and business date. I authorize scheduled submission of this request only (ActionType 1).</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Enqueue"><Value>Queue order for ERP</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedMessage"><Value>Order queued for scheduled ERP submission.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedHint"><Value>The worker will validate and submit the approved request. No ERP submission has been reserved yet.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawConfirm"><Value>I confirm withdrawal of this local queued request. It cannot be requeued automatically and no external order will be cancelled.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Withdraw"><Value>Withdraw queued request</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawnMessage"><Value>The local queued request was withdrawn.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.QueuedActivity"><Value>Queued native order {0} for ERP submission.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.WithdrawnActivity"><Value>Withdrew queued ERP request for native order {0}.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Queued"><Value>Queued for submission</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.Withdrawn"><Value>Withdrawn before submission</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.BlockedBeforeSubmit"><Value>Blocked before submission</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.BlockedHint"><Value>Preflight validation failed before submission. No new ERP request was sent. Review the error and original approval; automatic requeue is disabled.</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentAutomation"><Value>Applied payment / ERP treasury</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentId"><Value>Payment ID</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.PaymentAmountRial"><Value>Verified payment (IRR)</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptStatus"><Value>ERP receipt status</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptUnavailable"><Value>Receipt evidence unavailable; investigate</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptNotRequested"><Value>No automatic receipt requested</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.InvoiceIdentity"><Value>Invoice ID / number</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptAmount"><Value>ERP receipt amount</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptReference"><Value>Receipt reference</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.ReceiptIdentity"><Value>Receipt ID / number</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.AwaitingInvoice"><Value>Waiting for verified invoice</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.ReceiptReported"><Value>Receipt reported; checking settlement</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Title"><Value>Inventory synchronization</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Ownership"><Value>Inventory ownership</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.ExternalHint"><Value>Leave both switches off to let a database job or another external process manage stock. ERP stock reads remain available; the ERP scheduler will not change product stock.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.EnableDraft"><Value>Update eligible draft inventory</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.DraftHint"><Value>Only unpublished, purchase-disabled simple products without order history.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.EnableLive"><Value>Reduce published inventory from ERP</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.LiveHint"><Value>Only decreases eligible local stock. Never automatically increases available stock or replaces native order reservations.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SingleWriterHint"><Value>Choose one stock synchronization owner. Saving applies both stock routes for this company; do not run the external stock job concurrently with enabled ERP stock application.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.OtherConnectionHint"><Value>Another connection owns an enabled stock route for this company. Saving disables it or moves the selected route to this connection.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Basis"><Value>Stock source and units</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Warehouse"><Value>ERP warehouse ID</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.WarehouseHint"><Value>Use zero only for an explicitly verified aggregate warehouse row.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SnapshotAge"><Value>Maximum product snapshot age (minutes)</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.VerifiedUnits"><Value>I verified stock is in the smallest ERP unit and the selected warehouse is correct.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.NativeUnit"><Value>Smallest native unit ID / ERP unit name</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.PackUnit"><Value>Native pack unit ID / ERP pack name</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.SharedUnitsHint"><Value>Unit mappings are shared with pricing and order export. Configure them in the existing connection options. Changing the stock provider policy may invalidate previously pinned order configuration.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Schedule"><Value>Stock schedule</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.ScheduleHint"><Value>The existing ERP scheduler runs enabled routes using this interval and batch size. Saving with both switches off disables both stock schedules without changing price or order routes.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.CurrentRoutes"><Value>Current company stock routes</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.Saved"><Value>Inventory synchronization settings saved.</Value></LocaleResource>
+    <LocaleResource Name="InventorySettings.OperationsHint"><Value>To enable or disable stock writes for a company, use Inventory synchronization in Connections.</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.LiveStockSync"><Value>Published stock reduction</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Title"><Value>Customer contract pricing</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Policy"><Value>Pricing policy</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Enable"><Value>Use verified ERP customer contract prices</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.EnableHint"><Value>Off: use native pricing. On: eligible signed-in linked customers may receive a matching contract line price; public prices and guest prices remain native.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.OtherConnection"><Value>Another connection owns this company pricing route. Saving will disable or move that route.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.ConnectionDisabled"><Value>Enable the connection before enabling contract pricing.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Store"><Value>Native store</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.SelectStore"><Value>Select store</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.IncludesTax"><Value>Source contract price tax basis</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Unverified"><Value>Not verified</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.TaxIncluded"><Value>Includes tax</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.TaxExcluded"><Value>Excludes tax</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.DateCalendar"><Value>Source date calendar</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Persian"><Value>Persian (Jalali)</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Gregorian"><Value>Gregorian</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.TimeZone"><Value>Business time zone</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Currency"><Value>Verified source currency</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.VerifySemantics"><Value>I verified the contract semantics with the ERP administrator.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.SemanticsHint"><Value>Verify SalePrice per smallest unit, null or zero means unrestricted, inclusive start/end dates, exact customer rate outranks public rate, and the contract replaces line discounts. Competing contextual rules are not inferred. Confirm caching configuration before activation.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Fallback"><Value>Allow native pricing when a verified contract cannot be selected.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.FallbackHint"><Value>Missing, expired, ambiguous, unsupported, stale or incomplete rates and products with native tier/special prices use native calculation. If this is not acceptable, keep this feature disabled.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Schedule"><Value>Contract-rate synchronization</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.MaxAge"><Value>Maximum snapshot age (minutes)</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.ScheduleHint"><Value>The existing ERP scheduler reads exact product rates in bounded batches. No network request is performed while calculating a cart or product price. The whole scan must fit within the approved freshness window.</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.Saved"><Value>Customer contract pricing settings saved.</Value></LocaleResource>
+    <LocaleResource Name="Admin.Operation.ContractPriceSync"><Value>Customer contract rate synchronization</Value></LocaleResource>
+    <LocaleResource Name="ContractPricing.ConfigurationHint"><Value>Changing provider policy rotates the saved connection version. Orders already queued against the old version may require review. Switching pricing off only disables its route.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableDraft" AppendRootKey="false"><Value>Enable draft inventory synchronization</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableDraft.Hint" AppendRootKey="false"><Value>Only unpublished, purchase-disabled simple products without order history.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableLive" AppendRootKey="false"><Value>Enable published stock reduction</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.EnableLive.Hint" AppendRootKey="false"><Value>Only reduce eligible native stock. Do not run a separate SQL stock job concurrently.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockInSmallestUnitVerified" AppendRootKey="false"><Value>Stock basis verified</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockInSmallestUnitVerified.Hint" AppendRootKey="false"><Value>Confirm smallest ERP unit and warehouse.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockWarehouseId" AppendRootKey="false"><Value>ERP warehouse ID</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.StockWarehouseId.Hint" AppendRootKey="false"><Value>Zero means an explicitly approved aggregate row.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.MaxSnapshotAgeMinutes" AppendRootKey="false"><Value>Maximum snapshot age (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.MaxSnapshotAgeMinutes.Hint" AppendRootKey="false"><Value>Do not use catalog snapshots older than this limit.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.IntervalMinutes" AppendRootKey="false"><Value>Interval (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>Interval between completed inventory sweeps.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.BatchSize" AppendRootKey="false"><Value>Batch size</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.InventorySettings.Fields.BatchSize.Hint" AppendRootKey="false"><Value>Number of mapped products per scheduled page.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.Enabled" AppendRootKey="false"><Value>Enable customer contract pricing</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.Enabled.Hint" AppendRootKey="false"><Value>Use a verified exact customer rate only.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.StoreId" AppendRootKey="false"><Value>Native store</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.StoreId.Hint" AppendRootKey="false"><Value>Store authorized to use the configured source rates.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.SemanticsVerified" AppendRootKey="false"><Value>Verified contract semantics</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.SemanticsVerified.Hint" AppendRootKey="false"><Value>Confirm smallest-unit price, date range, scope and priority with ERP administrator.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.NativeFallbackApproved" AppendRootKey="false"><Value>Native fallback approved</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.NativeFallbackApproved.Hint" AppendRootKey="false"><Value>Use native pricing when the contract is unresolved.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IncludesTax" AppendRootKey="false"><Value>Source tax basis</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IncludesTax.Hint" AppendRootKey="false"><Value>Must match the native store tax setting.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.DateCalendar" AppendRootKey="false"><Value>Source date calendar</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.DateCalendar.Hint" AppendRootKey="false"><Value>Select the verified ERP calendar.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BusinessTimeZone" AppendRootKey="false"><Value>Business time zone</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BusinessTimeZone.Hint" AppendRootKey="false"><Value>Time zone used to determine contract validity dates.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.MaxAgeMinutes" AppendRootKey="false"><Value>Maximum snapshot age (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.MaxAgeMinutes.Hint" AppendRootKey="false"><Value>Do not apply stale contract rates.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IntervalMinutes" AppendRootKey="false"><Value>Interval (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.IntervalMinutes.Hint" AppendRootKey="false"><Value>Interval between completed contract-rate sweeps.</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BatchSize" AppendRootKey="false"><Value>Batch size</Value></LocaleResource>
+    <LocaleResource Name="Plugins.ERP.ContractPricing.Fields.BatchSize.Hint" AppendRootKey="false"><Value>Maximum number of mapped products in one scheduled page.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_policy_unverified"><Value>Contract price policy is not verified.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_policy_invalid"><Value>Contract price policy is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_timezone_invalid"><Value>The contract business time zone is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_contract_price_store_or_currency_invalid"><Value>Select a valid store with IRR primary currency.</Value></LocaleResource>
+    <LocaleResource Name="Errors.erp_receipt_policy_unverified"><Value>Receipt accounting policy has not been approved.</Value></LocaleResource>
+    <LocaleResource Name="Errors.native_order_catalog_snapshot_stale"><Value>The order product mapping snapshot is stale.</Value></LocaleResource>
 </Language>

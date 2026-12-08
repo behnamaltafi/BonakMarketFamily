@@ -15,7 +15,7 @@ public sealed class VaranegarODataClient(ErpHttpClient http, ErpEndpointPolicy e
         => ReadAsync<T>(c, entity, skip, take, "Id", null, ct);
 
     // Customer queries use CustId and a provider-built, validated filter.
-    internal async Task<List<T>> ReadAsync<T>(ErpConnection c, string entity, int skip, int take, string orderBy, string filter, CancellationToken ct)
+    internal async Task<List<T>> ReadAsync<T>(ErpConnection c, string entity, int skip, int take, string orderBy, string filter, CancellationToken ct, bool requireSamePath = false)
     {
         if (!c.Enabled) throw new ErpIntegrationException("connection_disabled");
         if (skip < 0 || take is < 1 or > 100 || c.TimeoutSeconds is < 1 or > 120)
@@ -58,7 +58,7 @@ public sealed class VaranegarODataClient(ErpHttpClient http, ErpEndpointPolicy e
                     if (rows.Count < take)
                     {
                         next = endpoints.SameOrigin(root, new Uri(previous, link.GetString()));
-                        if (orderBy == "CustId" && next.AbsolutePath != endpoint.AbsolutePath)
+                        if ((requireSamePath || orderBy == "CustId") && next.AbsolutePath != endpoint.AbsolutePath)
                             throw new ErpIntegrationException("unexpected_destination");
                     }
                 }

@@ -145,6 +145,47 @@ public class VaranegarProviderTests
     }
 
     [Test]
+    public async Task Exact_contract_price_read_filters_product_and_normalizes_currency()
+    {
+        var connection = ContractConnection();
+        using var handler = new ErpTestHttpHandler(_ => Reply("""
+            {"value":[{"Id":1,"GoodsRef":125,"CustRef":15,"SalePrice":123,"StartDate":"1405/01/01","EndDate":"1405/12/29"}]}
+            """));
+        var rows = await Provider(handler).GetProductPricesAsync(connection, "125", CancellationToken.None);
+        Assert.That(rows, Has.Count.EqualTo(1));
+        Assert.That(rows[0].CustomerId, Is.EqualTo("15"));
+        Assert.That(rows[0].RialPrices.SalePrice, Is.EqualTo(1230m));
+        Assert.That(Uri.UnescapeDataString(handler.Requests[0].Query), Does.Contain("GoodsRef eq 125"));
+    }
+
+    [Test]
+    public void Exact_contract_price_read_rejects_wrong_product()
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply("""
+            {"value":[{"Id":1,"GoodsRef":126,"CustRef":15,"SalePrice":123}]}
+            """));
+        var error = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await Provider(handler).GetProductPricesAsync(ContractConnection(), "125", CancellationToken.None));
+        Assert.That(error.Code, Is.EqualTo("erp_contract_price_feed_invalid"));
+    }
+
+    private static ErpConnection ContractConnection()
+    {
+        var connection = Connection();
+        connection.ProviderSettingsJson = ErpSettingsJson.Write(new VaranegarSettings
+        {
+            PriceCurrencyCode = "IRT",
+            CatalogApplication = new ErpCatalogApplicationSettings { NativeSmallestUnitId = 1, ErpSmallestUnitName = "unit" },
+            ContractPricing = new ErpContractPricingSettings
+            {
+                Enabled = true, StoreId = 1, SemanticsVerified = true, NativeFallbackApproved = true,
+                IncludesTax = false, DateCalendar = "Persian", BusinessTimeZone = "Asia/Tehran"
+            }
+        });
+        return connection;
+    }
+
+    [Test]
     public void Cross_origin_next_link_is_rejected_before_sending()
     {
         using var handler = new ErpTestHttpHandler(_ => Reply("""

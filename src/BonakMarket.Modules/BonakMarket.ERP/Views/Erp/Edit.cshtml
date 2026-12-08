@@ -7,6 +7,7 @@
         @if (Model.Id > 0 && Model.Provider == "Varanegar")
         {
             <a asp-action="InventorySettings" asp-route-id="@Model.Id" class="btn btn-outline-primary">@T("Plugins.ERP.InventorySettings.Title")</a>
+            <a asp-controller="ErpContractPricing" asp-action="Index" asp-route-id="@Model.Id" class="btn btn-outline-primary">@T("Plugins.ERP.ContractPricing.Title")</a>
         }
         <a asp-action="Index" class="btn btn-outline-secondary">@T("Plugins.ERP.Admin.Connections")</a>
     </div>

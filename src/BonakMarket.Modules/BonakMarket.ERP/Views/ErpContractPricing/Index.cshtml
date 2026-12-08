@@ -1,0 +1,119 @@
+@model ContractPricingModel
+@{ Layout = "_ConfigureModule"; }
+<partial name="_ErpNavigation" />
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="mb-1">@T("Plugins.ERP.ContractPricing.Title")</h4>
+        <span class="text-muted">@Model.CompanyCode / @Model.SourceCode / @Model.ConnectionName</span>
+    </div>
+    <a asp-controller="Erp" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">@T("Plugins.ERP.Admin.Connection")</a>
+</div>
+<form asp-action="Save" method="post">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input asp-for="Id" type="hidden" />
+    <input asp-for="ConfigurationVersion" type="hidden" />
+    <input asp-for="RouteRevision" type="hidden" />
+    <div class="card mb-3">
+        <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.ContractPricing.Policy")</h5></div>
+        <div class="card-body">
+            <div class="form-check mb-3">
+                <input asp-for="Enabled" class="form-check-input" />
+                <label asp-for="Enabled" class="form-check-label">@T("Plugins.ERP.ContractPricing.Enable")</label>
+                <small class="form-text text-muted">@T("Plugins.ERP.ContractPricing.EnableHint")</small>
+            </div>
+            @if (Model.OtherConnectionEnabled)
+            {
+                <p class="text-warning">@T("Plugins.ERP.ContractPricing.OtherConnection")</p>
+            }
+            @if (!Model.ConnectionEnabled)
+            {
+                <p class="text-warning">@T("Plugins.ERP.ContractPricing.ConnectionDisabled")</p>
+            }
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label asp-for="StoreId">@T("Plugins.ERP.ContractPricing.Store")</label>
+                    <select asp-for="StoreId" class="form-control">
+                        <option value="">@T("Plugins.ERP.ContractPricing.SelectStore")</option>
+                        @foreach (var store in Model.Stores)
+                        {
+                            <option value="@store.Id">@store.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group col-md-6">
+                    <label asp-for="IncludesTax">@T("Plugins.ERP.ContractPricing.IncludesTax")</label>
+                    <select asp-for="IncludesTax" class="form-control">
+                        <option value="">@T("Plugins.ERP.ContractPricing.Unverified")</option>
+                        <option value="true">@T("Plugins.ERP.ContractPricing.TaxIncluded")</option>
+                        <option value="false">@T("Plugins.ERP.ContractPricing.TaxExcluded")</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label asp-for="DateCalendar">@T("Plugins.ERP.ContractPricing.DateCalendar")</label>
+                    <select asp-for="DateCalendar" class="form-control">
+                        <option value="Persian">@T("Plugins.ERP.ContractPricing.Persian")</option>
+                        <option value="Gregorian">@T("Plugins.ERP.ContractPricing.Gregorian")</option>
+                    </select>
+                </div>
+                <div class="form-group col-md-6">
+                    <label asp-for="BusinessTimeZone">@T("Plugins.ERP.ContractPricing.TimeZone")</label>
+                    <input asp-for="BusinessTimeZone" class="form-control" dir="ltr" />
+                </div>
+            </div>
+            <p class="mb-1">@T("Plugins.ERP.ContractPricing.Currency"): @Model.PriceCurrencyCode</p>
+            <p class="mb-1">@T("Plugins.ERP.InventorySettings.NativeUnit"): @Model.NativeSmallestUnitId / @Model.ErpSmallestUnitName</p>
+            <p class="mb-3">@T("Plugins.ERP.InventorySettings.PackUnit"): @Model.NativePackUnitId / @Model.ErpPackUnitName</p>
+            <div class="form-check mb-3">
+                <input asp-for="SemanticsVerified" class="form-check-input" />
+                <label asp-for="SemanticsVerified" class="form-check-label">@T("Plugins.ERP.ContractPricing.VerifySemantics")</label>
+                <small class="form-text text-muted">@T("Plugins.ERP.ContractPricing.SemanticsHint")</small>
+            </div>
+            <div class="form-check">
+                <input asp-for="NativeFallbackApproved" class="form-check-input" />
+                <label asp-for="NativeFallbackApproved" class="form-check-label">@T("Plugins.ERP.ContractPricing.Fallback")</label>
+                <small class="form-text text-muted">@T("Plugins.ERP.ContractPricing.FallbackHint")</small>
+            </div>
+        </div>
+    </div>
+    <div class="card mb-3">
+        <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.ContractPricing.Schedule")</h5></div>
+        <div class="card-body">
+            <div class="form-row">
+                <div class="form-group col-md-4">
+                    <label asp-for="IntervalMinutes">@T("Plugins.ERP.Admin.Interval")</label>
+                    <input asp-for="IntervalMinutes" class="form-control" type="number" min="1" max="10080" />
+                </div>
+                <div class="form-group col-md-4">
+                    <label asp-for="BatchSize">@T("Plugins.ERP.Admin.BatchSize")</label>
+                    <input asp-for="BatchSize" class="form-control" type="number" min="1" max="10" />
+                </div>
+                <div class="form-group col-md-4">
+                    <label asp-for="MaxAgeMinutes">@T("Plugins.ERP.ContractPricing.MaxAge")</label>
+                    <input asp-for="MaxAgeMinutes" class="form-control" type="number" min="1" max="10080" />
+                </div>
+            </div>
+            <p class="text-muted mb-0">@T("Plugins.ERP.ContractPricing.ScheduleHint")</p>
+        </div>
+    </div>
+    <button class="btn btn-primary mb-3" type="submit">@T("Admin.Common.Save")</button>
+</form>
+<div class="card">
+    <div class="card-header"><h5 class="mb-0">@T("Plugins.ERP.Admin.RecentRuns")</h5></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>@T("Plugins.ERP.CustomerMappings.Started")</th><th>@T("Plugins.ERP.CustomerMappings.Status")</th><th>@T("Plugins.ERP.Admin.RowCount")</th><th>@T("Plugins.ERP.CustomerMappings.Error")</th></tr></thead>
+            <tbody>
+            @foreach (var run in Model.Runs)
+            {
+                <tr><td>@run.StartedUtc</td><td>@T("Plugins.ERP.CustomerMappings.Run." + run.Status)</td><td>@run.Rows</td><td>@run.ErrorCode</td></tr>
+            }
+            @if (Model.Runs.Count == 0)
+            {
+                <tr><td colspan="4" class="text-muted text-center">@T("Plugins.ERP.Admin.Empty")</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -22,7 +22,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
     public async Task<IActionResult> Index(CancellationToken ct)
         => View(new ErpIndexModel(await db.Set<ErpConnection>().AsNoTracking().OrderBy(x => x.CompanyCode)
             .Select(x => new ErpConnectionListItem(x.Id, x.CompanyCode, x.Code, x.Name, x.Provider, x.Enabled, x.SourceCode)).ToListAsync(ct),
-            await db.Set<ErpSyncRun>().AsNoTracking().Where(x => x.Operation == "Products" || x.Operation == "PublicPriceSync" || x.Operation == "DraftStockSync" || x.Operation == "LiveStockSync").OrderByDescending(x => x.Id).Take(50).ToListAsync(ct)));
+            await db.Set<ErpSyncRun>().AsNoTracking().Where(x => x.Operation == "Products" || x.Operation == "PublicPriceSync" || x.Operation == "DraftStockSync" || x.Operation == "LiveStockSync" || x.Operation == "ContractPriceSync").OrderByDescending(x => x.Id).Take(50).ToListAsync(ct)));
 
     public async Task<IActionResult> Operations(CancellationToken ct)
         => View(new OperationsModel(await db.Set<ErpOperationConfiguration>().AsNoTracking().OrderBy(x => x.CompanyCode).ThenBy(x => x.Operation).ToListAsync(ct),
@@ -34,7 +34,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
     public async Task<IActionResult> SaveOperation(OperationModel model, CancellationToken ct)
     {
         if (!ModelState.IsValid) return BadRequest("invalid_operation");
-        if ((model.Operation is "DraftStockSync" or "LiveStockSync") &&
+        if ((model.Operation is "DraftStockSync" or "LiveStockSync" or "ContractPriceSync") &&
             !await Services.Permissions.AuthorizeAsync(Permissions.Catalog.Product.Update))
             return StatusCode(403);
         var connection = await db.Set<ErpConnection>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == model.ConnectionId, ct);

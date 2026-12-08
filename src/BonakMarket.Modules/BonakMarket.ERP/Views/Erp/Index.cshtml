@@ -25,6 +25,7 @@
                         @if (c.Provider == "Varanegar")
                         {
                             <a class="btn btn-sm btn-outline-secondary" asp-action="InventorySettings" asp-route-id="@c.Id">@T("Plugins.ERP.InventorySettings.Title")</a>
+                            <a class="btn btn-sm btn-outline-secondary" asp-controller="ErpContractPricing" asp-action="Index" asp-route-id="@c.Id">@T("Plugins.ERP.ContractPricing.Title")</a>
                         }
                         <a class="btn btn-sm btn-outline-secondary" asp-action="Catalog" asp-route-id="@c.Id">@T("Plugins.ERP.Admin.Catalog")</a>
                     </td>

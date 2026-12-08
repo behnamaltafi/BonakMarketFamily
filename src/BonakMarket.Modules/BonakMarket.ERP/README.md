@@ -58,8 +58,11 @@ See [native order dispatch](README.order-dispatch.md) for explicit order staging
 ## Scheduled catalog application
 See [catalog application](README.catalog-application.md) for opt-in public base-price application, draft stock synchronization and reduction-only live stock. Admin inventory switches can disable both ERP stock writers when external SQL jobs own stock. Automatic replenishment remains unsupported.
 
+## Customer-specific contract pricing
+See [contract pricing](README.contract-pricing.md) for the opt-in exact-customer native price calculator and bounded scheduled snapshots.
+
 ## Not yet enabled
-Automatic live stock replenishment/replacement, customer-specific price application, cursor/delta sync and full snapshot consistency, automatic customer registration, split-order or partial-payment treasury automation, authoritative unknown-outcome recovery and customer-specific pricing require subsequent phases. Varanegar CreateOrder supports ActionType 1 (request only) and 5 (request + special invoice), plus free-invoice actions in revision history. Standalone write commands validate ReferenceKey, Persian date, smallest-unit quantities and MessageType semantics; automatic request-only order and single-invoice receipt workflows now persist exact document evidence; live contract verification and uncertain-outcome recovery remain required. Do not use a live write as a test.
+Automatic live stock replenishment/replacement, contextual customer-group/region/payment price precedence, cursor/delta sync and full snapshot consistency, automatic customer registration, split-order or partial-payment treasury automation, authoritative unknown-outcome recovery and contextual contract price precedence require subsequent phases. Varanegar CreateOrder supports ActionType 1 (request only) and 5 (request + special invoice), plus free-invoice actions in revision history. Standalone write commands validate ReferenceKey, Persian date, smallest-unit quantities and MessageType semantics; automatic request-only order and single-invoice receipt workflows now persist exact document evidence; live contract verification and uncertain-outcome recovery remain required. Do not use a live write as a test.
 No new dependencies. Build and validate the migration on a disposable SQL Server database before deployment. Real endpoint fixtures, authentication parameters and currency/unit/warehouse policies are required before production rollout.
 
 ## Tests

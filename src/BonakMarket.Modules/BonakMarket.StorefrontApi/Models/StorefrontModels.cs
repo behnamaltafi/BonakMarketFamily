@@ -167,6 +167,7 @@ public sealed class UpdateCartItem : IValidatableObject
     }
 }
 
+#nullable enable
 public record PageDto<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount, int TotalPages)
 {
     public bool HasNextPage => Page < TotalPages;
@@ -174,11 +175,10 @@ public record PageDto<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Tot
 }
 public class PageRequest
 {
-    [Range(1, StorefrontLimits.MaxPage)] public int Page { get; set; } = 1;
-    [Range(1, StorefrontLimits.MaxPageSize)] public int PageSize { get; set; } = 20;
+    [Range(1, StorefrontLimits.MaxPage)] public int Page { get; set; } = StorefrontLimits.DefaultPage;
+    [Range(1, StorefrontLimits.MaxPageSize)] public int PageSize { get; set; } = StorefrontLimits.DefaultPageSize;
 }
 public enum CatalogSort { Initial, NameAsc, NameDesc, PriceAsc, PriceDesc, Newest, BestSellers, DiscountDesc, ProfitMarginDesc }
-#nullable enable
 public class ProductFilterRequest : SearchPageRequest, IValidatableObject
 {
     /// <summary>Category IDs, matched using OR.</summary>

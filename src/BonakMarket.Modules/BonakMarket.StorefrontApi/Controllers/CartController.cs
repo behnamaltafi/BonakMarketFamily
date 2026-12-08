@@ -1,7 +1,9 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Security;
 using BonakMarket.StorefrontApi.Models;
+using BonakMarket.StorefrontApi.Queries;
 using BonakMarket.StorefrontApi.Security;
 using BonakMarket.StorefrontApi.Services;
 
@@ -39,6 +41,23 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
 
     [HttpGet("items"), AllowGuestCart]
     public async Task<ActionResult<List<CartItemDto>>> Items() => Ok(await cart.ItemsAsync());
+
+    /// <summary>Administrator-configured cross-sells for the current shopping cart.</summary>
+    [HttpGet("cross-sells"), AllowGuestCart]
+    [StorefrontPermission(StorefrontPermissions.Catalog)]
+    public async Task<ActionResult<List<ProductDto>>> CrossSells([FromServices] CatalogFacade catalog,
+        [FromServices] ShoppingCartSettings settings, CancellationToken ct,
+        [FromQuery, Range(1, StorefrontLimits.MaxPageSize)] int? limit = null)
+    {
+        var effectiveLimit = ProductRecommendationQueries.CrossSellLimit(settings.CrossSellsNumber, limit);
+        if (effectiveLimit == 0)
+        {
+            return Ok(new List<ProductDto>());
+        }
+
+        var items = await cart.ItemsAsync();
+        return Ok(await catalog.CrossSellsAsync(items, effectiveLimit, ct));
+    }
 
     [HttpPost("items"), AllowGuestCart]
     public async Task<ActionResult<CartStateDto>> Add([FromBody] AddCartItem request, CancellationToken ct) =>

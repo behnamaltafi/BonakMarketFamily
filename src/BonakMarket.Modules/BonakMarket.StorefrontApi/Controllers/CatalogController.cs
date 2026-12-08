@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using BonakMarket.Core.Catalog.Search;
 using BonakMarket.Core;
@@ -46,6 +47,20 @@ public sealed class CatalogController(CatalogFacade catalog) : StorefrontControl
         var item = await catalog.DetailAsync(id, ct);
         if (item == null) return Error(404, "product_not_found");
         return Ok(item);
+    }
+
+    /// <summary>Administrator-configured related products for a visible product.</summary>
+    [HttpGet("{id:int}/related"), PublicCatalog]
+    public async Task<ActionResult<List<ProductDto>>> Related(int id, CancellationToken ct,
+        [FromQuery, Range(1, StorefrontLimits.MaxPageSize)] int limit = 10)
+    {
+        var items = await catalog.RelatedAsync(id, limit, ct);
+        if (items == null)
+        {
+            return Error(404, "product_not_found");
+        }
+
+        return Ok(items);
     }
 
     /// <summary>Read-only price and validation for an explicit selection; does not add items to the cart.</summary>

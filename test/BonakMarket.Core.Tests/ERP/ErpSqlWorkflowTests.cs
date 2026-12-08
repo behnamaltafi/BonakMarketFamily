@@ -857,4 +857,44 @@ public sealed class ErpSqlWorkflowTests(bool migrated) : ServiceTestBase
         Assert.ThrowsAsync<ErpIntegrationException>(async () => await journal.EnqueueAsync(connection, evidence, Ct));
     }
 
+    [Test]
+    public async Task Queued_order_with_changed_route_is_blocked_before_external_submission()
+    {
+        var (_, company) = await SeedAsync();
+        await using var db = CreateContext();
+        var connection = await db.Set<ErpConnection>().AsNoTracking().SingleAsync(x => x.CompanyCode == company, Ct);
+        var route = new ErpOperationConfiguration
+        {
+            CompanyCode = company, ConnectionId = connection.Id, Operation = "Orders", Enabled = true
+        };
+        db.Set<ErpOperationConfiguration>().Add(route);
+        await db.SaveChangesAsync(Ct);
+
+        var order = new ErpOrderRequest(Guid.NewGuid(), "BM-43", new DateOnly(2024, 3, 20), 125,
+            new[] { new ErpOrderLine(50, 12m) });
+        var evidence = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", order.ReferenceKey, order, order, 43, 1) with
+        {
+            Dispatch = new ErpQueuedOrderDispatch(order.OrderDate, connection.Id, connection.ConfigurationVersion, route.Revision)
+        };
+        var journal = new ErpSalesWriteJournal(db);
+        var queued = await journal.EnqueueAsync(connection, evidence, Ct);
+        route.Revision = Guid.NewGuid();
+        await db.SaveChangesAsync(Ct);
+
+        var provider = new Mock<IErpSalesProvider>(MockBehavior.Strict);
+        provider.SetupGet(x => x.SystemName).Returns(connection.Provider);
+        var resolver = new ErpProviderResolver(new IErpProvider[] { provider.Object });
+        // A changed route must fail before native order reconstruction or resolving a write provider.
+        var queue = new ErpNativeOrderQueue(db, new ErpOperationRouter(db, resolver), resolver,
+            new ErpOperationLock(db), null, journal);
+        Assert.That(Assert.ThrowsAsync<ErpIntegrationException>(async () => await queue.DispatchAsync(queued.Id, Ct)).Code,
+            Is.EqualTo("queued_order_configuration_changed"));
+        var result = await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", order.ReferenceKey, Ct);
+        Assert.That(result.Status.Status, Is.EqualTo("BlockedBeforeSubmit"));
+        Assert.That(result.Evidence.Documents, Is.Empty);
+        await queue.DispatchAsync(queued.Id, Ct);
+        Assert.That((await journal.GetEvidenceAsync(company, connection.SourceCode, "CreateOrder", order.ReferenceKey, Ct)).Status.Status,
+            Is.EqualTo("BlockedBeforeSubmit"));
+    }
+
 }

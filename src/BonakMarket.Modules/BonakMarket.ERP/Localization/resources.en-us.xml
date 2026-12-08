@@ -342,4 +342,6 @@
     <LocaleResource Name="SalesEvidence.WithdrawnActivity"><Value>Withdrew queued ERP request for native order {0}.</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.Queued"><Value>Queued for submission</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.Withdrawn"><Value>Withdrawn before submission</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.BlockedBeforeSubmit"><Value>Blocked before submission</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.BlockedHint"><Value>Preflight validation failed before submission. No new ERP request was sent. Review the error and original approval; automatic requeue is disabled.</Value></LocaleResource>
 </Language>

@@ -114,7 +114,7 @@ public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter ro
         {
             // Only pre-submission rows can be closed here. The write journal owns Pending and later states.
             await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Operation == "CreateOrder" && x.Status == "Queued")
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "ReviewRequired")
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "BlockedBeforeSubmit")
                     .SetProperty(x => x.ErrorCode, ex.Code)
                     .SetProperty(x => x.FinishedUtc, (DateTime?)DateTime.UtcNow), ct);
             throw;

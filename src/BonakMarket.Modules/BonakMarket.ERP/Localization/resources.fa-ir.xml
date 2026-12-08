@@ -342,4 +342,6 @@
     <LocaleResource Name="SalesEvidence.WithdrawnActivity"><Value>درخواست در صف ERP برای سفارش داخلی {0} لغو شد.</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.Queued"><Value>در صف ارسال</Value></LocaleResource>
     <LocaleResource Name="SalesEvidence.Status.Withdrawn"><Value>انصراف پیش از ارسال</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.Status.BlockedBeforeSubmit"><Value>متوقف پیش از ارسال</Value></LocaleResource>
+    <LocaleResource Name="SalesEvidence.BlockedHint"><Value>اعتبارسنجی پیش از ارسال ناموفق بود. درخواست جدیدی به ERP ارسال نشد. خطا و تأیید اولیه را بررسی کنید؛ بازگشت خودکار به صف غیرفعال است.</Value></LocaleResource>
 </Language>

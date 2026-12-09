@@ -104,7 +104,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
             .Select(x => x.ParentItemId.Value));
         var priceCart = new ShoppingCart(snapshot.Native, snapshot.Native.Items.Where(x => eligible.Contains(x.Item.Id)));
         var sub = snapshot.CanPrice && priceCart.HasItems
-            ? await calculations.GetShoppingCartSubtotalAsync(priceCart, cache: false) : null;
+            ? await calculations.GetShoppingCartSubtotalAsync(priceCart, includeTax: work.TaxDisplayType == TaxDisplayType.IncludingTax, cache: false) : null;
         var lines = WithPrices(snapshot.Lines, sub);
         var root = lines.Where(x => x.ParentItemId == null).ToList();
         var state = new WishlistStateDto("", lines, root.Count, root.Sum(x => x.Quantity),
@@ -214,11 +214,10 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
         }).ToList();
     }
 
-    public async Task<CartTotalDto> TotalAsync()
+    public async Task<CartTotalDto> TotalAsync(CancellationToken ct = default)
     {
-        var current = await cart.GetCartAsync(request.Customer, ShoppingCartType.ShoppingCart, request.StoreId);
-        var result = await calculations.GetShoppingCartTotalAsync(current, ShoppingCartTotalOptions.Default);
-        return StorefrontCurrencyDisplay.Total(currencies, new CartTotalDto(result.Total?.Amount,
-            result.DiscountAmount.Amount, result.DiscountAmount.Currency.CurrencyCode));
+        var summary = (await StateAsync(ct)).Summary;
+        return summary.CurrencyCode == null ? null :
+            new CartTotalDto(summary.EstimatedTotal, summary.OrderDiscountAmount ?? 0m, summary.CurrencyCode);
     }
 }

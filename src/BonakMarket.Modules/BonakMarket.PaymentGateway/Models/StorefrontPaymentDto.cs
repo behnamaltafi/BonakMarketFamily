@@ -27,7 +27,7 @@ public sealed record StorefrontPaymentDto(
     public StorefrontPaymentHandoffDto? Handoff { get; init; }
 
     /// <summary>Client recovery guidance only; never authorizes a new bank attempt.</summary>
-    public string NextAction => IsOrderPaid ? "viewOrder" :
+    public string NextAction => IsOrderPaid || OrderPaymentStatus?.Code is "refunded" or "partially_refunded" or "voided" ? "viewOrder" :
         Handoff != null ? "openHandoff" :
         RequiresReconciliation ? "pollStatus" : Status switch
         {

@@ -2,7 +2,14 @@
 namespace BonakMarket.StorefrontApi.Models;
 
 public sealed record OrderStatusDto(int Id, string Code, string Title);
-public sealed record OrderProductPreviewDto(int ProductId, string? Name, string? ImageUrl);
+public sealed record OrderProductPreviewDto(int ProductId, string? Name, string? ImageUrl)
+{
+    public string? Sku { get; init; }
+    public int? MediaFileId { get; init; }
+    public string? ThumbnailUrl { get; init; }
+    public string? LargeImageUrl { get; init; }
+    public string? OriginalImageUrl { get; init; }
+}
 
 /// <summary>Historical amounts in CustomerCurrencyCode, not today's working currency. Null if historical currency metadata is invalid.</summary>
 public sealed record OrderFinancialsDto(decimal? SubtotalInclTax, decimal? SubtotalExclTax,

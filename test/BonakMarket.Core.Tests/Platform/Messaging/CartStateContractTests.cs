@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
 using BonakMarket.StorefrontApi.Controllers;
+using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Services;
 
@@ -25,6 +26,35 @@ public class CartStateContractTests
             Is.EqualTo(typeof(Task<ActionResult<CartTransferDto>>)));
         Assert.That(typeof(WishlistController).GetMethod(nameof(WishlistController.ToCart)).ReturnType,
             Is.EqualTo(typeof(Task<ActionResult<CartTransferDto>>)));
+    }
+
+    [Test]
+    public void Reorder_returns_cart_and_all_cart_mutations_return_snapshots()
+    {
+        Assert.That(typeof(OrdersController).GetMethod(nameof(OrdersController.ReOrder)).ReturnType,
+            Is.EqualTo(typeof(Task<ActionResult<CartStateDto>>)));
+        foreach (var name in new[] { "Add", "Update", "Delete", "ApplyCoupon", "RemoveCoupon", "Merge",
+            "ApplyGiftCard", "RemoveGiftCard", "ClearGiftCards", "RewardPoints" })
+            Assert.That(typeof(CartController).GetMethod(name).ReturnType,
+                Is.EqualTo(typeof(Task<ActionResult<CartStateDto>>)), name);
+        foreach (var name in new[] { "Add", "Update", "Delete" })
+            Assert.That(typeof(WishlistController).GetMethod(name).ReturnType,
+                Is.EqualTo(typeof(Task<ActionResult<WishlistStateDto>>)), name);
+    }
+
+    [Test]
+    public void Reorder_delta_counts_only_root_quantities_and_preserves_existing_cart()
+    {
+        var order = new[] { new OrderItem { ProductId = 37, Quantity = 2 },
+            new OrderItem { ProductId = 37, Quantity = 1 } };
+        var before = new[] { new CartItemDto(1, 37, 5, true, null) };
+        CartLineDto Line(int id, int quantity, int? parentId = null) =>
+            new(id, 37, quantity, true, parentId, null, null, null, null, null,
+                Array.Empty<int>(), null, "available", Array.Empty<CartVariantDto>(), null,
+                new CartLineActionsDto(true, true, true), Array.Empty<string>());
+        Assert.That(ReorderCartDelta.HasShortage(order, before, new[] { Line(1, 8) }), Is.False);
+        Assert.That(ReorderCartDelta.HasShortage(order, before, new[] { Line(1, 7), Line(2, 1, 1) }), Is.True);
+        Assert.That(ReorderCartDelta.HasShortage(order, before, new[] { Line(1, 5) }), Is.True);
     }
 
     [TestCase(null, null, false)]

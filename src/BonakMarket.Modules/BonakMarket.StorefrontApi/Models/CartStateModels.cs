@@ -9,7 +9,13 @@ public sealed record CartLineDto(int Id, int ProductId, int Quantity, bool Activ
     string? Name, string? Sku, string? ImageUrl, int? MinimumQuantity, int? MaximumQuantity,
     IReadOnlyList<int> AllowedQuantities, int? QuantityStep, string Availability,
     IReadOnlyList<CartVariantDto> Variants, CartLinePricingDto? Pricing,
-    CartLineActionsDto AllowedActions, IReadOnlyList<string> Warnings);
+    CartLineActionsDto AllowedActions, IReadOnlyList<string> Warnings)
+{
+    public int? MediaFileId { get; init; }
+    public string? ThumbnailUrl { get; init; }
+    public string? LargeImageUrl { get; init; }
+    public string? OriginalImageUrl { get; init; }
+}
 
 /// <summary>Current working currency. Subtotal already reflects product-level discounts.</summary>
 public sealed record CartSummaryDto(int ItemCount, int TotalQuantity, int ActiveQuantity, string? CurrencyCode,

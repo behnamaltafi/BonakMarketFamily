@@ -240,7 +240,7 @@ public class SwaggerContractTests
         foreach (var property in new[] { "pricingQuantity", "retailPrice", "savingPercentage", "savingAmount", "savingReference", "taxInclusive" })
             Assert.That(storefront.Components.Schemas["PriceDto"].Properties.Keys, Does.Contain(property));
         var frequent = storefront.Paths["/api/storefront/v1/me/frequently-purchased"].Operations[OperationType.Get];
-        Assert.That(frequent.Parameters.Select(x => x.Name), Is.EquivalentTo(new[] { "page", "pageSize", "search", "categoryIds", "brandIds", "hasTierPrice", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage", "includePrice" }).IgnoreCase);
+        Assert.That(frequent.Parameters.Select(x => x.Name), Is.EquivalentTo(new[] { "page", "pageSize", "search", "categoryIds", "brandIds", "hasTierPrice", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage", "isFeatured", "specificationOptionIds", "includePrice" }).IgnoreCase);
         Assert.That(storefront.Components.Schemas["CatalogFacetsDto"].Properties.Keys, Does.Contain("priceRange"));
         Assert.That(storefront.Components.Schemas["CatalogFacetsDto"].Properties.Keys, Does.Contain("availability"));
         var products = storefront.Paths["/api/storefront/v1/products"].Operations[OperationType.Get];
@@ -253,7 +253,7 @@ public class SwaggerContractTests
             Assert.That(operation.Tags.Select(x => x.Name), Is.EqualTo(new[] { "Products" }));
         Assert.That(suggestions.Parameters.Select(x => x.Name), Is.EquivalentTo(new[] { "search", "limit" }).IgnoreCase);
         Assert.That(facets.Parameters.Select(x => x.Name), Is.EquivalentTo(
-            new[] { "search", "categoryIds", "brandIds", "hasTierPrice", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage" }).IgnoreCase);
+            new[] { "search", "categoryIds", "brandIds", "hasTierPrice", "minPrice", "maxPrice", "inStock", "hasDiscount", "showOnHomePage", "isFeatured", "specificationOptionIds" }).IgnoreCase);
         foreach (var operation in new[] { products, facets, frequent })
         {
             var parameters = operation.Parameters.Select(x => x.Name).ToArray();
@@ -314,6 +314,21 @@ public class SwaggerContractTests
         Assert.That(page.Required, Is.SupersetOf(new[] { "items", "page", "pageSize", "totalCount", "totalPages", "hasNextPage", "hasPreviousPage" }));
         Assert.That(storefront.Components.Schemas["ProductDto"].Required, Does.Contain("name").And.Contain("allowedQuantities"));
         Assert.That(storefront.Components.Schemas["CheckoutSessionDto"].Properties["status"].Enum, Is.Not.Empty);
+        foreach (var route in new[] { "/categories", "/brands", "/orders", "/returns", "/products/{productId}/reviews",
+            "/me/reviews", "/downloads", "/stock-subscriptions", "/recurring-payments", "/reward-points", "/pages", "/orders/{orderId}/payments" })
+        {
+            var operation = storefront.Paths["/api/storefront/v1" + route].Operations[OperationType.Get];
+            Assert.That(operation.Parameters.Single(x => x.Name == "sort").Schema.Type, Is.EqualTo("string"), route);
+            Assert.That(operation.Parameters.Single(x => x.Name == "sort").Schema.Enum, Is.Not.Empty, route);
+        }
+        var orderList = storefront.Paths["/api/storefront/v1/orders"].Operations[OperationType.Get];
+        Assert.That(orderList.Parameters.Select(x => x.Name), Does.Contain("currencyCode").And.Contain("minTotal").And.Contain("maxTotal"));
+        var paymentList = storefront.Paths["/api/storefront/v1/orders/{orderId}/payments"].Operations[OperationType.Get];
+        Assert.That(paymentList.Parameters.Select(x => x.Name), Does.Contain("status").And.Contain("provider").And.Contain("fromDateUtc").And.Contain("toDateUtc"));
+        Assert.That(storefront.Components.Schemas["CatalogFacetsDto"].Properties.Keys, Does.Contain("specifications").And.Contain("specificationsTruncated"));
+        Assert.That(storefront.Components.Schemas["ProductDto"].Properties.Keys, Does.Contain("productId").And.Contain("reviewCount").And.Contain("averageRating"));
+        Assert.That(storefront.Components.Schemas["CartLineDto"].Properties.Keys, Does.Contain("mediaFileId").And.Contain("thumbnailUrl"));
+        Assert.That(storefront.Components.Schemas["OrderProductPreviewDto"].Properties.Keys, Does.Contain("sku").And.Contain("thumbnailUrl"));
         Assert.That(storefront.Paths["/api/storefront/v1/orders/{id}/returns"].Operations[OperationType.Post].Responses.Keys, Does.Contain("201").And.Not.Contain("200"));
         Assert.That(storefront.Paths["/api/storefront/v1/checkout/sessions/{id}"].Operations[OperationType.Delete].Responses.Keys, Does.Contain("204").And.Not.Contain("200"));
         Assert.That(storefront.Paths["/api/storefront/v1/checkout/sessions/{id}/delivery-slot"].Operations[OperationType.Delete].Parameters.Single(x => x.Name == "revision").Required, Is.True);

@@ -8,16 +8,24 @@ namespace BonakMarket.StorefrontApi.Services;
 
 public static class OrderStatusMapping
 {
-    public static OrderStatusDto Order(int id, ILocalizationService localization = null) =>
+    public static OrderStatusDto Order(int id) => OrderCore(id);
+
+    public static OrderStatusDto Order(int id, ILocalizationService localization) =>
         Localize(OrderCore(id), (OrderStatus)id, localization);
 
-    public static OrderStatusDto Payment(int id, ILocalizationService localization = null) =>
+    public static OrderStatusDto Payment(int id) => PaymentCore(id);
+
+    public static OrderStatusDto Payment(int id, ILocalizationService localization) =>
         Localize(PaymentCore(id), (PaymentStatus)id, localization);
 
-    public static OrderStatusDto Shipping(int id, ILocalizationService localization = null) =>
+    public static OrderStatusDto Shipping(int id) => ShippingCore(id);
+
+    public static OrderStatusDto Shipping(int id, ILocalizationService localization) =>
         Localize(ShippingCore(id), (ShippingStatus)id, localization);
 
-    public static OrderStatusDto Return(int id, ILocalizationService localization = null) =>
+    public static OrderStatusDto Return(int id) => ReturnCore(id);
+
+    public static OrderStatusDto Return(int id, ILocalizationService localization) =>
         Localize(ReturnCore(id), (ReturnCaseStatus)id, localization);
 
     private static OrderStatusDto Localize<T>(OrderStatusDto value, T status, ILocalizationService localization) where T : struct

@@ -46,6 +46,7 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
                 (ignore == null || ignore.Condition == JsonIgnoreCondition.Never))
                 schema.Required.Add(name);
 
+            DescribeMonetaryField(type.Name, name, value);
             // Publish existing wire values; do not rename states or change domain enums.
             switch (type.Name, name)
             {
@@ -81,6 +82,56 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
                     SetValues(value, "GET", "POST");
                     break;
             }
+        }
+    }
+
+    private static void DescribeMonetaryField(string dto, string name, OpenApiSchema schema)
+    {
+        if (name == "currencyCode")
+        {
+            schema.Description ??= dto switch
+            {
+                "OrderDto" or "OrderLineDto" or "OrderFinancialsDto" or "OrderPaymentStatusDto" =>
+                    "Historical order currency. Do not apply the current exchange rate.",
+                "StorefrontPaymentDto" =>
+                    "Original gateway attempt denomination; not a display amount.",
+                "RewardPointDto" =>
+                    "Historical order currency for linked entries; working currency for unlinked entries.",
+                "PriceDto" or "CartLinePricingDto" or "ProductQuotePricingDto" or "CartSummaryDto" or
+                    "CartTotalDto" or "CartGiftCardDto" or "CheckoutShippingOptionDto" or "CheckoutReviewDto" or "CatalogPriceRangeDto" =>
+                    "Current working currency. Amounts are already converted by the server.",
+                _ => null
+            };
+        }
+
+        if (dto == "PriceDto")
+        {
+            schema.Description ??= name switch
+            {
+                "unitPrice" or "finalPrice" => "Indicative final amount per sellable unit at pricingQuantity.",
+                "regularUnitPrice" or "regularPrice" => "Regular amount per sellable unit if supplied by native pricing.",
+                "unitDiscountAmount" or "discountAmount" => "Native discount per unit, distinct from retail saving.",
+                _ => null
+            };
+        }
+        else if (dto is "CartLinePricingDto" or "ProductQuotePricingDto")
+        {
+            schema.Description ??= name switch
+            {
+                "unitPrice" => "Final amount per sellable unit for this selection.",
+                "lineTotal" => "Native total for the selected quantity.",
+                "lineDiscountAmount" or "discountAmount" => "Native discount for the complete selected line.",
+                _ => null
+            };
+        }
+        else if (dto == "CartSummaryDto")
+        {
+            schema.Description ??= name switch
+            {
+                "estimatedTotal" => "Nonbinding cart estimate, not the final checkout review amount.",
+                "payableTotal" => "Null for cart snapshots; obtain the authoritative amount from checkout review.",
+                _ => null
+            };
         }
     }
 

@@ -206,10 +206,10 @@ public class StorefrontSearchContractTests
     public void FacetsRequestContainsOnlySharedFilters()
     {
         Assert.That(typeof(ProductFacetsRequest).GetProperties().Select(x => x.Name), Is.EquivalentTo(
-            new[] { "Search", "CategoryIds", "BrandIds", "HasTierPrice", "MinPrice", "MaxPrice", "InStock", "HasDiscount", "ShowOnHomePage" }));
+            new[] { "Search", "CategoryIds", "BrandIds", "HasTierPrice", "MinPrice", "MaxPrice", "InStock", "HasDiscount", "ShowOnHomePage", "IsFeatured", "SpecificationOptionIds" }));
         var filter = new ProductFacetsRequest { Search = "rice",
             CategoryIds = new[] { 4, 2 }, BrandIds = new[] { 8, 3 }, HasTierPrice = true,
-            MinPrice = 10, MaxPrice = 20, InStock = false, HasDiscount = true, ShowOnHomePage = true };
+            MinPrice = 10, MaxPrice = 20, InStock = false, HasDiscount = true, ShowOnHomePage = true, IsFeatured = true, SpecificationOptionIds = new[] { 9, 4 } };
         var mapped = filter.ToSearchRequest();
         Assert.That(mapped.Search, Is.EqualTo(filter.Search));
         Assert.That(mapped.CategoryIds, Is.EqualTo(filter.CategoryIds));
@@ -223,6 +223,8 @@ public class StorefrontSearchContractTests
         Assert.That(mapped.InStock, Is.EqualTo(filter.InStock));
         Assert.That(mapped.HasDiscount, Is.EqualTo(filter.HasDiscount));
         Assert.That(mapped.ShowOnHomePage, Is.EqualTo(filter.ShowOnHomePage));
+        Assert.That(mapped.IsFeatured, Is.True);
+        Assert.That(mapped.SelectedSpecificationOptionIds, Is.EqualTo(new[] { 4, 9 }));
         Assert.That(mapped.IncludePrice, Is.False);
         Assert.That(mapped.Sort, Is.EqualTo(CatalogSort.Initial));
     }

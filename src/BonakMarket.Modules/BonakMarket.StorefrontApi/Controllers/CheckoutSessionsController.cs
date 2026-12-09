@@ -18,6 +18,7 @@ using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Data;
 using BonakMarket.Data;
 using BonakMarket.Core.Identity;
+using BonakMarket.Core.Localization;
 using BonakMarket.Core.Security;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
@@ -38,7 +39,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     ICurrencyService currencies, IEventPublisher events, ILogger<CheckoutSessionsController> logger,
     CheckoutDraftStore drafts, CheckoutSessionState sessionState, CheckoutOptions checkoutOptions,
     CheckoutAddressChecks addressChecks, OfflineCheckoutEligibility offlineEligibility,
-    CheckoutPlacementEvidenceStore placementEvidence, CheckoutDeliveryService deliveryScheduling) : StorefrontController
+    CheckoutPlacementEvidenceStore placementEvidence, CheckoutDeliveryService deliveryScheduling, ILocalizationService? localization = null) : StorefrontController
 {
     private const int RevisionConflict = 409;
     private const string AttemptKey = "BonakMarket.Storefront.OrderAttempt.v1";
@@ -519,7 +520,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     {
         var order = await StorefrontScope.Orders(db, request.Customer, request.StoreId).AsNoTracking()
             .FirstOrDefaultAsync(x => x.OrderGuid == id, ct);
-        if (order != null) return new(id, "placed", order.Id, order.OrderNumber, OrderStatusMapping.Payment(order.PaymentStatusId), false);
+        if (order != null) return new(id, "placed", order.Id, order.OrderNumber, OrderStatusMapping.Payment(order.PaymentStatusId, localization), false);
         var rejected = attempt?.Status == "rejected";
         return new(id, rejected ? "rejected" : "requiresReconciliation", null, null, null, !rejected);
     }

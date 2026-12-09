@@ -54,13 +54,13 @@ public sealed class ProductCatalogData(SmartDbContext db, StorefrontRequestConte
     }
 
     internal static IQueryable<int> FeaturedProductIds(IQueryable<ProductCategory> categories,
-        IQueryable<ProductManufacturer> brands, IQueryable<int> visibleCategories, IQueryable<int> visibleBrands, int[] ids)
+        IQueryable<ProductManufacturer> brands, IQueryable<int> visibleCategories, IQueryable<int> visibleBrands, int[] ids = null)
     {
         var categoryProducts = categories
-            .Where(x => ids.Contains(x.ProductId) && x.IsFeaturedProduct && !x.IsSystemMapping && visibleCategories.Contains(x.CategoryId))
+            .Where(x => (ids == null || ids.Contains(x.ProductId)) && x.IsFeaturedProduct && !x.IsSystemMapping && visibleCategories.Contains(x.CategoryId))
             .Select(x => x.ProductId);
         var brandProducts = brands
-            .Where(x => ids.Contains(x.ProductId) && x.IsFeaturedProduct && visibleBrands.Contains(x.ManufacturerId))
+            .Where(x => (ids == null || ids.Contains(x.ProductId)) && x.IsFeaturedProduct && visibleBrands.Contains(x.ManufacturerId))
             .Select(x => x.ProductId);
         return categoryProducts.Union(brandProducts);
     }

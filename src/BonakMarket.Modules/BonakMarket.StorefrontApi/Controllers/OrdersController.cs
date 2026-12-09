@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using BonakMarket.Core.Configuration;
+using BonakMarket.Core.Localization;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Security;
@@ -13,7 +14,7 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [Route("api/storefront/v1/orders")]
 [StorefrontPermission(StorefrontPermissions.Orders)]
 public sealed class OrdersController(OrderQueries orders, IOrderProcessingService processing, ISettingFactory settings,
-    StorefrontRequestContext request, IPaymentService payments, IPermissionService permissions) : StorefrontController
+    StorefrontRequestContext request, IPaymentService payments, IPermissionService permissions, ILocalizationService localization = null) : StorefrontController
 {
     [HttpGet]
     public async Task<ActionResult<PageDto<OrderDto>>> Get([FromQuery] OrderSearchRequest filter, CancellationToken ct) =>
@@ -48,8 +49,8 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
         if (order == null) return Error(404, "order_not_found");
         var canRetry = await payments.CanRePostProcessPaymentAsync(order);
         var display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate);
-        return Ok(new OrderPaymentStatusDto(order.Id, OrderStatusMapping.Order(order.OrderStatusId),
-            OrderStatusMapping.Payment(order.PaymentStatusId), order.PaymentStatus == BonakMarket.Core.Checkout.Payment.PaymentStatus.Paid,
+        return Ok(new OrderPaymentStatusDto(order.Id, OrderStatusMapping.Order(order.OrderStatusId, localization),
+            OrderStatusMapping.Payment(order.PaymentStatusId, localization), order.PaymentStatus == BonakMarket.Core.Checkout.Payment.PaymentStatus.Paid,
             order.PaidDateUtc, order.UpdatedOnUtc, display.Amount(order.OrderTotal), display.Amount(order.RefundedAmount),
             order.CustomerCurrencyCode, order.CurrencyRate, canRetry, true,
             canRetry ? Url.Action("Details", "Order", new { id, area = "" }) : null));

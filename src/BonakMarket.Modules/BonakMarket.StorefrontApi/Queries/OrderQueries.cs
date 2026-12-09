@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core;
+using BonakMarket.Core.Localization;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Shipping;
@@ -12,7 +13,7 @@ using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.StorefrontApi.Queries;
 
-public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext request, IMediaService media, MediaSettings mediaSettings, IWorkContext work = null)
+public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext request, IMediaService media, MediaSettings mediaSettings, IWorkContext work = null, ILocalizationService localization = null)
 {
     private IQueryable<Order> Owned() => StorefrontScope.Orders(db, request.Customer, request.StoreId);
     private static IQueryable<OrderDto> Project(IQueryable<Order> query) => query.Select(x => new OrderDto
@@ -20,6 +21,8 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         Id = x.Id, OrderNumber = x.OrderNumber, CreatedOnUtc = x.CreatedOnUtc, OrderTotal = x.OrderTotal,
         OrderStatusId = x.OrderStatusId, PaymentStatusId = x.PaymentStatusId, ShippingStatusId = x.ShippingStatusId,
         CustomerCurrencyCode = x.CustomerCurrencyCode, CurrencyRate = x.CurrencyRate, PaidDateUtc = x.PaidDateUtc,
+        ScheduledDeliveryStartUtc = x.ScheduledDeliveryStartUtc, ScheduledDeliveryEndUtc = x.ScheduledDeliveryEndUtc,
+        ScheduledDeliveryTimeZoneId = x.ScheduledDeliveryTimeZoneId,
         ItemCount = x.OrderItems.Count, TotalQuantity = x.OrderItems.Sum(y => (int?)y.Quantity) ?? 0
     });
 
@@ -40,6 +43,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var grouped = rows.ToLookup(x => x.OrderId);
         foreach (var order in page.Items)
         {
+            order.LocalizeStatuses(localization);
             order.OrderTotal = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate).Amount(order.OrderTotal);
             order.PreviewProducts = grouped[order.Id].OrderBy(x => x.ProductId)
                 .Select(x => previews.GetValueOrDefault(x.ProductId) ?? new OrderProductPreviewDto(x.ProductId, null, null)).ToArray();
@@ -52,6 +56,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var owned = Owned().AsNoTracking().Where(x => x.Id == id);
         var order = await Project(owned).FirstOrDefaultAsync(ct);
         if (order == null) return null;
+        order.LocalizeStatuses(localization);
         var display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate);
         order.OrderTotal = display.Amount(order.OrderTotal);
         var entity = await owned.Include(x => x.BillingAddress).ThenInclude(x => x.Country)

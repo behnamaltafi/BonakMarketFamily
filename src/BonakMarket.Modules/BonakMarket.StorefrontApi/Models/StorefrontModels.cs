@@ -145,10 +145,18 @@ public sealed class CouponRequest
 {
     [Required, StringLength(200)] public string Code { get; set; }
 }
+/// <summary>Legacy compact estimate in working currency. Use the full cart summary for checkout decisions.</summary>
 public sealed record CartTotalDto(decimal? Total, decimal DiscountAmount, string CurrencyCode);
 public sealed record CartItemDto(int Id, int ProductId, int Quantity, bool Active, int? ParentItemId);
+/// <summary>Indicative catalog unit price for the pricing quantity, in the working currency. Use quote for a selected configuration.</summary>
 public sealed record PriceDto(int ProductId, string CurrencyCode, decimal FinalPrice, decimal? RegularPrice, decimal DiscountAmount)
 {
+    /// <summary>Final unit price; alias of FinalPrice for shared price components.</summary>
+    public decimal UnitPrice => FinalPrice;
+    /// <summary>Regular unit price, if supplied by native pricing.</summary>
+    public decimal? RegularUnitPrice => RegularPrice;
+    /// <summary>Native discount per unit; distinct from saving against a retail reference.</summary>
+    public decimal UnitDiscountAmount => DiscountAmount;
     /// <summary>Number of units used to calculate the displayed unit price.</summary>
     public int PricingQuantity { get; init; } = 1;
     /// <summary>Native retail/MSRP per sellable unit, in the same currency and tax basis as FinalPrice.</summary>

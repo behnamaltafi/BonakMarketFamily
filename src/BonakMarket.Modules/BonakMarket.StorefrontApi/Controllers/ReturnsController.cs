@@ -8,6 +8,7 @@ using BonakMarket.Core.Messaging;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Queries;
 using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.StorefrontApi.Controllers;
 
@@ -15,13 +16,28 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [StorefrontPermission(StorefrontPermissions.Returns)]
 [StorefrontPermission(StorefrontPermissions.Orders)]
 public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContext request, IOrderProcessingService processing,
-    OrderSettings settings, LocalizationSettings localization, IMessageFactory messages) : StorefrontController
+    OrderSettings settings, LocalizationSettings localization, IMessageFactory messages, ILocalizationService statusLocalization = null) : StorefrontController
 {
     private IQueryable<ReturnCase> Owned() => db.ReturnCases.Where(x => x.CustomerId == request.Customer.Id && x.StoreId == request.StoreId);
     private IQueryable<Order> Orders() => StorefrontScope.Orders(db, request.Customer, request.StoreId);
-    private static IQueryable<ReturnCaseDto> Project(IQueryable<ReturnCase> query) => query.Select(x =>
-        new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity, x.ReasonForReturn, x.RequestedAction,
-            x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc));
+    private IQueryable<ReturnCaseDto> Project(IQueryable<ReturnCase> query)
+    {
+        var orders = Orders();
+        var items = db.OrderItems.AsNoTracking().Where(x => orders.Any(o => o.Id == x.OrderId));
+        // Keep existing owned cases even if their original item was removed.
+        return from x in query
+               join item in items on x.OrderItemId equals item.Id into ownedItems
+               from item in ownedItems.DefaultIfEmpty()
+               select new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity, x.ReasonForReturn, x.RequestedAction,
+                   x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc)
+               {
+                   OrderId = item == null ? null : item.OrderId,
+                   ProductId = item == null ? null : item.ProductId
+               };
+    }
+
+    private ReturnCaseDto Localize(ReturnCaseDto item) =>
+        item with { Status = OrderStatusMapping.Return(item.StatusId, statusLocalization) };
 
     [HttpGet("returns")]
     public async Task<ActionResult<PageDto<ReturnCaseDto>>> List([FromQuery] ReturnSearchRequest page, CancellationToken ct)
@@ -38,14 +54,15 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
         var ordered = page.Sort == DateSort.Oldest
             ? query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id)
             : query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
-        return Ok(await Project(ordered).PageAsync(page, ct));
+        var result = await Project(ordered).PageAsync(page, ct);
+        return Ok(result with { Items = result.Items.Select(Localize).ToArray() });
     }
 
     [HttpGet("returns/{id:int}")]
     public async Task<ActionResult<ReturnCaseDto>> Get(int id, CancellationToken ct)
     {
         var result = await Project(Owned().AsNoTracking().Where(x => x.Id == id)).FirstOrDefaultAsync(ct);
-        return result == null ? Error(404, "return_not_found") : Ok(result);
+        return result == null ? Error(404, "return_not_found") : Ok(Localize(result));
     }
 
     private (string[] Reasons, string[] Actions) Choices(Order order)
@@ -78,8 +95,8 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
     }
 
     [HttpPost("orders/{id:int}/returns")]
-    [ProducesResponseType(typeof(List<int>), 201)]
-    public async Task<ActionResult<List<int>>> Create(int id, [FromBody] ReturnRequest input, CancellationToken ct)
+    [ProducesResponseType(typeof(ReturnCreatedDto), 201)]
+    public async Task<ActionResult<ReturnCreatedDto>> Create(int id, [FromBody] ReturnRequest input, CancellationToken ct)
     {
         if (input.Items == null || input.Items.Count == 0 || input.Items.Any(x => x == null || x.Quantity < 1) ||
             input.Items.Select(x => x.OrderItemId).Distinct().Count() != input.Items.Count)
@@ -108,6 +125,12 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
         foreach (var item in cases)
             await messages.SendNewReturnCaseStoreOwnerNotificationAsync(item,
                 order.OrderItems.First(x => x.Id == item.OrderItemId), localization.DefaultAdminLanguageId);
-        return StatusCode(201, cases.Select(x => x.Id).ToList());
+        var created = cases.Select(x => Localize(new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity,
+            x.ReasonForReturn, x.RequestedAction, x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc)
+        {
+            OrderId = order.Id,
+            ProductId = order.OrderItems.First(i => i.Id == x.OrderItemId).ProductId
+        })).ToArray();
+        return StatusCode(201, new ReturnCreatedDto(order.Id, created.Select(x => x.Id).ToArray(), created));
     }
 }

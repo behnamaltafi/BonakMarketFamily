@@ -53,6 +53,21 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
             ) == inStock.Value);
     }
 
+    internal static IQueryable<ProductSpecificationAttribute> FilterableSpecifications(IQueryable<ProductSpecificationAttribute> mappings)
+        => mappings.Where(x => x.AllowFiltering ?? x.SpecificationAttributeOption.SpecificationAttribute.AllowFiltering);
+
+    // One predicate per attribute: OR within a selected group, AND between groups.
+    internal static IQueryable<Product> ApplySpecificationGroups(IQueryable<Product> source,
+        IQueryable<ProductSpecificationAttribute> mappings, IEnumerable<int[]> groups)
+    {
+        foreach (var group in groups)
+        {
+            var ids = group;
+            source = source.Where(p => mappings.Any(m => m.ProductId == p.Id && ids.Contains(m.SpecificationAttributeOptionId)));
+        }
+        return source;
+    }
+
     // For multiple roots, the native path filter cannot express OR across paths. Preserve the strict
     // visible category scope and use the same path prefix semantics before server-side paging.
     internal static IQueryable<int> SelectedCategoryScope(IQueryable<Category> visible, int[] ids, bool includeDescendants)
@@ -137,13 +152,9 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
                 .Select(x => new { x.Id, x.SpecificationAttributeId }).ToListAsync(ct);
             if (groups.Count != optionIds.Length)
                 return scoped.Where(x => false);
-            var mappings = db.Set<ProductSpecificationAttribute>().AsNoTracking().Where(x =>
-                x.AllowFiltering ?? x.SpecificationAttributeOption.SpecificationAttribute.AllowFiltering);
-            foreach (var group in groups.GroupBy(x => x.SpecificationAttributeId))
-            {
-                var ids = group.Select(x => x.Id).ToArray();
-                scoped = scoped.Where(p => mappings.Any(m => m.ProductId == p.Id && ids.Contains(m.SpecificationAttributeOptionId)));
-            }
+            var mappings = FilterableSpecifications(db.Set<ProductSpecificationAttribute>().AsNoTracking());
+            scoped = ApplySpecificationGroups(scoped, mappings, groups.GroupBy(x => x.SpecificationAttributeId)
+                .Select(g => g.Select(x => x.Id).ToArray()));
         }
         if (filter.HasTierPrice.HasValue)
         {
@@ -271,9 +282,8 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
             labels.TryGetValue((entity, item.Id), out var label) && !string.IsNullOrWhiteSpace(label)
                 ? item with { Name = label } : item;
         // Bound option counts across all matching visible products; no per-product queries.
-        var specificationCounts = await db.Set<ProductSpecificationAttribute>().AsNoTracking()
-            .Where(x => products.Contains(x.ProductId) &&
-                (x.AllowFiltering ?? x.SpecificationAttributeOption.SpecificationAttribute.AllowFiltering))
+        var specificationCounts = await FilterableSpecifications(db.Set<ProductSpecificationAttribute>().AsNoTracking())
+            .Where(x => products.Contains(x.ProductId))
             .Select(x => new
             {
                 x.ProductId, OptionId = x.SpecificationAttributeOptionId,

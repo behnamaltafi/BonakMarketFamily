@@ -122,7 +122,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
         var visibleIds = products.Keys.ToArray();
         var pictureIds = await CatalogMedia.MainPictureIdsAsync(db, visibleIds, ct);
         var images = await CatalogMedia.ProductImagesAsync(media, pictureIds.Values.Select(x => (int?)x), mediaSettings.CartThumbPictureSize, mediaSettings, ct);
-        var labels = await CatalogLocalization.LoadAsync(db, visibleIds, work.WorkingLanguage.Id, nameof(Product), [nameof(Product.Name)], ct);
+        var labels = await CatalogLocalization.LoadAsync(db, visibleIds, work.WorkingLanguage?.Id ?? 0, nameof(Product), [nameof(Product.Name)], ct);
         var canPrice = await CanDisplayPriceAsync();
         var target = type == ShoppingCartType.Wishlist ? ShoppingCartType.ShoppingCart : ShoppingCartType.Wishlist;
         var canTransfer = !request.IsGuestCart && await permissions.AuthorizeAsync(target == ShoppingCartType.Wishlist ? StorefrontPermissions.Wishlist : StorefrontPermissions.Cart, request.Customer) &&

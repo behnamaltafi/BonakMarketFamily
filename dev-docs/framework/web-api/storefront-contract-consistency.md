@@ -104,3 +104,42 @@ Catalog and quote already calculate in working currency through PriceCalculation
 | Contract compatibility | StorefrontOperationFilter and StorefrontSchemaFilter | Retain legacy compact endpoints as deprecated, clarify unit and line amounts; reorder 204 to 200 is a documented change. SwaggerContractTests and generated client verification pending. |
 
 Build and targeted tests have not been executed. Run existing currency, cart, checkout and guest merge tests, actual HTTP contract tests and SQL/provider integration before merge. No database or Core modifications.
+
+## Phases 7–8: checkout recovery and order/payment contracts
+
+### Canonical client workflow
+
+Use the existing customer-scoped checkout session routes. The browser preflight routes checkout/start, checkout/readiness, checkout/shipping-options and checkout/payment-methods are deprecated in Storefront OpenAPI, not removed.
+
+1. POST /checkout/sessions, then follow nextAction. Use GET /checkout/sessions/current or GET /checkout/sessions/{id} when recovering local state.
+2. Select addresses, shipping method and optionally a delivery slot. Required delivery must be held before choosing payment. All mutation requests carry the current revision. Identical address/shipping/payment selections preserve the current revision and downstream selections. A selected delivery hold is not a payment authorization and has its own expiresAtUtc.
+3. Choose payment, then follow nextAction. prepareReview and readReview identify eligible API placement paths; browserCheckout identifies native browser fallback. Eligibility is not a guaranteed quote or authorization. The existing provider release flags, native offline eligibility, SQL provider and price permissions are unchanged.
+4. POST /checkout/sessions/{id}/review prepares native checkout and returns the new revision. GET /checkout/sessions/{id}/review must run separately for a fresh authoritative quote. Do not combine these requests: native calculation services cache within a request.
+5. POST /checkout/sessions/{id}/confirm with the same stable UUID Idempotency-Key, accepted revision, currencyCode, payableTotal as expectedOrderTotal, cartFingerprint and acceptTerms. Recover ambiguous placement via GET /checkout/sessions/{id}/confirmation. The result distinguishes placed, rejected and requiresReconciliation. A placed order is not proof of payment.
+6. If the order needs a released online payment provider, use POST /orders/{orderId}/payments with a separate stable attempt key. Persist the original key on the client for recovery, not the bank handoff token. A lost response must not trigger a new attempt key.
+7. For an initial committed handoff only, use its method and exact formFields. Later payment GET/history/replayed start responses never replay it. Read GET /payments/{paymentId} and GET /orders/{id}/payment-status; native order status is authoritative. Never treat a redirect/callback or gateway attempt success alone as proof that the order was settled.
+
+CheckoutSessionDto adds nextAction, reviewPrepared, canPrepareReview, canReadReview and confirmationSessionId. The original status, currentStep, revision, completedSteps, and other fields remain. canConfirm stays false on the session itself: only the fresh review can be confirmable. requiresBrowserSession signals actual ready-stage browser fallback, not an unconditional true or an early guarantee. nextAction takes priority over currentStep; recovery takes priority over new checkout. A recovery-required 409 contains sessionId for the owned attempt. Start refuses unresolved placement; Abandon requires the latest revision and refuses to release an unresolved attempt's hold. The existing durable placement evidence and payment coordinator remain authoritative; this change adds no retry or cancellation mechanism.
+
+CheckoutConfirmationDto adds nextAction (pollConfirmation, viewOrder, restartCheckout). For a rejected result, explicitly abandon the current draft with its revision and create a fresh session. StorefrontPaymentDto adds nextAction (viewOrder, openHandoff, pollStatus, recoverStart, reviewOrder). recoverStart means use the original key only; if it is unavailable, inspect the owned attempt/order and seek reconciliation instead of blindly submitting a new key. Polling is read-only and does not perform verification/capture. reviewOrder is not permission to start a new bank attempt. Do not enable any provider or bypass release gates in this PR.
+
+### Orders and returns
+
+- OrderDto includes nullable scheduledDeliveryStartUtc, scheduledDeliveryEndUtc and scheduledDeliveryTimeZoneId from the persisted order, with no extra per-order lookup. Detail retains existing fields.
+- Native order, order-payment, shipping and return status titles use ILocalizationService.GetLocalizedEnum with working language and native fallback. The numeric IDs and stable machine-readable codes remain distinct by domain. Use code for logic, not the localized title. Gateway attempt status and applicationStatus retain their separate public wire codes and are not native order payment status.
+- ReturnCaseDto adds status, orderId and productId; absent/inaccessible order item metadata stays null. Pending return statusId=0 is now accepted. Owned item lookup and list paging remain scoped. Return creation returns HTTP 201 ReturnCreatedDto (orderId, returnIds, items, warnings) rather than an integer array. If a post-commit notification fails, return the committed result with return_notification_failed; do not ask the customer to resubmit. Existing native quantity/eligibility and serializable write checks remain.
+- No changes to historical amounts, refund calculation, shipping capacity allocation, settlement, payment provider configuration or Core. Browser-based order payment retry capability remains distinct from online attempt initiation.
+
+### Native reuse audit — phases 7–8
+
+| Requirement | Existing source | Decision and verification |
+| --- | --- | --- |
+| Session flow and revision | CheckoutDraft, CheckoutDraftStore, CheckoutSessionState, CheckoutSessionsController, OfflineCheckoutEligibility | Reuse existing draft/locks/review and release gates; add next-action projection, no-op identical selections and guarded recovery/abandon. CheckoutSessionContractTests; real concurrent placement/recovery tests pending. |
+| Delivery scheduling | CheckoutDeliveryService, native DeliverySlotService/DeliveryReservationService and persisted Order scheduled timestamps | Preserve capacity and hold lifecycle; prevent release while placement is unresolved. Existing delivery tests and HTTP integration pending. |
+| Placement recovery | CheckoutAttempt and CheckoutPlacementEvidenceStore, native OrderGuid lookup | Reuse durable existing attempt and owned confirmation read; no automatic retry; retain unresolved holds. Verify response loss and crash recovery. |
+| Payment recovery | PaymentGateway/StorefrontPaymentEndpoints, StorefrontPaymentQueries, OnlinePaymentHandoffProjection, native order payment state | Add client nextAction to persisted attempt projection; preserve original handoff rules and release gates. PaymentHandoffContractTests and StorefrontPaymentsContractTests; provider integration pending. |
+| Status localization | Core/Platform/Localization/Services/ILocalizationService.GetLocalizedEnum; native OrderHelper and Admin OrderController | Localize existing enum status titles after query; stable codes and IDs preserved. OrderDetailsContractTests; actual Persian resource coverage pending. |
+| Return results | ReturnCase and existing ReturnsController transaction/notification | Return typed committed result; pending ID 0 supported; post-commit notification warning. Verify owned joins, paging, concurrency and notification failure. |
+| Contract compatibility | StorefrontOperationFilter/StorefrontSchemaFilter and SwaggerContractTests | Deprecate legacy browser preflight; document recovery actions, headers and return response. Abandon revision required and return create payload are breaking changes. |
+
+The SDK and direct repository checkout are unavailable in this editing environment. Build and targeted tests have not run. Verify generated Swagger, HTTP error extensions, Persian status resources, SQL projections, checkout and payment recovery before merge; do not release or deploy this draft.

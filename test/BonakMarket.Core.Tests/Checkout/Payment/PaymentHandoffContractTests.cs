@@ -30,6 +30,7 @@ public sealed class PaymentHandoffContractTests
         var result = OnlinePaymentHandoffProjection.Attach(payment, Start(payment, url, "AbC123"));
         Assert.That(result.RedirectUrl, Is.Null);
         Assert.That(result.Handoff.Method, Is.EqualTo("POST"));
+        Assert.That(result.NextAction, Is.EqualTo("openHandoff"));
         Assert.That(result.Handoff.Url, Is.EqualTo(url.AbsoluteUri));
         Assert.That(result.Handoff.FormFields["RefId"], Is.EqualTo("AbC123"));
         using var document = JsonDocument.Parse(JsonSerializer.Serialize(result, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
@@ -57,6 +58,19 @@ public sealed class PaymentHandoffContractTests
         var payment = Payment(OnlineCheckoutPolicy.Behpardakht);
         Assert.Throws<InvalidOperationException>(() =>
             OnlinePaymentHandoffProjection.Attach(payment, Start(payment, new Uri(raw), "AbC123")));
+    }
+
+    [TestCase("created", false, false, "recoverStart")]
+    [TestCase("awaiting_payment", false, false, "pollStatus")]
+    [TestCase("unknown", false, true, "pollStatus")]
+    [TestCase("failed", false, false, "reviewOrder")]
+    [TestCase("succeeded", true, false, "viewOrder")]
+    public void Recovery_action_without_handoff_does_not_authorize_another_payment(string status, bool paid, bool reconcile, string action)
+    {
+        var payment = Payment(OnlineCheckoutPolicy.Behpardakht) with
+        { Status = status, IsOrderPaid = paid, RequiresReconciliation = reconcile };
+        Assert.That(payment.Handoff, Is.Null);
+        Assert.That(payment.NextAction, Is.EqualTo(action));
     }
 
     [Test]

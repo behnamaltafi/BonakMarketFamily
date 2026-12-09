@@ -2,8 +2,13 @@
 namespace BonakMarket.StorefrontApi.Models;
 
 public sealed record CartVariantDto(int VariantAttributeId, string? AttributeName, int ValueId, string ValueName);
+/// <summary>Native cart line amounts for the selected quantity and configuration, in the working currency.</summary>
 public sealed record CartLinePricingDto(string CurrencyCode, decimal UnitPrice, decimal? RegularUnitPrice,
-    decimal LineTotal, decimal DiscountAmount, bool TaxInclusive);
+    decimal LineTotal, decimal DiscountAmount, bool TaxInclusive)
+{
+    /// <summary>Native discount for the complete line, not a per-unit discount.</summary>
+    public decimal LineDiscountAmount => DiscountAmount;
+}
 public sealed record CartLineActionsDto(bool CanUpdateQuantity, bool CanRemove, bool CanTransfer);
 public sealed record CartLineDto(int Id, int ProductId, int Quantity, bool Active, int? ParentItemId,
     string? Name, string? Sku, string? ImageUrl, int? MinimumQuantity, int? MaximumQuantity,
@@ -36,4 +41,8 @@ public sealed record CartStateDto(string Revision, IReadOnlyList<CartLineDto> It
 }
 public sealed record WishlistStateDto(string Revision, IReadOnlyList<CartLineDto> Items, int ItemCount, int TotalQuantity,
     IReadOnlyList<string> Warnings);
-public sealed record CartTransferDto(CartStateDto Cart, WishlistStateDto Wishlist);
+public sealed record CartTransferDto(CartStateDto Cart, WishlistStateDto Wishlist)
+{
+    /// <summary>Whether the original line was removed by the native transfer policy.</summary>
+    public bool SourceRemoved { get; init; }
+}

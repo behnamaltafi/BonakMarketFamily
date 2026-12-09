@@ -48,6 +48,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         }) } };
         DescribeOperation(operation, route);
         DescribeCartAndPriceContracts(operation, route, method);
+        DescribeCheckoutAndOrderContracts(operation, route, method);
         // Use the route template and verb (not overloaded CLR method names).
         operation.OperationId = "Storefront_" + method + "_" +
             route.Replace('/', '_').Replace("{", "").Replace("}", "").Replace(":", "_");
@@ -153,6 +154,66 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         }
     }
 
+    private static void DescribeCheckoutAndOrderContracts(OpenApiOperation operation, string route, string method)
+    {
+        if (route is "checkout/start" or "checkout/readiness" or "checkout/shipping-options" or "checkout/payment-methods")
+        {
+            operation.Deprecated = true;
+            operation.Description = "Legacy browser preflight. Use the resumable checkout/sessions endpoints. This route remains available for existing clients.";
+            return;
+        }
+
+        if (route == "checkout/sessions" || route == "checkout/sessions/current" || route == "checkout/sessions/{id}" && method == "GET")
+        {
+            operation.Summary = method == "POST" ? "Create or resume checkout" : "Read checkout session";
+            operation.Description = "Use nextAction to choose the next step. Send the latest revision on every mutation. Optional delivery can be selected before payment; required delivery must be held first. canPrepareReview and canReadReview are eligibility hints, not a quote. If recovery is required, use confirmationSessionId and GET confirmation; 409 may contain sessionId. browserCheckout is the native fallback, not an API confirmation.";
+        }
+        else if (route == "checkout/sessions/{id}" && method == "DELETE")
+        {
+            operation.Summary = "Abandon current checkout";
+            operation.Description = "Requires current revision. Releases only the provisional delivery hold; never abandons an unresolved durable placement or cancels an order. Returns 204.";
+        }
+        else if (route.StartsWith("checkout/sessions/") && route.EndsWith("/review"))
+        {
+            operation.Summary = method == "POST" ? "Prepare native review" : "Read fresh checkout review";
+            operation.Description = method == "POST"
+                ? "Copies validated selections into native state; returns sessionId and new revision. Then use GET review in a separate request. If the response is lost, read current session; do not blindly repeat."
+                : "Fresh quote in working currency. Confirm only with the returned revision, payableTotal, currencyCode and cartFingerprint, plus accepted terms. Does not place an order.";
+        }
+        else if (route.EndsWith("/confirm"))
+        {
+            operation.Summary = "Confirm checkout once";
+            operation.Description = "Send a stable UUID Idempotency-Key and the accepted review. Reuse the same key and identical body only for recovery. A 200 result may be placed, rejected, or requiresReconciliation. Placement is not payment success. On timeout or ambiguity use GET confirmation, not a new order.";
+        }
+        else if (route.EndsWith("/confirmation"))
+        {
+            operation.Summary = "Recover checkout confirmation";
+            operation.Description = "Read the owned durable attempt or order by session ID. pollConfirmation means do not start a new checkout; viewOrder means use orderId. Rejected permits restart after abandoning the current draft.";
+        }
+        else if (route.StartsWith("checkout/sessions/"))
+        {
+            operation.Description ??= "Use the current session ID and latest revision for writes. Refresh session on 409. A delivery hold is provisional until order placement; read expiresAtUtc and refresh slots if expired.";
+        }
+        else if (route == "orders" && method == "GET")
+        {
+            operation.Description ??= "Owned order history. Scheduled delivery window is nullable and in UTC with its time zone. Native status titles use working-language localization; use stable code for logic.";
+        }
+        else if (route.EndsWith("/returns") && method == "POST")
+        {
+            operation.Summary = "Create return requests";
+            operation.Description = "Returns HTTP 201 with orderId, returnIds, created items and warnings. return_notification_failed means records were committed, not that submission failed. Do not resubmit solely for this warning.";
+        }
+        else if (route.EndsWith("/payments") && method == "POST")
+        {
+            operation.Summary = "Start payment for an existing order";
+            operation.Description = "Use a stable UUID Idempotency-Key. Only the initial committed response can include handoff; GET opens its URL, POST submits its exact formFields. Never log or persist bank tokens. On timeout repeat the same key to recover the existing attempt; do not create a new key. Poll GET payment status and native order payment-status; awaiting_payment without handoff is not a new payment authorization. Gateway amount is in its original denomination.";
+        }
+        else if (route.StartsWith("payments/") || route.EndsWith("/payments"))
+        {
+            operation.Description = "Read owned payment attempts without bank verification or capture. No handoff replay. Follow nextAction; pollStatus is read-only and recoverStart requires the original key. reviewOrder is not authorization for a new attempt.";
+        }
+    }
+
     private static void ApplySecurity(OpenApiOperation operation, OperationFilterContext context)
     {
         operation.Security = new List<OpenApiSecurityRequirement>
@@ -218,7 +279,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             var key = operation.Parameters?.FirstOrDefault(x => x.Name == "Idempotency-Key");
             if (key != null) key.Required = true;
         }
-        if (route.StartsWith("checkout/sessions") && route != "checkout/sessions")
+        if (route.StartsWith("checkout/sessions"))
             AddResponse(operation, "409", "Checkout expired, cart/address/rate changed, or stale draft revision.");
         if (tag == "Sharing") AddResponse(operation, "429", "Sharing rate limit exceeded.");
     }
@@ -278,7 +339,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                     parameter.Required = true;
                     parameter.Description = "A stable UUID for this payment attempt. Reuse the same key for recovery.";
                 }
-                if (method == "DELETE" && route.EndsWith("/delivery-slot") && parameter.Name == "revision")
+                if (method == "DELETE" && (route.EndsWith("/delivery-slot") || route == "checkout/sessions/{id}") && parameter.Name == "revision")
                     parameter.Required = true;
             }
         }
@@ -364,6 +425,8 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                         ["errors"] = new() { Type = "object", AdditionalProperties = new OpenApiSchema
                             { Type = "array", Items = new OpenApiSchema { Type = "string" } } },
                         ["warnings"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
+                        ["blockers"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
+                        ["sessionId"] = new() { Type = "string", Format = "uuid", Description = "Checkout session to recover when placement is unresolved." },
                         ["conflicts"] = new() { Type = "array", Items = new OpenApiSchema { Type = "object", Properties = new Dictionary<string, OpenApiSchema> { ["itemId"] = new() { Type = "integer" }, ["productId"] = new() { Type = "integer" }, ["code"] = new() { Type = "string" } } } }
                     }
                 }

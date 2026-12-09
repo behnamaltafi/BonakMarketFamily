@@ -7,6 +7,8 @@ namespace BonakMarket.StorefrontApi.Models;
 public class ProductDto
 {
     public int Id { get; set; }
+    /// <summary>Same product identifier as Id, matching cart and order lines.</summary>
+    public int ProductId => Id;
     public string Name { get; set; } = string.Empty;
     public string? ShortDescription { get; set; }
     public string? Sku { get; set; }
@@ -40,6 +42,8 @@ public class ProductDto
     public bool IsFeatured { get; set; }
     /// <summary>Indicative gross resale margin relative to the native retail price for the same sale unit.</summary>
     public decimal? ProfitMarginPercentage { get; set; }
+    public int ReviewCount { get; set; }
+    public decimal? AverageRating { get; set; }
 }
 public sealed record QuantityUnitDto(int Id, string Name, string? NamePlural);
 /// <summary>Search-as-you-type inputs. Empty or too-short terms return no suggestions.</summary>
@@ -106,6 +110,13 @@ public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal? 
     public string Sku { get; init; }
     public string CurrentProductName { get; init; }
     public string CurrentImageUrl { get; init; }
+    /// <summary>Current visible product metadata, not a historical snapshot.</summary>
+    public string Name => CurrentProductName;
+    public string ImageUrl => CurrentImageUrl;
+    public int? MediaFileId { get; init; }
+    public string ThumbnailUrl { get; init; }
+    public string LargeImageUrl { get; init; }
+    public string OriginalImageUrl { get; init; }
     public string AttributeDescriptionHtml { get; init; }
     public decimal? UnitPriceExclTax { get; init; }
     public decimal? PriceExclTax { get; init; }

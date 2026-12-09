@@ -63,6 +63,9 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     {
         await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
+        var pending = await ReadAttempt(ct);
+        if (pending?.Status == "started" && !await OrderExists(pending.SessionId, ct))
+            return RecoveryRequired(pending.SessionId);
         var state = await cartFacade.StateAsync(ct);
         if (!state.Checkout.CanStart)
         {
@@ -126,7 +129,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 
         var billingFingerprint = CheckoutAddressChecks.AddressFingerprint(billing);
         var shippingFingerprint = CheckoutAddressChecks.AddressFingerprint(delivery);
-        if (draft.DeliveryReservationId.HasValue && draft.BillingAddressId == billing?.Id && draft.ShippingAddressId == delivery?.Id &&
+        if (draft.BillingAddressId == billing?.Id && draft.ShippingAddressId == delivery?.Id &&
             draft.BillingFingerprint == billingFingerprint && draft.ShippingFingerprint == shippingFingerprint)
             return Ok(await ToDto(draft, loaded.Cart!, native, ct));
 
@@ -169,7 +172,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!StorefrontCurrencyDisplay.MatchesShipping(currencies, option, input))
             return Error(409, "shipping_rate_changed");
 
-        if (draft.DeliveryReservationId.HasValue && draft.Shipping != null && draft.Shipping.Id == option.Id && draft.Shipping.Rate == option.Rate &&
+        if (draft.Shipping != null && draft.Shipping.Id == option.Id && draft.Shipping.Rate == option.Rate &&
             string.Equals(draft.Shipping.Provider, option.Provider, StringComparison.OrdinalIgnoreCase))
             return Ok(await ToDto(draft, loaded.Cart!, native, ct));
 
@@ -307,6 +310,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         var available = await checkoutOptions.AvailablePaymentMethods(native);
         var method = available.FirstOrDefault(x => string.Equals(x.SystemName, input.SystemName, StringComparison.OrdinalIgnoreCase));
         if (method == null) return Error(422, "payment_method_unavailable");
+        if (draft.Payment == method) return Ok(await ToDto(draft, loaded.Cart!, native, ct));
         var next = (draft with { Payment = method }).Advance();
         await drafts.SaveAsync(next, ct);
         return Ok(await ToDto(next, loaded.Cart!, native, ct));
@@ -481,10 +485,20 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         await request.Customer.GenericAttributes.ReloadAsync();
         var draft = drafts.Read();
         if (draft?.Id != id) return Error(404, "checkout_session_not_found");
+        var attempt = await ReadAttempt(ct);
+        if (attempt?.SessionId == id && attempt.Status == "started" && !await OrderExists(id, ct))
+            return RecoveryRequired(id);
         // Does not remove a durable attempt or overwrite native selections.
         if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
         await drafts.ClearAsync(ct);
         return NoContent();
+    }
+
+    private ObjectResult RecoveryRequired(Guid sessionId)
+    {
+        var problem = new ProblemDetails { Status = 409, Title = "checkout_attempt_requires_reconciliation" };
+        problem.Extensions["sessionId"] = sessionId;
+        return new ObjectResult(problem) { StatusCode = 409, ContentTypes = { "application/problem+json" } };
     }
 
     private IQueryable<GenericAttribute> AttemptRows() => db.GenericAttributes.Where(x =>
@@ -585,9 +599,27 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     {
         var dto = await sessionState.ToDto(draft, state, native, ct,
             () => Url.RouteUrl("Checkout") ?? Url.Content("~/checkout") ?? "/checkout");
-        return dto.ShippingMethod == null ? dto : dto with
+        var attempt = await ReadAttempt(ct);
+        Guid? recoveryId = attempt?.SessionId == draft.Id ||
+            (attempt?.Status == "started" && !await OrderExists(attempt.SessionId, ct))
+            ? attempt!.SessionId : null;
+        if (recoveryId == null && await StorefrontScope.Orders(db, request.Customer, request.StoreId)
+            .AsNoTracking().AnyAsync(x => x.OrderGuid == draft.Id, ct))
+            recoveryId = draft.Id;
+
+        bool prepared = draft.PreparedCartFingerprint != null;
+        bool apiEligible = recoveryId == null && dto.ReadyForReview && draft.Payment != null &&
+            CanPlaceWith(draft.Payment.SystemName) && await offlineEligibility.SupportsAsync(native, draft);
+        // Eligibility is not a quote: only GET review supplies a confirmable amount/fingerprint.
+        return dto with
         {
-            ShippingMethod = StorefrontCurrencyDisplay.Shipping(currencies, dto.ShippingMethod)
+            ShippingMethod = dto.ShippingMethod == null ? null : StorefrontCurrencyDisplay.Shipping(currencies, dto.ShippingMethod),
+            ReviewPrepared = prepared,
+            CanPrepareReview = apiEligible && !prepared,
+            CanReadReview = apiEligible && prepared,
+            RequiresBrowserSession = recoveryId == null && !apiEligible && dto.ReadyForReview,
+            NextAction = CheckoutSessionState.NextAction(dto.CurrentStep, dto.ReadyForReview, prepared, apiEligible, recoveryId),
+            ConfirmationSessionId = recoveryId
         };
     }
 }

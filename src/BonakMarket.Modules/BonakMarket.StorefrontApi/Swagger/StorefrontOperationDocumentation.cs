@@ -98,12 +98,14 @@ internal static class StorefrontOperationDocumentation
         ["POST wishlist/items/{id}/cart"] = ("Transfer wishlist line to cart", "Returns both updated snapshots and native sourceRemoved flag.")
     };
 
+    internal static IReadOnlyCollection<string> DocumentedOperations => Operations.Keys;
+
     internal static void Apply(OpenApiOperation operation, string route, string method)
     {
         if (Operations.TryGetValue(method + " " + route, out var documentation))
         {
-            operation.Summary ??= documentation.Summary;
-            operation.Description ??= documentation.Description;
+            if (string.IsNullOrWhiteSpace(operation.Summary)) operation.Summary = documentation.Summary;
+            if (string.IsNullOrWhiteSpace(operation.Description)) operation.Description = documentation.Description;
         }
 
         // Preserve the more specific authorization, pricing and recovery descriptions.
@@ -133,8 +135,8 @@ internal static class StorefrontOperationDocumentation
                 "categoryIds" or "brandIds" or "specificationOptionIds" => "Repeat the query parameter for each selected positive ID.",
                 "minPrice" or "maxPrice" => "Inclusive catalog amount in current working currency.",
                 "inStock" => "Native catalog sellability, including allowed backorders.",
-                _ when parameter.In == ParameterLocation.Path => "Identifier of the requested resource."
-                , _ => "Optional filter or operation input; see schema for valid values."
+                _ when parameter.In == ParameterLocation.Path => "Identifier of the requested resource.",
+                _ => "Optional filter or operation input; see schema for valid values."
             };
         }
 

@@ -9,7 +9,13 @@ public sealed record ShipmentDetailDto(ShipmentDto Shipment, List<ShipmentLineDt
 public sealed record RecurringPaymentDto(int Id, int InitialOrderId, int CycleLength, int CyclePeriodId,
     int TotalCycles, DateTime StartDateUtc, bool IsActive);
 public sealed record ReturnCaseDto(int Id, int OrderItemId, int Quantity, string ReasonForReturn,
-    string RequestedAction, string CustomerComments, int StatusId, DateTime CreatedOnUtc);
+    string RequestedAction, string CustomerComments, int StatusId, DateTime CreatedOnUtc)
+{
+    public OrderStatusDto Status { get; init; }
+    public int? OrderId { get; init; }
+    public int? ProductId { get; init; }
+}
+public sealed record ReturnCreatedDto(int OrderId, IReadOnlyList<int> ReturnIds, IReadOnlyList<ReturnCaseDto> Items);
 public sealed record ReturnableItemDto(int OrderItemId, int ProductId, int MaxQuantity);
 public sealed record ReturnOptionsDto(bool Allowed, string[] Reasons, string[] Actions, List<ReturnableItemDto> Items);
 public sealed class ReturnRequest

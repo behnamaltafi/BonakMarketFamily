@@ -36,6 +36,7 @@ public sealed class StockSubscriptionsController(SmartDbContext db, StorefrontRe
 
     [HttpPut("{productId:int}")]
     [ProducesResponseType(204)]
+    [ProducesResponseType(204)]
     public async Task<IActionResult> Subscribe(int productId, CancellationToken ct)
     {
         if (settings.HideBackInStockSubscriptionsTab) return Error(403, "stock_subscriptions_disabled");
@@ -51,6 +52,7 @@ public sealed class StockSubscriptionsController(SmartDbContext db, StorefrontRe
     }
 
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(204)]
     [ProducesResponseType(204)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

@@ -11,5 +11,5 @@ public sealed class ReturnSearchRequest : DatedSearchPageRequest
     [Range(1, int.MaxValue)] public int? OrderId { get; set; }
     [Range(1, int.MaxValue)] public int? ProductId { get; set; }
     /// <summary>Native return case status identifier.</summary>
-    [Range(1, int.MaxValue)] public int? StatusId { get; set; }
+    [Range(0, int.MaxValue)] public int? StatusId { get; set; }
 }

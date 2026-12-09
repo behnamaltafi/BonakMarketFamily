@@ -8,6 +8,7 @@ using BonakMarket.Collections;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Data;
+using BonakMarket.Core.Localization;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Models;
 using BonakMarket.StorefrontApi.Models;
@@ -16,7 +17,7 @@ using BonakMarket.StorefrontApi.Services;
 namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>Read-only customer-scoped payment history using the native order and paging infrastructure.</summary>
-public sealed class StorefrontPaymentQueries(SmartDbContext db)
+public sealed class StorefrontPaymentQueries(SmartDbContext db, ILocalizationService localization = null)
 {
     internal IQueryable<Order> OwnedOrders(int customerId, int storeId)
     {
@@ -115,7 +116,7 @@ public sealed class StorefrontPaymentQueries(SmartDbContext db)
         return row == null ? null : Map(row);
     }
 
-    private static StorefrontPaymentDto Map(PaymentReadRow row)
+    private StorefrontPaymentDto Map(PaymentReadRow row)
         => new(row.PaymentId, row.OrderId, row.Provider, row.Amount, row.CurrencyCode,
             row.Status switch
             {
@@ -136,7 +137,7 @@ public sealed class StorefrontPaymentQueries(SmartDbContext db)
                 PaymentApplicationStatus.RequiresReview => "requires_review",
                 _ => "unknown"
             },
-            OrderStatusMapping.Payment(row.NativePaymentStatus),
+            OrderStatusMapping.Payment(row.NativePaymentStatus, localization),
             row.NativePaymentStatus == (int)PaymentStatus.Paid,
             row.ApplicationStatus == PaymentApplicationStatus.RequiresReview ||
                 row.Status is PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Initiating or PaymentAttemptStatus.Verifying ||

@@ -10,6 +10,7 @@ internal sealed class StorefrontDocumentFilter : IDocumentFilter
     {
         if (document.Info.Title != StorefrontSwaggerConfiguration.DocumentTitle) return;
 
+        StorefrontResponseExamples.Apply(document);
         document.SecurityRequirements = new List<OpenApiSecurityRequirement>();
         document.Components.SecuritySchemes = new Dictionary<string, OpenApiSecurityScheme>();
         document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme

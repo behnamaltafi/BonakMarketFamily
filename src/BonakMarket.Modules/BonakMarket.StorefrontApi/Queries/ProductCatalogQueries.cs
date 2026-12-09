@@ -270,6 +270,30 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
         CatalogFacetValueDto Localize(CatalogFacetValueDto item, string entity) =>
             labels.TryGetValue((entity, item.Id), out var label) && !string.IsNullOrWhiteSpace(label)
                 ? item with { Name = label } : item;
+        // Bound option counts across all matching visible products; no per-product queries.
+        var specificationCounts = await db.Set<ProductSpecificationAttribute>().AsNoTracking()
+            .Where(x => products.Contains(x.ProductId) &&
+                (x.AllowFiltering ?? x.SpecificationAttributeOption.SpecificationAttribute.AllowFiltering))
+            .Select(x => new
+            {
+                x.ProductId, OptionId = x.SpecificationAttributeOptionId,
+                AttributeId = x.SpecificationAttributeOption.SpecificationAttributeId,
+                AttributeName = x.SpecificationAttributeOption.SpecificationAttribute.Name,
+                OptionName = x.SpecificationAttributeOption.Name
+            }).Distinct()
+            .GroupBy(x => new { x.OptionId, x.AttributeId, x.AttributeName, x.OptionName })
+            .Select(g => new { g.Key.OptionId, g.Key.AttributeId, g.Key.AttributeName, g.Key.OptionName, Count = g.Count() })
+            .OrderByDescending(x => x.Count).ThenBy(x => x.OptionId).Take(limit + 1).ToListAsync(ct);
+        var specRows = specificationCounts.Take(limit).ToArray();
+        var attributeLabels = await CatalogLocalization.LoadAsync(db, specRows.Select(x => x.AttributeId).Distinct().ToArray(),
+            languageId, nameof(SpecificationAttribute), [nameof(SpecificationAttribute.Name)], ct);
+        var optionLabels = await CatalogLocalization.LoadAsync(db, specRows.Select(x => x.OptionId).ToArray(),
+            languageId, nameof(SpecificationAttributeOption), [nameof(SpecificationAttributeOption.Name)], ct);
+        var specifications = specRows.GroupBy(x => x.AttributeId).Select(g => new SpecificationFacetDto(g.Key,
+            CatalogLocalization.ValueOrFallback(attributeLabels, g.Key, nameof(SpecificationAttribute.Name), g.First().AttributeName),
+            g.Select(x => new CatalogFacetValueDto(x.OptionId,
+                CatalogLocalization.ValueOrFallback(optionLabels, x.OptionId, nameof(SpecificationAttributeOption.Name), x.OptionName), x.Count)).ToArray()
+        )).ToArray();
         var matched = db.Set<Product>().AsNoTracking().Where(x => products.Contains(x.Id));
         var total = await matched.CountAsync(ct);
         var inStock = await ApplyStockFilter(matched, true).CountAsync(ct);
@@ -290,7 +314,9 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
             brandItems.Select(x => Localize(x, nameof(Manufacturer))).ToArray(), categories.Count > limit, brands.Count > limit)
         {
             Availability = new(inStock, total - inStock),
-            PriceRange = range
+            PriceRange = range,
+            Specifications = specifications,
+            SpecificationsTruncated = specificationCounts.Count > limit
         };
     }
 }

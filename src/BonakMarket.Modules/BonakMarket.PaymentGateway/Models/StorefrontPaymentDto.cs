@@ -25,4 +25,14 @@ public sealed record StorefrontPaymentDto(
     /// <summary>Returned only for the first durably committed bank handoff; never in history.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StorefrontPaymentHandoffDto? Handoff { get; init; }
+
+    /// <summary>Client recovery guidance only; never authorizes a new bank attempt.</summary>
+    public string NextAction => IsOrderPaid ? "viewOrder" :
+        Handoff != null ? "openHandoff" :
+        RequiresReconciliation ? "pollStatus" : Status switch
+        {
+            "created" => "recoverStart",
+            "initiating" or "awaiting_payment" or "verifying" or "unknown" or "succeeded" => "pollStatus",
+            _ => "reviewOrder"
+        };
 }

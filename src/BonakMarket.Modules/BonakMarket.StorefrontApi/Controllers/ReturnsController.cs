@@ -24,8 +24,22 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
             x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc));
 
     [HttpGet("returns")]
-    public async Task<ActionResult<PageDto<ReturnCaseDto>>> List([FromQuery] ReturnSearchRequest page, CancellationToken ct) =>
-        Ok(await Project(CommerceListQueries.FilterReturns(Owned().AsNoTracking(), page).OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)).PageAsync(page, ct));
+    public async Task<ActionResult<PageDto<ReturnCaseDto>>> List([FromQuery] ReturnSearchRequest page, CancellationToken ct)
+    {
+        var query = CommerceListQueries.FilterReturns(Owned().AsNoTracking(), page);
+        if (page.OrderId.HasValue || page.ProductId.HasValue)
+        {
+            var orders = Orders();
+            var items = db.OrderItems.AsNoTracking().Where(x => orders.Any(o => o.Id == x.OrderId));
+            if (page.OrderId.HasValue) items = items.Where(x => x.OrderId == page.OrderId.Value);
+            if (page.ProductId.HasValue) items = items.Where(x => x.ProductId == page.ProductId.Value);
+            query = query.Where(x => items.Any(i => i.Id == x.OrderItemId));
+        }
+        var ordered = page.Sort == DateSort.Oldest
+            ? query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id)
+            : query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
+        return Ok(await Project(ordered).PageAsync(page, ct));
+    }
 
     [HttpGet("returns/{id:int}")]
     public async Task<ActionResult<ReturnCaseDto>> Get(int id, CancellationToken ct)

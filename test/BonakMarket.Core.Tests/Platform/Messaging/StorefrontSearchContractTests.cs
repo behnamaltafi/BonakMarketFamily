@@ -203,6 +203,42 @@ public class StorefrontSearchContractTests
     }
 
     [Test]
+    public void Specification_filters_use_or_within_groups_and_and_across_groups()
+    {
+        var products = new[] { new Product { Id = 1 }, new Product { Id = 2 },
+            new Product { Id = 3 }, new Product { Id = 4 } }.AsQueryable();
+        var mappings = new[]
+        {
+            new ProductSpecificationAttribute { ProductId = 1, SpecificationAttributeOptionId = 11 },
+            new ProductSpecificationAttribute { ProductId = 1, SpecificationAttributeOptionId = 21 },
+            new ProductSpecificationAttribute { ProductId = 2, SpecificationAttributeOptionId = 12 },
+            new ProductSpecificationAttribute { ProductId = 2, SpecificationAttributeOptionId = 21 },
+            new ProductSpecificationAttribute { ProductId = 3, SpecificationAttributeOptionId = 11 },
+            new ProductSpecificationAttribute { ProductId = 4, SpecificationAttributeOptionId = 21 }
+        }.AsQueryable();
+        var result = ProductCatalogQueries.ApplySpecificationGroups(products, mappings,
+            new[] { new[] { 11, 12 }, new[] { 21 } });
+        Assert.That(result.Select(x => x.Id), Is.EqualTo(new[] { 1, 2 }));
+    }
+
+    [Test]
+    public void Specification_mapping_override_controls_filterability()
+    {
+        var option = new SpecificationAttributeOption
+        {
+            SpecificationAttribute = new SpecificationAttribute { AllowFiltering = true }
+        };
+        var rows = new[]
+        {
+            new ProductSpecificationAttribute { Id = 1, AllowFiltering = null, SpecificationAttributeOption = option },
+            new ProductSpecificationAttribute { Id = 2, AllowFiltering = false, SpecificationAttributeOption = option },
+            new ProductSpecificationAttribute { Id = 3, AllowFiltering = true, SpecificationAttributeOption = option }
+        }.AsQueryable();
+        Assert.That(ProductCatalogQueries.FilterableSpecifications(rows).Select(x => x.Id), Is.EqualTo(new[] { 1, 3 }));
+        Assert.That(new ProductDto { Id = 37 }.ProductId, Is.EqualTo(37));
+    }
+
+    [Test]
     public void FacetsRequestContainsOnlySharedFilters()
     {
         Assert.That(typeof(ProductFacetsRequest).GetProperties().Select(x => x.Name), Is.EquivalentTo(

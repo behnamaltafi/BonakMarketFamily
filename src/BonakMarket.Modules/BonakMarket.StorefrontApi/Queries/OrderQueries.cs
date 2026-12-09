@@ -118,8 +118,8 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var pictureIds = await CatalogMedia.MainPictureIdsAsync(db, visibleIds, ct);
         var images = await CatalogMedia.ProductImagesAsync(media, pictureIds.Values.Select(x => (int?)x),
             mediaSettings.ProductThumbPictureSize, mediaSettings, ct);
-        var labels = work == null ? new Dictionary<(int EntityId, string LocaleKey), string>() :
-            await CatalogLocalization.LoadAsync(db, visibleIds, work.WorkingLanguage.Id, nameof(Product), [nameof(Product.Name)], ct);
+        var labels = await CatalogLocalization.LoadAsync(db, visibleIds, work?.WorkingLanguage?.Id ?? 0,
+            nameof(Product), [nameof(Product.Name)], ct);
         var result = new Dictionary<int, OrderProductPreviewDto>();
         foreach (var product in products)
         {

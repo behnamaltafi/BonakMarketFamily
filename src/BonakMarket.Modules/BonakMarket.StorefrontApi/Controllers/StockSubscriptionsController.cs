@@ -21,8 +21,17 @@ public sealed class StockSubscriptionsController(SmartDbContext db, StorefrontRe
     public async Task<ActionResult<PageDto<StockSubscriptionDto>>> Get([FromQuery] StockSubscriptionSearchRequest page, CancellationToken ct)
     {
         if (settings.HideBackInStockSubscriptionsTab) return Error(403, "stock_subscriptions_disabled");
-        return Ok(await CommerceListQueries.FilterStockSubscriptions(Owned().AsNoTracking(), page).OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
-            .Select(x => new StockSubscriptionDto(x.Id, x.ProductId, x.CreatedOnUtc)).PageAsync(page, ct));
+        var query = CommerceListQueries.FilterStockSubscriptions(Owned().AsNoTracking(), page);
+        if (page.InStock.HasValue)
+        {
+            var visible = StorefrontScope.Products(db, request.Customer, request.StoreId, forDetail: true).AsNoTracking();
+            var filtered = ProductCatalogQueries.ApplyStockFilter(visible, page.InStock).Select(x => x.Id);
+            query = query.Where(x => filtered.Contains(x.ProductId));
+        }
+        var ordered = page.Sort == DateSort.Oldest
+            ? query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id)
+            : query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
+        return Ok(await ordered.Select(x => new StockSubscriptionDto(x.Id, x.ProductId, x.CreatedOnUtc)).PageAsync(page, ct));
     }
 
     [HttpPut("{productId:int}")]

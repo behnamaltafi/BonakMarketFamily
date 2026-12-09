@@ -47,6 +47,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             _ => "Commerce"
         }) } };
         DescribeOperation(operation, route);
+        DescribeCartAndPriceContracts(operation, route, method);
         // Use the route template and verb (not overloaded CLR method names).
         operation.OperationId = "Storefront_" + method + "_" +
             route.Replace('/', '_').Replace("{", "").Replace("}", "").Replace(":", "_");
@@ -100,6 +101,55 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                 operation.Summary = "Get a visible brand";
                 operation.Description = "Same item contract as the brand list. Returns 404 for missing or inaccessible brands.";
                 break;
+        }
+    }
+
+    private static void DescribeCartAndPriceContracts(OpenApiOperation operation, string route, string method)
+    {
+        if (method == "GET" && route is "cart/items" or "cart/total" or "wishlist/items")
+        {
+            operation.Deprecated = true;
+            operation.Summary = "Legacy compact snapshot";
+            operation.Description = route.StartsWith("wishlist")
+                ? "Use GET /wishlist for the authoritative item and pricing snapshot. Retained for existing clients."
+                : "Use GET /cart for the authoritative item and summary snapshot. Retained for existing clients.";
+        }
+        else if (method == "GET" && route == "cart")
+        {
+            operation.Summary = "Read the current cart snapshot";
+            operation.Description = "Guest or customer cart. Monetary values are already in the working currency, with explicit currencyCode. Null pricing means unavailable or not permitted, not zero. EstimatedTotal is not a payable checkout quote; use the checkout session review. Apply the returned revision and replace the local snapshot after each mutation.";
+        }
+        else if (method == "GET" && route == "wishlist")
+        {
+            operation.Summary = "Read the current wishlist snapshot";
+            operation.Description = "Customer wishlist with native selection prices in working currency when available. It is not a payable order or cart estimate.";
+        }
+        else if (method == "POST" && route.EndsWith("/reorder"))
+        {
+            operation.Summary = "Add a previous order to the current cart";
+            operation.Description = "Returns the updated cart, not a new order. Native reorder can skip invalid items. reorder_quantity_incomplete means observed product quantities were not fully added; this is not a per-variant success report. Existing items and native validation remain authoritative.";
+        }
+        else if (method == "POST" && (route.EndsWith("/wishlist") || route.EndsWith("/cart")) &&
+            (route.StartsWith("cart/items/") || route.StartsWith("wishlist/items/")))
+        {
+            operation.Summary = "Transfer a line between cart and wishlist";
+            operation.Description = "Returns both updated snapshots. sourceRemoved reflects the native copy/move policy; false means the source remains. Replace both local snapshots.";
+        }
+        else if (route.StartsWith("cart/") && method != "GET" && route != "cart/guest" && route != "cart/merge")
+        {
+            operation.Description ??= "On success replace the local cart with the returned snapshot. Read warnings and checkout blockers. All displayed amounts are already in their declared working currency.";
+        }
+        else if (route.StartsWith("wishlist/items") && method != "GET")
+        {
+            operation.Description ??= "On success replace the local wishlist with the returned snapshot. Read warnings; prices are native selection prices in working currency.";
+        }
+        else if (route == "products/{id}/quote" && method == "POST")
+        {
+            operation.Description += " unitPrice and regularUnitPrice are per sellable unit; lineTotal and lineDiscountAmount refer to the selected quantity. All amounts use the current working currency; do not convert again.";
+        }
+        else if (route.Contains("/payments"))
+        {
+            operation.Description ??= "Payment attempt amount is the original gateway denomination identified by currencyCode, not the current working currency. Do not convert it before payment or reconciliation.";
         }
     }
 

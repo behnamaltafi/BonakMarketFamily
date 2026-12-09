@@ -14,8 +14,6 @@ public sealed class ProductDetailDto : ProductDto
     public ProductPurchaseRulesDto PurchaseRules { get; set; } = null!;
     public ProductCapabilitiesDto AllowedActions { get; set; } = null!;
     public bool RequiresShipping { get; set; }
-    public int ReviewCount { get; set; }
-    public decimal? AverageRating { get; set; }
 }
 public sealed record ProductImageDto(int MediaFileId, string? Url)
 {
@@ -40,7 +38,12 @@ public sealed class ProductQuoteRequest
     [Range(1, StorefrontLimits.MaxQuantity)] public int Quantity { get; set; } = 1;
     [MaxLength(StorefrontLimits.MaxVariantChoices)] public List<VariantChoice>? Variants { get; set; } = [];
 }
+/// <summary>Native quote amounts for the requested quantity and configuration in the working currency.</summary>
 public sealed record ProductQuotePricingDto(string CurrencyCode, decimal UnitPrice, decimal? RegularUnitPrice,
-    decimal LineTotal, decimal DiscountAmount, bool TaxInclusive);
+    decimal LineTotal, decimal DiscountAmount, bool TaxInclusive)
+{
+    /// <summary>Native discount for the complete line, not a per-unit discount.</summary>
+    public decimal LineDiscountAmount => DiscountAmount;
+}
 public sealed record ProductQuoteDto(int ProductId, int Quantity, bool IsValid, string? Code,
     ProductQuotePricingDto? Pricing, IReadOnlyList<string> Warnings, bool RequiresCartValidation);

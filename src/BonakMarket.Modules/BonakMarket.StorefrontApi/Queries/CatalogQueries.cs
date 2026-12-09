@@ -51,7 +51,14 @@ public sealed class CatalogQueries(SmartDbContext db, StorefrontRequestContext r
             query = filter.ParentId == 0 ? query.Where(x => x.ParentId == null) : query.Where(x => x.ParentId == filter.ParentId);
         if (filter.ShowOnHomePage.HasValue) query = query.Where(x => x.ShowOnHomePage == filter.ShowOnHomePage.Value);
         query = CatalogText.WhereNormalizedContains(query, filter.Search, x => x.Name);
-        var page = await query.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id).PageAsync(filter, ct);
+        var ordered = filter.Sort switch
+        {
+            NameSort.NameAsc => query.OrderBy(x => x.Name).ThenBy(x => x.Id),
+            NameSort.NameDesc => query.OrderByDescending(x => x.Name).ThenBy(x => x.Id),
+            NameSort.DisplayOrderDesc => query.OrderByDescending(x => x.DisplayOrder).ThenBy(x => x.Id),
+            _ => query.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id)
+        };
+        var page = await ordered.PageAsync(filter, ct);
         await SetCategoryImagesAsync(page.Items, ct);
         return page;
     }
@@ -67,7 +74,14 @@ public sealed class CatalogQueries(SmartDbContext db, StorefrontRequestContext r
     {
         var query = BrandRows();
         query = CatalogText.WhereNormalizedContains(query, filter.Search, x => x.Name);
-        var page = await query.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Name).ThenBy(x => x.Id).PageAsync(filter, ct);
+        var ordered = filter.Sort switch
+        {
+            NameSort.NameAsc => query.OrderBy(x => x.Name).ThenBy(x => x.Id),
+            NameSort.NameDesc => query.OrderByDescending(x => x.Name).ThenBy(x => x.Id),
+            NameSort.DisplayOrderDesc => query.OrderByDescending(x => x.DisplayOrder).ThenBy(x => x.Name).ThenBy(x => x.Id),
+            _ => query.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Name).ThenBy(x => x.Id)
+        };
+        var page = await ordered.PageAsync(filter, ct);
         await SetBrandImagesAsync(page.Items, ct);
         return page;
     }

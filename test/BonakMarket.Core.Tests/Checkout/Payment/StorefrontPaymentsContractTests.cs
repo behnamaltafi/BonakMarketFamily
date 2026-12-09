@@ -54,7 +54,7 @@ public class StorefrontPaymentsContractTests
         Assert.That(doc.RootElement.EnumerateObject().Select(x => x.Name), Is.EquivalentTo(new[]
         {
             "paymentId", "orderId", "provider", "amount", "currencyCode", "status", "applicationStatus",
-            "orderPaymentStatus", "isOrderPaid", "requiresReconciliation", "createdOnUtc", "updatedOnUtc", "redirectUrl"
+            "orderPaymentStatus", "isOrderPaid", "requiresReconciliation", "createdOnUtc", "updatedOnUtc", "redirectUrl", "nextAction"
         }));
     }
 

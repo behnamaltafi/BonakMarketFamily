@@ -39,4 +39,11 @@ public sealed record CheckoutSessionDto(Guid Id, int Revision, string CartRevisi
     public bool DeliverySelectionRequired { get; init; }
     public bool DeliverySchedulingEnabled { get; init; }
     public CheckoutDeliverySelectionDto? DeliverySelection { get; init; }
+    /// <summary>Stable next client action; review is separate from confirmation.</summary>
+    public string NextAction { get; init; } = "restart";
+    public bool ReviewPrepared { get; init; }
+    public bool CanPrepareReview { get; init; }
+    public bool CanReadReview { get; init; }
+    /// <summary>Session to recover via GET confirmation, even when it differs from this draft.</summary>
+    public Guid? ConfirmationSessionId { get; init; }
 }

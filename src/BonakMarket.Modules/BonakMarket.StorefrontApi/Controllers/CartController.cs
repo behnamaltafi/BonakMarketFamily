@@ -75,9 +75,8 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
     [StorefrontPermission(Permissions.Catalog.DisplayPrice)]
     public async Task<ActionResult<CartTotalDto>> Total(CancellationToken ct)
     {
-        var state = await cart.StateAsync(ct);
-        if (state.Summary.CurrencyCode == null) return Error(422, "cart_validation_failed");
-        return Ok(new CartTotalDto(state.Summary.EstimatedTotal, state.Summary.OrderDiscountAmount ?? 0m, state.Summary.CurrencyCode));
+        var total = await cart.TotalAsync(ct);
+        return total == null ? Error(422, "cart_validation_failed") : Ok(total);
     }
 
     [HttpPost("coupon"), AllowGuestCart]
@@ -100,7 +99,12 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
     {
         var result = await cart.TransferAsync(id, ShoppingCartType.ShoppingCart, ct);
         if (result.Status != 200) return await CartProblemResponse.FailureAsync(result, cart);
-        return Ok(new CartTransferDto(await cart.StateAsync(ct), await cart.WishlistStateAsync(ct)));
+        var cartState = await cart.StateAsync(ct);
+        var wishlist = await cart.WishlistStateAsync(ct, result.Warnings);
+        return Ok(new CartTransferDto(cartState, wishlist)
+        {
+            SourceRemoved = !cartState.Items.Any(x => x.Id == id)
+        });
     }
 
     [HttpPost("gift-cards")]

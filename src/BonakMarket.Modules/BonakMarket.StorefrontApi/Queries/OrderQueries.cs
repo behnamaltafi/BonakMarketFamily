@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using BonakMarket.Core;
+using BonakMarket.Core.Localization;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Shipping;
@@ -11,7 +13,7 @@ using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.StorefrontApi.Queries;
 
-public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext request, IMediaService media, MediaSettings mediaSettings)
+public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext request, IMediaService media, MediaSettings mediaSettings, IWorkContext work = null, ILocalizationService localization = null)
 {
     private IQueryable<Order> Owned() => StorefrontScope.Orders(db, request.Customer, request.StoreId);
     private static IQueryable<OrderDto> Project(IQueryable<Order> query) => query.Select(x => new OrderDto
@@ -19,6 +21,8 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         Id = x.Id, OrderNumber = x.OrderNumber, CreatedOnUtc = x.CreatedOnUtc, OrderTotal = x.OrderTotal,
         OrderStatusId = x.OrderStatusId, PaymentStatusId = x.PaymentStatusId, ShippingStatusId = x.ShippingStatusId,
         CustomerCurrencyCode = x.CustomerCurrencyCode, CurrencyRate = x.CurrencyRate, PaidDateUtc = x.PaidDateUtc,
+        ScheduledDeliveryStartUtc = x.ScheduledDeliveryStartUtc, ScheduledDeliveryEndUtc = x.ScheduledDeliveryEndUtc,
+        ScheduledDeliveryTimeZoneId = x.ScheduledDeliveryTimeZoneId,
         ItemCount = x.OrderItems.Count, TotalQuantity = x.OrderItems.Sum(y => (int?)y.Quantity) ?? 0
     });
 
@@ -29,7 +33,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
             filter.PaymentStatusId.HasValue ? new[] { filter.PaymentStatusId.Value } : null,
             filter.ShippingStatusId.HasValue ? new[] { filter.ShippingStatusId.Value } : null);
         query = CommerceListQueries.FilterOrders(query, filter);
-        var page = await Project(query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)).PageAsync(filter, ct);
+        var page = await Project(CommerceListQueries.SortOrders(query, filter.Sort)).PageAsync(filter, ct);
         var ids = page.Items.Select(x => x.Id).ToArray();
         // Select at most four distinct previews per order; no per-order SQL query.
         var allRows = await db.Set<OrderItem>().AsNoTracking().Where(x => ids.Contains(x.OrderId))
@@ -39,6 +43,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var grouped = rows.ToLookup(x => x.OrderId);
         foreach (var order in page.Items)
         {
+            order.LocalizeStatuses(localization);
             order.OrderTotal = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate).Amount(order.OrderTotal);
             order.PreviewProducts = grouped[order.Id].OrderBy(x => x.ProductId)
                 .Select(x => previews.GetValueOrDefault(x.ProductId) ?? new OrderProductPreviewDto(x.ProductId, null, null)).ToArray();
@@ -51,6 +56,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var owned = Owned().AsNoTracking().Where(x => x.Id == id);
         var order = await Project(owned).FirstOrDefaultAsync(ct);
         if (order == null) return null;
+        order.LocalizeStatuses(localization);
         var display = OrderCurrencyDisplay.Create(order.CustomerCurrencyCode, order.CurrencyRate);
         order.OrderTotal = display.Amount(order.OrderTotal);
         var entity = await owned.Include(x => x.BillingAddress).ThenInclude(x => x.Country)
@@ -72,7 +78,9 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         items = items.Select(x =>
         {
             var item = previews.TryGetValue(x.ProductId, out var product)
-                ? x with { CurrentProductName = product.Name, CurrentImageUrl = product.ImageUrl } : x;
+                ? x with { CurrentProductName = product.Name, CurrentImageUrl = product.ImageUrl,
+                    MediaFileId = product.MediaFileId, ThumbnailUrl = product.ThumbnailUrl,
+                    LargeImageUrl = product.LargeImageUrl, OriginalImageUrl = product.OriginalImageUrl } : x;
             return display.Line(item);
         }).ToList();
         order.PreviewProducts = items.Select(x => x.ProductId).Distinct().Take(4)
@@ -110,17 +118,24 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
         var ids = productIds.Distinct().ToArray();
         var visible = StorefrontScope.Products(db, request.Customer, request.StoreId, forDetail: true)
             .AsNoTracking().Where(x => ids.Contains(x.Id));
-        var products = await visible.Select(x => new { x.Id, x.Name }).ToListAsync(ct);
-        var pictures = await db.Set<ProductMediaFile>().AsNoTracking()
-            .Where(x => visible.Any(p => p.Id == x.ProductId) &&
-                !x.MediaFile.Deleted && !x.MediaFile.Hidden && !x.MediaFile.IsTransient)
-            .OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id)
-            .Select(x => new { x.ProductId, x.MediaFileId }).ToListAsync(ct);
-        var pictureIds = pictures.GroupBy(x => x.ProductId).ToDictionary(x => x.Key, x => x.First().MediaFileId);
+        var products = await visible.Select(x => new { x.Id, x.Name, x.Sku }).ToListAsync(ct);
+        var visibleIds = products.Select(x => x.Id).ToArray();
+        var pictureIds = await CatalogMedia.MainPictureIdsAsync(db, visibleIds, ct);
+        var images = await CatalogMedia.ProductImagesAsync(media, pictureIds.Values.Select(x => (int?)x),
+            mediaSettings.ProductThumbPictureSize, mediaSettings, ct);
+        var labels = await CatalogLocalization.LoadAsync(db, visibleIds, work?.WorkingLanguage?.Id ?? 0,
+            nameof(Product), [nameof(Product.Name)], ct);
         var result = new Dictionary<int, OrderProductPreviewDto>();
         foreach (var product in products)
-            result.Add(product.Id, new(product.Id, product.Name,
-                pictureIds.TryGetValue(product.Id, out var picture) ? await media.GetUrlAsync(picture, mediaSettings.ProductThumbPictureSize, doFallback: false) : null));
+        {
+            var image = pictureIds.TryGetValue(product.Id, out var picture) ? images.GetValueOrDefault(picture) : null;
+            result.Add(product.Id, new(product.Id,
+                CatalogLocalization.ValueOrFallback(labels, product.Id, nameof(Product.Name), product.Name), image?.Url)
+            {
+                Sku = product.Sku, MediaFileId = image?.MediaFileId, ThumbnailUrl = image?.ThumbnailUrl,
+                LargeImageUrl = image?.LargeImageUrl, OriginalImageUrl = image?.OriginalImageUrl
+            });
+        }
         return result;
     }
 

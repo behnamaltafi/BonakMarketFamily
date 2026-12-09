@@ -21,7 +21,7 @@ public sealed class RewardPointsController(SmartDbContext db, StorefrontRequestC
         var query = db.RewardPointsHistory.AsNoTracking().Where(x => x.CustomerId == request.Customer.Id)
             .OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
         var balance = await query.Select(x => (int?)x.PointsBalance).FirstOrDefaultAsync(ct) ?? 0;
-        var history = await CommerceListQueries.FilterRewardPoints(query, page).OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
+        var history = await CommerceListQueries.SortRewards(CommerceListQueries.FilterRewardPoints(query, page), page.Sort)
             .Select(x => new { x.Id, x.Points, x.PointsBalance, x.UsedAmount, x.Message, x.CreatedOnUtc,
                 x.UsedWithOrderId }).PageAsync(page, ct);
         var orderIds = history.Items.Where(x => x.UsedWithOrderId.HasValue)

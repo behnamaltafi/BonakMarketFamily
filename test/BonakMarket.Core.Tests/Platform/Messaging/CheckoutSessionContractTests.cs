@@ -8,6 +8,8 @@ using NUnit.Framework;
 using BonakMarket.StorefrontApi.Controllers;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Services;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace BonakMarket.Core.Tests.Platform.Messaging;
 
@@ -22,6 +24,38 @@ public class CheckoutSessionContractTests
             Is.EqualTo(typeof(Task<ActionResult<CheckoutSessionDto>>)));
         foreach (var method in new[] { "Start", "Current", "Get", "SetAddresses", "ShippingOptions", "SetShipping", "DeliverySlots", "SetDeliverySlot", "ClearDeliverySlot", "PaymentMethods", "SetPayment" })
             Assert.That(type.GetMethod(method).IsDefined(typeof(PublicCatalogAttribute), true), Is.False, method);
+    }
+
+    [TestCase("addresses", false, false, false, "addresses")]
+    [TestCase("deliverySlot", false, false, false, "deliverySlot")]
+    [TestCase("review", true, false, true, "prepareReview")]
+    [TestCase("review", true, true, true, "readReview")]
+    [TestCase("review", true, false, false, "browserCheckout")]
+    [TestCase("restart", false, true, false, "restart")]
+    public void Next_action_distinguishes_review_browser_and_restart(string step, bool ready, bool prepared,
+        bool eligible, string expected)
+    {
+        Assert.That(CheckoutSessionState.NextAction(step, ready, prepared, eligible, null), Is.EqualTo(expected));
+        Assert.That(CheckoutSessionState.NextAction(step, ready, prepared, eligible, Guid.NewGuid()),
+            Is.EqualTo("recoverConfirmation"));
+    }
+
+    [Test]
+    public void Abandon_requires_the_current_revision()
+    {
+        var revision = typeof(CheckoutSessionsController).GetMethod(nameof(CheckoutSessionsController.Abandon))
+            .GetParameters().Single(x => x.Name == "revision");
+        Assert.That(revision.IsDefined(typeof(BindRequiredAttribute), false), Is.True);
+        Assert.That(revision.IsDefined(typeof(RangeAttribute), false), Is.True);
+    }
+
+    [TestCase("placed", true, false, "viewOrder")]
+    [TestCase("rejected", false, false, "restartCheckout")]
+    [TestCase("requiresReconciliation", false, true, "pollConfirmation")]
+    public void Confirmation_action_never_infers_payment_success(string status, bool hasOrder, bool reconcile, string next)
+    {
+        var result = new CheckoutConfirmationDto(Guid.NewGuid(), status, hasOrder ? 37 : null, null, null, reconcile);
+        Assert.That(result.NextAction, Is.EqualTo(next));
     }
 
     [TestCase(0, false)]

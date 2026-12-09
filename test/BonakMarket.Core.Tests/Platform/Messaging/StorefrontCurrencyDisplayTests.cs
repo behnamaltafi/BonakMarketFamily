@@ -107,6 +107,23 @@ public class StorefrontCurrencyDisplayTests
     }
 
     [Test]
+    public void Price_aliases_distinguish_unit_from_line_discount_without_reconversion()
+    {
+        var catalog = new PriceDto(37, "IRT", 1000.1m, 1200m, 199.9m) { PricingQuantity = 2 };
+        Assert.That(catalog.UnitPrice, Is.EqualTo(catalog.FinalPrice));
+        Assert.That(catalog.RegularUnitPrice, Is.EqualTo(catalog.RegularPrice));
+        Assert.That(catalog.UnitDiscountAmount, Is.EqualTo(199.9m));
+        var quote = new ProductQuotePricingDto("IRT", 1000.1m, 1200m, 2000.2m, 399.8m, true);
+        var cart = StorefrontCurrencyDisplay.Line(CreateService(),
+            new CartLinePricingDto("IRR", 10001m, 12000m, 20002m, 3998m, true));
+        Assert.That(quote.CurrencyCode, Is.EqualTo(cart.CurrencyCode));
+        Assert.That(quote.LineDiscountAmount, Is.EqualTo(cart.LineDiscountAmount));
+        Assert.That(quote.LineTotal, Is.EqualTo(cart.LineTotal));
+        Assert.That(quote.UnitPrice, Is.EqualTo(cart.UnitPrice));
+        Assert.That(cart.LineDiscountAmount, Is.EqualTo(399.8m));
+    }
+
+    [Test]
     public void Public_monetary_dtos_have_no_duplicate_display_object()
     {
         foreach (var type in new[] { typeof(CartLinePricingDto), typeof(CartSummaryDto), typeof(CartGiftCardDto),

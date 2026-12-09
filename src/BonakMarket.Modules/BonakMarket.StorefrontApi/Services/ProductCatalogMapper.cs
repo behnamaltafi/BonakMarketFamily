@@ -62,7 +62,10 @@ public sealed class ProductCatalogMapper(SmartDbContext db, IPriceCalculationSer
         {
             ct.ThrowIfCancellationRequested();
             var item = new ProductDto { Id = product.Id, Name = Localized(product.Id, nameof(Product.Name), product.Name),
-                ShortDescription = Localized(product.Id, nameof(Product.ShortDescription), product.ShortDescription), Sku = product.Sku };
+                ShortDescription = Localized(product.Id, nameof(Product.ShortDescription), product.ShortDescription), Sku = product.Sku,
+                ReviewCount = product.ApprovedTotalReviews,
+                AverageRating = product.ApprovedTotalReviews > 0
+                    ? Math.Round((decimal)product.ApprovedRatingSum / product.ApprovedTotalReviews, 2) : null };
             if (includePurchaseInfo)
             {
                 var quantities = QuantityRules(product);

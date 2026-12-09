@@ -29,6 +29,10 @@ public sealed record CatalogFacetsDto(int MatchingProducts, IReadOnlyList<Catalo
     public string? PriceFilterCurrencyCode { get; init; }
     public CatalogPriceRangeDto? PriceRange { get; init; }
     public CatalogAvailabilityDto Availability { get; init; } = new(0, 0);
+    public IReadOnlyList<SpecificationFacetDto> Specifications { get; init; } = [];
+    public bool SpecificationsTruncated { get; init; }
 }
+/// <summary>Filterable option counts grouped by their native specification attribute.</summary>
+public sealed record SpecificationFacetDto(int AttributeId, string Name, IReadOnlyList<CatalogFacetValueDto> Options);
 public sealed record CatalogPriceRangeDto(decimal Min, decimal Max, string CurrencyCode);
 public sealed record CatalogAvailabilityDto(int InStock, int OutOfStock);

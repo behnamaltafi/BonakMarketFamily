@@ -32,8 +32,7 @@ public sealed class ReviewsController(SmartDbContext db, StorefrontRequestContex
     {
         if (!await Visible(productId).AnyAsync(ct)) return Error(404, "product_not_found");
         var query = CommerceListQueries.FilterReviews(db.ProductReviews.AsNoTracking().Where(x => x.ProductId == productId && x.IsApproved), page);
-        return Ok(await query
-            .OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
+        return Ok(await CommerceListQueries.SortReviews(query, page.Sort)
             .Select(x => new CustomerReviewDto(x.Id, x.Title, x.ReviewText, x.Rating, x.HelpfulYesTotal,
                 x.HelpfulNoTotal, x.CreatedOnUtc, x.CustomerId == request.Customer.Id)).PageAsync(page, ct));
     }

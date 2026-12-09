@@ -46,6 +46,14 @@ public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestCon
     internal static bool ShippingComplete(CheckoutDraft draft, ShoppingCart cart) =>
         AddressesComplete(draft, cart) && (!cart.IsShippingRequired || draft.Shipping != null);
 
+    internal static string NextAction(string step, bool ready, bool prepared, bool apiEligible, Guid? recoveryId)
+    {
+        if (recoveryId.HasValue) return "recoverConfirmation";
+        if (!ready) return step;
+        if (!apiEligible) return "browserCheckout";
+        return prepared ? "readReview" : "prepareReview";
+    }
+
     internal async Task<CheckoutSessionDto> ToDto(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct, Func<string> checkoutUrl)
     {
         var blockers = state.Checkout.Blockers.ToList();

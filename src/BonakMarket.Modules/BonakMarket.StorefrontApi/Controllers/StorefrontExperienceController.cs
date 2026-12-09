@@ -56,12 +56,12 @@ public sealed class StorefrontExperienceController(SmartDbContext db, Storefront
     public async Task<ActionResult<PageDto<TopicSummaryDto>>> Pages([FromQuery] TopicSearchRequest page, CancellationToken ct)
     {
         // Native GetLocalized falls back to the default when only one language is published.
-        var useLocalizedTitle = CatalogText.Normalize(page.Search).Length > 0 &&
+        var useLocalizedTitle = (CatalogText.Normalize(page.Search).Length > 0 || page.Sort is NameSort.NameAsc or NameSort.NameDesc) &&
             await db.Languages.ApplyStandardFilter().CountAsync(ct) > 1;
         var query = CommerceListQueries.FilterTopics(Topics(), db.LocalizedProperties.AsNoTracking(),
-            work.WorkingLanguage.Id, useLocalizedTitle, page)
-            .OrderBy(x => x.Priority).ThenBy(x => x.Id);
-        return Ok(await query.PageAsync(page, rows => Task.FromResult(rows.Select(x => new TopicSummaryDto(x.Id, x.SystemName,
+            work.WorkingLanguage.Id, useLocalizedTitle, page);
+        var ordered = CommerceListQueries.SortTopics(query, db.LocalizedProperties.AsNoTracking(), work.WorkingLanguage.Id, useLocalizedTitle, page.Sort);
+        return Ok(await ordered.PageAsync(page, rows => Task.FromResult(rows.Select(x => new TopicSummaryDto(x.Id, x.SystemName,
             x.GetLocalized(y => y.Title).Value, x.GetLocalized(y => y.Intro).Value)).ToList()), ct));
     }
 

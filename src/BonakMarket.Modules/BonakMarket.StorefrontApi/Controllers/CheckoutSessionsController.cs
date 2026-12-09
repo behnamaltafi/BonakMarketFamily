@@ -480,12 +480,13 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(204)]
-    public async Task<IActionResult> Abandon(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Abandon(Guid id, [FromQuery, Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired, System.ComponentModel.DataAnnotations.Range(1, int.MaxValue)] int revision, CancellationToken ct)
     {
         await using var handle = await drafts.AcquireAsync(ct);
         await request.Customer.GenericAttributes.ReloadAsync();
         var draft = drafts.Read();
         if (draft?.Id != id) return Error(404, "checkout_session_not_found");
+        if (draft.Revision != revision) return Error(409, "stale_checkout_revision");
         var attempt = await ReadAttempt(ct);
         if (attempt?.SessionId == id && attempt.Status == "started" && !await OrderExists(id, ct))
             return RecoveryRequired(id);

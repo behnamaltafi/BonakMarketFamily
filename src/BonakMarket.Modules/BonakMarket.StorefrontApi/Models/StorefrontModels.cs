@@ -194,6 +194,8 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
+    /// <summary>Filter products featured in a visible category or brand mapping.</summary>
+    public bool? IsFeatured { get; set; }
     public bool IncludePrice { get; set; } = true;
     internal bool RequiresPriceAccess => MinPrice.HasValue || MaxPrice.HasValue || HasDiscount.HasValue || HasTierPrice.HasValue;
     internal int[] SelectedCategoryIds => NormalizeIds(CategoryIds);
@@ -238,6 +240,7 @@ public sealed class ProductFacetsRequest : IValidatableObject
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
+    public bool? IsFeatured { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context) =>
         ToSearchRequest().Validate(context);
@@ -246,20 +249,36 @@ public sealed class ProductFacetsRequest : IValidatableObject
     {
         Search = Search, CategoryIds = CategoryIds, BrandIds = BrandIds,
         HasTierPrice = HasTierPrice, MinPrice = MinPrice, MaxPrice = MaxPrice, InStock = InStock,
-        HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IncludePrice = false
+        HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IsFeatured = IsFeatured, IncludePrice = false
     };
 }
 public sealed class CategorySearchRequest : SearchPageRequest
 {
+    [EnumDataType(typeof(NameSort))] public NameSort Sort { get; set; }
     [Range(0, int.MaxValue)] public int? ParentId { get; set; }
     public bool? ShowOnHomePage { get; set; }
 }
 public sealed class BrandSearchRequest : SearchPageRequest
 {
+    [EnumDataType(typeof(NameSort))] public NameSort Sort { get; set; }
 }
 #nullable restore
 public sealed class OrderSearchRequest : DatedSearchPageRequest
 {
+    [EnumDataType(typeof(OrderSort))] public OrderSort Sort { get; set; }
+    [StringLength(5)] public string CurrencyCode { get; set; }
+    public decimal? MinTotal { get; set; }
+    public decimal? MaxTotal { get; set; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        foreach (var error in base.Validate(context)) yield return error;
+        if (MinTotal < 0 || MaxTotal < 0 || MinTotal > MaxTotal)
+            yield return new ValidationResult("Invalid order total range.", new[] { nameof(MinTotal), nameof(MaxTotal) });
+        if ((MinTotal.HasValue || MaxTotal.HasValue || Sort is OrderSort.TotalAsc or OrderSort.TotalDesc) && string.IsNullOrWhiteSpace(CurrencyCode))
+            yield return new ValidationResult("Historical currency code is required for total filters or sorting.", new[] { nameof(CurrencyCode) });
+    }
+
     public int? OrderStatusId { get; set; }
     public int? PaymentStatusId { get; set; }
     public int? ShippingStatusId { get; set; }

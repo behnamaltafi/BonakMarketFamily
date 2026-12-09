@@ -57,6 +57,7 @@ internal static class StorefrontResponseExamples
         return name switch
         {
             "GuestCartCreatedDto" => """{"guestCartToken":"EXAMPLE_ONLY","expiresOnUtc":"2030-01-01T10:00:00Z"}""",
+            "CartStateDto" => """{"revision":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","items":[],"summary":{"itemCount":0,"totalQuantity":0,"activeQuantity":0,"currencyCode":null,"subTotal":null,"subTotalDiscountAmount":null,"subTotalAfterDiscount":null,"orderDiscountAmount":null,"shippingAmount":null,"taxAmount":null,"taxInclusive":null,"giftCardAmount":null,"rewardPointsAmount":null,"redeemedRewardPoints":null,"creditBalanceAmount":null,"estimatedTotal":null,"payableTotal":null},"appliedCoupon":null,"appliedGiftCards":[],"useRewardPoints":false,"checkout":{"canStart":false,"shippingRequired":false,"blockers":["cart_empty","authentication_required"]},"warnings":[],"cartType":"guest"}""",
             "WishlistStateDto" => """{"revision":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","items":[],"itemCount":0,"totalQuantity":0,"warnings":[]}""",
             "ProductQuoteDto" => """{"productId":37,"quantity":2,"isValid":true,"code":null,"pricing":{"currencyCode":"IRT","unitPrice":50000,"regularUnitPrice":55000,"lineTotal":100000,"discountAmount":10000,"lineDiscountAmount":10000,"taxInclusive":true},"warnings":[],"requiresCartValidation":true}""",
             "CheckoutReviewPreparedDto" => """{"sessionId":"00000000-0000-4000-8000-000000000001","revision":6}""",
@@ -65,8 +66,6 @@ internal static class StorefrontResponseExamples
             "CheckoutDeliverySlotsDto" => """{"isEnabled":true,"isRequired":true,"timeZoneId":"Asia/Tehran","days":[{"date":"2030-01-01","slots":[{"id":15,"startUtc":"2030-01-01T05:30:00Z","endUtc":"2030-01-01T07:30:00Z","isAvailable":true}]}],"selectedSlot":null}""",
             "StorefrontPaymentDto" => """{"paymentId":"00000000-0000-4000-8000-000000000002","orderId":37,"provider":"Example.Payment","amount":1250000,"currencyCode":"IRR","status":"awaiting_payment","applicationStatus":"not_applied","orderPaymentStatus":{"id":10,"code":"pending","title":"Pending"},"isOrderPaid":false,"requiresReconciliation":false,"createdOnUtc":"2030-01-01T05:00:00Z","updatedOnUtc":"2030-01-01T05:01:00Z","redirectUrl":null,"nextAction":"pollStatus"}""",
             "ReturnCreatedDto" => """{"orderId":37,"returnIds":[15],"items":[{"id":15,"orderItemId":42,"quantity":1,"reasonForReturn":"Example reason","requestedAction":"Example action","customerComments":null,"statusId":0,"createdOnUtc":"2030-01-01T05:00:00Z","status":{"id":0,"code":"pending","title":"Pending"},"orderId":37,"productId":37}],"warnings":[]}""",
-            "ReviewResultDto" => """{"id":15,"approved":false}""",
-            "ReviewVoteDto" => """{"helpfulYes":1,"helpfulNo":0}""",
             "RewardPointsDto" => """{"balance":0,"history":""" + EmptyPage + "}",
             _ => null
         };

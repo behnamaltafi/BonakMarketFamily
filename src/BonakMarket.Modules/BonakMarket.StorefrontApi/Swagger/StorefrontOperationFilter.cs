@@ -56,6 +56,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         ApplyResponseMetadata(operation, route, section, method, tag);
         DescribeProblemResponses(operation);
         NormalizeContract(operation, route, method);
+        StorefrontOperationDocumentation.Apply(operation, route, method);
     }
 
     private static void DescribeOperation(OpenApiOperation operation, string route)
@@ -333,7 +334,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                     }
                 }
 
-                if (method == "POST" && route.EndsWith("/payments") &&
+                if (method == "POST" && (route.EndsWith("/payments") || route.EndsWith("/confirm")) &&
                     string.Equals(parameter.Name, "Idempotency-Key", StringComparison.OrdinalIgnoreCase))
                 {
                     parameter.Required = true;
@@ -346,7 +347,24 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
 
         // Retain genuine binary endpoints. DTO responses are JSON, not OData or XML.
         var binary = route.StartsWith("downloads/") && (route.EndsWith("/file") || route.EndsWith("/license"));
-        if (!binary)
+        if (binary)
+        {
+            // The native download may return any stored MIME type or redirect to HTTPS.
+            if (operation.Responses.TryGetValue("200", out var response))
+            {
+                response.Description = "File stream; actual Content-Type is the stored file MIME type.";
+                response.Content = new Dictionary<string, OpenApiMediaType>
+                {
+                    ["application/octet-stream"] = new() { Schema = new OpenApiSchema { Type = "string", Format = "binary" } }
+                };
+            }
+            AddResponse(operation, "302", "Redirect to the configured HTTPS download URL.");
+            operation.Responses["302"].Headers["Location"] = new OpenApiHeader
+            {
+                Description = "HTTPS download URL.", Schema = new OpenApiSchema { Type = "string", Format = "uri" }
+            };
+        }
+        else
         {
             foreach (var response in operation.Responses.Where(x => x.Key.StartsWith("2", StringComparison.Ordinal)))
             {
@@ -357,6 +375,10 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                 content.Add("application/json", json);
             }
         }
+
+        // Bodyless success responses must not advertise a JSON payload.
+        foreach (var response in operation.Responses.Where(x => x.Key is "204" or "202" or "302"))
+            response.Value.Content?.Clear();
 
         // All currently documented body/form actions require an input object.
         if (operation.RequestBody != null)

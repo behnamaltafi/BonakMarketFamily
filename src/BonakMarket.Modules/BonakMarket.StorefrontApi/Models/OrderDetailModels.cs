@@ -16,7 +16,11 @@ public sealed record OrderFinancialsDto(decimal? SubtotalInclTax, decimal? Subto
     decimal? SubtotalDiscountInclTax, decimal? SubtotalDiscountExclTax,
     decimal? ShippingInclTax, decimal? ShippingExclTax, decimal? PaymentFeeInclTax, decimal? PaymentFeeExclTax,
     decimal? Tax, decimal? OrderDiscount, decimal? CreditBalance, decimal? GiftCardAmount,
-    decimal? Rounding, decimal? Total, decimal? RefundedAmount, string? CustomerCurrencyCode, decimal CurrencyRate);
+    decimal? Rounding, decimal? Total, decimal? RefundedAmount, string? CustomerCurrencyCode, decimal CurrencyRate)
+{
+    /// <summary>Historical amount denomination, null if historical totals are unavailable.</summary>
+    public string? CurrencyCode => Total.HasValue ? CustomerCurrencyCode : null;
+}
 
 public sealed record OrderAddressDto(int Id, string? FirstName, string? LastName, string? Company,
     string? Country, string? StateProvince, string? City, string? Address1, string? Address2,
@@ -30,4 +34,8 @@ public sealed record OrderActionsDto(bool CanReorder, bool CanCancel, bool CanRe
 public sealed record OrderPaymentStatusDto(int OrderId, OrderStatusDto OrderStatus, OrderStatusDto PaymentStatus,
     bool IsPaid, DateTime? PaidDateUtc, DateTime UpdatedOnUtc, decimal? OrderTotal, decimal? RefundedAmount,
     string? CustomerCurrencyCode, decimal CurrencyRate, bool CanRetryPayment,
-    bool RequiresBrowserSession, string? BrowserPaymentUrl);
+    bool RequiresBrowserSession, string? BrowserPaymentUrl)
+{
+    /// <summary>Historical order currency, not the gateway attempt denomination.</summary>
+    public string? CurrencyCode => OrderTotal.HasValue ? CustomerCurrencyCode : null;
+}

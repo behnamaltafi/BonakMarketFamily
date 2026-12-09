@@ -183,6 +183,39 @@ public class SwaggerContractTests
             foreach (var operation in storefront.Paths[key].Operations.Values)
                 Assert.That(operation.Security.Count, Is.EqualTo(1), key);
         }
+        var actualOperations = storefront.Paths.SelectMany(path => path.Value.Operations.Keys
+            .Select(verb => verb.ToString().ToUpperInvariant() + " " +
+                path.Key.Substring("/api/storefront/v1/".Length).ToLowerInvariant())).ToArray();
+        Assert.That(actualOperations, Is.EquivalentTo(StorefrontOperationDocumentation.DocumentedOperations));
+        foreach (var path in storefront.Paths)
+        foreach (var operation in path.Value.Operations.Values)
+        {
+            Assert.That(operation.Summary, Is.Not.Null.And.Not.Empty, path.Key);
+            Assert.That(operation.Description, Is.Not.Null.And.Not.Empty, path.Key);
+            foreach (var response in operation.Responses)
+            {
+                if (int.TryParse(response.Key, out var status) && status >= 400 && status < 600)
+                {
+                    var problem = response.Value.Content["application/problem+json"];
+                    Assert.That(problem.Schema.Reference.Id, Is.EqualTo("StorefrontProblemDetails"), path.Key);
+                    Assert.That(problem.Example, Is.Not.Null, path.Key);
+                }
+                if (response.Key is "204" or "202" or "302")
+                    Assert.That(response.Value.Content, Is.Empty, path.Key);
+            }
+            if (operation.RequestBody != null)
+                Assert.That(operation.RequestBody.Content.Values.All(x => x.Example != null), Is.True, path.Key);
+        }
+        Assert.That(storefront.Components.Schemas["StorefrontProblemDetails"].Required,
+            Is.SupersetOf(new[] { "status", "code", "title", "traceId" }));
+        Assert.That(identity.Components.Schemas.ContainsKey("StorefrontProblemDetails"), Is.False);
+        Assert.That(integration.Components.Schemas.ContainsKey("StorefrontProblemDetails"), Is.False);
+        foreach (var route in new[] { "/downloads/{id}/file", "/downloads/{id}/license" })
+        {
+            var operation = storefront.Paths["/api/storefront/v1" + route].Operations.Values.Single();
+            Assert.That(operation.Responses["200"].Content["application/octet-stream"].Schema.Format, Is.EqualTo("binary"));
+            Assert.That(operation.Responses["302"].Headers.ContainsKey("Location"), Is.True);
+        }
         Assert.That(integration.Paths.Keys, Is.Empty);
         Assert.That(integration.Components.SecuritySchemes.Keys, Does.Contain("Basic"));
 

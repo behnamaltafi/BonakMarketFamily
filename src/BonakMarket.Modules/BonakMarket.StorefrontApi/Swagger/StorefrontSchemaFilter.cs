@@ -50,6 +50,16 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
             // Publish existing wire values; do not rename states or change domain enums.
             switch (type.Name, name)
             {
+                case ("CheckoutSessionDto", "nextAction"):
+                    SetValues(value, "restart", "addresses", "shippingMethod", "deliverySlot", "paymentMethod",
+                        "prepareReview", "readReview", "browserCheckout", "recoverConfirmation");
+                    break;
+                case ("CheckoutConfirmationDto", "nextAction"):
+                    SetValues(value, "pollConfirmation", "viewOrder", "restartCheckout");
+                    break;
+                case ("StorefrontPaymentDto", "nextAction"):
+                    SetValues(value, "viewOrder", "openHandoff", "pollStatus", "recoverStart", "reviewOrder");
+                    break;
                 case ("CheckoutSessionDto", "status"):
                     SetValues(value, "expired", "stale", "inProgress", "reviewPrepared", "readyForReview");
                     break;

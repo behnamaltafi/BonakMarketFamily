@@ -8,6 +8,8 @@ internal static class CatalogLocalization
     internal static async Task<Dictionary<(int EntityId, string LocaleKey), string>> LoadAsync(
         SmartDbContext db, int[] ids, int languageId, string entityName, string[] keys, CancellationToken ct)
     {
+        if (ids.Length == 0 || languageId <= 0)
+            return new Dictionary<(int EntityId, string LocaleKey), string>();
         var rows = await db.LocalizedProperties.AsNoTracking()
             .Where(x => ids.Contains(x.EntityId) && x.LanguageId == languageId &&
                 x.LocaleKeyGroup == entityName && keys.Contains(x.LocaleKey))

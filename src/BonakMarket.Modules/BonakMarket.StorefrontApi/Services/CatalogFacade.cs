@@ -231,9 +231,8 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
                 summary.AllowedQuantities, product.HideQuantityControl, summary.RequiresConfiguration),
             AllowedActions = new ProductCapabilitiesDto(supported && priceAllowed, summary.CanAddToCart, canWishlist),
             RequiresShipping = product.IsShippingEnabled, IsPreOrder = product.AvailableForPreOrder,
-            ReviewCount = product.ApprovedTotalReviews,
-            AverageRating = product.ApprovedTotalReviews > 0
-                ? Math.Round((decimal)product.ApprovedRatingSum / product.ApprovedTotalReviews, 2) : null
+            ReviewCount = summary.ReviewCount,
+            AverageRating = summary.AverageRating
         };
     }
 

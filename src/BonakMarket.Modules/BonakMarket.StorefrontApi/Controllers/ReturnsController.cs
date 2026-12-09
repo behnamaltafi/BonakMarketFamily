@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
@@ -16,7 +17,7 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [StorefrontPermission(StorefrontPermissions.Returns)]
 [StorefrontPermission(StorefrontPermissions.Orders)]
 public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContext request, IOrderProcessingService processing,
-    OrderSettings settings, LocalizationSettings localization, IMessageFactory messages, ILocalizationService statusLocalization = null) : StorefrontController
+    OrderSettings settings, LocalizationSettings localization, IMessageFactory messages, ILocalizationService statusLocalization = null, ILogger<ReturnsController> logger = null) : StorefrontController
 {
     private IQueryable<ReturnCase> Owned() => db.ReturnCases.Where(x => x.CustomerId == request.Customer.Id && x.StoreId == request.StoreId);
     private IQueryable<Order> Orders() => StorefrontScope.Orders(db, request.Customer, request.StoreId);
@@ -51,10 +52,11 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
             if (page.ProductId.HasValue) items = items.Where(x => x.ProductId == page.ProductId.Value);
             query = query.Where(x => items.Any(i => i.Id == x.OrderItemId));
         }
+        var projected = Project(query);
         var ordered = page.Sort == DateSort.Oldest
-            ? query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id)
-            : query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
-        var result = await Project(ordered).PageAsync(page, ct);
+            ? projected.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id)
+            : projected.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
+        var result = await ordered.PageAsync(page, ct);
         return Ok(result with { Items = result.Items.Select(Localize).ToArray() });
     }
 
@@ -121,16 +123,28 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
         db.ReturnCases.AddRange(cases);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        // Notification follows the committed native return-case records.
+        // The return is already committed. A notification failure is not a failed return
+        // and must not encourage the client to submit the same quantity again.
+        var warnings = new List<string>();
         foreach (var item in cases)
-            await messages.SendNewReturnCaseStoreOwnerNotificationAsync(item,
-                order.OrderItems.First(x => x.Id == item.OrderItemId), localization.DefaultAdminLanguageId);
+        {
+            try
+            {
+                await messages.SendNewReturnCaseStoreOwnerNotificationAsync(item,
+                    order.OrderItems.First(x => x.Id == item.OrderItemId), localization.DefaultAdminLanguageId);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning("Return {ReturnId} notification failed: {ErrorType}", item.Id, ex.GetType().Name);
+                if (warnings.Count == 0) warnings.Add("return_notification_failed");
+            }
+        }
         var created = cases.Select(x => Localize(new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity,
             x.ReasonForReturn, x.RequestedAction, x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc)
         {
             OrderId = order.Id,
             ProductId = order.OrderItems.First(i => i.Id == x.OrderItemId).ProductId
         })).ToArray();
-        return StatusCode(201, new ReturnCreatedDto(order.Id, created.Select(x => x.Id).ToArray(), created));
+        return StatusCode(201, new ReturnCreatedDto(order.Id, created.Select(x => x.Id).ToArray(), created) { Warnings = warnings });
     }
 }

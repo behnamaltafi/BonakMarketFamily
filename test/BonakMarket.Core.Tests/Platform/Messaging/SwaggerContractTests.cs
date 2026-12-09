@@ -328,6 +328,15 @@ public class SwaggerContractTests
         Assert.That(storefront.Components.Schemas["CatalogFacetsDto"].Properties.Keys, Does.Contain("specifications").And.Contain("specificationsTruncated"));
         Assert.That(storefront.Components.Schemas["ProductDto"].Properties.Keys, Does.Contain("productId").And.Contain("reviewCount").And.Contain("averageRating"));
         Assert.That(storefront.Components.Schemas["CartLineDto"].Properties.Keys, Does.Contain("mediaFileId").And.Contain("thumbnailUrl"));
+        Assert.That(storefront.Components.Schemas["PriceDto"].Properties.Keys,
+            Does.Contain("unitPrice").And.Contain("regularUnitPrice").And.Contain("unitDiscountAmount"));
+        foreach (var name in new[] { "CartLinePricingDto", "ProductQuotePricingDto" })
+            Assert.That(storefront.Components.Schemas[name].Properties.Keys, Does.Contain("lineDiscountAmount"));
+        Assert.That(storefront.Components.Schemas["CartTransferDto"].Properties.Keys, Does.Contain("sourceRemoved"));
+        foreach (var route in new[] { "/cart/items", "/cart/total", "/wishlist/items" })
+            Assert.That(storefront.Paths["/api/storefront/v1" + route].Operations[OperationType.Get].Deprecated, Is.True);
+        var reorder = storefront.Paths["/api/storefront/v1/orders/{id}/reorder"].Operations[OperationType.Post];
+        Assert.That(reorder.Responses.Keys, Does.Contain("200").And.Not.Contain("204"));
         Assert.That(storefront.Components.Schemas["OrderProductPreviewDto"].Properties.Keys, Does.Contain("sku").And.Contain("thumbnailUrl"));
         Assert.That(storefront.Paths["/api/storefront/v1/orders/{id}/returns"].Operations[OperationType.Post].Responses.Keys, Does.Contain("201").And.Not.Contain("200"));
         Assert.That(storefront.Paths["/api/storefront/v1/checkout/sessions/{id}"].Operations[OperationType.Delete].Responses.Keys, Does.Contain("204").And.Not.Contain("200"));

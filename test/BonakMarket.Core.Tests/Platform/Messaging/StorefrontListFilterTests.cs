@@ -105,6 +105,37 @@ public sealed class StorefrontListFilterTests
         Assert.That(CommerceListQueries.FilterReturns(rows, filter), Is.Empty);
     }
 
+    [Test]
+    public void Amount_sort_and_filter_require_one_historical_currency()
+    {
+        Assert.That(IsValid(new OrderSearchRequest { Sort = OrderSort.TotalAsc }), Is.False);
+        Assert.That(IsValid(new OrderSearchRequest { CurrencyCode = "IRT", MinTotal = 10, MaxTotal = 1 }), Is.False);
+        Assert.That(IsValid(new OrderSearchRequest { Sort = OrderSort.TotalAsc, CurrencyCode = "IRT" }), Is.True);
+        Assert.That(IsValid(new OrderSearchRequest { Sort = (OrderSort)99 }), Is.False);
+        var orders = new[]
+        {
+            new Order { Id = 1, OrderTotal = 2000, CurrencyRate = 0.1m, CustomerCurrencyCode = "IRT" },
+            new Order { Id = 2, OrderTotal = 1000, CurrencyRate = 0.1m, CustomerCurrencyCode = "IRT" },
+            new Order { Id = 3, OrderTotal = 1500, CurrencyRate = 1m, CustomerCurrencyCode = "IRR" }
+        }.AsQueryable();
+        var filter = new OrderSearchRequest { CurrencyCode = "IRT", MinTotal = 100, Sort = OrderSort.TotalAsc };
+        Assert.That(CommerceListQueries.SortOrders(CommerceListQueries.FilterOrders(orders, filter), filter.Sort)
+            .Select(x => x.Id), Is.EqualTo(new[] { 2, 1 }));
+    }
+
+    [Test]
+    public void Review_and_reward_sort_have_deterministic_ties()
+    {
+        var reviews = new[] { new ProductReview { Id = 1, Rating = 5, HelpfulYesTotal = 3 },
+            new ProductReview { Id = 2, Rating = 5, HelpfulYesTotal = 5 },
+            new ProductReview { Id = 3, Rating = 1, HelpfulYesTotal = 5 } }.AsQueryable();
+        Assert.That(CommerceListQueries.SortReviews(reviews, ReviewSort.RatingDesc).Select(x => x.Id), Is.EqualTo(new[] { 2, 1, 3 }));
+        Assert.That(CommerceListQueries.SortReviews(reviews, ReviewSort.MostHelpful).Select(x => x.Id), Is.EqualTo(new[] { 3, 2, 1 }));
+        var rewards = new[] { new RewardPointsHistory { Id = 1, Points = 10 },
+            new RewardPointsHistory { Id = 2, Points = -1 }, new RewardPointsHistory { Id = 3, Points = 10 } }.AsQueryable();
+        Assert.That(CommerceListQueries.SortRewards(rewards, RewardPointSort.PointsDesc).Select(x => x.Id), Is.EqualTo(new[] { 3, 1, 2 }));
+    }
+
     private static bool IsValid(object request) =>
         Validator.TryValidateObject(request, new ValidationContext(request), new List<ValidationResult>(), true);
 }

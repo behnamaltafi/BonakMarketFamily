@@ -24,7 +24,7 @@ public sealed class StorefrontPaymentsController(StorefrontRequestContext reques
     [HttpGet("api/storefront/v1/orders/{orderId:int}/payments")]
     [ProducesResponseType(typeof(PageDto<StorefrontPaymentDto>), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 404)]
-    public async Task<ActionResult<PageDto<StorefrontPaymentDto>>> List(int orderId, [FromQuery] PageRequest paging,
+    public async Task<ActionResult<PageDto<StorefrontPaymentDto>>> List(int orderId, [FromQuery] PaymentHistoryRequest paging,
         CancellationToken ct)
     {
         if (!Request.IsHttps) return Error(400, "https_required");

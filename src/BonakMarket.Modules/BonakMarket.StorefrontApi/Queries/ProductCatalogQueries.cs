@@ -121,6 +121,30 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
                 return db.Set<Product>().AsNoTracking().Where(x => false);
             query.WithManufacturerIds(null, brandIds);
         }
+        if (filter.IsFeatured.HasValue)
+        {
+            var visibleCategories = StorefrontScope.Categories(db, request.Customer, request.StoreId).Select(x => x.Id);
+            var visibleBrands = StorefrontScope.Brands(db, request.Customer, request.StoreId).Select(x => x.Id);
+            var featured = ProductCatalogData.FeaturedProductIds(db.Set<ProductCategory>().AsNoTracking(),
+                db.Set<ProductManufacturer>().AsNoTracking(), visibleCategories, visibleBrands);
+            scoped = scoped.Where(x => featured.Contains(x.Id) == filter.IsFeatured.Value);
+        }
+        var optionIds = filter.SelectedSpecificationOptionIds;
+        if (optionIds.Length > 0)
+        {
+            var groups = await db.Set<SpecificationAttributeOption>().AsNoTracking()
+                .Where(x => optionIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.SpecificationAttributeId }).ToListAsync(ct);
+            if (groups.Count != optionIds.Length)
+                return scoped.Where(x => false);
+            var mappings = db.Set<ProductSpecificationAttribute>().AsNoTracking().Where(x =>
+                x.AllowFiltering ?? x.SpecificationAttributeOption.SpecificationAttribute.AllowFiltering);
+            foreach (var group in groups.GroupBy(x => x.SpecificationAttributeId))
+            {
+                var ids = group.Select(x => x.Id).ToArray();
+                scoped = scoped.Where(p => mappings.Any(m => m.ProductId == p.Id && ids.Contains(m.SpecificationAttributeOptionId)));
+            }
+        }
         if (filter.HasTierPrice.HasValue)
         {
             var eligible = EligibleTierPrices(db.Set<TierPrice>().AsNoTracking(), request.StoreId, ActiveRoleIds(request.Customer))

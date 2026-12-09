@@ -63,3 +63,44 @@ ProductDto retains Id and adds ProductId as an equal read-only alias for shared 
 | Product metadata | ProductCatalogMapper, CatalogMedia.ProductImagesAsync, CatalogLocalization, native ApprovedTotalReviews/ApprovedRatingSum | Reuse native projections and batch media/localization; preserve cart selected price and historical order amounts. Swagger and contract tests; HTTP and performance verification pending. |
 
 No changes to Core, OData, Identity, ERP, database schema, CI, or payment initiation. PaymentGateway scope is limited to the public history request and query. Build, targeted tests, SQL integration, and generated Swagger verification remain release gates. 
+
+## Phases 5–6: monetary and cart mutation contracts
+
+### Amount semantics
+
+The existing Iranian currency contract (see ../content/iran-currency.md) remains authoritative. No new exchange rates, pricing engine, display currency flags or duplicate money objects are introduced.
+
+| Surface | Denomination and price meaning |
+| --- | --- |
+| Product list, related, cross-sell and detail | Working currency; indicative native unit price at pricingQuantity. unitPrice, regularUnitPrice and unitDiscountAmount alias existing finalPrice, regularPrice and discountAmount. |
+| Product quote, cart and wishlist | Working currency; unitPrice/regularUnitPrice are per sellable unit; lineTotal and lineDiscountAmount refer to selected quantity. Existing discountAmount is retained. |
+| Catalog minPrice/maxPrice and facets | Working currency, pre-customer/tier discounts and tax catalog bounds; not a quote. |
+| Cart summary and gift cards | Working currency; estimatedTotal is not a payable quote. Unknown or unauthorized prices remain null, not zero. |
+| Checkout shipping and review | Working currency; server validates observed amounts/code and uses original primary amounts internally. |
+| Order list, detail, payment status and financials | Stored historical customer currency and rate; currencyCode aliases customerCurrencyCode only when the converted total exists. Order line currency remains historical. |
+| Gateway payment attempts | Original provider denomination, not working currency; never convert before initiating or reconciling payment. |
+| Reward history | Linked owned order's historical currency; otherwise working currency. |
+
+Catalog and quote already calculate in working currency through PriceCalculationService.CreateDefaultOptions. Cart calculations intentionally use primary currency through OrderCalculationService, then StorefrontCurrencyDisplay projects the amounts once. Do not run that conversion on already converted catalog/quote amounts. Frontend uses each returned currencyCode and the native bootstrap currency metadata; IRT is an internal code and may contain a tenth of a toman. Do not divide by ten or apply rounding again.
+
+### Cart and wishlist
+
+- Cart item, coupon, gift card, rewards and guest merge mutations retain the full CartStateDto response. Wishlist item mutations retain WishlistStateDto. Use returned revision, warnings and blockers to replace local state.
+- Transfer returns both snapshots and sourceRemoved, reflecting whether the native configured move policy removed the original line. Successful native warnings follow the destination snapshot and the existing price-visibility rules.
+- Reorder now returns HTTP 200 with CartStateDto instead of 204 (breaking change). Native ReOrderAsync remains the only mutation implementation. It can skip invalid items and does not report individual failures. Compare observed root product quantities with the quantities before reorder; reorder_quantity_incomplete indicates an observed shortage only, not a per-variant success/failure guarantee. No automatic retry or rollback is added. Reorder is not idempotent.
+- GET /cart/items, /cart/total and /wishlist/items remain available but are deprecated in Storefront OpenAPI. Internal compact item reads are still used by cross-sell and reorder. No routes are deleted without a consumer audit.
+- Legacy cart total uses the same full state projection, removing the separate native calculation path that could bypass the estimate's credit-balance and price-visibility guards. Wishlist explicitly uses the same native tax-display basis as cart. No change to native rounding or payment finalization.
+- As with previous phases, new serialized display metadata may invalidate a pre-existing cart revision; use existing stale checkout handling.
+
+### Native reuse audit — phases 5–6
+
+| Requirement | Native source | Decision and verification |
+| --- | --- | --- |
+| Current catalog and quote amounts | Core/Catalog/Pricing/Services/PriceCalculationService.CreateDefaultOptions, CreateCalculatedPrice; CatalogFacade.QuoteAsync; ProductCatalogMapper.Price | Reuse already converted native amounts, add read-only transport aliases only; StorefrontCurrencyDisplayTests. |
+| Cart amounts and tax | Core/Checkout/Orders/Services/OrderCalculationService.GetShoppingCartSubtotalAsync; StorefrontCurrencyDisplay; CartStateReader | Reuse primary-currency native calculations and single conversion; legacy estimate uses the existing full state guard; same tax basis for wishlist. Verify actual cart/credit behavior. |
+| Historical and gateway denomination | OrderCurrencyDisplay, OrderDto/OrderFinancialsDto, StorefrontPaymentDto; iran-currency.md | Preserve recorded rate and gateway denomination; add historical currency alias and OpenAPI descriptions; OrderCurrencyDisplayTests. |
+| Cart and wishlist writes | Core/Checkout/Cart/Services/ShoppingCartService.AddToCartAsync/UpdateCartItemAsync/CopyAsync; Web/Controllers/ShoppingCartController; CartFacade and CartAdjustments | Reuse native writes/settings; expose destination warnings and both snapshots; CartStateContractTests and transfer integration pending. |
+| Reorder | Core/Checkout/Orders/Services/OrderProcessingService.ReOrderAsync; owned OrdersController and GuestCartMiddleware customer mutation lock | Native reorder plus read-only observed root quantity delta; no second engine. CartStateContractTests and integration including partial/bundle/variant outcomes pending. |
+| Contract compatibility | StorefrontOperationFilter and StorefrontSchemaFilter | Retain legacy compact endpoints as deprecated, clarify unit and line amounts; reorder 204 to 200 is a documented change. SwaggerContractTests and generated client verification pending. |
+
+Build and targeted tests have not been executed. Run existing currency, cart, checkout and guest merge tests, actual HTTP contract tests and SQL/provider integration before merge. No database or Core modifications.

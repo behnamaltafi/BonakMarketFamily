@@ -119,8 +119,10 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
         var productIds = nodes.Select(x => x.Item.ProductId).Distinct().ToArray();
         var products = await StorefrontScope.Products(db, request.Customer, request.StoreId, forDetail: true)
             .AsNoTracking().Where(x => productIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-        var pictureIds = await CatalogMedia.MainPictureIdsAsync(db, productIds, ct);
-        var urls = new Dictionary<int, string>();
+        var visibleIds = products.Keys.ToArray();
+        var pictureIds = await CatalogMedia.MainPictureIdsAsync(db, visibleIds, ct);
+        var images = await CatalogMedia.ProductImagesAsync(media, pictureIds.Values.Select(x => (int?)x), mediaSettings.CartThumbPictureSize, mediaSettings, ct);
+        var labels = await CatalogLocalization.LoadAsync(db, visibleIds, work.WorkingLanguage.Id, nameof(Product), [nameof(Product.Name)], ct);
         var canPrice = await CanDisplayPriceAsync();
         var target = type == ShoppingCartType.Wishlist ? ShoppingCartType.ShoppingCart : ShoppingCartType.Wishlist;
         var canTransfer = !request.IsGuestCart && await permissions.AuthorizeAsync(target == ShoppingCartType.Wishlist ? StorefrontPermissions.Wishlist : StorefrontPermissions.Cart, request.Customer) &&
@@ -138,9 +140,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
                 continue;
             }
 
-            if (!urls.ContainsKey(product.Id))
-                urls[product.Id] = pictureIds.TryGetValue(product.Id, out var picture)
-                    ? await media.GetUrlAsync(picture, mediaSettings.CartThumbPictureSize, doFallback: false) : null;
+            var image = pictureIds.TryGetValue(product.Id, out var picture) ? images.GetValueOrDefault(picture) : null;
             var selected = new List<CartVariantDto>();
             var selectedAttributes = await attributes.MaterializeProductVariantAttributesAsync(item.AttributeSelection);
             var selectedValues = await attributes.MaterializeProductVariantAttributeValuesAsync(item.AttributeSelection);
@@ -156,12 +156,16 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
                 BundleItem = item.BundleItem, ChildItems = node.ChildItems.Select(x => x.Item).ToList() };
             var valid = await validator.ValidateAddToCartItemAsync(ctx, item, native.Items);
             var availability = product.CallForPrice ? "price_on_request" : valid ? "available" : "validation_failed";
-            lines.Add(new(item.Id, item.ProductId, item.Quantity, node.Active, item.ParentItemId,
-                product.Name, product.Sku, urls[product.Id], min, Math.Min(StorefrontLimits.MaxQuantity, max),
+            lines.Add(new CartLineDto(item.Id, item.ProductId, item.Quantity, node.Active, item.ParentItemId,
+                CatalogLocalization.ValueOrFallback(labels, product.Id, nameof(Product.Name), product.Name), product.Sku, image?.Url, min, Math.Min(StorefrontLimits.MaxQuantity, max),
                 quantities.Where(q => q > 0 && q <= StorefrontLimits.MaxQuantity).Distinct().ToArray(), Math.Max(1, product.QuantityStep),
                 availability, selected.OrderBy(x => x.VariantAttributeId).ThenBy(x => x.ValueId).ToArray(), null,
                 new(root && min <= StorefrontLimits.MaxQuantity, root, root && valid && canTransfer),
-                valid ? Array.Empty<string>() : canPrice ? ctx.Warnings.Distinct().ToArray() : new[] { "cart_validation_failed" }));
+                valid ? Array.Empty<string>() : canPrice ? ctx.Warnings.Distinct().ToArray() : new[] { "cart_validation_failed" })
+            {
+                MediaFileId = image?.MediaFileId, ThumbnailUrl = image?.ThumbnailUrl,
+                LargeImageUrl = image?.LargeImageUrl, OriginalImageUrl = image?.OriginalImageUrl
+            });
         }
         var rootActivity = lines.Where(x => x.ParentItemId == null).ToDictionary(x => x.Id, x => x.Active);
         lines = lines.Select(x => x.ParentItemId.HasValue && rootActivity.TryGetValue(x.ParentItemId.Value, out var active)

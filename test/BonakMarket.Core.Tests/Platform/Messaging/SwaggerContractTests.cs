@@ -314,6 +314,19 @@ public class SwaggerContractTests
         Assert.That(page.Required, Is.SupersetOf(new[] { "items", "page", "pageSize", "totalCount", "totalPages", "hasNextPage", "hasPreviousPage" }));
         Assert.That(storefront.Components.Schemas["ProductDto"].Required, Does.Contain("name").And.Contain("allowedQuantities"));
         Assert.That(storefront.Components.Schemas["CheckoutSessionDto"].Properties["status"].Enum, Is.Not.Empty);
+        foreach (var name in new[] { "CheckoutSessionDto", "CheckoutConfirmationDto", "StorefrontPaymentDto" })
+            Assert.That(storefront.Components.Schemas[name].Properties["nextAction"].Enum, Is.Not.Empty, name);
+        Assert.That(storefront.Components.Schemas["CheckoutSessionDto"].Properties.Keys,
+            Does.Contain("confirmationSessionId").And.Contain("canPrepareReview").And.Contain("canReadReview"));
+        Assert.That(storefront.Components.Schemas["OrderDto"].Properties.Keys,
+            Does.Contain("scheduledDeliveryStartUtc").And.Contain("scheduledDeliveryEndUtc").And.Contain("scheduledDeliveryTimeZoneId"));
+        Assert.That(storefront.Components.Schemas["ReturnCreatedDto"].Properties.Keys,
+            Does.Contain("returnIds").And.Contain("items").And.Contain("warnings"));
+        foreach (var route in new[] { "/checkout/readiness", "/checkout/shipping-options", "/checkout/payment-methods" })
+            Assert.That(storefront.Paths["/api/storefront/v1" + route].Operations[OperationType.Get].Deprecated, Is.True);
+        Assert.That(storefront.Paths["/api/storefront/v1/checkout/start"].Operations[OperationType.Post].Deprecated, Is.True);
+        Assert.That(storefront.Paths["/api/storefront/v1/checkout/sessions/{id}"].Operations[OperationType.Delete]
+            .Parameters.Single(x => x.Name == "revision").Required, Is.True);
         foreach (var route in new[] { "/categories", "/brands", "/orders", "/returns", "/products/{productId}/reviews",
             "/me/reviews", "/downloads", "/stock-subscriptions", "/recurring-payments", "/reward-points", "/pages", "/orders/{orderId}/payments" })
         {

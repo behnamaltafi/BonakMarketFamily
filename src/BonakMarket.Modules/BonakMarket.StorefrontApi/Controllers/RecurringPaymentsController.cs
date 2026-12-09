@@ -18,11 +18,16 @@ public sealed class RecurringPaymentsController(SmartDbContext db, StorefrontReq
         StorefrontScope.Orders(db, request.Customer, request.StoreId).Any(o => o.Id == x.InitialOrderId));
 
     [HttpGet]
-    public async Task<ActionResult<PageDto<RecurringPaymentDto>>> List([FromQuery] RecurringPaymentSearchRequest page, CancellationToken ct) =>
-        Ok(await CommerceListQueries.FilterRecurringPayments(Owned().AsNoTracking(),
-            StorefrontScope.Orders(db, request.Customer, request.StoreId), page).OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
-            .Select(x => new RecurringPaymentDto(x.Id, x.InitialOrderId, x.CycleLength, x.CyclePeriodId,
-                x.TotalCycles, x.StartDateUtc, x.IsActive)).PageAsync(page, ct));
+    public async Task<ActionResult<PageDto<RecurringPaymentDto>>> List([FromQuery] RecurringPaymentSearchRequest page, CancellationToken ct)
+    {
+        var query = CommerceListQueries.FilterRecurringPayments(Owned().AsNoTracking(),
+            StorefrontScope.Orders(db, request.Customer, request.StoreId), page);
+        var ordered = page.Sort == DateSort.Oldest
+            ? query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id)
+            : query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
+        return Ok(await ordered.Select(x => new RecurringPaymentDto(x.Id, x.InitialOrderId, x.CycleLength, x.CyclePeriodId,
+            x.TotalCycles, x.StartDateUtc, x.IsActive)).PageAsync(page, ct));
+    }
 
     [HttpPost("{id:int}/cancel")]
     [ProducesResponseType(204)]

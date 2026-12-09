@@ -58,6 +58,20 @@ public sealed class StorefrontListFilterSqlServerTests
         Assert.That(queries[8], Does.Contain("LocalizedProperty").IgnoreCase);
     }
 
+    [Test]
+    public void Historical_total_and_review_sort_translate_with_pagination()
+    {
+        using var db = new ListFilterSqlContext(new DbContextOptionsBuilder<ListFilterSqlContext>()
+            .UseSqlServer("Server=localhost;Database=BonakMarketTranslationOnly;Integrated Security=True;TrustServerCertificate=True").Options);
+        var filter = new OrderSearchRequest { CurrencyCode = "IRT", MinTotal = 100, Sort = OrderSort.TotalAsc };
+        var orderSql = CommerceListQueries.SortOrders(CommerceListQueries.FilterOrders(db.Set<Order>(), filter), filter.Sort)
+            .Skip(1).Take(5).Select(x => x.Id).ToQueryString();
+        Assert.That(orderSql, Does.Contain("CurrencyRate").And.Contain("CustomerCurrencyCode").And.Contain("OFFSET"));
+        var reviewSql = CommerceListQueries.SortReviews(db.Set<ProductReview>(), ReviewSort.MostHelpful)
+            .Skip(1).Take(5).Select(x => x.Id).ToQueryString();
+        Assert.That(reviewSql, Does.Contain("HelpfulYesTotal").And.Contain("ORDER BY").And.Contain("OFFSET"));
+    }
+
     private static string Paged(IQueryable<int> query) => query.OrderBy(x => x).Skip(1).Take(5).ToQueryString();
 
     private sealed class ListFilterSqlContext(DbContextOptions<ListFilterSqlContext> options) : DbContext(options)
@@ -71,9 +85,9 @@ public sealed class StorefrontListFilterSqlServerTests
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             Map<Product>(modelBuilder, "Product", "Id", "Name");
-            Map<Order>(modelBuilder, "Order", "Id", "CustomerId", "StoreId", "OrderNumber", "OrderGuid", "CreatedOnUtc");
+            Map<Order>(modelBuilder, "Order", "Id", "CustomerId", "StoreId", "OrderNumber", "OrderGuid", "CreatedOnUtc", "OrderTotal", "CurrencyRate", "CustomerCurrencyCode");
             Map<ReturnCase>(modelBuilder, "ReturnCase", "Id", "CustomerId", "ReturnCaseStatusId", "CreatedOnUtc");
-            Map<ProductReview>(modelBuilder, "ProductReview", "Id", "CustomerId", "ProductId", "Title", "ReviewText", "Rating", "IsApproved", "Product");
+            Map<ProductReview>(modelBuilder, "ProductReview", "Id", "CustomerId", "ProductId", "Title", "ReviewText", "Rating", "IsApproved", "Product", "CreatedOnUtc", "HelpfulYesTotal");
             Map<OrderItem>(modelBuilder, "OrderItem", "Id", "OrderId", "ProductId", "Product");
             Map<BackInStockSubscription>(modelBuilder, "BackInStockSubscription", "Id", "CustomerId", "ProductId", "CreatedOnUtc", "Product");
             Map<RecurringPayment>(modelBuilder, "RecurringPayment", "Id", "InitialOrderId", "CreatedOnUtc", "IsActive");

@@ -67,16 +67,22 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
     [HttpPost("{id:int}/reorder")]
     [StorefrontPermission(StorefrontPermissions.Cart)]
     [StorefrontPermission(Permissions.Cart.AccessShoppingCart)]
-    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(CartStateDto), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 404)]
     [ProducesResponseType(typeof(ProblemDetails), 403)]
-    public async Task<IActionResult> ReOrder(int id, CancellationToken ct)
+    public async Task<ActionResult<CartStateDto>> ReOrder(int id, [FromServices] CartFacade cart, CancellationToken ct)
     {
         var order = await orders.FindOwnedAsync(id, ct);
         if (order == null) return Error(404, "order_not_found");
         if (!(await settings.LoadSettingsAsync<OrderSettings>(request.StoreId)).IsReOrderAllowed)
             return Error(403, "reorder_not_allowed");
+        var before = await cart.ItemsAsync();
         await processing.ReOrderAsync(order);
-        return NoContent();
+        var state = await cart.StateAsync(ct);
+        // Native reorder can skip invalid items and does not return per-item warnings.
+        // Report an observed shortage only; do not claim that every variant was copied.
+        if (ReorderCartDelta.HasShortage(order.OrderItems, before, state.Items))
+            state = state with { Warnings = state.Warnings.Append("reorder_quantity_incomplete").Distinct().ToArray() };
+        return Ok(state);
     }
 }

@@ -196,10 +196,13 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
     public bool? ShowOnHomePage { get; set; }
     /// <summary>Filter products featured in a visible category or brand mapping.</summary>
     public bool? IsFeatured { get; set; }
+    /// <summary>Filterable specification option IDs; OR within an attribute and AND across attributes.</summary>
+    [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? SpecificationOptionIds { get; set; }
     public bool IncludePrice { get; set; } = true;
     internal bool RequiresPriceAccess => MinPrice.HasValue || MaxPrice.HasValue || HasDiscount.HasValue || HasTierPrice.HasValue;
     internal int[] SelectedCategoryIds => NormalizeIds(CategoryIds);
     internal int[] SelectedBrandIds => NormalizeIds(BrandIds);
+    internal int[] SelectedSpecificationOptionIds => NormalizeIds(SpecificationOptionIds);
 
     private static int[] NormalizeIds(int[]? ids) =>
         (ids ?? []).Distinct().OrderBy(x => x).ToArray();
@@ -209,6 +212,8 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
             yield return new ValidationResult("Invalid category IDs.", new[] { nameof(CategoryIds) });
         if ((BrandIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds || BrandIds?.Any(x => x <= 0) == true)
             yield return new ValidationResult("Invalid brand IDs.", new[] { nameof(BrandIds) });
+        if ((SpecificationOptionIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds || SpecificationOptionIds?.Any(x => x <= 0) == true)
+            yield return new ValidationResult("Invalid specification option IDs.", new[] { nameof(SpecificationOptionIds) });
         if (MinPrice < 0 || MaxPrice < 0 || MinPrice > MaxPrice)
             yield return new ValidationResult("Invalid price range.", new[] { nameof(MinPrice), nameof(MaxPrice) });
     }
@@ -241,6 +246,8 @@ public sealed class ProductFacetsRequest : IValidatableObject
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
     public bool? IsFeatured { get; set; }
+    /// <summary>Filterable specification option IDs; OR within an attribute and AND across attributes.</summary>
+    [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? SpecificationOptionIds { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context) =>
         ToSearchRequest().Validate(context);
@@ -249,7 +256,7 @@ public sealed class ProductFacetsRequest : IValidatableObject
     {
         Search = Search, CategoryIds = CategoryIds, BrandIds = BrandIds,
         HasTierPrice = HasTierPrice, MinPrice = MinPrice, MaxPrice = MaxPrice, InStock = InStock,
-        HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IsFeatured = IsFeatured, IncludePrice = false
+        HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IsFeatured = IsFeatured, SpecificationOptionIds = SpecificationOptionIds, IncludePrice = false
     };
 }
 public sealed class CategorySearchRequest : SearchPageRequest

@@ -15,7 +15,6 @@ using BonakMarket.StorefrontApi.Services;
 namespace BonakMarket.StorefrontApi.Controllers;
 
 /// <summary>Native checkout preflight and provider quotes. The browser owns payment and order placement.</summary>
-[Obsolete("Use CheckoutSessionsController for resumable checkout. Legacy routes remain available.")]
 [Route("api/storefront/v1/checkout")]
 [StorefrontPermission(StorefrontPermissions.Checkout)]
 [StorefrontPermission(StorefrontPermissions.Cart)]

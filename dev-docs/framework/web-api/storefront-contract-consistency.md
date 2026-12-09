@@ -143,3 +143,32 @@ CheckoutConfirmationDto adds nextAction (pollConfirmation, viewOrder, restartChe
 | Contract compatibility | StorefrontOperationFilter/StorefrontSchemaFilter and SwaggerContractTests | Deprecate legacy browser preflight; document recovery actions, headers and return response. Abandon revision required and return create payload are breaking changes. |
 
 The SDK and direct repository checkout are unavailable in this editing environment. Build and targeted tests have not run. Verify generated Swagger, HTTP error extensions, Persian status resources, SQL projections, checkout and payment recovery before merge; do not release or deploy this draft.
+
+## Phases 9–10: documentation and release verification
+
+StorefrontOperationDocumentation records the 87 operations from the supplied Swagger snapshot, including examples for all 19 operations with request bodies. Specific existing operation descriptions and security rules take precedence. StorefrontResponseExamples adds representative cart, paginated, quote, checkout, return and payment examples and deduplicates the existing error shape into StorefrontProblemDetails, scoped only to the Storefront document. Examples contain fictitious identifiers and values, not live credentials. Other responses retain their generated schemas. Binary downloads document the stored MIME type or HTTPS redirect; bodyless success responses do not advertise JSON. Stock subscription writes explicitly document 204.
+
+### Native reuse audit
+
+| Requirement | Existing source | Decision / verification |
+| --- | --- | --- |
+| Operation metadata | StorefrontOperationFilter, ApiExplorer | Extend existing filter with route-specific descriptions and example values; SwaggerContractTests checks generated route coverage. |
+| Error shape | Identity CustomerApiProblemFilter and existing Storefront problem metadata | Reuse existing shape; deduplicate in the storefront document only; verify references, example and document isolation. |
+| Downloads | DownloadsController.Open, FileDownload and License | Document actual native file/redirect responses, without changing file authorization or download counts. |
+| Regression | SwaggerContractTests, existing collection, checkout, payment and currency tests | Add assertions for all operation summaries/descriptions, request examples, error component isolation, bodyless responses and downloads. No new runtime or CI dependencies. |
+
+### Verification status and commands
+
+Static inventory from supplied swagger.json: 87 operations, 19 request bodies; documented source contains 87 unique operation keys. The generated document coverage tests are committed but not executed. The editing environment has Node but no dotnet executable or local repository checkout; no build, test, generated Swagger export or TypeScript generation was performed. Jenkins reported error on prior head 264522f89a96c89e8bfc3356468094897ae94789; root cause has not been verified. Do not mark the PR ready until the following are successful.
+
+From a checked-out branch with .NET 10 SDK:
+```sh
+dotnet build test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj
+dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj --no-build --filter 'FullyQualifiedName~SwaggerContractTests|FullyQualifiedName~Storefront|FullyQualifiedName~CartStateContractTests|FullyQualifiedName~CheckoutSessionContractTests|FullyQualifiedName~OrderDetailsContractTests|FullyQualifiedName~PaymentHandoffContractTests|FullyQualifiedName~OrderCurrencyDisplayTests'
+```
+
+Export the newly generated Storefront OpenAPI JSON from an isolated test deployment, not the previous production snapshot. Validate it and generate a temporary TypeScript client using the frontend team's existing generator and pinned toolchain; typecheck the generated client against representative product, cart, checkout and payment calls. Verify real HTTP response shapes, nullability, error extensions, payment and delivery recovery and SQL translation. Do not run migration or deploy to production solely for this review.
+
+### Final status
+
+Phases 1–9 have source changes committed; phase 10 has regression assertions and static review, but execution remains pending. Earlier changes require a real build and end-to-end verification, including all breaking changes listed in this document and PR. Keep PR draft; no merge or deployment.

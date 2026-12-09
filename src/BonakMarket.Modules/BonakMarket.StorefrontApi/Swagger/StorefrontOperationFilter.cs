@@ -62,7 +62,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         {
             case "products":
                 operation.Summary = "List and search products";
-                operation.Description = "Optional search text (max 200 characters), 1-based page (1–10000), pageSize (1–100). Filters: categoryIds, brandIds (repeat query parameter, OR within a dimension), minPrice, maxPrice, inStock, hasDiscount, hasTierPrice and showOnHomePage. For nonblank searches, omitted inStock follows admin availability settings; true selects sellable products, false selects unavailable products. PriceAsc/PriceDesc use native catalog prices before customer-specific pricing/tax. Send minPrice and maxPrice in the current working currency; the server converts bounds to base currency. DiscountDesc and ProfitMarginDesc use native indicative calculated prices; unavailable values sort last. These two sorts require at most 1000 matching products or return 422; narrow the filters. Price/discount/tier filtering and price sorting require price-display permission. List prices are indicative unit prices at pricingQuantity (the minimum supported order quantity). Use quote for the selected configuration. BestSellers sorts by purchased quantity during the last 90 days in the current store; only products with qualifying sales are returned. showOnHomePage=true uses native homepage display order unless an explicit sort is supplied. Retail price and saving use native pricing; per-item consumer price is nullable. hasTierPrice indicates a configured eligible quantity tier greater than one, not a guaranteed discount. isFeatured uses visible native category/brand mappings. profitMarginPercentage is the gross resale margin using the same sale-unit native retail and final prices; nullable.";
+                operation.Description = "Optional search text (max 200 characters), 1-based page (1–10000), pageSize (1–100). Filters: categoryIds, brandIds (repeat query parameter, OR within a dimension), minPrice, maxPrice, inStock, hasDiscount, hasTierPrice, showOnHomePage, isFeatured and specificationOptionIds (OR within an attribute; AND across attributes). For nonblank searches, omitted inStock follows admin availability settings; true selects sellable products, false selects unavailable products. PriceAsc/PriceDesc use native catalog prices before customer-specific pricing/tax. Send minPrice and maxPrice in the current working currency; the server converts bounds to base currency. DiscountDesc and ProfitMarginDesc use native indicative calculated prices; unavailable values sort last. These two sorts require at most 1000 matching products or return 422; narrow the filters. Price/discount/tier filtering and price sorting require price-display permission. List prices are indicative unit prices at pricingQuantity (the minimum supported order quantity). Use quote for the selected configuration. BestSellers sorts by purchased quantity during the last 90 days in the current store; only products with qualifying sales are returned. showOnHomePage=true uses native homepage display order unless an explicit sort is supplied. Retail price and saving use native pricing; per-item consumer price is nullable. hasTierPrice indicates a configured eligible quantity tier greater than one, not a guaranteed discount. isFeatured uses visible native category/brand mappings. profitMarginPercentage is the gross resale margin using the same sale-unit native retail and final prices; nullable.";
                 break;
             case "me/frequently-purchased":
                 operation.Summary = "Frequently purchased products";
@@ -74,7 +74,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                 break;
             case "products/facets":
                 operation.Summary = "Available product filters";
-                operation.Description = "Returns total matching products and category/brand counts for the same filters as the product list. Counts are conjunctive and use direct category mappings; lists may be truncated. Send search, categoryIds, brandIds, minPrice, maxPrice, inStock, hasDiscount, hasTierPrice and showOnHomePage as needed. No paging, sorting or price projection. Price/discount/tier filters require price-display permission. Includes availability counts and nullable priceRange (current working currency, only when permitted). Counts and bounds respect all supplied filters; clear a filter to see its alternatives.";
+                operation.Description = "Returns total matching products and category/brand counts for the same filters as the product list. Counts are conjunctive and use direct category mappings; lists may be truncated. Send search, categoryIds, brandIds, minPrice, maxPrice, inStock, hasDiscount, hasTierPrice, showOnHomePage, isFeatured and specificationOptionIds as needed. Specifications contains filterable attribute options and counts, truncated at 50 options. No paging, sorting or price projection. Price/discount/tier filters require price-display permission. Includes availability counts and nullable priceRange (current working currency, only when permitted). Counts and bounds respect all supplied filters; clear a filter to see its alternatives.";
                 break;
             case "products/{id}":
                 operation.Summary = "Product details and purchase options";
@@ -194,16 +194,30 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                             parameter.Schema.Default = new OpenApiInteger(StorefrontLimits.DefaultPageSize);
                             parameter.Description ??= "Number of items per page (1–100).";
                             break;
+                        case "currencyCode" when route == "orders":
+                            parameter.Description = "Historical customer currency. Required with minTotal, maxTotal or TotalAsc/TotalDesc sorting.";
+                            break;
+                        case "minTotal" or "maxTotal" when route == "orders":
+                            parameter.Description = "Inclusive historical total in the specified currencyCode, never today's exchange rate.";
+                            break;
+                        case "status" when route.EndsWith("/payments"):
+                            parameter.Schema.Enum = new[] { "created", "initiating", "awaiting_payment", "verifying", "succeeded", "failed", "cancelled", "expired", "unknown" }.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
+                            break;
                         case "includePrice":
                             parameter.Schema.Default = new OpenApiBoolean(true);
                             break;
-                        case "sort" when route == "products":
-                            parameter.Schema = new OpenApiSchema
+                        case "sort":
+                            var sortType = SortType(route);
+                            if (sortType != null)
                             {
-                                Type = "string",
-                                Enum = Enum.GetNames<CatalogSort>().Select(x => (IOpenApiAny)new OpenApiString(x)).ToList(),
-                                Default = new OpenApiString(nameof(CatalogSort.Initial))
-                            };
+                                var names = Enum.GetNames(sortType);
+                                parameter.Schema = new OpenApiSchema
+                                {
+                                    Type = "string",
+                                    Enum = names.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList(),
+                                    Default = new OpenApiString(names[0])
+                                };
+                            }
                             break;
                     }
                 }
@@ -263,6 +277,18 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             }
         }
     }
+
+    private static Type SortType(string route) => route switch
+    {
+        "products" => typeof(CatalogSort),
+        "categories" or "brands" or "pages" => typeof(NameSort),
+        "orders" => typeof(OrderSort),
+        "returns" or "downloads" or "recurring-payments" or "stock-subscriptions" => typeof(DateSort),
+        "reward-points" => typeof(RewardPointSort),
+        _ when route.EndsWith("/reviews") => typeof(ReviewSort),
+        _ when route.EndsWith("/payments") => typeof(DateSort),
+        _ => null
+    };
 
     private static void DescribeProblemResponses(OpenApiOperation operation)
     {

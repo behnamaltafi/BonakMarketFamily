@@ -102,9 +102,19 @@ public sealed class OrderDto
     public int ItemCount { get; set; }
     public int TotalQuantity { get; set; }
     public DateTime? PaidDateUtc { get; set; }
-    public OrderStatusDto OrderStatus => OrderStatusMapping.Order(OrderStatusId);
-    public OrderStatusDto PaymentStatus => OrderStatusMapping.Payment(PaymentStatusId);
-    public OrderStatusDto ShippingStatus => OrderStatusMapping.Shipping(ShippingStatusId);
+    private OrderStatusDto _orderStatus, _paymentStatus, _shippingStatus;
+    public OrderStatusDto OrderStatus => _orderStatus ?? OrderStatusMapping.Order(OrderStatusId);
+    public OrderStatusDto PaymentStatus => _paymentStatus ?? OrderStatusMapping.Payment(PaymentStatusId);
+    public OrderStatusDto ShippingStatus => _shippingStatus ?? OrderStatusMapping.Shipping(ShippingStatusId);
+    internal void LocalizeStatuses(BonakMarket.Core.Localization.ILocalizationService localization)
+    {
+        _orderStatus = OrderStatusMapping.Order(OrderStatusId, localization);
+        _paymentStatus = OrderStatusMapping.Payment(PaymentStatusId, localization);
+        _shippingStatus = OrderStatusMapping.Shipping(ShippingStatusId, localization);
+    }
+    public DateTime? ScheduledDeliveryStartUtc { get; set; }
+    public DateTime? ScheduledDeliveryEndUtc { get; set; }
+    public string ScheduledDeliveryTimeZoneId { get; set; }
     public IReadOnlyList<OrderProductPreviewDto> PreviewProducts { get; set; } = [];
 }
 public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal? UnitPriceInclTax, decimal? PriceInclTax)

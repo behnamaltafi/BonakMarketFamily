@@ -29,7 +29,7 @@ public sealed class OrderQueries(SmartDbContext db, StorefrontRequestContext req
             filter.PaymentStatusId.HasValue ? new[] { filter.PaymentStatusId.Value } : null,
             filter.ShippingStatusId.HasValue ? new[] { filter.ShippingStatusId.Value } : null);
         query = CommerceListQueries.FilterOrders(query, filter);
-        var page = await Project(query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)).PageAsync(filter, ct);
+        var page = await Project(CommerceListQueries.SortOrders(query, filter.Sort)).PageAsync(filter, ct);
         var ids = page.Items.Select(x => x.Id).ToArray();
         // Select at most four distinct previews per order; no per-order SQL query.
         var allRows = await db.Set<OrderItem>().AsNoTracking().Where(x => ids.Contains(x.OrderId))

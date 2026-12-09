@@ -97,6 +97,8 @@ public sealed class OrderDto
     public int ShippingStatusId { get; set; }
     public string CustomerCurrencyCode { get; set; }
     public decimal CurrencyRate { get; set; }
+    /// <summary>Historical amount denomination, not the current working currency.</summary>
+    public string CurrencyCode => OrderTotal.HasValue ? CustomerCurrencyCode : null;
     public int ItemCount { get; set; }
     public int TotalQuantity { get; set; }
     public DateTime? PaidDateUtc { get; set; }

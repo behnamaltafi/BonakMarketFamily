@@ -26,6 +26,8 @@ public sealed class CustomerIdentityAdminController(ISmsDeliveryAvailability del
             OtpExpirationSeconds = settings.EffectiveOtpExpirationSeconds(),
             OtpMaxDailyRequests = settings.EffectiveOtpMaxDailyRequests(),
             OtpMaxVerificationAttempts = settings.EffectiveOtpMaxVerificationAttempts(),
+            AccessTokenLifetimeMinutes = settings.EffectiveAccessTokenLifetimeMinutes(),
+            RefreshTokenLifetimeDays = settings.EffectiveRefreshTokenLifetimeDays(),
             SmsAsPrimaryLogin = settings.SmsAsPrimaryLogin
         });
 
@@ -51,6 +53,8 @@ public sealed class CustomerIdentityAdminController(ISmsDeliveryAvailability del
         settings.OtpMaxDailyRequests = model.OtpMaxDailyRequests;
         settings.OtpMaxVerificationAttempts = model.OtpMaxVerificationAttempts;
         settings.OtpLoginEnabled = model.OtpLoginEnabled;
+        settings.AccessTokenLifetimeMinutes = model.AccessTokenLifetimeMinutes;
+        settings.RefreshTokenLifetimeDays = model.RefreshTokenLifetimeDays;
         settings.SmsAsPrimaryLogin = model.SmsAsPrimaryLogin;
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(Configure));

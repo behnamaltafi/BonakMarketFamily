@@ -85,4 +85,8 @@
     <LocaleResource Name="Fields.DefaultOtpTemplate"><Value>Default OTP template</Value></LocaleResource>
     <LocaleResource Name="Fields.OpenGateway"><Value>Open SMS Gateway</Value></LocaleResource>
     <LocaleResource Name="Fields.OtpTemplateReady"><Value>Configured for delivery</Value></LocaleResource>
+    <LocaleResource Name="Fields.AccessTokenLifetimeMinutes"><Value>Access token lifetime (minutes)</Value></LocaleResource>
+    <LocaleResource Name="Fields.AccessTokenLifetimeMinutes.Hint"><Value>Applies to newly issued access tokens, including refresh. Previously issued access tokens retain their expiry. Range: 1–60 minutes.</Value></LocaleResource>
+    <LocaleResource Name="Fields.RefreshTokenLifetimeDays"><Value>Refresh token lifetime (days)</Value></LocaleResource>
+    <LocaleResource Name="Fields.RefreshTokenLifetimeDays.Hint"><Value>Absolute lifetime of new sessions, not extended by rotation. Existing sessions retain their original expiry. Range: 1–90 days.</Value></LocaleResource>
 </Language>

@@ -85,4 +85,8 @@
     <LocaleResource Name="Fields.DefaultOtpTemplate"><Value>قالب پیش‌فرض OTP</Value></LocaleResource>
     <LocaleResource Name="Fields.OpenGateway"><Value>تنظیم درگاه پیامک</Value></LocaleResource>
     <LocaleResource Name="Fields.OtpTemplateReady"><Value>آماده ارسال (تنظیمات)</Value></LocaleResource>
+    <LocaleResource Name="Fields.AccessTokenLifetimeMinutes"><Value>طول عمر توکن دسترسی (دقیقه)</Value></LocaleResource>
+    <LocaleResource Name="Fields.AccessTokenLifetimeMinutes.Hint"><Value>برای توکن‌های دسترسی جدید، از جمله هنگام تمدید، اعمال می‌شود. انقضای توکن‌های قبلی تغییر نمی‌کند. بازه: ۱ تا ۶۰ دقیقه.</Value></LocaleResource>
+    <LocaleResource Name="Fields.RefreshTokenLifetimeDays"><Value>طول عمر توکن تمدید (روز)</Value></LocaleResource>
+    <LocaleResource Name="Fields.RefreshTokenLifetimeDays.Hint"><Value>مدت اعتبار قطعی نشست جدید؛ چرخش توکن آن را تمدید نمی‌کند. نشست‌های قبلی تاریخ انقضای خود را حفظ می‌کنند. بازه: ۱ تا ۹۰ روز.</Value></LocaleResource>
 </Language>

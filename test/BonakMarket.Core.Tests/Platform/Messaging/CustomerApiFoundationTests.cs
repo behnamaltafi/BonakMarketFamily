@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
@@ -74,6 +75,72 @@ public class CustomerApiFoundationTests
         http.Request.Path = "/api/identity/v1/auth/refresh";
         var result = (ObjectResult)CustomerApiProblemFilter.Normalize(new UnauthorizedResult(), http);
         Assert.That(((ProblemDetails)result.Value).Extensions["code"], Is.EqualTo("invalid_refresh_token"));
+    }
+
+    [Test]
+    public void Explicit_server_errors_do_not_expose_internal_details()
+    {
+        var http = new DefaultHttpContext();
+        var original = new ProblemDetails
+        {
+            Status = 500,
+            Title = "SQL connection failed",
+            Detail = "Secret connection detail",
+            Instance = "/internal/path"
+        };
+        original.Extensions["stackTrace"] = "Internal stack";
+        var result = (ObjectResult)CustomerApiProblemFilter.Normalize(new ObjectResult(original) { StatusCode = 500 }, http);
+        var problem = (ProblemDetails)result.Value;
+        Assert.That(result.StatusCode, Is.EqualTo(500));
+        Assert.That(problem.Title, Is.EqualTo("internal_error"));
+        Assert.That(problem.Extensions["code"], Is.EqualTo("internal_error"));
+        Assert.That(problem.Extensions["traceId"], Is.Not.Null);
+        Assert.That(problem.Detail, Is.Null);
+        Assert.That(problem.Instance, Is.Null);
+        Assert.That(problem.Extensions.ContainsKey("stackTrace"), Is.False);
+    }
+
+    [Test]
+    public void Exception_reexecution_never_returns_the_original_error_model()
+    {
+        var http = new DefaultHttpContext();
+        http.Request.Path = "/Error";
+        http.Features.Set<IExceptionHandlerPathFeature>(new ExceptionHandlerFeature
+        {
+            Path = "/api/storefront/v1/cart",
+            Error = new InvalidOperationException("Internal exception detail")
+        });
+        var result = (ObjectResult)CustomerApiProblemFilter.Normalize(new JsonResult(new { message = "secret" }), http);
+        var problem = (ProblemDetails)result.Value;
+        Assert.That(result.StatusCode, Is.EqualTo(500));
+        Assert.That(problem.Extensions["code"], Is.EqualTo("internal_error"));
+        Assert.That(problem.Detail, Is.Null);
+    }
+
+    [Test]
+    public void Status_reexecution_preserves_original_status_and_route_specific_code()
+    {
+        var http = new DefaultHttpContext();
+        http.Request.Path = "/Error/404";
+        http.Features.Set<IStatusCodeReExecuteFeature>(new StatusCodeReExecuteFeature
+        {
+            OriginalPath = "/api/identity/v1/me/addresses/123",
+            OriginalStatusCode = 404
+        });
+        var result = (ObjectResult)CustomerApiProblemFilter.Normalize(new JsonResult(new { message = "original" }), http);
+        Assert.That(result.StatusCode, Is.EqualTo(404));
+        Assert.That(((ProblemDetails)result.Value).Extensions["code"], Is.EqualTo("address_not_found"));
+    }
+
+    [Test]
+    public void Known_service_unavailable_code_is_preserved_without_details()
+    {
+        var result = (ObjectResult)CustomerApiProblemFilter.Normalize(
+            new ObjectResult(new ProblemDetails { Status = 503, Title = "guest_cart_unavailable", Detail = "Internal detail" }) { StatusCode = 503 },
+            new DefaultHttpContext());
+        var problem = (ProblemDetails)result.Value;
+        Assert.That(problem.Extensions["code"], Is.EqualTo("guest_cart_unavailable"));
+        Assert.That(problem.Detail, Is.Null);
     }
 
     [TestCase(1, 20, 0, 0, false, false)]

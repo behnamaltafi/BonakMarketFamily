@@ -6,6 +6,7 @@ using BonakMarket.Identity.Security;
 using BonakMarket.Identity.Swagger;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Messaging;
 using BonakMarket.Core.Identity;
@@ -52,6 +53,7 @@ internal sealed class Startup : StarterBase
                 });
             });
         services.Configure<MvcOptions>(options => options.Filters.Add(new CustomerApiProblemFilter()));
+        services.AddExceptionHandler<CustomerExceptionHandler>();
         services.AddScoped<IUserValidator<Customer>, PhoneUsernameValidator>();
         if (appContext.IsInstalled)
             services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, VerifiedPhoneCookie.Configure);
@@ -77,6 +79,16 @@ internal sealed class Startup : StarterBase
     public override void BuildPipeline(RequestPipelineBuilder builder)
     {
         if (!builder.ApplicationContext.IsInstalled) return;
+
+        // The native handler is registered globally. In developer-page mode,
+        // protect customer APIs without changing diagnostics for other routes.
+        var appContext = builder.ApplicationContext;
+        if (appContext.AppConfiguration.UseDeveloperExceptionPage ?? appContext.HostEnvironment.IsDevelopment())
+        {
+            builder.Configure(StarterOrdering.AfterExceptionHandlerMiddleware, app =>
+                app.UseWhen(ctx => CustomerApiProblemFilter.IsCanonicalPath(ctx.Request.Path),
+                    customer => customer.UseExceptionHandler("/Error")));
+        }
 
         builder.Configure(StarterOrdering.BeforeRoutingMiddleware, app =>
             app.UseIdentitySwagger(builder.ApplicationContext.HostEnvironment, builder.ApplicationContext.ModuleCatalog));

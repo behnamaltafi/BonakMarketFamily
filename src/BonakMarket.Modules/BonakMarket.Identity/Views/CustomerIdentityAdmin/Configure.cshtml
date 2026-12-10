@@ -124,6 +124,20 @@
                 <span asp-validation-for="OtpMaxVerificationAttempts"></span>
             </div>
         </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="AccessTokenLifetimeMinutes" /></div>
+            <div class="adminData">
+                <input asp-for="AccessTokenLifetimeMinutes" type="number" min="1" max="@BonakMarket.Identity.Configuration.CustomerIdentitySettings.MaxAccessTokenLifetimeMinutes" class="form-control" />
+                <span asp-validation-for="AccessTokenLifetimeMinutes"></span>
+            </div>
+        </div>
+        <div class="adminRow">
+            <div class="adminTitle"><smart-label asp-for="RefreshTokenLifetimeDays" /></div>
+            <div class="adminData">
+                <input asp-for="RefreshTokenLifetimeDays" type="number" min="1" max="@BonakMarket.Identity.Configuration.CustomerIdentitySettings.MaxRefreshTokenLifetimeDays" class="form-control" />
+                <span asp-validation-for="RefreshTokenLifetimeDays"></span>
+            </div>
+        </div>
     </div>
 </form>
 

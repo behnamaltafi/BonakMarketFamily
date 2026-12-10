@@ -38,6 +38,16 @@ public sealed class IdentityConfigurationModel : ModelBase
     [System.ComponentModel.DataAnnotations.Range(1, 5)]
     public int OtpMaxVerificationAttempts { get; set; } = 5;
 
+    /// <summary>Access token lifetime in minutes.</summary>
+    [LocalizedDisplay("*AccessTokenLifetimeMinutes")]
+    [System.ComponentModel.DataAnnotations.Range(1, CustomerIdentitySettings.MaxAccessTokenLifetimeMinutes)]
+    public int AccessTokenLifetimeMinutes { get; set; } = CustomerIdentitySettings.DefaultAccessTokenLifetimeMinutes;
+
+    /// <summary>Absolute refresh session lifetime in days.</summary>
+    [LocalizedDisplay("*RefreshTokenLifetimeDays")]
+    [System.ComponentModel.DataAnnotations.Range(1, CustomerIdentitySettings.MaxRefreshTokenLifetimeDays)]
+    public int RefreshTokenLifetimeDays { get; set; } = CustomerIdentitySettings.DefaultRefreshTokenLifetimeDays;
+
     [LocalizedDisplay("*SmsAsPrimaryLogin")]
     public bool SmsAsPrimaryLogin { get; set; }
 }

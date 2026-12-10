@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
+using BonakMarket.Identity.Configuration;
 using BonakMarket.Identity.Domain;
 
 namespace BonakMarket.Identity.Services;
@@ -17,21 +19,20 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
 {
     private const string Issuer = "BonakMarket";
     private const string Audience = "BonakMarket.CustomerApi";
-    private const int AccessSeconds = 600;
     private readonly SmartDbContext _db;
     private readonly IConfiguration _configuration;
     private readonly UserManager<Customer> _users;
     private readonly SignInManager<Customer> _signIn;
-    private readonly ISmsOtpLoginService _otp;
+    private readonly ISettingFactory _settings;
 
     public MobileApiTokenService(SmartDbContext db, IConfiguration configuration,
-        UserManager<Customer> users, SignInManager<Customer> signIn, ISmsOtpLoginService otp)
+        UserManager<Customer> users, SignInManager<Customer> signIn, ISettingFactory settings)
     {
         _db = db;
         _configuration = configuration;
         _users = users;
         _signIn = signIn;
-        _otp = otp;
+        _settings = settings;
     }
 
     private SymmetricSecurityKey SigningKey()
@@ -88,10 +89,10 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
         return customer;
     }
 
-    private MobileApiTokenPair Pair(MobileApiSession session, string refreshSecret, SymmetricSecurityKey key)
+    private MobileApiTokenPair Pair(MobileApiSession session, string refreshSecret, SymmetricSecurityKey key, CustomerIdentitySettings settings)
     {
         var now = DateTime.UtcNow;
-        var expires = now.AddSeconds(AccessSeconds);
+        var expires = now.AddMinutes(settings.EffectiveAccessTokenLifetimeMinutes());
         if (expires > session.ExpiresOnUtc) expires = session.ExpiresOnUtc;
         var claims = new[]
         {
@@ -114,16 +115,17 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
         if (key == null || customer == null || await EligibleAsync(customer.Id, ct) == null) return null;
         var phone = await PhoneAsync(customer.Id, ct);
         if (string.IsNullOrEmpty(phone)) return null;
+        var settings = await _settings.LoadSettingsAsync<CustomerIdentitySettings>();
         var secret = Secret();
         var session = new MobileApiSession
         {
             SessionId = Guid.NewGuid(), CustomerId = customer.Id, AccessId = Guid.NewGuid(),
             RefreshHash = Hash(secret), VerifiedPhone = phone, SecurityStamp = await StampAsync(customer),
-            ExpiresOnUtc = DateTime.UtcNow.AddDays(30)
+            ExpiresOnUtc = DateTime.UtcNow.AddDays(settings.EffectiveRefreshTokenLifetimeDays())
         };
         _db.Set<MobileApiSession>().Add(session);
         await _db.SaveChangesAsync(ct);
-        return Pair(session, secret, key);
+        return Pair(session, secret, key, settings);
     }
 
     public async Task<MobileApiTokenPair> RefreshAsync(string refreshToken, CancellationToken ct)
@@ -146,6 +148,7 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
             }
             return null;
         }
+        var settings = await _settings.LoadSettingsAsync<CustomerIdentitySettings>();
         var next = Secret();
         var nextHash = Hash(next);
         var nextAccess = Guid.NewGuid();
@@ -156,7 +159,7 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
                 .SetProperty(x => x.PreviousRefreshHash, presented).SetProperty(x => x.AccessId, nextAccess), ct);
         if (updated != 1) return null;
         session.AccessId = nextAccess;
-        return Pair(session, next, key);
+        return Pair(session, next, key, settings);
     }
 
     public async Task<bool> RevokeAsync(string accessToken, CancellationToken ct)

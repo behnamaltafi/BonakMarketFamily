@@ -115,7 +115,8 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
         builder.AddOrUpdate("Admin.Configuration.Countries.Cities")
             .Value("Cities")
             .Value("fa", "شهرها");
-        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.Name").Value("City name").Value("fa", "نام شهر");
+        builder.AddOrUpdate("Admin.Configuration.Countries.Cities.Name").Value("City name").Value("fa", "نام شهر")
+            .Hint("Name displayed when selecting an address city.").Hint("fa", "نام شهر برای انتخاب در نشانی مشتری.");
         builder.AddOrUpdate("Admin.Configuration.Countries.Cities.Invalid").Value("Enter a unique city name and a valid display order.").Value("fa", "نام یکتای شهر و ترتیب نمایش معتبر را وارد کنید.");
         builder.AddOrUpdate("Admin.Configuration.Countries.Cities.InUse").Value("The city is in use. Unpublish it instead.").Value("fa", "این شهر در حال استفاده است. به‌جای حذف، آن را از حالت انتشار خارج کنید.");
         builder.AddOrUpdate("Admin.Configuration.Countries.Cities.ProvinceInUse").Value("The province is associated with cities or addresses.").Value("fa", "این استان به شهرها یا نشانی‌ها مرتبط است.");

@@ -1,65 +1,108 @@
+@using BonakMarket.Admin.Models.Common
 @using BonakMarket.Core.Common
-@model List<City>
+@model CityModel
 @{
     ViewBag.Title = T("Admin.Configuration.Countries.Cities").Value;
     var provinces = (List<StateProvince>)ViewBag.Provinces;
     int countryId = ViewBag.CountryId;
     int? provinceId = ViewBag.ProvinceId;
     bool canUpdate = ViewBag.CanUpdate;
+    string searchName = ViewBag.SearchName;
 }
+
 <div class="section-header">
     <div class="title">
         <a sm-backto asp-action="Edit" asp-route-id="@countryId"></a>
         <span>@ViewBag.Title - @ViewBag.CountryName</span>
     </div>
 </div>
-<form asp-action="Cities" method="get" class="d-flex gap-2 mb-3">
+
+<form asp-action="Cities" method="get" class="mb-3">
     <input type="hidden" name="countryId" value="@countryId" />
-    <select name="provinceId" class="form-control">
-        @foreach (var province in provinces)
-        {
-            <option value="@province.Id" selected="@(province.Id == provinceId)">@province.Name</option>
-        }
-    </select>
-    <button class="btn btn-secondary" type="submit">@T("Common.Search")</button>
+    <div class="row align-items-end">
+        <div class="col-md-4 mb-2">
+            <label for="provinceId">@T("Admin.Address.Fields.StateProvince")</label>
+            <select id="provinceId" name="provinceId" class="form-control">
+                @foreach (var province in provinces)
+                {
+                    <option value="@province.Id" selected="@(province.Id == provinceId)">@province.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4 mb-2">
+            <label for="searchName">@T("Admin.Configuration.Countries.Cities.Name")</label>
+            <input id="searchName" name="searchName" value="@searchName" class="form-control" />
+        </div>
+        <div class="col-md-4 mb-2">
+            <button class="btn btn-primary" type="submit">@T("Common.Search")</button>
+            <a asp-action="Cities" asp-route-countryId="@countryId" asp-route-provinceId="@provinceId" class="btn btn-secondary">@T("Common.Cancel")</a>
+        </div>
+    </div>
 </form>
-@if (provinceId.HasValue && canUpdate)
+
+@if (provinceId.HasValue)
 {
-    <form asp-action="CitySave" method="post" class="card p-3 mb-3">
-        <input type="hidden" name="countryId" value="@countryId" />
-        <input type="hidden" name="provinceId" value="@provinceId" />
-        <input type="hidden" name="id" value="0" />
-        <label>@T("Admin.Configuration.Countries.Cities.Name")</label>
-        <input name="name" class="form-control" required maxlength="100" />
-        <label>@T("Admin.Configuration.Countries.States.Fields.DisplayOrder")</label>
-        <input name="displayOrder" type="number" min="0" value="0" class="form-control" />
-        <label><input type="checkbox" name="published" value="true" checked /> @T("Admin.Configuration.Countries.States.Fields.Published")</label>
-        <button type="submit" class="btn btn-primary">@T("Admin.Common.AddNew")</button>
-    </form>
-}
-@foreach (var city in Model)
-{
-    <div class="card p-3 mb-2">
-        <form asp-action="CitySave" method="post" class="row g-2">
-            <input type="hidden" name="countryId" value="@countryId" />
-            <input type="hidden" name="provinceId" value="@provinceId" />
-            <input type="hidden" name="id" value="@city.Id" />
-            <div class="col"><label>@T("Admin.Configuration.Countries.Cities.Name")</label><input name="name" value="@city.Name" class="form-control" maxlength="100" required disabled="@(!canUpdate)" /></div>
-            <div class="col"><label>@T("Admin.Configuration.Countries.States.Fields.DisplayOrder")</label><input name="displayOrder" value="@city.DisplayOrder" type="number" min="0" class="form-control" disabled="@(!canUpdate)" /></div>
-            <div class="col"><label><input type="checkbox" name="published" value="true" checked="@city.Published" disabled="@(!canUpdate)" /> @T("Admin.Configuration.Countries.States.Fields.Published")</label></div>
-            @if (canUpdate)
-            {
-                <div class="col"><button type="submit" class="btn btn-primary">@T("Admin.Common.Save")</button></div>
-            }
-        </form>
+    if (canUpdate)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5>@(Model.Id == 0 ? T("Admin.Common.AddNew") : T("Common.Edit"))</h5>
+                <form asp-action="CitySave" method="post">
+                    <input type="hidden" name="countryId" value="@countryId" />
+                    <input type="hidden" name="provinceId" value="@provinceId" />
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <div class="row align-items-end">
+                        <div class="col-md-5 mb-2">
+                            <label asp-for="Name"></label>
+                            <input asp-for="Name" class="form-control" required maxlength="100" />
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label asp-for="DisplayOrder"></label>
+                            <input asp-for="DisplayOrder" type="number" min="0" class="form-control" />
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <label>
+                                <input type="checkbox" name="published" value="true" checked="@Model.Published" />
+                                @T("Admin.Configuration.Countries.States.Fields.Published")
+                            </label>
+                        </div>
+                        <div class="col-md-2 mb-2">
+                            <button type="submit" class="btn btn-primary">@(Model.Id == 0 ? T("Admin.Common.AddNew") : T("Admin.Common.Save"))</button>
+                        </div>
+                    </div>
+                </form>
+                @if (Model.Id > 0)
+                {
+                    <div class="d-flex gap-2 mt-2">
+                        <a asp-action="Cities" asp-route-countryId="@countryId" asp-route-provinceId="@provinceId" asp-route-searchName="@searchName" class="btn btn-secondary">@T("Common.Cancel")</a>
+                        <form asp-action="CityDelete" method="post">
+                            <input type="hidden" name="countryId" value="@countryId" />
+                            <input type="hidden" name="provinceId" value="@provinceId" />
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <button type="submit" class="btn btn-danger">@T("Common.Delete")</button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <datagrid id="cities-grid" allow-resize="true" allow-column-reordering="true" allow-edit="false">
+        <datasource read="@Url.Action("CityList", "Country", new { countryId, provinceId, searchName })" />
+        <paging position="Bottom" show-size-chooser="true" />
+        <sorting enabled="true">
+            <sort by="DisplayOrder" />
+        </sorting>
+        <columns>
+            <column for="Name" width="2fr" hideable="false" />
+            <column for="DisplayOrder" halign="center" />
+            <column for="Published" halign="center" />
+        </columns>
         @if (canUpdate)
         {
-            <form asp-action="CityDelete" method="post" class="mt-2">
-                <input type="hidden" name="countryId" value="@countryId" />
-                <input type="hidden" name="provinceId" value="@provinceId" />
-                <input type="hidden" name="id" value="@city.Id" />
-                <button type="submit" class="btn btn-danger btn-sm">@T("Common.Delete")</button>
-            </form>
+            <row-commands>
+                <a datarow-action="DataRowAction.Custom" :href="item.row.EditUrl">@T("Common.Edit")</a>
+            </row-commands>
         }
-    </div>
+    </datagrid>
 }

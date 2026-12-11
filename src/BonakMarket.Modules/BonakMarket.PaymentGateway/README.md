@@ -101,6 +101,10 @@ traceability, not as current operational instructions:
 [17](README.phase17.md), [18](README.phase18.md). Earlier phase notes are
 preserved in the repository history at dcb8e59b8ac2ff531bd991eaefa1261c8a80e455.
 
+## Recovery schedule
+
+The existing monitoring job remains read-only for financial records and registers `Verified payment recovery` on older installations. The new native scheduled task is disabled by default; enable it only after staging validation of native paid-event consumers and credentials. It scans outstanding verified attempts and applies the native settlement, or for Zarinpal uses the documented read-only Inquiry status followed by original-amount Verify. A previously claimed confirmation is only reverified after an authenticated VERIFIED response, and only 101 with a valid reference may recover it. Neither inquiry status nor age releases reservations. PNA/Mellat ambiguous bank results stay in reconciliation. No automatic reverse or refund is authorized.
+
 ## Validation
 
 From the repository root, with the .NET 10 SDK:

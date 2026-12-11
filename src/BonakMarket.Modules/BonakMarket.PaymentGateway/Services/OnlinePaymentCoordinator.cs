@@ -10,6 +10,7 @@ using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Stores;
 using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Providers.Zarinpal;
 
 namespace BonakMarket.PaymentGateway.Services;
 
@@ -210,6 +211,51 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
                 : observation?.HasMatchingConfirmation == true
                     ? OnlinePaymentCallbackOutcome.ConfirmationObserved
                     : OnlinePaymentCallbackOutcome.RequiresReconciliation;
+        }
+        finally
+        {
+            db.Entry(attempt).State = EntityState.Detached;
+        }
+    }
+
+    /// <summary>Persists a verified repeat of the original Zarinpal request, never a browser or inquiry status.</summary>
+    internal async Task<bool> PersistRecoveredZarinpalAsync(PaymentAttempt snapshot, ZarinpalVerificationResult result,
+        CancellationToken ct)
+    {
+        RequireIndependentUnitOfWork();
+        if (adapter.SystemName != ZarinpalProvider.SystemName || snapshot.ProviderSystemName != adapter.SystemName ||
+            result?.Status != 101 || !result.HasMatchingReference)
+        {
+            return false;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var attempt = await ReadCallbackAttemptAsync(snapshot.StoreId, snapshot.PublicId, ct);
+        if (attempt == null || attempt.Revision != snapshot.Revision ||
+            attempt.Status is not (PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Verifying) ||
+            !attempt.HoldsOrderReservation || !attempt.ConfirmationStartedOnUtc.HasValue ||
+            !OnlinePaymentPolicy.HasExactRialGatewayAmount(attempt) ||
+            (attempt.ConfirmationReportedAmount.HasValue && attempt.ConfirmationReportedAmount != attempt.GatewayAmount) ||
+            (attempt.ConfirmationReferenceId != null && attempt.ConfirmationReferenceId != result.ReferenceId) ||
+            await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(x =>
+                x.Id != attempt.Id && x.ProviderSystemName == attempt.ProviderSystemName &&
+                x.MerchantAccountId == attempt.MerchantAccountId && x.ReferenceId == result.ReferenceId, ct))
+        {
+            return false;
+        }
+
+        try
+        {
+            db.Attach(attempt);
+            var now = DateTime.UtcNow;
+            if (attempt.Status == PaymentAttemptStatus.Verifying && !attempt.ConfirmationObservedOnUtc.HasValue)
+            {
+                attempt.RecordConfirmationObservation(result.Status, result.ReferenceId, null, true, now);
+            }
+            attempt.RecordVerifiedPayment(attempt.Authority, result.ReferenceId, attempt.GatewayAmount,
+                PaymentAmountUnit.Rial, now);
+            await PersistAttemptAndCommitAsync(attempt, transaction, ct);
+            return true;
         }
         finally
         {

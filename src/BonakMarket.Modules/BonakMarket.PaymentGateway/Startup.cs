@@ -47,6 +47,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<OnlinePaymentEndpointWorker>();
         services.AddScoped<StorefrontPaymentEndpoints>();
         services.AddScoped<PaymentReconciliationQueries>();
+        services.AddScoped<PaymentRecoveryWorker>();
         services.AddScoped<PaymentHistoryQueries>();
         services.AddScoped<PaymentGatewayAdminService>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, PaymentModelConfigurer>();

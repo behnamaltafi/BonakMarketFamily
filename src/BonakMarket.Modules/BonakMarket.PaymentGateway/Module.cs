@@ -16,12 +16,14 @@ internal sealed class Module : ModuleBase, IConfigurable
     {
         await ImportLanguageResourcesAsync();
         await PaymentReconciliationTask.EnsureRegisteredAsync(Services.Resolve<ITaskStore>());
+        await PaymentRecoveryTask.EnsureRegisteredAsync(Services.Resolve<ITaskStore>());
         await base.InstallAsync(context);
     }
 
     public override async Task UninstallAsync()
     {
         // Preserve merchant configuration and all financial records for reconciliation.
+        await Services.Resolve<ITaskStore>().TryDeleteTaskAsync<PaymentRecoveryTask>();
         await Services.Resolve<ITaskStore>().TryDeleteTaskAsync<PaymentReconciliationTask>();
         await DeleteLanguageResourcesAsync();
         await base.UninstallAsync();

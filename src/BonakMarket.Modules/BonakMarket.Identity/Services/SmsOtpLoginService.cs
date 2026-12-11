@@ -30,6 +30,7 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
     private readonly UserManager<Customer> _userManager;
     private readonly SignInManager<Customer> _signInManager;
     private readonly IEventPublisher _events;
+    private readonly SmsOtpQuotaService _quotas;
 
     public SmsOtpLoginService(
         SmartDbContext db,
@@ -40,7 +41,8 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
         IDataProtectionProvider protection,
         UserManager<Customer> userManager,
         SignInManager<Customer> signInManager,
-        IEventPublisher events)
+        IEventPublisher events,
+        SmsOtpQuotaService quotas)
     {
         _db = db;
         _sms = sms;
@@ -52,6 +54,7 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
         _userManager = userManager;
         _signInManager = signInManager;
         _events = events;
+        _quotas = quotas;
     }
 
     public Task<bool> IsEnabledAsync() => IsEnabledForPurposeAsync("login");
@@ -97,7 +100,7 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
             await _db.Customers.IgnoreQueryFilters().AnyAsync(x => x.Id != customer.Id && x.Username == SmsPhoneNormalizer.ToProviderPhone(canonical), ct))
             return false;
 
-        if (!await ConsumeEnrollmentQuotaAsync(customer.Id, ct))
+        if (!await _quotas.ConsumeEnrollmentQuotaAsync(customer.Id, ct))
         {
             return false;
         }
@@ -115,7 +118,7 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
 
         var policy = await GetOtpSettingsAsync();
         // Quota applies to every valid phone before checking account eligibility.
-        if (!await ConsumeQuotaAsync("login-phone:" + canonical,
+        if (!await _quotas.ConsumeQuotaAsync("login-phone:" + canonical,
             TimeSpan.FromSeconds(policy.EffectiveOtpResendIntervalSeconds()), ct, reportLimits: true))
             throw new OtpFlowException("otp_request_conflict", 1);
 
@@ -173,7 +176,7 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
     {
         if (customer == null || !customer.Active || customer.Deleted || !customer.IsRegistered() || !await IsEnabledForPurposeAsync("reauth:" + customer.Id, ct)) return false;
         var phone = await GetVerifiedPhoneAsync(customer.Id, ct);
-        if (phone == null || !await ConsumeQuotaAsync("reauth-account:" + customer.Id, TimeSpan.FromSeconds((await GetOtpSettingsAsync()).EffectiveOtpResendIntervalSeconds()), ct)) return false;
+        if (phone == null || !await _quotas.ConsumeQuotaAsync("reauth-account:" + customer.Id, TimeSpan.FromSeconds((await GetOtpSettingsAsync()).EffectiveOtpResendIntervalSeconds()), ct)) return false;
         return await IssueCodeAsync(phone, "reauth:" + customer.Id, ct);
     }
 
@@ -466,82 +469,8 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
     public Task<bool> IsProfileIncompleteAsync(int customerId, CancellationToken ct = default)
         => _profile.IsProfileIncompleteAsync(customerId, ct);
 
-    public async Task<int> GetLoginRetryAfterAsync(string phone, CancellationToken ct = default)
-    {
-        var canonical = SmsPhoneNormalizer.Normalize(phone);
-        if (canonical is null) return 0;
-        var policy = await GetOtpSettingsAsync();
-        var key = "login-phone:" + canonical;
-        var row = await _db.Set<SmsOtpQuota>().AsNoTracking().FirstOrDefaultAsync(x => x.QuotaKey == key, ct);
-        if (row is null) return 0;
-        var now = DateTime.UtcNow;
-        var cooldown = row.LastSendUtc.AddSeconds(policy.EffectiveOtpResendIntervalSeconds());
-        var reset = row.WindowStartUtc.AddDays(1);
-        var until = row.SentCount >= policy.EffectiveOtpMaxDailyRequests() && reset > now
-            ? (reset > cooldown ? reset : cooldown) : cooldown;
-        return until > now ? OtpFlowException.SecondsUntil(until, now) : 0;
-    }
-
-    private async Task<bool> ConsumeEnrollmentQuotaAsync(int customerId, CancellationToken ct)
-        => await ConsumeQuotaAsync("enroll-account:" + customerId,
-            TimeSpan.FromSeconds((await GetOtpSettingsAsync()).EffectiveOtpResendIntervalSeconds()), ct);
-
-    private async Task<bool> ConsumeQuotaAsync(string key, TimeSpan cooldown, CancellationToken ct, bool reportLimits = false)
-    {
-        var policy = await GetOtpSettingsAsync();
-        var now = DateTime.UtcNow;
-        var quotas = _db.Set<SmsOtpQuota>();
-        var row = await quotas.FirstOrDefaultAsync(x => x.QuotaKey == key, ct);
-
-        if (row is not null)
-        {
-            if (row.LastSendUtc > now.Subtract(cooldown))
-            {
-                if (reportLimits) throw new OtpFlowException("otp_resend_too_soon",
-                    OtpFlowException.SecondsUntil(row.LastSendUtc.Add(cooldown), now));
-                return false;
-            }
-
-            if (row.WindowStartUtc <= now.AddDays(-1))
-            {
-                row.WindowStartUtc = now;
-                row.SentCount = 0;
-            }
-
-            if (row.SentCount >= policy.EffectiveOtpMaxDailyRequests())
-            {
-                if (reportLimits) throw new OtpFlowException("otp_daily_limit",
-                    OtpFlowException.SecondsUntil(row.WindowStartUtc.AddDays(1), now));
-                return false;
-            }
-        }
-
-        var quota = row ?? new SmsOtpQuota
-        {
-            QuotaKey = key,
-            WindowStartUtc = now
-        };
-
-        quota.LastSendUtc = now;
-        quota.SentCount++;
-        quota.Version++;
-
-        if (row is null)
-        {
-            quotas.Add(quota);
-        }
-
-        try
-        {
-            await _db.SaveChangesAsync(ct);
-            return true;
-        }
-        catch (DbUpdateException)
-        {
-            _db.ChangeTracker.Clear();
-            return false;
-        }
-    }
+    public Task<int> GetLoginRetryAfterAsync(string phone, CancellationToken ct = default)
+        => _quotas.GetLoginRetryAfterAsync(phone, ct);
 
     private async Task<bool> IssueCodeAsync(string phone, string purpose, CancellationToken ct)
     {

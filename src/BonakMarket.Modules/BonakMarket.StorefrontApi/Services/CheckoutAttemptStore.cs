@@ -1,3 +1,4 @@
+#nullable enable
 using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ public sealed class CheckoutAttemptStore(SmartDbContext db, StorefrontRequestCon
         x.EntityId == request.Customer.Id && x.KeyGroup == request.Customer.GenericAttributes.EntityName &&
         x.StoreId == request.StoreId && x.Key == AttemptKey);
 
-    internal async Task<CheckoutAttempt> ReadAsync(CancellationToken ct)
+    internal async Task<CheckoutAttempt?> ReadAsync(CancellationToken ct)
     {
         var value = await AttemptRows().AsNoTracking().Select(x => x.Value).SingleOrDefaultAsync(ct);
         return value == null ? null : JsonSerializer.Deserialize<CheckoutAttempt>(value)
@@ -29,7 +30,7 @@ public sealed class CheckoutAttemptStore(SmartDbContext db, StorefrontRequestCon
     internal Task<bool> OrderExistsAsync(Guid id, CancellationToken ct) => db.Orders.IgnoreQueryFilters().AsNoTracking()
         .AnyAsync(x => x.OrderGuid == id, ct);
 
-    internal async Task<bool> RequiresReconciliationAsync(CheckoutAttempt attempt, CancellationToken ct)
+    internal async Task<bool> RequiresReconciliationAsync(CheckoutAttempt? attempt, CancellationToken ct)
         => attempt?.Status == "started" && !await OrderExistsAsync(attempt.SessionId, ct);
 
     internal async Task<bool> TryReserveAsync(CheckoutAttempt attempt, CheckoutDraft draft, CheckoutReviewDto quote, CancellationToken ct)
@@ -53,7 +54,7 @@ public sealed class CheckoutAttemptStore(SmartDbContext db, StorefrontRequestCon
             // Preserve the accepted native quote under its own order GUID. The latest
             // attempt may be replaced by a later checkout; its evidence must not be.
             await placementEvidence.StageAsync(new CheckoutPlacementEvidence(id, request.Customer.Id,
-                request.StoreId, draft.Payment.SystemName, quote.PayableTotal,
+                request.StoreId, draft.Payment!.SystemName, quote.PayableTotal,
                 quote.CurrencyCode, DateTime.UtcNow), ct);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);

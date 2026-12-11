@@ -1,3 +1,4 @@
+#nullable enable
 using BonakMarket.Core.Checkout.Attributes;
 using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Checkout.Cart.Events;

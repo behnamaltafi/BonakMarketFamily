@@ -13,11 +13,6 @@ namespace BonakMarket.ERP.Providers.Varanegar;
 public sealed class VaranegarSalesWriteProvider(ErpHttpClient http, ErpEndpointPolicy endpoints) : IErpSalesWriteProvider
 {
     private static readonly JsonSerializerOptions WriteJson = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
-    private static readonly JsonSerializerOptions ReadJson = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        NumberHandling = JsonNumberHandling.AllowReadingFromString
-    };
 
     public string SystemName => "Varanegar";
 
@@ -143,7 +138,7 @@ public sealed class VaranegarSalesWriteProvider(ErpHttpClient http, ErpEndpointP
         Require(settings.EnableSalesReportPosts, "sales_report_posts_disabled");
         var body = OrderBody(request, settings, false, true);
         using var doc = await http.PostOnceAsync(c, Endpoint(c, settings.OrderPreviewPath), body, ct, "erp_report_outcome_unknown");
-        var rows = ReadRows<ErpOrderPreviewLine>(doc.RootElement);
+        var rows = VaranegarSalesResponseReader.ReadRows<ErpOrderPreviewLine>(doc.RootElement);
         Require(rows.Count > 0 && rows.All(x => x.ProductId > 0 && x.Quantity > 0), "invalid_sales_preview_response");
         return rows;
     }
@@ -168,7 +163,7 @@ public sealed class VaranegarSalesWriteProvider(ErpHttpClient http, ErpEndpointP
             DistStatus = request.Status
         });
         using var doc = await http.PostOnceAsync(c, Endpoint(c, settings.DistributionExitReportPath), body, ct, "erp_report_outcome_unknown");
-        var rows = ReadRows<ErpDistributionExitLine>(doc.RootElement);
+        var rows = VaranegarSalesResponseReader.ReadRows<ErpDistributionExitLine>(doc.RootElement);
         Require(rows.All(x => x.ProductId > 0), "invalid_sales_preview_response");
         return rows;
     }
@@ -193,51 +188,7 @@ public sealed class VaranegarSalesWriteProvider(ErpHttpClient http, ErpEndpointP
     private async Task<ErpSalesWriteResult> SubmitAsync(ErpConnection c, Uri endpoint, string body, bool expectDocuments, CancellationToken ct)
     {
         using var doc = await http.PostOnceAsync(c, endpoint, body, ct, "erp_write_outcome_unknown");
-        var rows = ReadRows<VaranegarSalesWriteMessage>(doc.RootElement);
-        if (rows.Count == 0 || rows.Any(x => x.MessageType != 0 || (x.ResultCode.HasValue && x.ResultCode != 0)))
-            return new(false, Array.Empty<ErpSalesWriteDocument>(), "sales_response_requires_review");
-
-        var documents = new List<ErpSalesWriteDocument>();
-        if (expectDocuments)
-        {
-            foreach (var row in rows)
-            {
-                var number = StringValue(row.ExtraInfo1);
-                var idText = StringValue(row.ExtraInfo2);
-                var type = StringValue(row.ExtraInfo3);
-                if (string.IsNullOrWhiteSpace(number) || number.Length > 100 || number.Any(char.IsControl) ||
-                    !int.TryParse(idText, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0 ||
-                    string.IsNullOrWhiteSpace(type) || type.Length > 100 || type.Any(char.IsControl))
-                    return new(false, Array.Empty<ErpSalesWriteDocument>(), "sales_response_requires_review");
-                documents.Add(new ErpSalesWriteDocument(id, number, type));
-            }
-        }
-        return new(true, documents, null);
-    }
-
-    private static string StringValue(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.String => value.GetString(),
-        JsonValueKind.Number => value.GetRawText(),
-        _ => null
-    };
-
-    private static IReadOnlyList<T> ReadRows<T>(JsonElement root) where T : class
-    {
-        try
-        {
-            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("value", out var value))
-                root = value;
-            if (root.ValueKind == JsonValueKind.Object)
-                return new[] { root.Deserialize<T>(ReadJson) ?? throw new JsonException() };
-            if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() > 10000)
-                throw new JsonException();
-            return root.EnumerateArray().Select(x => x.Deserialize<T>(ReadJson) ?? throw new JsonException()).ToArray();
-        }
-        catch (JsonException)
-        {
-            throw new ErpIntegrationException("invalid_sales_response");
-        }
+        return VaranegarSalesResponseReader.ReadWriteResult(doc.RootElement, expectDocuments);
     }
 
     private static string OrderBody(ErpOrderRequest request, VaranegarSettings settings, bool withInvoice, bool preview)

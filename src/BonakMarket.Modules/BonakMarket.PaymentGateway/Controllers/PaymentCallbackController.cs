@@ -31,7 +31,6 @@ public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoin
     {
         SetSecurityHeaders();
         if (!Request.IsHttps) return BadRequest();
-        if (!OnlineCheckoutPolicy.IsReleased(OnlineCheckoutPolicy.Zarinpal)) return StatusCode(503);
         if (Request.ContentLength is > 0 || Request.Headers.ContainsKey("Transfer-Encoding") ||
             Request.QueryString.Value?.Length > 4096 || Request.Query.Count > 32)
         {
@@ -49,7 +48,6 @@ public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoin
     {
         SetSecurityHeaders();
         if (!Request.IsHttps) return BadRequest();
-        if (!OnlineCheckoutPolicy.IsReleased(provider)) return StatusCode(503);
         if (Request.QueryString.HasValue || Request.ContentLength > 16384 ||
             !string.Equals(Request.ContentType?.Split(';', 2)[0].Trim(),
                 "application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))

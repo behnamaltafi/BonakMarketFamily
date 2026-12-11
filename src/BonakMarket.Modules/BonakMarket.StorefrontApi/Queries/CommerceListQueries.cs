@@ -17,6 +17,12 @@ internal static class CommerceListQueries
     internal static IQueryable<Order> FilterOrders(IQueryable<Order> query, OrderSearchRequest filter)
     {
         query = query.ApplyOrderNumberFilter(filter.Search?.Trim());
+        if (!string.IsNullOrWhiteSpace(filter.CurrencyCode))
+            query = query.Where(x => x.CustomerCurrencyCode == filter.CurrencyCode && x.CurrencyRate > 0);
+        if (filter.MinTotal.HasValue)
+            query = query.Where(x => x.OrderTotal * x.CurrencyRate >= filter.MinTotal.Value);
+        if (filter.MaxTotal.HasValue)
+            query = query.Where(x => x.OrderTotal * x.CurrencyRate <= filter.MaxTotal.Value);
         return ApplyDateRange(query, filter, x => x.CreatedOnUtc);
     }
 
@@ -110,6 +116,48 @@ internal static class CommerceListQueries
             query = CatalogText.WhereNormalizedContains(rows, filter.Search, x => x.Title).Select(x => x.Topic);
         }
         return query;
+    }
+
+    internal static IOrderedQueryable<Order> SortOrders(IQueryable<Order> query, OrderSort sort) => sort switch
+    {
+        OrderSort.Oldest => query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id),
+        OrderSort.TotalAsc => query.OrderBy(x => x.OrderTotal * x.CurrencyRate).ThenByDescending(x => x.Id),
+        OrderSort.TotalDesc => query.OrderByDescending(x => x.OrderTotal * x.CurrencyRate).ThenByDescending(x => x.Id),
+        _ => query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
+    };
+
+    internal static IOrderedQueryable<ProductReview> SortReviews(IQueryable<ProductReview> query, ReviewSort sort) => sort switch
+    {
+        ReviewSort.Oldest => query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id),
+        ReviewSort.RatingAsc => query.OrderBy(x => x.Rating).ThenByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id),
+        ReviewSort.RatingDesc => query.OrderByDescending(x => x.Rating).ThenByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id),
+        ReviewSort.MostHelpful => query.OrderByDescending(x => x.HelpfulYesTotal).ThenByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id),
+        _ => query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
+    };
+
+    internal static IOrderedQueryable<RewardPointsHistory> SortRewards(IQueryable<RewardPointsHistory> query, RewardPointSort sort) => sort switch
+    {
+        RewardPointSort.Oldest => query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id),
+        RewardPointSort.PointsAsc => query.OrderBy(x => x.Points).ThenByDescending(x => x.Id),
+        RewardPointSort.PointsDesc => query.OrderByDescending(x => x.Points).ThenByDescending(x => x.Id),
+        _ => query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
+    };
+
+    internal static IOrderedQueryable<Topic> SortTopics(IQueryable<Topic> query, IQueryable<LocalizedProperty> translations,
+        int languageId, bool localized, NameSort sort)
+    {
+        var titles = translations.ApplyStandardFilter(languageId, 0, nameof(Topic), nameof(Topic.Title))
+            .Where(x => x.LocaleValue != null && x.LocaleValue != "");
+        Expression<Func<Topic, string>> title = x => localized
+            ? titles.Where(t => t.EntityId == x.Id).OrderBy(t => t.Id).Select(t => t.LocaleValue).FirstOrDefault() ?? x.Title
+            : x.Title;
+        return sort switch
+        {
+            NameSort.NameAsc => query.OrderBy(title).ThenBy(x => x.Id),
+            NameSort.NameDesc => query.OrderByDescending(title).ThenBy(x => x.Id),
+            NameSort.DisplayOrderDesc => query.OrderByDescending(x => x.Priority).ThenBy(x => x.Id),
+            _ => query.OrderBy(x => x.Priority).ThenBy(x => x.Id)
+        };
     }
 
     private static IQueryable<T> ApplyDateRange<T>(IQueryable<T> query, DatedSearchPageRequest filter,

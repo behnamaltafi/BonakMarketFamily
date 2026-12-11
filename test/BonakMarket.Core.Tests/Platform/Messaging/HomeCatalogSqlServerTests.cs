@@ -102,6 +102,27 @@ public sealed class HomeCatalogSqlServerTests
         Assert.That(featured, Does.Contain("IsFeaturedProduct").IgnoreCase);
     }
 
+    [Test]
+    public void ProductRecommendationsTranslateWithScopeBeforeLimit()
+    {
+        using var db = CreateContext(TranslationOnlyConnection);
+        var visible = db.Set<Product>().Where(x => x.Published && !x.Deleted);
+        var related = ProductRecommendationQueries.Related(visible, db.Set<RelatedProduct>(), 1)
+            .Take(10).Select(x => x.Id).ToQueryString();
+        var crossSells = ProductRecommendationQueries.CrossSells(visible, db.Set<CrossSellProduct>(),
+                visible.Where(x => x.Id == 1).Select(x => x.Id), new[] { 1, 2 })
+            .Take(10).Select(x => x.Id).ToQueryString();
+
+        foreach (var sql in new[] { related, crossSells })
+        {
+            Assert.That(sql, Does.Contain("GROUP BY").IgnoreCase);
+            Assert.That(sql, Does.Contain("ORDER BY").IgnoreCase);
+            Assert.That(sql, Does.Contain("TOP").IgnoreCase);
+            Assert.That(sql, Does.Contain("Published").IgnoreCase);
+            Assert.That(sql, Does.Contain("Deleted").IgnoreCase);
+        }
+    }
+
     [TestCase(SearchMode.Contains)]
     [TestCase(SearchMode.StartsWith)]
     [TestCase(SearchMode.ExactMatch)]
@@ -182,6 +203,8 @@ public sealed class HomeCatalogSqlServerTests
                 nameof(Product.Name), nameof(Product.Sku), nameof(Product.ShortDescription),
                 nameof(Product.Price), nameof(Product.SpecialPrice), nameof(Product.SpecialPriceStartDateTimeUtc),
                 nameof(Product.SpecialPriceEndDateTimeUtc), nameof(Product.CallForPrice), nameof(Product.CustomerEntersPrice));
+            Map<RelatedProduct>(modelBuilder, "RelatedProduct", "Id", "ProductId1", "ProductId2", "DisplayOrder");
+            Map<CrossSellProduct>(modelBuilder, "CrossSellProduct", "Id", "ProductId1", "ProductId2");
             Map<Category>(modelBuilder, "Category", "Id", "TreePath", "Published", "Name");
             Map<Manufacturer>(modelBuilder, "Manufacturer", "Id", "Published", "Name");
             Map<LocalizedProperty>(modelBuilder, "LocalizedProperty", "Id", "EntityId", "LanguageId", "LocaleKeyGroup", "LocaleKey", "LocaleValue");

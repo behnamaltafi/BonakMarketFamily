@@ -29,7 +29,7 @@ internal sealed class Startup : StarterBase
         AddBankClient<BehpardakhtClient>(services);
         services.AddScoped<StorefrontPaymentQueries>();
         services.AddScoped<OnlinePaymentPlacementResolver>();
-        // Internal lifecycle only. No route or native provider can initiate a live charge.
+        // Native provider activation governs new payment starts.
         services.AddScoped(sp => new OnlinePaymentCoordinator<string, string>(
             sp.GetRequiredService<SmartDbContext>(), sp.GetRequiredService<IPaymentService>(),
             OnlinePaymentAdapters.PardakhtNovin(sp.GetRequiredService<PardakhtNovinConfigurationService>(),

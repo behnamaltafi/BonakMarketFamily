@@ -8,8 +8,19 @@ public sealed record ShipmentLineDto(int OrderItemId, int Quantity);
 public sealed record ShipmentDetailDto(ShipmentDto Shipment, List<ShipmentLineDto> Items);
 public sealed record RecurringPaymentDto(int Id, int InitialOrderId, int CycleLength, int CyclePeriodId,
     int TotalCycles, DateTime StartDateUtc, bool IsActive);
-public sealed record ReturnCaseDto(int Id, int OrderItemId, int Quantity, string ReasonForReturn,
-    string RequestedAction, string CustomerComments, int StatusId, DateTime CreatedOnUtc);
+#nullable enable
+public sealed record ReturnCaseDto(int Id, int OrderItemId, int Quantity, string? ReasonForReturn,
+    string? RequestedAction, string? CustomerComments, int StatusId, DateTime CreatedOnUtc)
+{
+    public OrderStatusDto Status { get; init; } = null!;
+    public int? OrderId { get; init; }
+    public int? ProductId { get; init; }
+}
+public sealed record ReturnCreatedDto(int OrderId, IReadOnlyList<int> ReturnIds, IReadOnlyList<ReturnCaseDto> Items)
+{
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+}
+#nullable restore
 public sealed record ReturnableItemDto(int OrderItemId, int ProductId, int MaxQuantity);
 public sealed record ReturnOptionsDto(bool Allowed, string[] Reasons, string[] Actions, List<ReturnableItemDto> Items);
 public sealed class ReturnRequest

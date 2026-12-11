@@ -3,7 +3,8 @@
     var action = ViewContext.RouteData.Values["action"]?.ToString();
 }
 <nav class="nav nav-tabs mb-4" aria-label="@T("Plugins.ERP.Admin.Title")">
-    <a class="nav-link @(controller == "Erp" && action != "Operations" ? "active" : "")" asp-area="Admin" asp-controller="Erp" asp-action="Index">@T("Plugins.ERP.Admin.Connections")</a>
+    <a class="nav-link @((controller == "Erp" && action != "Operations") || controller == "ErpContractPricing" ? "active" : "")" asp-area="Admin" asp-controller="Erp" asp-action="Index">@T("Plugins.ERP.Admin.Connections")</a>
     <a class="nav-link @(controller == "Erp" && action == "Operations" ? "active" : "")" asp-area="Admin" asp-controller="Erp" asp-action="Operations">@T("Plugins.ERP.Admin.Operations")</a>
     <a class="nav-link @(controller == "ErpCustomerMappings" ? "active" : "")" asp-area="Admin" asp-controller="ErpCustomerMappings" asp-action="Index">@T("Plugins.ERP.CustomerMappings.Title")</a>
+    <a class="nav-link @(controller == "ErpSalesEvidence" ? "active" : "")" asp-area="Admin" asp-controller="ErpSalesEvidence" asp-action="Index">@T("Plugins.ERP.SalesEvidence.Title")</a>
 </nav>

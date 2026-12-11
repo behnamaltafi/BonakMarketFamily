@@ -30,6 +30,25 @@ public sealed class CustomerIdentitySettings : ISettings
     public int OtpMaxVerificationAttempts { get; set; } = 5;
     public int EffectiveOtpMaxVerificationAttempts() => Math.Clamp(OtpMaxVerificationAttempts, 1, 5);
 
+    /// <summary>Default access token lifetime in minutes.</summary>
+    public const int DefaultAccessTokenLifetimeMinutes = 10;
+    /// <summary>Maximum access token lifetime in minutes.</summary>
+    public const int MaxAccessTokenLifetimeMinutes = 60;
+    /// <summary>Default absolute refresh session lifetime in days.</summary>
+    public const int DefaultRefreshTokenLifetimeDays = 30;
+    /// <summary>Maximum absolute refresh session lifetime in days.</summary>
+    public const int MaxRefreshTokenLifetimeDays = 90;
+
+    /// <summary>Access token lifetime in minutes.</summary>
+    public int AccessTokenLifetimeMinutes { get; set; } = DefaultAccessTokenLifetimeMinutes;
+    /// <summary>Absolute lifetime of newly created refresh sessions in days.</summary>
+    public int RefreshTokenLifetimeDays { get; set; } = DefaultRefreshTokenLifetimeDays;
+
+    /// <summary>Bounds the persisted access lifetime to the supported range.</summary>
+    public int EffectiveAccessTokenLifetimeMinutes() => Math.Clamp(AccessTokenLifetimeMinutes, 1, MaxAccessTokenLifetimeMinutes);
+    /// <summary>Bounds the persisted refresh lifetime to the supported range.</summary>
+    public int EffectiveRefreshTokenLifetimeDays() => Math.Clamp(RefreshTokenLifetimeDays, 1, MaxRefreshTokenLifetimeDays);
+
     public bool OtpLoginEnabled { get; set; }
     public bool SmsAsPrimaryLogin { get; set; } = true;
 }

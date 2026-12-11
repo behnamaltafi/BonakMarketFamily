@@ -37,7 +37,12 @@ public sealed class WishlistController(CartFacade cart) : StorefrontController
     {
         var result = await cart.TransferAsync(id, ShoppingCartType.Wishlist, ct);
         if (result.Status != 200) return await CartProblemResponse.FailureAsync(result, cart);
-        return Ok(new CartTransferDto(await cart.StateAsync(ct), await cart.WishlistStateAsync(ct)));
+        var cartState = await cart.StateAsync(ct, result.Warnings);
+        var wishlist = await cart.WishlistStateAsync(ct);
+        return Ok(new CartTransferDto(cartState, wishlist)
+        {
+            SourceRemoved = !wishlist.Items.Any(x => x.Id == id)
+        });
     }
 
     private async Task<ActionResult<WishlistStateDto>> Result(CartChange result, CancellationToken ct)

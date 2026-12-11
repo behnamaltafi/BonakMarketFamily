@@ -8,6 +8,8 @@ Configure SMS transport in MultiSms and OTP/primary login in Identity. In SMS Te
 
 ## Customer API (JWT only)
 
+In Customer Identity administration, configure the access lifetime (1–60 minutes, default 10) and absolute refresh session lifetime (1–90 days, default 30). These are global native settings. Access lifetime applies at issuance and rotation; refresh lifetime applies only when creating a session. Existing signed tokens and persisted session expiry are not changed. Rotation never extends session expiry.
+
 | Method | Path | Authentication |
 | --- | --- | --- |
 | POST | /api/identity/v1/auth/sms/request | Anonymous |

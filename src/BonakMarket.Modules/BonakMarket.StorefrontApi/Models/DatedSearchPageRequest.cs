@@ -14,7 +14,7 @@ public class DatedSearchPageRequest : SearchPageRequest, IValidatableObject
     public DateTimeOffset? ToDateUtc { get; set; }
 
     /// <inheritdoc />
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (FromDateUtc.HasValue && ToDateUtc.HasValue && FromDateUtc.Value >= ToDateUtc.Value)
         {

@@ -5,7 +5,7 @@ using BonakMarket.ERP.Infrastructure;
 
 namespace BonakMarket.ERP.Services;
 
-public sealed class ErpOperationRunner(SmartDbContext db, ErpOperationRouter router, ErpCatalogService catalog, ErpOperationLock locks)
+public sealed class ErpOperationRunner(SmartDbContext db, ErpOperationRouter router, ErpCatalogService catalog, ErpOperationLock locks, ErpCatalogApplicationService application, ErpContractPriceSync contractPrices)
 {
     public async Task<int> StageProductsAsync(string company, int expectedConnectionId, int skip, int take, CancellationToken ct)
     {
@@ -24,13 +24,17 @@ public sealed class ErpOperationRunner(SmartDbContext db, ErpOperationRouter rou
         if (company == null) return;
         await using var lease = await locks.AcquireAsync(ErpOperationLock.ProductsKey(company), ct);
         var route = await db.Set<ErpOperationConfiguration>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == routeId, ct);
-        if (route == null || !route.Enabled || !route.ScheduleEnabled || route.Operation != "Products" ||
+        if (route == null || !route.Enabled || !route.ScheduleEnabled || !ErpOperations.ScheduledOperations.Contains(route.Operation) ||
             (route.NextRunUtc.HasValue && route.NextRunUtc.Value > DateTime.UtcNow)) return;
         try
         {
             var current = await router.ResolveAsync(route.CompanyCode, route.Operation, ct);
             if (current.Route.Revision != route.Revision) return;
-            var count = await catalog.StageProductsAsync(current.Connection, route.NextOffset, route.BatchSize, ct);
+            var count = route.Operation == "Products"
+                ? await catalog.StageProductsAsync(current.Connection, route.NextOffset, route.BatchSize, ct)
+                : route.Operation == ErpContractPriceSync.Operation
+                    ? await contractPrices.RunPageAsync(current.Connection, route, ct)
+                    : await application.RunPageAsync(current.Connection, route.Operation, route.NextOffset, route.BatchSize, ct);
             var completed = count < route.BatchSize;
             var now = DateTime.UtcNow;
             var offset = completed ? 0 : checked(route.NextOffset + count);

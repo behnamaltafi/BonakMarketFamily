@@ -8,6 +8,7 @@ using BonakMarket.Collections;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Data;
+using BonakMarket.Core.Localization;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Models;
 using BonakMarket.StorefrontApi.Models;
@@ -16,7 +17,7 @@ using BonakMarket.StorefrontApi.Services;
 namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>Read-only customer-scoped payment history using the native order and paging infrastructure.</summary>
-public sealed class StorefrontPaymentQueries(SmartDbContext db)
+public sealed class StorefrontPaymentQueries(SmartDbContext db, ILocalizationService localization = null)
 {
     internal IQueryable<Order> OwnedOrders(int customerId, int storeId)
     {
@@ -53,9 +54,43 @@ public sealed class StorefrontPaymentQueries(SmartDbContext db)
     {
         ArgumentNullException.ThrowIfNull(paging);
         // Reuse the storefront request limits and the same underlying native ToPagedList.
-        var page = await OwnedAttempts(customerId, storeId).Where(x => x.OrderId == orderId)
-            .OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.PaymentId)
-            .ToPagedList(paging.Page - 1, paging.PageSize).LoadAsync(cancelToken: ct);
+        var query = OwnedAttempts(customerId, storeId).Where(x => x.OrderId == orderId);
+        if (paging is PaymentHistoryRequest filter)
+        {
+            if (!string.IsNullOrWhiteSpace(filter.Provider))
+                query = query.Where(x => x.Provider == filter.Provider);
+            if (!string.IsNullOrWhiteSpace(filter.Search))
+            {
+                var term = filter.Search.Trim();
+                query = Guid.TryParse(term, out var paymentId)
+                    ? query.Where(x => x.PaymentId == paymentId)
+                    : query.Where(x => x.Provider.Contains(term));
+            }
+            if (filter.FromDateUtc.HasValue)
+                query = query.Where(x => x.CreatedOnUtc >= filter.FromDateUtc.Value.UtcDateTime);
+            if (filter.ToDateUtc.HasValue)
+                query = query.Where(x => x.CreatedOnUtc < filter.ToDateUtc.Value.UtcDateTime);
+            if (!string.IsNullOrWhiteSpace(filter.Status))
+            {
+                var status = filter.Status switch
+                {
+                    "created" => PaymentAttemptStatus.Created,
+                    "initiating" => PaymentAttemptStatus.Initiating,
+                    "awaiting_payment" => PaymentAttemptStatus.AwaitingPayment,
+                    "verifying" => PaymentAttemptStatus.Verifying,
+                    "succeeded" => PaymentAttemptStatus.Succeeded,
+                    "failed" => PaymentAttemptStatus.Failed,
+                    "cancelled" => PaymentAttemptStatus.Cancelled,
+                    "expired" => PaymentAttemptStatus.Expired,
+                    _ => PaymentAttemptStatus.Unknown
+                };
+                query = query.Where(x => x.Status == status);
+            }
+        }
+        var ordered = paging is PaymentHistoryRequest { Sort: DateSort.Oldest }
+            ? query.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.PaymentId)
+            : query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.PaymentId);
+        var page = await ordered.ToPagedList(paging.Page - 1, paging.PageSize).LoadAsync(cancelToken: ct);
         return new PageDto<StorefrontPaymentDto>(page.Select(Map).ToList(),
             page.PageNumber, page.PageSize, page.TotalCount, page.TotalPages);
     }
@@ -81,7 +116,7 @@ public sealed class StorefrontPaymentQueries(SmartDbContext db)
         return row == null ? null : Map(row);
     }
 
-    private static StorefrontPaymentDto Map(PaymentReadRow row)
+    private StorefrontPaymentDto Map(PaymentReadRow row)
         => new(row.PaymentId, row.OrderId, row.Provider, row.Amount, row.CurrencyCode,
             row.Status switch
             {
@@ -102,7 +137,7 @@ public sealed class StorefrontPaymentQueries(SmartDbContext db)
                 PaymentApplicationStatus.RequiresReview => "requires_review",
                 _ => "unknown"
             },
-            OrderStatusMapping.Payment(row.NativePaymentStatus),
+            OrderStatusMapping.Payment(row.NativePaymentStatus, localization),
             row.NativePaymentStatus == (int)PaymentStatus.Paid,
             row.ApplicationStatus == PaymentApplicationStatus.RequiresReview ||
                 row.Status is PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Initiating or PaymentAttemptStatus.Verifying ||

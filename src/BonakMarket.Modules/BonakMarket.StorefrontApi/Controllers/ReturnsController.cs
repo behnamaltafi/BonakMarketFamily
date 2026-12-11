@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
@@ -8,6 +9,7 @@ using BonakMarket.Core.Messaging;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Queries;
 using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.StorefrontApi.Controllers;
 
@@ -15,23 +17,54 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [StorefrontPermission(StorefrontPermissions.Returns)]
 [StorefrontPermission(StorefrontPermissions.Orders)]
 public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContext request, IOrderProcessingService processing,
-    OrderSettings settings, LocalizationSettings localization, IMessageFactory messages) : StorefrontController
+    OrderSettings settings, LocalizationSettings localization, IMessageFactory messages, ILocalizationService statusLocalization = null, ILogger<ReturnsController> logger = null) : StorefrontController
 {
     private IQueryable<ReturnCase> Owned() => db.ReturnCases.Where(x => x.CustomerId == request.Customer.Id && x.StoreId == request.StoreId);
     private IQueryable<Order> Orders() => StorefrontScope.Orders(db, request.Customer, request.StoreId);
-    private static IQueryable<ReturnCaseDto> Project(IQueryable<ReturnCase> query) => query.Select(x =>
-        new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity, x.ReasonForReturn, x.RequestedAction,
-            x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc));
+    private IQueryable<ReturnCaseDto> Project(IQueryable<ReturnCase> query)
+    {
+        var orders = Orders();
+        var items = db.OrderItems.AsNoTracking().Where(x => orders.Any(o => o.Id == x.OrderId));
+        // Keep existing owned cases even if their original item was removed.
+        return from x in query
+               join item in items on x.OrderItemId equals item.Id into ownedItems
+               from item in ownedItems.DefaultIfEmpty()
+               select new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity, x.ReasonForReturn, x.RequestedAction,
+                   x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc)
+               {
+                   OrderId = item == null ? null : item.OrderId,
+                   ProductId = item == null ? null : item.ProductId
+               };
+    }
+
+    private ReturnCaseDto Localize(ReturnCaseDto item) =>
+        item with { Status = OrderStatusMapping.Return(item.StatusId, statusLocalization) };
 
     [HttpGet("returns")]
-    public async Task<ActionResult<PageDto<ReturnCaseDto>>> List([FromQuery] ReturnSearchRequest page, CancellationToken ct) =>
-        Ok(await Project(CommerceListQueries.FilterReturns(Owned().AsNoTracking(), page).OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)).PageAsync(page, ct));
+    public async Task<ActionResult<PageDto<ReturnCaseDto>>> List([FromQuery] ReturnSearchRequest page, CancellationToken ct)
+    {
+        var query = CommerceListQueries.FilterReturns(Owned().AsNoTracking(), page);
+        if (page.OrderId.HasValue || page.ProductId.HasValue)
+        {
+            var orders = Orders();
+            var items = db.OrderItems.AsNoTracking().Where(x => orders.Any(o => o.Id == x.OrderId));
+            if (page.OrderId.HasValue) items = items.Where(x => x.OrderId == page.OrderId.Value);
+            if (page.ProductId.HasValue) items = items.Where(x => x.ProductId == page.ProductId.Value);
+            query = query.Where(x => items.Any(i => i.Id == x.OrderItemId));
+        }
+        var projected = Project(query);
+        var ordered = page.Sort == DateSort.Oldest
+            ? projected.OrderBy(x => x.CreatedOnUtc).ThenBy(x => x.Id)
+            : projected.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
+        var result = await ordered.PageAsync(page, ct);
+        return Ok(result with { Items = result.Items.Select(Localize).ToArray() });
+    }
 
     [HttpGet("returns/{id:int}")]
     public async Task<ActionResult<ReturnCaseDto>> Get(int id, CancellationToken ct)
     {
         var result = await Project(Owned().AsNoTracking().Where(x => x.Id == id)).FirstOrDefaultAsync(ct);
-        return result == null ? Error(404, "return_not_found") : Ok(result);
+        return result == null ? Error(404, "return_not_found") : Ok(Localize(result));
     }
 
     private (string[] Reasons, string[] Actions) Choices(Order order)
@@ -64,7 +97,8 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
     }
 
     [HttpPost("orders/{id:int}/returns")]
-    public async Task<ActionResult<List<int>>> Create(int id, [FromBody] ReturnRequest input, CancellationToken ct)
+    [ProducesResponseType(typeof(ReturnCreatedDto), 201)]
+    public async Task<ActionResult<ReturnCreatedDto>> Create(int id, [FromBody] ReturnRequest input, CancellationToken ct)
     {
         if (input.Items == null || input.Items.Count == 0 || input.Items.Any(x => x == null || x.Quantity < 1) ||
             input.Items.Select(x => x.OrderItemId).Distinct().Count() != input.Items.Count)
@@ -89,10 +123,28 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
         db.ReturnCases.AddRange(cases);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        // Notification follows the committed native return-case records.
+        // The return is already committed. A notification failure is not a failed return
+        // and must not encourage the client to submit the same quantity again.
+        var warnings = new List<string>();
         foreach (var item in cases)
-            await messages.SendNewReturnCaseStoreOwnerNotificationAsync(item,
-                order.OrderItems.First(x => x.Id == item.OrderItemId), localization.DefaultAdminLanguageId);
-        return StatusCode(201, cases.Select(x => x.Id).ToList());
+        {
+            try
+            {
+                await messages.SendNewReturnCaseStoreOwnerNotificationAsync(item,
+                    order.OrderItems.First(x => x.Id == item.OrderItemId), localization.DefaultAdminLanguageId);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning("Return {ReturnId} notification failed: {ErrorType}", item.Id, ex.GetType().Name);
+                if (warnings.Count == 0) warnings.Add("return_notification_failed");
+            }
+        }
+        var created = cases.Select(x => Localize(new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity,
+            x.ReasonForReturn, x.RequestedAction, x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc)
+        {
+            OrderId = order.Id,
+            ProductId = order.OrderItems.First(i => i.Id == x.OrderItemId).ProductId
+        })).ToArray();
+        return StatusCode(201, new ReturnCreatedDto(order.Id, created.Select(x => x.Id).ToArray(), created) { Warnings = warnings });
     }
 }

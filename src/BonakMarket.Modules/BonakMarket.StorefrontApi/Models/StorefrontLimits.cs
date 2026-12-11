@@ -7,6 +7,8 @@ internal static class StorefrontLimits
     internal const int MaxVariantChoices = 30;
     internal const int MaxSearchLength = 200;
     internal const int MaxSuggestions = 16;
+    internal const int DefaultPage = 1;
+    internal const int DefaultPageSize = 20;
     internal const int MaxPage = 10000;
     internal const int MaxPageSize = 100;
     internal const int MaxCatalogFilterIds = 50;

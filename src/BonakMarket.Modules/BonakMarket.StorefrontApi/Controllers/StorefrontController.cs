@@ -6,7 +6,7 @@ namespace BonakMarket.StorefrontApi.Controllers;
 
 // The module filter accepts verified Bearer identity (or guest for public routes)
 // and checks native permissions. AllowAnonymous avoids host MVC cookie redirects.
-[ApiController, AllowAnonymous, IgnoreAntiforgeryToken]
+[ApiController, AllowAnonymous, IgnoreAntiforgeryToken, StorefrontJsonResponse]
 [TypeFilter(typeof(StorefrontAuthorizationFilter))]
 [ApiExplorerSettings(GroupName = "storefront")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

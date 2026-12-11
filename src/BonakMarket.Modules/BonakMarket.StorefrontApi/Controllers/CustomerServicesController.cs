@@ -66,7 +66,7 @@ public sealed class CustomerServicesController(SmartDbContext db, StorefrontRequ
         var query = db.ProductReviews.AsNoTracking().Where(x => x.CustomerId == request.Customer.Id &&
             visible.Any(p => p.Id == x.ProductId));
         query = CommerceListQueries.FilterMyReviews(query, page);
-        return Ok(await query.OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
+        return Ok(await CommerceListQueries.SortReviews(query, page.Sort)
             .Select(x => new MyReviewDto(x.Id, x.ProductId, x.Product.Name, x.Title, x.ReviewText,
                 x.Rating, x.IsApproved, x.CreatedOnUtc)).PageAsync(page, ct));
     }

@@ -43,7 +43,7 @@ public sealed class CartFacade(SmartDbContext db, IShoppingCartService cart,
             AutomaticallyAddBundleProducts = true
         };
         if (!await cart.AddToCartAsync(context)) return new(422, "cart_validation_failed", context.Warnings.ToList());
-        return new(200);
+        return new(200, Warnings: context.Warnings.ToList());
     }
 
     public async Task<CartChange> UpdateAsync(int id, int? quantity, CancellationToken ct, ShoppingCartType type = ShoppingCartType.ShoppingCart, bool? active = null)
@@ -90,12 +90,12 @@ public sealed class CartFacade(SmartDbContext db, IShoppingCartService cart,
         };
         if (!await cart.CopyAsync(context)) return new(422, "cart_validation_failed", context.Warnings.ToList());
         if (settings.MoveItemsFromWishlistToCart) await cart.DeleteCartItemAsync(item.Item);
-        return new(200);
+        return new(200, Warnings: context.Warnings.ToList());
     }
 
     public Task<bool> SetRewardPointsAsync(bool use, CancellationToken ct) => adjustments.SetRewardPointsAsync(use, ct);
 
-    public Task<CartTotalDto> TotalAsync() => reader.TotalAsync();
+    public Task<CartTotalDto> TotalAsync(CancellationToken ct = default) => reader.TotalAsync(ct);
 
     public Task<bool> ApplyGiftCardAsync(string code, CancellationToken ct) => adjustments.ApplyGiftCardAsync(code, ct);
 

@@ -24,8 +24,10 @@ public sealed class DownloadsController(SmartDbContext db, StorefrontRequestCont
     [HttpGet]
     public async Task<ActionResult<PageDto<DownloadableItemDto>>> List([FromQuery] DownloadSearchRequest page, CancellationToken ct)
     {
-        var query = CommerceListQueries.FilterDownloads(Owned().AsNoTracking(), page)
-            .OrderByDescending(x => x.Order.CreatedOnUtc).ThenByDescending(x => x.Id);
+        var filtered = CommerceListQueries.FilterDownloads(Owned().AsNoTracking(), page);
+        var query = page.Sort == DateSort.Oldest
+            ? filtered.OrderBy(x => x.Order.CreatedOnUtc).ThenBy(x => x.Id)
+            : filtered.OrderByDescending(x => x.Order.CreatedOnUtc).ThenByDescending(x => x.Id);
         return Ok(await query.PageAsync(page, items => Task.FromResult(items.Select(Map).ToList()), ct));
     }
 

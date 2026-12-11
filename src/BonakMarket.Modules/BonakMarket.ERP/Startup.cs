@@ -12,6 +12,8 @@ using BonakMarket.ERP.Contracts;
 using BonakMarket.ERP.Domain;
 using BonakMarket.ERP.Providers.Varanegar;
 using BonakMarket.ERP.Services;
+using BonakMarket.Messaging.Contracts;
+using BonakMarket.PaymentGateway.Contracts;
 
 namespace BonakMarket.ERP;
 internal sealed class Startup : StarterBase
@@ -31,8 +33,24 @@ internal sealed class Startup : StarterBase
         services.AddScoped<VaranegarODataClient>();
         services.AddScoped<IErpProvider, VaranegarProvider>();
         services.AddScoped<IErpProvider, VaranegarCustomerProvider>();
+        services.AddScoped<IErpProvider, VaranegarSalesProvider>();
+        services.AddScoped<ErpSalesService>();
+        services.AddScoped<IErpProvider, VaranegarSalesWriteProvider>();
+        services.AddScoped<ErpSalesWriteService>();
+        services.AddScoped<ErpSalesWriteJournal>();
+        services.AddScoped<ErpNativeOrderGuard>();
+        services.AddScoped<ErpNativeOrderQueue>();
+        services.AddScoped<ErpPaymentAutomation>();
+        services.AddScoped<ErpReceiptAutomation>();
+        services.AddMessageHandler<PaymentAppliedMessage, ErpPaymentAppliedHandler>(
+            PaymentAppliedMessage.MessageType, PaymentAppliedMessage.Version, ErpPaymentAppliedHandler.ConsumerName);
+        services.AddScoped<ErpNativeOrderQueueRunner>();
+        services.AddScoped<ErpOrderReconciliationService>();
         services.AddScoped<ErpProviderResolver>();
         services.AddScoped<ErpCatalogService>();
+        services.AddScoped<ErpCatalogApplicationService>();
+        services.AddScoped<ErpContractPriceSync>();
+        services.AddScoped<ErpContractPriceReader>();
         services.AddScoped<ErpCustomerService>();
         services.AddScoped<ErpLocalCustomerReader>();
         services.AddScoped<ErpCustomerMappingService>();
@@ -42,6 +60,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ErpOperationRunner>();
         services.AddScoped<ErpDraftProductService>();
         services.AddSingleton<ErpSecrets>();
+        services.AddSingleton<ErpProtectedMetadata>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, ErpModelConfigurer>();
     }
 

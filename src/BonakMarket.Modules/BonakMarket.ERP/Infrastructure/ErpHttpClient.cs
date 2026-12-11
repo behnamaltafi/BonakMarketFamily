@@ -28,7 +28,7 @@ public sealed class ErpHttpClient(ErpHttpTransport transport, ErpEndpointPolicy 
     }
 
     /// <summary>Send at most one application-level POST. Never replay a write automatically.</summary>
-    public async Task<JsonDocument> PostOnceAsync(ErpConnection connection, Uri uri, string json, CancellationToken ct)
+    public async Task<JsonDocument> PostOnceAsync(ErpConnection connection, Uri uri, string json, CancellationToken ct, string unknownOutcomeCode = "customer_write_outcome_unknown")
     {
         if (!connection.Enabled) throw new ErpIntegrationException("connection_disabled");
         endpoints.SameOrigin(endpoints.ValidateBase(connection.BaseUrl), uri);
@@ -48,11 +48,11 @@ public sealed class ErpHttpClient(ErpHttpTransport transport, ErpEndpointPolicy 
             if (ex.Code == "http_401" && auth.SystemName != "None")
                 await auth.InvalidateAsync(connection, request, CancellationToken.None);
             // Once submitted, a transport or response failure does not prove that no write occurred.
-            throw new ErpIntegrationException("customer_write_outcome_unknown");
+            throw new ErpIntegrationException(unknownOutcomeCode);
         }
         catch (OperationCanceledException)
         {
-            throw new ErpIntegrationException("customer_write_outcome_unknown");
+            throw new ErpIntegrationException(unknownOutcomeCode);
         }
     }
 }

@@ -7,6 +7,8 @@ namespace BonakMarket.StorefrontApi.Models;
 public class ProductDto
 {
     public int Id { get; set; }
+    /// <summary>Same product identifier as Id, matching cart and order lines.</summary>
+    public int ProductId => Id;
     public string Name { get; set; } = string.Empty;
     public string? ShortDescription { get; set; }
     public string? Sku { get; set; }
@@ -40,6 +42,8 @@ public class ProductDto
     public bool IsFeatured { get; set; }
     /// <summary>Indicative gross resale margin relative to the native retail price for the same sale unit.</summary>
     public decimal? ProfitMarginPercentage { get; set; }
+    public int ReviewCount { get; set; }
+    public decimal? AverageRating { get; set; }
 }
 public sealed record QuantityUnitDto(int Id, string Name, string? NamePlural);
 /// <summary>Search-as-you-type inputs. Empty or too-short terms return no suggestions.</summary>
@@ -93,12 +97,24 @@ public sealed class OrderDto
     public int ShippingStatusId { get; set; }
     public string CustomerCurrencyCode { get; set; }
     public decimal CurrencyRate { get; set; }
+    /// <summary>Historical amount denomination, not the current working currency.</summary>
+    public string CurrencyCode => OrderTotal.HasValue ? CustomerCurrencyCode : null;
     public int ItemCount { get; set; }
     public int TotalQuantity { get; set; }
     public DateTime? PaidDateUtc { get; set; }
-    public OrderStatusDto OrderStatus => OrderStatusMapping.Order(OrderStatusId);
-    public OrderStatusDto PaymentStatus => OrderStatusMapping.Payment(PaymentStatusId);
-    public OrderStatusDto ShippingStatus => OrderStatusMapping.Shipping(ShippingStatusId);
+    private OrderStatusDto _orderStatus, _paymentStatus, _shippingStatus;
+    public OrderStatusDto OrderStatus => _orderStatus ?? OrderStatusMapping.Order(OrderStatusId);
+    public OrderStatusDto PaymentStatus => _paymentStatus ?? OrderStatusMapping.Payment(PaymentStatusId);
+    public OrderStatusDto ShippingStatus => _shippingStatus ?? OrderStatusMapping.Shipping(ShippingStatusId);
+    internal void LocalizeStatuses(BonakMarket.Core.Localization.ILocalizationService localization)
+    {
+        _orderStatus = OrderStatusMapping.Order(OrderStatusId, localization);
+        _paymentStatus = OrderStatusMapping.Payment(PaymentStatusId, localization);
+        _shippingStatus = OrderStatusMapping.Shipping(ShippingStatusId, localization);
+    }
+    public DateTime? ScheduledDeliveryStartUtc { get; set; }
+    public DateTime? ScheduledDeliveryEndUtc { get; set; }
+    public string ScheduledDeliveryTimeZoneId { get; set; }
     public IReadOnlyList<OrderProductPreviewDto> PreviewProducts { get; set; } = [];
 }
 public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal? UnitPriceInclTax, decimal? PriceInclTax)
@@ -106,6 +122,13 @@ public sealed record OrderLineDto(int Id, int ProductId, int Quantity, decimal? 
     public string Sku { get; init; }
     public string CurrentProductName { get; init; }
     public string CurrentImageUrl { get; init; }
+    /// <summary>Current visible product metadata, not a historical snapshot.</summary>
+    public string Name => CurrentProductName;
+    public string ImageUrl => CurrentImageUrl;
+    public int? MediaFileId { get; init; }
+    public string ThumbnailUrl { get; init; }
+    public string LargeImageUrl { get; init; }
+    public string OriginalImageUrl { get; init; }
     public string AttributeDescriptionHtml { get; init; }
     public decimal? UnitPriceExclTax { get; init; }
     public decimal? PriceExclTax { get; init; }
@@ -134,10 +157,18 @@ public sealed class CouponRequest
 {
     [Required, StringLength(200)] public string Code { get; set; }
 }
+/// <summary>Legacy compact estimate in working currency. Use the full cart summary for checkout decisions.</summary>
 public sealed record CartTotalDto(decimal? Total, decimal DiscountAmount, string CurrencyCode);
 public sealed record CartItemDto(int Id, int ProductId, int Quantity, bool Active, int? ParentItemId);
+/// <summary>Indicative catalog unit price for the pricing quantity, in the working currency. Use quote for a selected configuration.</summary>
 public sealed record PriceDto(int ProductId, string CurrencyCode, decimal FinalPrice, decimal? RegularPrice, decimal DiscountAmount)
 {
+    /// <summary>Final unit price; alias of FinalPrice for shared price components.</summary>
+    public decimal UnitPrice => FinalPrice;
+    /// <summary>Regular unit price, if supplied by native pricing.</summary>
+    public decimal? RegularUnitPrice => RegularPrice;
+    /// <summary>Native discount per unit; distinct from saving against a retail reference.</summary>
+    public decimal UnitDiscountAmount => DiscountAmount;
     /// <summary>Number of units used to calculate the displayed unit price.</summary>
     public int PricingQuantity { get; init; } = 1;
     /// <summary>Native retail/MSRP per sellable unit, in the same currency and tax basis as FinalPrice.</summary>
@@ -167,6 +198,7 @@ public sealed class UpdateCartItem : IValidatableObject
     }
 }
 
+#nullable enable
 public record PageDto<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount, int TotalPages)
 {
     public bool HasNextPage => Page < TotalPages;
@@ -174,11 +206,10 @@ public record PageDto<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Tot
 }
 public class PageRequest
 {
-    [Range(1, StorefrontLimits.MaxPage)] public int Page { get; set; } = 1;
-    [Range(1, StorefrontLimits.MaxPageSize)] public int PageSize { get; set; } = 20;
+    [Range(1, StorefrontLimits.MaxPage)] public int Page { get; set; } = StorefrontLimits.DefaultPage;
+    [Range(1, StorefrontLimits.MaxPageSize)] public int PageSize { get; set; } = StorefrontLimits.DefaultPageSize;
 }
 public enum CatalogSort { Initial, NameAsc, NameDesc, PriceAsc, PriceDesc, Newest, BestSellers, DiscountDesc, ProfitMarginDesc }
-#nullable enable
 public class ProductFilterRequest : SearchPageRequest, IValidatableObject
 {
     /// <summary>Category IDs, matched using OR.</summary>
@@ -194,10 +225,15 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
+    /// <summary>Filter products featured in a visible category or brand mapping.</summary>
+    public bool? IsFeatured { get; set; }
+    /// <summary>Filterable specification option IDs; OR within an attribute and AND across attributes.</summary>
+    [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? SpecificationOptionIds { get; set; }
     public bool IncludePrice { get; set; } = true;
     internal bool RequiresPriceAccess => MinPrice.HasValue || MaxPrice.HasValue || HasDiscount.HasValue || HasTierPrice.HasValue;
     internal int[] SelectedCategoryIds => NormalizeIds(CategoryIds);
     internal int[] SelectedBrandIds => NormalizeIds(BrandIds);
+    internal int[] SelectedSpecificationOptionIds => NormalizeIds(SpecificationOptionIds);
 
     private static int[] NormalizeIds(int[]? ids) =>
         (ids ?? []).Distinct().OrderBy(x => x).ToArray();
@@ -207,6 +243,8 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
             yield return new ValidationResult("Invalid category IDs.", new[] { nameof(CategoryIds) });
         if ((BrandIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds || BrandIds?.Any(x => x <= 0) == true)
             yield return new ValidationResult("Invalid brand IDs.", new[] { nameof(BrandIds) });
+        if ((SpecificationOptionIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds || SpecificationOptionIds?.Any(x => x <= 0) == true)
+            yield return new ValidationResult("Invalid specification option IDs.", new[] { nameof(SpecificationOptionIds) });
         if (MinPrice < 0 || MaxPrice < 0 || MinPrice > MaxPrice)
             yield return new ValidationResult("Invalid price range.", new[] { nameof(MinPrice), nameof(MaxPrice) });
     }
@@ -238,6 +276,9 @@ public sealed class ProductFacetsRequest : IValidatableObject
     public bool? InStock { get; set; }
     public bool? HasDiscount { get; set; }
     public bool? ShowOnHomePage { get; set; }
+    public bool? IsFeatured { get; set; }
+    /// <summary>Filterable specification option IDs; OR within an attribute and AND across attributes.</summary>
+    [MaxLength(StorefrontLimits.MaxCatalogFilterIds)] public int[]? SpecificationOptionIds { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context) =>
         ToSearchRequest().Validate(context);
@@ -246,20 +287,36 @@ public sealed class ProductFacetsRequest : IValidatableObject
     {
         Search = Search, CategoryIds = CategoryIds, BrandIds = BrandIds,
         HasTierPrice = HasTierPrice, MinPrice = MinPrice, MaxPrice = MaxPrice, InStock = InStock,
-        HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IncludePrice = false
+        HasDiscount = HasDiscount, ShowOnHomePage = ShowOnHomePage, IsFeatured = IsFeatured, SpecificationOptionIds = SpecificationOptionIds, IncludePrice = false
     };
 }
 public sealed class CategorySearchRequest : SearchPageRequest
 {
+    [EnumDataType(typeof(NameSort))] public NameSort Sort { get; set; }
     [Range(0, int.MaxValue)] public int? ParentId { get; set; }
     public bool? ShowOnHomePage { get; set; }
 }
 public sealed class BrandSearchRequest : SearchPageRequest
 {
+    [EnumDataType(typeof(NameSort))] public NameSort Sort { get; set; }
 }
 #nullable restore
 public sealed class OrderSearchRequest : DatedSearchPageRequest
 {
+    [EnumDataType(typeof(OrderSort))] public OrderSort Sort { get; set; }
+    [StringLength(5)] public string CurrencyCode { get; set; }
+    public decimal? MinTotal { get; set; }
+    public decimal? MaxTotal { get; set; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        foreach (var error in base.Validate(context)) yield return error;
+        if (MinTotal < 0 || MaxTotal < 0 || MinTotal > MaxTotal)
+            yield return new ValidationResult("Invalid order total range.", new[] { nameof(MinTotal), nameof(MaxTotal) });
+        if ((MinTotal.HasValue || MaxTotal.HasValue || Sort is OrderSort.TotalAsc or OrderSort.TotalDesc) && string.IsNullOrWhiteSpace(CurrencyCode))
+            yield return new ValidationResult("Historical currency code is required for total filters or sorting.", new[] { nameof(CurrencyCode) });
+    }
+
     public int? OrderStatusId { get; set; }
     public int? PaymentStatusId { get; set; }
     public int? ShippingStatusId { get; set; }

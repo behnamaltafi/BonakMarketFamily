@@ -1,7 +1,9 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Security;
 using BonakMarket.StorefrontApi.Models;
+using BonakMarket.StorefrontApi.Queries;
 using BonakMarket.StorefrontApi.Security;
 using BonakMarket.StorefrontApi.Services;
 
@@ -40,6 +42,23 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
     [HttpGet("items"), AllowGuestCart]
     public async Task<ActionResult<List<CartItemDto>>> Items() => Ok(await cart.ItemsAsync());
 
+    /// <summary>Administrator-configured cross-sells for the current shopping cart.</summary>
+    [HttpGet("cross-sells"), AllowGuestCart]
+    [StorefrontPermission(StorefrontPermissions.Catalog)]
+    public async Task<ActionResult<List<ProductDto>>> CrossSells([FromServices] CatalogFacade catalog,
+        [FromServices] ShoppingCartSettings settings, CancellationToken ct,
+        [FromQuery, Range(1, StorefrontLimits.MaxPageSize)] int? limit = null)
+    {
+        var effectiveLimit = ProductRecommendationQueries.CrossSellLimit(settings.CrossSellsNumber, limit);
+        if (effectiveLimit == 0)
+        {
+            return Ok(new List<ProductDto>());
+        }
+
+        var items = await cart.ItemsAsync();
+        return Ok(await catalog.CrossSellsAsync(items, effectiveLimit, ct));
+    }
+
     [HttpPost("items"), AllowGuestCart]
     public async Task<ActionResult<CartStateDto>> Add([FromBody] AddCartItem request, CancellationToken ct) =>
         await Result(await cart.AddAsync(request, ct), ct);
@@ -56,9 +75,8 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
     [StorefrontPermission(Permissions.Catalog.DisplayPrice)]
     public async Task<ActionResult<CartTotalDto>> Total(CancellationToken ct)
     {
-        var state = await cart.StateAsync(ct);
-        if (state.Summary.CurrencyCode == null) return Error(422, "cart_validation_failed");
-        return Ok(new CartTotalDto(state.Summary.EstimatedTotal, state.Summary.OrderDiscountAmount ?? 0m, state.Summary.CurrencyCode));
+        var total = await cart.TotalAsync(ct);
+        return total == null ? Error(422, "cart_validation_failed") : Ok(total);
     }
 
     [HttpPost("coupon"), AllowGuestCart]
@@ -81,7 +99,12 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
     {
         var result = await cart.TransferAsync(id, ShoppingCartType.ShoppingCart, ct);
         if (result.Status != 200) return await CartProblemResponse.FailureAsync(result, cart);
-        return Ok(new CartTransferDto(await cart.StateAsync(ct), await cart.WishlistStateAsync(ct)));
+        var cartState = await cart.StateAsync(ct);
+        var wishlist = await cart.WishlistStateAsync(ct, result.Warnings);
+        return Ok(new CartTransferDto(cartState, wishlist)
+        {
+            SourceRemoved = !cartState.Items.Any(x => x.Id == id)
+        });
     }
 
     [HttpPost("gift-cards")]

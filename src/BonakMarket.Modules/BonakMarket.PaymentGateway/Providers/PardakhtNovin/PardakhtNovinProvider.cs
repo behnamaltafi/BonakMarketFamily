@@ -1,7 +1,6 @@
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Engine.Modularity;
 using BonakMarket.Http;
-using Microsoft.Extensions.Configuration;
 using BonakMarket.StorefrontApi.Security;
 using BonakMarket.StorefrontApi.Services;
 using BonakMarket.PaymentGateway.Providers;
@@ -13,9 +12,9 @@ namespace BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 [FriendlyName("Pardakht Novin Arian")]
 [Order(100)]
 [PaymentMethod(PaymentMethodType.Redirection)]
-public sealed class PardakhtNovinProvider(CheckoutPlacementEvidenceStore evidence = null, IConfiguration configuration = null,
+public sealed class PardakhtNovinProvider(CheckoutPlacementEvidenceStore evidence = null,
     StorefrontRequestContext storefront = null)
-    : OnlinePaymentProviderBase(SystemName, evidence, configuration, storefront), IConfigurable
+    : OnlinePaymentProviderBase(SystemName, evidence, storefront), IConfigurable
 {
     internal const string SystemName = OnlineCheckoutPolicy.PardakhtNovin;
 

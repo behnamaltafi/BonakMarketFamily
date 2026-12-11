@@ -39,6 +39,16 @@ public class OrderCurrencyDisplayTests
     }
 
     [Test]
+    public void Historical_currency_alias_does_not_relabel_unknown_totals()
+    {
+        var order = new OrderDto { CustomerCurrencyCode = "IRT", CurrencyRate = 0.1m,
+            OrderTotal = OrderCurrencyDisplay.Create("IRT", 0.1m).Amount(125m) };
+        Assert.That(order.CurrencyCode, Is.EqualTo("IRT"));
+        order.OrderTotal = OrderCurrencyDisplay.Create("IRT", 0m).Amount(125m);
+        Assert.That(order.CurrencyCode, Is.Null);
+    }
+
+    [Test]
     public void Financials_and_refunds_use_one_historical_rate()
     {
         var raw = new OrderFinancialsDto(1100m, 1000m, 110m, 100m, 55m, 50m, 22m, 20m,
@@ -46,6 +56,8 @@ public class OrderCurrencyDisplayTests
         var conversion = OrderCurrencyDisplay.Create(raw.CustomerCurrencyCode, raw.CurrencyRate);
         Assert.That(conversion.Financials(raw), Is.EqualTo(new OrderFinancialsDto(
             110m, 100m, 11m, 10m, 5.5m, 5m, 2.2m, 2m, 10m, 2m, 3m, 4m, -0.1m, 97.6m, 12.5m, "IRT", 0.1m)));
+        Assert.That(conversion.Financials(raw).CurrencyCode, Is.EqualTo("IRT"));
+        Assert.That(OrderCurrencyDisplay.Create("IRT", 0m).Financials(raw).CurrencyCode, Is.Null);
         Assert.That(raw.Total, Is.EqualTo(976m));
         Assert.That(raw.RefundedAmount, Is.EqualTo(125m));
     }

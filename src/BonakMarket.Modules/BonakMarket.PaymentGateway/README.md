@@ -1,9 +1,11 @@
 # Payment Gateway
 
 Three native providers: Pardakht Novin Arian, Zarinpal and Behpardakht Mellat.
-**Not released for live payments.** All merchant contracts and native settlement
-integration must pass the release gates. The operator switch alone cannot enable
-a provider. No live PSP calls or confirmed financial results were tested.
+**Not verified for live payments.** Native payment activation and store-scoped
+credentials control provider eligibility. There are no separate Storefront activation
+switches. Leave unverified providers inactive in the native admin until merchant
+contract, final confirmation and native settlement integration are verified.
+No live PSP calls or confirmed financial results were tested.
 
 ## Architecture
 
@@ -37,7 +39,7 @@ and reconciliation require native order read permission in addition to
 payment configuration read permission. Legacy PNA GET bookmarks redirect;
 the duplicate legacy write/data endpoints are removed.
 
-## Customer API (once released)
+## Customer API (after end-to-end verification)
 
 1. Complete native Storefront checkout prepare, review and confirm. Use the
    accepted base IRR amount, cart fingerprint and idempotency key.
@@ -73,7 +75,7 @@ the duplicate legacy write/data endpoints are removed.
   outstanding attempts or infer that a new merchant is the same account.
 - Native admin cancellation/edit/manual-payment and other concurrent
   writers must be tested with outstanding online reservations before
-  opening the gate. Native settlement side effects and outbox consumers
+  enabling online checkout. Native settlement side effects and outbox consumers
   require integration tests.
 - Validate native host Razor rendering, RTL, trusted proxy HTTPS/host,
   logging redaction, fresh/migrated SQL, and each bank's test environment.

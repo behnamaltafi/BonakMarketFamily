@@ -487,22 +487,96 @@ public class CountryController : AdminController
     }
 
     [HttpGet, Permission(Permissions.Configuration.Country.Read)]
-    public async Task<IActionResult> Cities(int countryId, int? provinceId, CancellationToken ct)
+    public async Task<IActionResult> Cities(int countryId, int? provinceId, CancellationToken ct, string searchName = null, int? editId = null)
     {
         var country = await _db.Countries.AsNoTracking().SingleOrDefaultAsync(x => x.Id == countryId, ct);
-        if (country == null) return NotFound();
+        if (country == null)
+        {
+            return NotFound();
+        }
+
         var provinces = await _db.StateProvinces.AsNoTracking().Where(x => x.CountryId == countryId)
             .OrderBy(x => x.DisplayOrder).ThenBy(x => x.Name).ToListAsync(ct);
         var province = provinceId.HasValue ? provinces.FirstOrDefault(x => x.Id == provinceId) : provinces.FirstOrDefault();
-        if (provinceId.HasValue && province == null) return NotFound();
+        if (provinceId.HasValue && province == null)
+        {
+            return NotFound();
+        }
+
+        var canUpdate = await Services.Permissions.AuthorizeAsync(Permissions.Configuration.Country.Update);
+        var model = new CityModel { Published = true };
+        if (editId.HasValue)
+        {
+            if (!canUpdate)
+            {
+                return Forbid();
+            }
+
+            if (province == null)
+            {
+                return NotFound();
+            }
+
+            var city = await _db.Cities.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.Id == editId.Value && x.StateProvinceId == province.Id && x.StateProvince.CountryId == countryId, ct);
+            if (city == null)
+            {
+                return NotFound();
+            }
+
+            model.Id = city.Id;
+            model.Name = city.Name;
+            model.Published = city.Published;
+            model.DisplayOrder = city.DisplayOrder;
+        }
+
         ViewBag.CountryId = countryId;
         ViewBag.CountryName = country.Name;
         ViewBag.Provinces = provinces;
         ViewBag.ProvinceId = province?.Id;
-        ViewBag.CanUpdate = await Services.Permissions.AuthorizeAsync(Permissions.Configuration.Country.Update);
-        var cities = province == null ? new List<City>() : await _db.Cities.AsNoTracking()
-            .Where(x => x.StateProvinceId == province.Id).OrderBy(x => x.DisplayOrder).ThenBy(x => x.Name).ToListAsync(ct);
-        return View(cities);
+        ViewBag.CanUpdate = canUpdate;
+        ViewBag.SearchName = searchName;
+        return View(model);
+    }
+
+    /// <summary>
+    /// Returns the paged city grid for the selected country and province.
+    /// </summary>
+    [HttpPost, Permission(Permissions.Configuration.Country.Read)]
+    public async Task<IActionResult> CityList(int countryId, int provinceId, string searchName, GridCommand command, CancellationToken ct)
+    {
+        if (!await _db.StateProvinces.AnyAsync(x => x.Id == provinceId && x.CountryId == countryId, ct))
+        {
+            return NotFound();
+        }
+
+        var query = _db.Cities.AsNoTracking().Where(x => x.StateProvinceId == provinceId);
+        if (searchName.HasValue())
+        {
+            var name = searchName.Trim();
+            query = query.Where(x => x.Name.Contains(name));
+        }
+
+        var cities = await query
+            .OrderBy(x => x.DisplayOrder).ThenBy(x => x.Name).ThenBy(x => x.Id)
+            .ApplyGridCommand(command)
+            .ToPagedList(command)
+            .LoadAsync();
+
+        var rows = cities.Select(x => new CityModel
+        {
+            Id = x.Id,
+            Name = x.Name,
+            Published = x.Published,
+            DisplayOrder = x.DisplayOrder,
+            EditUrl = Url.Action(nameof(Cities), new { countryId, provinceId, searchName, editId = x.Id })
+        }).ToList();
+
+        return Json(new GridModel<CityModel>
+        {
+            Rows = rows,
+            Total = await cities.GetTotalCountAsync()
+        });
     }
 
     [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.Country.Update)]

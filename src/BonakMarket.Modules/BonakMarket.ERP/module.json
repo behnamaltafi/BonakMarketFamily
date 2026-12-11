@@ -8,5 +8,9 @@
   "Version": "6.4.0",
   "MinAppVersion": "6.4.0",
   "Order": 5,
-  "ResourceRootKey": "Plugins.ERP"
+  "ResourceRootKey": "Plugins.ERP",
+  "DependsOn": [
+    "BonakMarket.Messaging",
+    "BonakMarket.PaymentGateway"
+  ]
 }

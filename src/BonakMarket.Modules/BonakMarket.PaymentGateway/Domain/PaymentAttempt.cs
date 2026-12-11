@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using BonakMarket.Core.Common;
 using BonakMarket.Domain;
 
 namespace BonakMarket.PaymentGateway.Domain;
@@ -25,7 +26,7 @@ public sealed class PaymentAttempt : BaseEntity
             throw new ArgumentException("Merchant identity, configuration version and idempotency key are required.");
         }
 
-        if (currencyCode != "IRR" || orderTotal <= 0 || orderTotal != decimal.Truncate(orderTotal) || orderTotal > long.MaxValue)
+        if (!RialPaymentAmount.IsValid(orderTotal, currencyCode))
         {
             throw new ArgumentException("A trusted positive whole-rial order total is required.", nameof(orderTotal));
         }

@@ -17,9 +17,12 @@ internal static class OnlinePaymentPolicy
     // Common wire-level guard. Provider-specific requirements are checked by each client.
     internal static bool IsValidGatewayAttempt(PaymentAttempt attempt, string providerSystemName, PaymentAttemptStatus status)
         => attempt.Id > 0 && attempt.ProviderSystemName == providerSystemName &&
-            attempt.CurrencyCode == "IRR" && attempt.GatewayAmountUnit == PaymentAmountUnit.Rial &&
-            attempt.GatewayAmount > 0 && attempt.GatewayAmount == attempt.Amount &&
+            HasExactRialGatewayAmount(attempt) &&
             attempt.Status == status && attempt.HoldsOrderReservation;
+
+    internal static bool HasExactRialGatewayAmount(PaymentAttempt attempt)
+        => attempt.CurrencyCode == "IRR" && attempt.GatewayAmountUnit == PaymentAmountUnit.Rial &&
+            attempt.GatewayAmount > 0 && attempt.GatewayAmount == attempt.Amount;
 
     internal static bool IsValidSnapshot(OnlinePaymentSnapshot snapshot)
         => snapshot != null && IsSupported(snapshot.ProviderSystemName) && snapshot.OrderId > 0 && snapshot.OrderGuid != Guid.Empty &&

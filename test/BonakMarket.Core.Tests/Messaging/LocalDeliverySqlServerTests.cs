@@ -489,6 +489,28 @@ public sealed class LocalDeliverySqlServerTests
         Assert.That(entries.Any(x => x.MessageRowId == pending), Is.True);
     }
 
+    [Test]
+    public async Task DashboardDueCountRespectsPartitionOrderingRetryAndPause()
+    {
+        await SeedPendingAsync(CreateEnvelope() with { PartitionKey = "order:42" });
+        await SeedPendingAsync(CreateEnvelope() with { PartitionKey = "order:42" });
+        int retry = await SeedPendingAsync(CreateEnvelope());
+        await using var db = CreateContext();
+        await db.Set<OutboxMessage>().Where(x => x.Id == retry).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Status, OutboxStatus.RetryScheduled)
+            .SetProperty(x => x.NextRetryOnUtc, (DateTime?)DateTime.UtcNow.AddMinutes(-1)));
+
+        var queries = new MessageAdminQueries(db);
+        var settings = new MessagingSettings { EnablePartitionOrdering = true, EnableAutomaticRetry = true };
+        Assert.That(await queries.CountDueAsync(ProcessingOptions.From(settings), CancellationToken.None), Is.EqualTo(2));
+        settings.EnableAutomaticRetry = false;
+        Assert.That(await queries.CountDueAsync(ProcessingOptions.From(settings), CancellationToken.None), Is.EqualTo(1));
+        settings.EnablePartitionOrdering = false;
+        Assert.That(await queries.CountDueAsync(ProcessingOptions.From(settings), CancellationToken.None), Is.EqualTo(2));
+        settings.OutboxProcessingEnabled = false;
+        Assert.That(await queries.CountDueAsync(ProcessingOptions.From(settings), CancellationToken.None), Is.Zero);
+    }
+
     private async Task<int> SeedPendingAsync(MessageEnvelope envelope)
     {
         await using var db = CreateContext();

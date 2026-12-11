@@ -22,7 +22,7 @@ public sealed class MessagingAdminController(
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
-        var model = await queries.DashboardAsync(ct);
+        var model = await queries.DashboardAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), ct);
         var snapshot = health.Snapshot(DateTime.UtcNow);
         model.WorkerState = snapshot.State;
         model.LastWorkerActivityUtc = snapshot.LastActivityUtc;
@@ -34,7 +34,7 @@ public sealed class MessagingAdminController(
     public async Task<IActionResult> Health(CancellationToken ct)
     {
         var snapshot = health.Snapshot(DateTime.UtcNow);
-        var model = await queries.DashboardAsync(ct);
+        var model = await queries.DashboardAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), ct);
         return Json(new
         {
             snapshot.State, snapshot.LastActivityUtc, snapshot.LastSuccessfulTickUtc,

@@ -23,9 +23,11 @@ No live PSP calls or confirmed financial results were tested.
   settings, with one credential resolution path.
 - OnlinePaymentSettlementService applies independently verified evidence using
   the native order service and existing Messaging outbox in one transaction.
-  A correlated callback for an already verified attempt invokes this service;
-  provisional responses cannot invoke it or promote an attempt to verified.
-  Provider-specific authoritative finality and amount binding are still release blockers.
+  A correlated callback with newly persisted or previously verified evidence invokes this
+  service. Zarinpal v4 binds the exact persisted amount through Verify (100/101 with
+  reference). PNA requires status 0, matching token/RRN and an explicitly echoed exact
+  amount; absent amount or code 2 stays provisional. Mellat remains provisional pending
+  authoritative amount binding and terminal contract. No live release is authorized.
 
 ## Admin
 

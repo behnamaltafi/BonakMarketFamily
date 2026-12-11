@@ -27,7 +27,9 @@ internal static class OnlinePaymentAdapters
             {
                 var response = await client.ConfirmAsync(attempt, pin, ct);
                 return new(response.BankStatus, response.ReferenceId, response.ReportedAmount,
-                    response.HasMatchingConfirmation);
+                    response.HasMatchingConfirmation,
+                    response.HasMatchingConfirmation && response.BankStatus == 0 &&
+                        response.ReportedAmount == attempt.GatewayAmount ? response.ReportedAmount : null);
             });
 
     internal static OnlinePaymentAdapter<string, ZarinpalCallbackInput> Zarinpal(
@@ -43,7 +45,10 @@ internal static class OnlinePaymentAdapters
             async (attempt, merchant, _, ct) =>
             {
                 var response = await client.VerifyAsync(attempt, merchant, ct);
-                return new(response.Status, response.ReferenceId, null, response.HasMatchingReference);
+                // Verify v4 submits the original merchant, authority and amount. A successful
+                // response binds that request; the amount is not a response field.
+                return new(response.Status, response.ReferenceId, null, response.HasMatchingReference,
+                    response.HasMatchingReference ? attempt.GatewayAmount : null);
             },
             (attempt, callback) => callback?.IsUnsuccessfulReturn(attempt) == true);
 

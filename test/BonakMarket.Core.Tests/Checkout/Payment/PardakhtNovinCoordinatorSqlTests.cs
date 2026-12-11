@@ -340,7 +340,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     }
 
     [Test]
-    public async Task Valid_callback_records_observation_and_never_marks_native_paid()
+    public async Task Valid_callback_without_amount_records_observation_and_never_marks_native_paid()
     {
         var snapshot = await SeedOrderAsync();
         var attempt = await SeedAwaitingAttemptAsync(snapshot);
@@ -351,7 +351,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             var row = await ReadAttemptAsync(snapshot.OrderId);
             Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
             Assert.That(row.ConfirmationStartedOnUtc, Is.Not.Null);
-            return Reply($$"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012","amount":1000}""");
+            return Reply($"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012"}""");
         });
         using var http = new HttpClient(handler);
         var coordinator = Coordinator(db, http);
@@ -361,7 +361,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var row = await ReadAttemptAsync(snapshot.OrderId);
         Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
         Assert.That(row.ConfirmationReferenceId, Is.EqualTo("123456789012"));
-        Assert.That(row.ConfirmationReportedAmount, Is.EqualTo(1000L));
+        Assert.That(row.ConfirmationReportedAmount, Is.Null);
         Assert.That(row.ReferenceId, Is.Null);
         Assert.That(row.VerifiedOnUtc, Is.Null);
         Assert.That(row.HoldsOrderReservation, Is.True);
@@ -447,14 +447,16 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         return attempt;
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Callback_applies_only_persisted_verification_and_is_idempotent(bool verified)
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public async Task Callback_applies_only_persisted_verification_and_is_idempotent(bool verified, bool freshEvidence)
     {
         var snapshot = await SeedOrderAsync();
         var attempt = verified ? await SeedVerifiedAttemptAsync(snapshot) : await SeedAwaitingAttemptAsync(snapshot);
-        using var handler = new FakeBank(_ => Task.FromResult(
-            Reply($"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012","amount":1000}""")));
+        using var handler = new FakeBank(_ => Task.FromResult(Reply(freshEvidence
+            ? $"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012","amount":1000}"""
+            : $"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012"}""")));
         using var http = new HttpClient(handler);
         await using var db = CreateContext();
         var native = NativeSettlement(db);
@@ -463,17 +465,18 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var provider = PardakhtNovinProvider.SystemName;
         var origin = OnlinePaymentPolicy.BuildCallbackUrl(new Uri("https://store.example.test/"), attempt.PublicId, provider);
         var fields = new[] { new KeyValuePair<string, StringValues>("Token", attempt.Authority) };
-        var expected = verified ? OnlinePaymentCallbackOutcome.AlreadyVerified : OnlinePaymentCallbackOutcome.ConfirmationObserved;
+        bool shouldApply = verified || freshEvidence;
+        var expected = shouldApply ? OnlinePaymentCallbackOutcome.AlreadyVerified : OnlinePaymentCallbackOutcome.ConfirmationObserved;
 
         Assert.That(await worker.ObserveAsync(provider, attempt.PublicId, origin, fields, Ct), Is.EqualTo(expected));
         Assert.That(await worker.ObserveAsync(provider, attempt.PublicId, origin, fields, Ct), Is.EqualTo(expected));
         Assert.That(handler.Calls, Is.EqualTo(verified ? 0 : 1));
-        native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), verified ? Times.Once() : Times.Never());
+        native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), shouldApply ? Times.Once() : Times.Never());
 
         var order = await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == snapshot.OrderId, Ct);
-        Assert.That(order.PaymentStatus, Is.EqualTo(verified ? PaymentStatus.Paid : PaymentStatus.Pending));
+        Assert.That(order.PaymentStatus, Is.EqualTo(shouldApply ? PaymentStatus.Paid : PaymentStatus.Pending));
         Assert.That(await db.Set<OutboxMessage>().AsNoTracking().CountAsync(x => x.MessageId == attempt.PublicId, Ct),
-            Is.EqualTo(verified ? 1 : 0));
+            Is.EqualTo(shouldApply ? 1 : 0));
     }
 
     [Test]
@@ -833,15 +836,16 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(verifyHandler.Calls, Is.Zero);
         Assert.That((await ReadAttemptAsync(snapshot.OrderId)).HoldsOrderReservation, Is.True);
         Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, new(authority, "OK"), Ct),
-            Is.EqualTo(OnlinePaymentCallbackOutcome.ConfirmationObserved));
+            Is.EqualTo(OnlinePaymentCallbackOutcome.AlreadyVerified));
         Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, new(authority, "OK"), Ct),
-            Is.EqualTo(OnlinePaymentCallbackOutcome.ConfirmationObserved));
+            Is.EqualTo(OnlinePaymentCallbackOutcome.AlreadyVerified));
         Assert.That(verifyHandler.Calls, Is.EqualTo(1));
 
         var final = await ReadAttemptAsync(snapshot.OrderId);
-        Assert.That(final.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(final.Status, Is.EqualTo(PaymentAttemptStatus.Succeeded));
         Assert.That(final.ConfirmationReferenceId, Is.EqualTo("123456"));
-        Assert.That(final.ReferenceId, Is.Null);
+        Assert.That(final.ReferenceId, Is.EqualTo("123456"));
+        Assert.That(final.VerifiedOnUtc, Is.Not.Null);
         Assert.That(final.HoldsOrderReservation, Is.True);
         Assert.That(await new PaymentReconciliationQueries(flowDb).Candidates(_storeId, DateTime.UtcNow, "zarinpal")
             .AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.True);

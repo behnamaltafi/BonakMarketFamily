@@ -185,14 +185,31 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         try
         {
             db.Attach(attempt);
-            // Even a matching bank status/RRN is not enough until the amount-binding
-            // and final settlement contract is confirmed. Store evidence, leave Unknown.
+            var now = DateTime.UtcNow;
             attempt.RecordConfirmationObservation(observation?.BankStatus, observation?.ReferenceId,
-                observation?.ReportedAmount, observation?.HasMatchingConfirmation, DateTime.UtcNow);
+                observation?.ReportedAmount, observation?.HasMatchingConfirmation, now);
+
+            // Never promote a browser value or a mere matching wire observation. The adapter
+            // must establish authenticated finality and the original whole-rial amount.
+            bool verified = observation?.HasMatchingConfirmation == true &&
+                observation.VerifiedGatewayAmount == attempt.GatewayAmount &&
+                OnlinePaymentPolicy.HasExactRialGatewayAmount(attempt) &&
+                !string.IsNullOrWhiteSpace(observation.ReferenceId) &&
+                !await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(x =>
+                    x.Id != attempt.Id && x.ProviderSystemName == attempt.ProviderSystemName &&
+                    x.MerchantAccountId == attempt.MerchantAccountId &&
+                    x.ReferenceId == observation.ReferenceId, cancellationToken);
+            if (verified)
+            {
+                attempt.RecordVerifiedPayment(attempt.Authority, observation.ReferenceId,
+                    observation.VerifiedGatewayAmount.Value, PaymentAmountUnit.Rial, now);
+            }
+
             await PersistAttemptAndCommitAsync(attempt, transaction, cancellationToken);
-            return observation?.HasMatchingConfirmation == true
-                ? OnlinePaymentCallbackOutcome.ConfirmationObserved
-                : OnlinePaymentCallbackOutcome.RequiresReconciliation;
+            return verified ? OnlinePaymentCallbackOutcome.AlreadyVerified
+                : observation?.HasMatchingConfirmation == true
+                    ? OnlinePaymentCallbackOutcome.ConfirmationObserved
+                    : OnlinePaymentCallbackOutcome.RequiresReconciliation;
         }
         finally
         {

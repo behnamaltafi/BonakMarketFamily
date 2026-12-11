@@ -77,7 +77,7 @@ internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db,
             return outcome;
         }
 
-        // The correlated attempt already has persisted verification evidence.
+        // The correlated attempt has persisted verification evidence, either just recorded or replayed.
         // Settlement rechecks the exact order, amount, store and evidence under its own
         // transaction and atomically stages the payment-applied outbox message.
         var applied = await settlement.ApplyAsync(storeId.Value, paymentId, provider, ct);

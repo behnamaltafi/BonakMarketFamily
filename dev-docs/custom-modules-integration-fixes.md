@@ -35,3 +35,17 @@ Native reuse: read OnlinePaymentEndpointWorker, OnlinePaymentLifecycle, provider
 ## Release checklist
 
 Five of the seven requested findings have implementation fixes; registration post-commit failure isolation and verified-only settlement wiring are implemented but reliable registration event delivery and authoritative bank confirmation are not complete. No build/test execution. Review opted-in ERP schedules and native payment event subscribers; run the source-added regression cases against an isolated environment before releasing. No API payload shape changes, schema migrations, production DB writes or external calls were made.
+
+## Phase 7 — provider-specific finality
+
+Native reuse audit (AGENTS.md, module README, coordinator, adapters, provider clients, PaymentAttempt/Map, settlement policy/service, native endpoint worker and SQL fixtures):
+
+| Requirement | Native source | Decision | Verification |
+| --- | --- | --- | --- |
+| Persist verified money | PaymentAttempt.RecordVerifiedPayment; OnlinePaymentCoordinator.PersistConfirmationAsync | Extend the existing observation with optional authenticated amount binding. Persist observation and verified transition in one transaction. Duplicate merchant references remain unresolved; existing unique index is retained. | SQL callback replay and fresh evidence cases |
+| Zarinpal v4 | ZarinpalClient.VerifyAsync | Reuse exact original merchant/authority/amount request; 100/101 plus valid reference, reject contradictory amount/authority. No synthetic reported amount. | SQL existing 101 case; real merchant pending |
+| PNA | PardakhtNovinClient.ConfirmAsync | Only fresh status 0 with matching token, positive RRN and exact echoed amount promotes. Status 2 or omitted amount stays provisional. | SQL fresh evidence and missing amount cases |
+| Mellat | BehpardakhtClient.VerifySettleAsync | Preserve provisional response: public documentation describes combined finality but the terminal's amount binding (including discounted payments) and unique external invoice namespace are not verified. | Existing SQL provisional case; merchant staging required |
+| Native settlement | OnlinePaymentEndpointWorker, OnlinePaymentSettlementService, PaymentAppliedOutbox | Reuse the verified-only path for new and replayed evidence, no API or schema changes. | SQL one native Paid transition and one outbox row |
+
+Public references: https://github.com/fanishah/zarinpal-pay/blob/main/README.md ; https://github.com/shetabit/multipay/blob/master/src/Drivers/Pna/Pna.php ; https://www.scribd.com/document/1001735011/Mellat-PGW-Tech-Doc-Ver-1-39-Fa . These are public examples/copies, not authenticated merchant contracts. Live release still blocked; no retries of uncertain bank operations, no automatic reversal, no provider calls, no build/test execution. Native event consumer audit and recovery of ambiguous bank results remain open.

@@ -89,8 +89,8 @@ internal sealed class PardakhtNovinClient(HttpClient http)
             return new(status);
         }
 
-        // The available example does not prove amount/settlement binding. Even a matching
-        // status/token/RRN is only an observation. Never synthesize a bank amount from the order.
+        // A fresh successful confirmation can be promoted only with an exact amount echoed
+        // by the bank. A missing amount or an already-confirmed code remains provisional.
         long? amount = null;
         if (TryReadIdentifier(root, "amount", out string reported))
         {

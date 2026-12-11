@@ -20,15 +20,17 @@ namespace BonakMarket.ERP.Controllers;
 public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolver, ErpSecrets secrets, ErpCatalogService catalog, ErpDraftProductService drafts, ErpAuthenticationResolver authentication, ErpEndpointPolicy endpoints, ErpOperationRouter router, ErpOperationRunner runner, ITaskStore tasks, ErpOperationLock operationLock) : AdminController
 {
     public async Task<IActionResult> Index(CancellationToken ct)
-        => View(new ErpIndexModel(await db.Set<ErpConnection>().AsNoTracking().OrderBy(x => x.CompanyCode)
-            .Select(x => new ErpConnectionListItem(x.Id, x.CompanyCode, x.Code, x.Name, x.Provider, x.Enabled, x.SourceCode)).ToListAsync(ct),
+        => View(new ErpIndexModel(await ConnectionListAsync(ct),
             await db.Set<ErpSyncRun>().AsNoTracking().Where(x => x.Operation == "Products" || x.Operation == "PublicPriceSync" || x.Operation == "DraftStockSync" || x.Operation == "LiveStockSync" || x.Operation == "ContractPriceSync").OrderByDescending(x => x.Id).Take(50).ToListAsync(ct)));
 
     public async Task<IActionResult> Operations(CancellationToken ct)
         => View(new OperationsModel(await db.Set<ErpOperationConfiguration>().AsNoTracking().OrderBy(x => x.CompanyCode).ThenBy(x => x.Operation).ToListAsync(ct),
-            await db.Set<ErpConnection>().AsNoTracking().OrderBy(x => x.CompanyCode)
-                .Select(x => new ErpConnectionListItem(x.Id, x.CompanyCode, x.Code, x.Name, x.Provider, x.Enabled, x.SourceCode)).ToListAsync(ct),
+            await ConnectionListAsync(ct),
             ErpOperations.ReadOperations));
+
+    private Task<List<ErpConnectionListItem>> ConnectionListAsync(CancellationToken ct)
+        => db.Set<ErpConnection>().AsNoTracking().OrderBy(x => x.CompanyCode)
+            .Select(x => new ErpConnectionListItem(x.Id, x.CompanyCode, x.Code, x.Name, x.Provider, x.Enabled, x.SourceCode)).ToListAsync(ct);
 
     [HttpPost]
     public async Task<IActionResult> SaveOperation(OperationModel model, CancellationToken ct)
@@ -44,29 +46,29 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
             return BadRequest("connection_company_mismatch");
         try
         {
-        await using var lease = await operationLock.AcquireAsync(ErpOperationLock.ProductsKey(company), ct);
-        using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
-        // Re-read after the company lock so a concurrent inventory settings save cannot be bypassed.
-        connection = await db.Set<ErpConnection>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == model.ConnectionId, ct);
-        if (connection == null) return NotFound();
-        var route = await db.Set<ErpOperationConfiguration>().SingleOrDefaultAsync(x => x.CompanyCode == company && x.Operation == model.Operation, ct);
-        var isNew = route == null;
-        route ??= new ErpOperationConfiguration { CompanyCode = company, Operation = model.Operation };
-        route.ConnectionId = connection.Id;
-        route.Enabled = model.Enabled;
-        route.ScheduleEnabled = model.ScheduleEnabled;
-        route.IntervalMinutes = model.IntervalMinutes;
-        route.BatchSize = model.BatchSize;
-        route.NextOffset = 0;
-        route.NextRunUtc = model.Enabled && model.ScheduleEnabled ? DateTime.UtcNow : null;
-        route.LastSucceededUtc = null;
-        route.Revision = Guid.NewGuid();
-        try { router.Validate(route, connection); }
-        catch (ErpIntegrationException ex) { return BadRequest(new { error = ex.Code }); }
-        if (isNew) db.Set<ErpOperationConfiguration>().Add(route);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return RedirectToAction(nameof(Operations));
+            await using var lease = await operationLock.AcquireAsync(ErpOperationLock.ProductsKey(company), ct);
+            using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            // Re-read after the company lock so a concurrent inventory settings save cannot be bypassed.
+            connection = await db.Set<ErpConnection>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == model.ConnectionId, ct);
+            if (connection == null) return NotFound();
+            var route = await db.Set<ErpOperationConfiguration>().SingleOrDefaultAsync(x => x.CompanyCode == company && x.Operation == model.Operation, ct);
+            var isNew = route == null;
+            route ??= new ErpOperationConfiguration { CompanyCode = company, Operation = model.Operation };
+            route.ConnectionId = connection.Id;
+            route.Enabled = model.Enabled;
+            route.ScheduleEnabled = model.ScheduleEnabled;
+            route.IntervalMinutes = model.IntervalMinutes;
+            route.BatchSize = model.BatchSize;
+            route.NextOffset = 0;
+            route.NextRunUtc = model.Enabled && model.ScheduleEnabled ? DateTime.UtcNow : null;
+            route.LastSucceededUtc = null;
+            route.Revision = Guid.NewGuid();
+            try { router.Validate(route, connection); }
+            catch (ErpIntegrationException ex) { return BadRequest(new { error = ex.Code }); }
+            if (isNew) db.Set<ErpOperationConfiguration>().Add(route);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return RedirectToAction(nameof(Operations));
         }
         catch (ErpIntegrationException ex) { return Conflict(new { error = ex.Code }); }
     }
@@ -149,49 +151,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
             .Any(key => ModelState.TryGetValue(key, out var state) && state.Errors.Count != 0);
         try
         {
-            if (invalidCredentials) throw new ErpIntegrationException("invalid_credentials");
-            if (string.IsNullOrWhiteSpace(candidate.CompanyCode) || string.IsNullOrWhiteSpace(candidate.SourceCode) || string.IsNullOrWhiteSpace(candidate.Code) || string.IsNullOrWhiteSpace(candidate.Name))
-                throw new ErpIntegrationException("invalid_connection_identity");
-            var uri = endpoints.ValidateBase(candidate.BaseUrl);
-            if (current.Id != 0 && (!string.Equals(current.CompanyCode, candidate.CompanyCode, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(current.Provider, candidate.Provider, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(current.SourceCode, candidate.SourceCode, StringComparison.OrdinalIgnoreCase)))
-                throw new ErpIntegrationException("connection_identity_is_immutable");
-            candidate.AuthenticationType = authentication.Resolve(candidate.AuthenticationType).SystemName;
-            if (current.Id != 0)
-            {
-                candidate.CompanyCode = current.CompanyCode;
-                candidate.SourceCode = current.SourceCode;
-                candidate.Provider = current.Provider;
-            }
-            var replace = !string.IsNullOrWhiteSpace(model.NewUsername) || !string.IsNullOrEmpty(model.NewPassword);
-            if (replace && (string.IsNullOrWhiteSpace(model.NewUsername) || string.IsNullOrEmpty(model.NewPassword) || model.ClearCredentials))
-                throw new ErpIntegrationException("enter_both_username_and_password");
-            if (candidate.AuthenticationType == "None" && replace)
-                throw new ErpIntegrationException("credentials_not_needed");
-            if (current.Id != 0 && model.HasCredentials &&
-                (!string.Equals(endpoints.ValidateBase(current.BaseUrl).AbsoluteUri, uri.AbsoluteUri, StringComparison.Ordinal) ||
-                !string.Equals(current.AuthenticationType, candidate.AuthenticationType, StringComparison.OrdinalIgnoreCase) ||
-                (current.LegacyLoginPayload && current.AuthenticationSettingsJson != candidate.AuthenticationSettingsJson)) &&
-                !replace && !model.ClearCredentials)
-                throw new ErpIntegrationException("replace_credentials_when_changing_authentication");
-            if (model.ClearCredentials || candidate.AuthenticationType == "None")
-            {
-                if (candidate.AuthenticationType == "None") candidate.AuthenticationSettingsJson = "{}";
-                candidate.EncryptedAuthenticationSettings = null;
-                candidate.LegacyLoginPayload = false;
-            }
-            else if (replace)
-            {
-                candidate.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword
-                { Username = model.NewUsername, Password = model.NewPassword }));
-                candidate.LegacyLoginPayload = false;
-            }
-            resolver.Resolve<IErpProviderConfiguration>(candidate.Provider).Validate(candidate);
-            var auth = authentication.Resolve(candidate.AuthenticationType);
-            auth.Validate(candidate);
-            if (await db.Set<ErpConnection>().AnyAsync(x => x.Id != candidate.Id && x.CompanyCode == candidate.CompanyCode && x.Code == candidate.Code, ct))
-                throw new ErpIntegrationException("duplicate_connection_code");
+            await ValidateConnectionAsync(current, candidate, model, invalidCredentials, ct);
         }
         catch (ErpIntegrationException ex) { ModelState.AddModelError("", LocalizeError(ex.Code)); }
         finally
@@ -242,6 +202,54 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
         }
         catch (ErpIntegrationException ex) { return Conflict(new { error = ex.Code }); }
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task ValidateConnectionAsync(ErpConnection current, ErpConnection candidate, ConnectionModel model,
+        bool invalidCredentials, CancellationToken ct)
+    {
+        if (invalidCredentials) throw new ErpIntegrationException("invalid_credentials");
+        if (string.IsNullOrWhiteSpace(candidate.CompanyCode) || string.IsNullOrWhiteSpace(candidate.SourceCode) || string.IsNullOrWhiteSpace(candidate.Code) || string.IsNullOrWhiteSpace(candidate.Name))
+            throw new ErpIntegrationException("invalid_connection_identity");
+        var uri = endpoints.ValidateBase(candidate.BaseUrl);
+        if (current.Id != 0 && (!string.Equals(current.CompanyCode, candidate.CompanyCode, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(current.Provider, candidate.Provider, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(current.SourceCode, candidate.SourceCode, StringComparison.OrdinalIgnoreCase)))
+            throw new ErpIntegrationException("connection_identity_is_immutable");
+        candidate.AuthenticationType = authentication.Resolve(candidate.AuthenticationType).SystemName;
+        if (current.Id != 0)
+        {
+            candidate.CompanyCode = current.CompanyCode;
+            candidate.SourceCode = current.SourceCode;
+            candidate.Provider = current.Provider;
+        }
+        var replace = !string.IsNullOrWhiteSpace(model.NewUsername) || !string.IsNullOrEmpty(model.NewPassword);
+        if (replace && (string.IsNullOrWhiteSpace(model.NewUsername) || string.IsNullOrEmpty(model.NewPassword) || model.ClearCredentials))
+            throw new ErpIntegrationException("enter_both_username_and_password");
+        if (candidate.AuthenticationType == "None" && replace)
+            throw new ErpIntegrationException("credentials_not_needed");
+        if (current.Id != 0 && model.HasCredentials &&
+            (!string.Equals(endpoints.ValidateBase(current.BaseUrl).AbsoluteUri, uri.AbsoluteUri, StringComparison.Ordinal) ||
+            !string.Equals(current.AuthenticationType, candidate.AuthenticationType, StringComparison.OrdinalIgnoreCase) ||
+            (current.LegacyLoginPayload && current.AuthenticationSettingsJson != candidate.AuthenticationSettingsJson)) &&
+            !replace && !model.ClearCredentials)
+            throw new ErpIntegrationException("replace_credentials_when_changing_authentication");
+        if (model.ClearCredentials || candidate.AuthenticationType == "None")
+        {
+            if (candidate.AuthenticationType == "None") candidate.AuthenticationSettingsJson = "{}";
+            candidate.EncryptedAuthenticationSettings = null;
+            candidate.LegacyLoginPayload = false;
+        }
+        else if (replace)
+        {
+            candidate.EncryptedAuthenticationSettings = secrets.Protect(ErpSettingsJson.Write(new ErpUsernamePassword
+            { Username = model.NewUsername, Password = model.NewPassword }));
+            candidate.LegacyLoginPayload = false;
+        }
+        resolver.Resolve<IErpProviderConfiguration>(candidate.Provider).Validate(candidate);
+        var auth = authentication.Resolve(candidate.AuthenticationType);
+        auth.Validate(candidate);
+        if (await db.Set<ErpConnection>().AnyAsync(x => x.Id != candidate.Id && x.CompanyCode == candidate.CompanyCode && x.Code == candidate.Code, ct))
+            throw new ErpIntegrationException("duplicate_connection_code");
     }
 
     [HttpGet]

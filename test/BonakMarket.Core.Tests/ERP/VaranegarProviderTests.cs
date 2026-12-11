@@ -197,6 +197,19 @@ public class VaranegarProviderTests
         Assert.That(handler.Requests, Has.Count.EqualTo(1));
     }
 
+    [TestCase("{\"value\":{},\"@odata.nextLink\":\"?page=2\"}", "unexpected_odata_envelope")]
+    [TestCase("{\"value\":[null]}", "invalid_row")]
+    [TestCase("{\"value\":[],\"@odata.nextLink\":123}", "invalid_next_link")]
+    [TestCase("{\"value\":[{},{}]}", "page_limit_exceeded")]
+    public void Invalid_odata_page_is_rejected_before_another_request(string body, string expectedCode)
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply(body));
+        var exception = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await Provider(handler).GetProductsAsync(Connection(), 0, 1, CancellationToken.None));
+        Assert.That(exception.Code, Is.EqualTo(expectedCode));
+        Assert.That(handler.Requests, Has.Count.EqualTo(1));
+    }
+
     [Test]
     public void Missing_stock_quantity_does_not_become_zero()
     {

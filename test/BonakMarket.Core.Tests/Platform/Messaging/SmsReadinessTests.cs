@@ -61,6 +61,21 @@ public class SmsReadinessTests
     }
 
     [Test]
+    public void FreeText_readiness_preserves_route_order_and_provider_diagnostics()
+    {
+        var config = Config();
+        config.FreeTextPrimary = "Unknown";
+        config.FreeTextFallback1 = "Melipayamak";
+        config.FreeTextFailover = true;
+        config.MelipayamakFreeTextEnabled = true;
+        config.EncryptedMelipayamakApiToken = "test";
+        var result = SmsReadinessService.EvaluateFreeText(config, new[] { new MelipayamakSmsProvider(null) });
+        Assert.That(result.IsReady, Is.True);
+        Assert.That(result.ReadyProviders, Is.EqualTo(new[] { "Melipayamak" }));
+        Assert.That(result.Issues, Is.EqualTo(new[] { new SmsReadinessIssue("UnknownProvider", "Unknown") }));
+    }
+
+    [Test]
     public void A_configured_provider_outside_the_route_is_not_ready()
     {
         var config = Config();

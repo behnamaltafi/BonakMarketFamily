@@ -31,16 +31,7 @@ public static class SmsReadinessService
         if (!SmsTemplateRules.IsValidDefinition(template.Parameters, template.IsOtp)) return Failure("InvalidParameters");
         var route = SmsRouting.Providers(settings, true);
         if (route.Length == 0) return Failure("TemplateRouteMissing");
-        var issues = new List<SmsReadinessIssue>();
-        var ready = new List<string>();
-        foreach (var name in route)
-        {
-            var provider = providers.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
-            var issue = TemplateProviderIssue(provider, settings, template);
-            if (issue == null) ready.Add(name);
-            else issues.Add(new SmsReadinessIssue(issue, name));
-        }
-        return new(ready.Count > 0, ready.ToArray(), issues.ToArray());
+        return EvaluateRoute(settings, providers, route, template);
     }
 
     public static SmsReadinessResult EvaluateFreeText(SmsGatewaySettings settings, IEnumerable<ISmsProvider> providers)
@@ -49,14 +40,20 @@ public static class SmsReadinessService
         if (!settings.DeliveryRoutingConfigured) return Failure("RoutingNotConfigured");
         var route = SmsRouting.Providers(settings, false);
         if (route.Length == 0) return Failure("FreeTextRouteMissing");
+        return EvaluateRoute(settings, providers, route, null);
+    }
+
+    private static SmsReadinessResult EvaluateRoute(SmsGatewaySettings settings, IEnumerable<ISmsProvider> providers,
+        string[] route, SmsTemplateDefinition template)
+    {
         var issues = new List<SmsReadinessIssue>();
         var ready = new List<string>();
         foreach (var name in route)
         {
             var provider = providers.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
-            var issue = ProviderIssue(provider, settings, false);
+            var issue = template is null ? ProviderIssue(provider, settings, false) : TemplateProviderIssue(provider, settings, template);
             if (issue == null) ready.Add(name);
-            else issues.Add(new(issue, name));
+            else issues.Add(new SmsReadinessIssue(issue, name));
         }
         return new(ready.Count > 0, ready.ToArray(), issues.ToArray());
     }

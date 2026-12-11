@@ -30,6 +30,24 @@ public sealed class ErpReceiptAutomationPolicyTests
         Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ConvertAmount(120000, null));
     }
 
+    [TestCase(1L, "IRR", 1L)]
+    [TestCase(10L, "IRT", 1L)]
+    [TestCase(999999999999L, "IRR", 999999999999L)]
+    [TestCase(9999999999990L, "IRT", 999999999999L)]
+    public void Receipt_conversion_accepts_exact_supported_boundary(long rials, string code, long expected)
+        => Assert.That(ErpReceiptAutomationPolicy.ConvertAmount(rials, code), Is.EqualTo((decimal)expected));
+
+    [TestCase(0L, "IRR")]
+    [TestCase(-1L, "IRR")]
+    [TestCase(1L, "IRT")]
+    [TestCase(1000000000000L, "IRR")]
+    [TestCase(10000000000000L, "IRT")]
+    [TestCase(10L, "irt")]
+    [TestCase(10L, "USD")]
+    public void Receipt_conversion_rejects_unrepresentable_amount_without_rounding(long rials, string code)
+        => Assert.That(Assert.Throws<ErpIntegrationException>(() =>
+            ErpReceiptAutomationPolicy.ConvertAmount(rials, code)).Code, Is.EqualTo("erp_receipt_amount_conversion_invalid"));
+
     [Test]
     public void Full_unpaid_invoice_with_exact_quantities_is_eligible()
         => Assert.DoesNotThrow(() => ErpReceiptAutomationPolicy.ValidateInvoice(Evidence(), Invoice(), 101,

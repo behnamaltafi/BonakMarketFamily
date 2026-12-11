@@ -42,6 +42,25 @@ public class PersianTextNormalizationTests
         Assert.That(optimized(input!), Is.EqualTo(expected));
     }
 
+    [TestCase("شير كم‌چرب ٩۰۰", true)]
+    [TestCase("ﻣﺎﺳﺖ", true)]
+    [TestCase("۱۲٣", true)]
+    [TestCase("123", false)]
+    [TestCase("milk", false)]
+    [TestCase("شیر-کم‌چرب", false)]
+    [TestCase("شیر*", false)]
+    [TestCase("شیر 👩‍🍳", false)]
+    [TestCase("ـ", false)]
+    [TestCase(" ", false)]
+    [TestCase(null, false)]
+    public void PlainPersianSearchPreservesNativeSyntaxBoundary(string? input, bool expected)
+        => Assert.That(input.IsPlainPersianSearch(), Is.EqualTo(expected));
+
+    [TestCase("۰۱۲۳۴۵۶۷۸۹")]
+    [TestCase("٠١٢٣٤٥٦٧٨٩")]
+    public void AllLocalizedDigitsUseTheSameAsciiMapping(string input)
+        => Assert.That(input.NormalizeDigits(), Is.EqualTo("0123456789"));
+
     [Test]
     public void DigitsDoNotModifyIdentifiersExceptDigits()
     {

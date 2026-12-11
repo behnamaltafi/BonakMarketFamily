@@ -34,9 +34,7 @@ public sealed class SmsLoginApiController(ISmsOtpLoginService otp, IMobileApiTok
         try { challenge = await otp.RequestMobileChallengeAsync(phone, ct); }
         catch (OtpFlowException ex)
         {
-            if (ex.RetryAfterSeconds.HasValue)
-                Response.Headers["Retry-After"] = ex.RetryAfterSeconds.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return StatusCode(ex.StatusCode, new OtpErrorResponse(ex.Code, ex.RetryAfterSeconds));
+            return OtpFailure(ex);
         }
         var policy = await otp.GetOtpSettingsAsync();
         var local = SmsPhoneNormalizer.ToProviderPhone(phone);
@@ -58,9 +56,7 @@ public sealed class SmsLoginApiController(ISmsOtpLoginService otp, IMobileApiTok
         try { customer = await otp.ConfirmMobileLoginAsync(input.ChallengeId, input.Code, ct); }
         catch (OtpFlowException ex)
         {
-            if (ex.RetryAfterSeconds.HasValue)
-                Response.Headers["Retry-After"] = ex.RetryAfterSeconds.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return StatusCode(ex.StatusCode, new OtpErrorResponse(ex.Code, ex.RetryAfterSeconds));
+            return OtpFailure(ex);
         }
         if (customer == null) return BadRequest(new IdentityCodeResponse("invalid_code"));
         var pair = await tokens.IssueAsync(customer, ct);
@@ -72,5 +68,12 @@ public sealed class SmsLoginApiController(ISmsOtpLoginService otp, IMobileApiTok
         var required = await otp.IsProfileIncompleteAsync(customer.Id, ct);
         return Ok(new MobileSmsSignInResponse(pair.AccessToken, pair.RefreshToken, "Bearer", pair.ExpiresIn,
             required, required ? new[] { "guildId" } : Array.Empty<string>()));
+    }
+
+    private IActionResult OtpFailure(OtpFlowException ex)
+    {
+        if (ex.RetryAfterSeconds.HasValue)
+            Response.Headers["Retry-After"] = ex.RetryAfterSeconds.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return StatusCode(ex.StatusCode, new OtpErrorResponse(ex.Code, ex.RetryAfterSeconds));
     }
 }

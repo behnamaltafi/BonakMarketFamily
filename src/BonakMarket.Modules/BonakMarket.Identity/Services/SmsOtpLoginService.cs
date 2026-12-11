@@ -11,6 +11,10 @@ using BonakMarket.Core.Messaging;
 using BonakMarket.Identity.Configuration;
 using BonakMarket.Identity.Domain;
 using BonakMarket.Identity.Security;
+using BonakMarket.Core.Stores;
+using BonakMarket.Identity.Contracts;
+using BonakMarket.Messaging.Contracts;
+using BonakMarket.Messaging.Domain;
 
 namespace BonakMarket.Identity.Services;
 
@@ -29,6 +33,8 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
     private readonly IEventPublisher _events;
     private readonly SmsOtpQuotaService _quotas;
     private readonly SmsOtpChallengeService _challenges;
+    private readonly IOutboxPublisher _outbox;
+    private readonly IStoreContext _storeContext;
 
     public SmsOtpLoginService(
         SmartDbContext db,
@@ -39,7 +45,9 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
         SignInManager<Customer> signInManager,
         IEventPublisher events,
         SmsOtpQuotaService quotas,
-        SmsOtpChallengeService challenges)
+        SmsOtpChallengeService challenges,
+        IOutboxPublisher outbox,
+        IStoreContext storeContext)
     {
         _db = db;
         _settings = settings;
@@ -50,6 +58,8 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
         _events = events;
         _quotas = quotas;
         _challenges = challenges;
+        _outbox = outbox;
+        _storeContext = storeContext;
     }
 
     public ILogger Logger { get; set; } = NullLogger.Instance;
@@ -378,7 +388,24 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
                         VerifiedOnUtc = now
                         // ProfileCompletedOnUtc remains null until the new user confirms details.
                     });
+                    // Stage the durable fact with the new identity and consumed OTP.
+                    // Existing sign-ins and enrollments do not produce registration messages.
+                    var registration = new CustomerRegistrationCommittedMessage(
+                        customer.Id, customer.CustomerGuid, _storeContext.CurrentStore.Id).CreateEnvelope();
+                    _outbox.Enqueue(registration, MessageDestinations.Local);
                     await _db.SaveChangesAsync(ct);
+
+                    if (!await _db.Set<SmsLoginPhone>().AsNoTracking().AnyAsync(
+                            x => x.CustomerId == customer.Id && x.Phone == canonical, ct) ||
+                        !await _db.Set<OutboxMessage>().AsNoTracking().AnyAsync(
+                            x => x.MessageId == registration.MessageId && x.MessageType == registration.MessageType &&
+                                x.MessageVersion == registration.MessageVersion && x.Source == registration.Source &&
+                                x.StoreId == registration.StoreId && x.CorrelationId == registration.CorrelationId &&
+                                x.PartitionKey == registration.PartitionKey && x.Payload == registration.Payload &&
+                                x.Destination == MessageDestinations.Local && x.Status == OutboxStatus.Pending, ct))
+                    {
+                        throw new InvalidOperationException("Registration and its durable event were not saved together.");
+                    }
                 }
 
                 if (binding != null && !CustomerGuildPolicy.IsExempt(customer))

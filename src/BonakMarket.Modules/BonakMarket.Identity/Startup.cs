@@ -18,6 +18,8 @@ using BonakMarket.Engine.Builders;
 using BonakMarket.Identity.Domain;
 using BonakMarket.Identity.Filters;
 using BonakMarket.Identity.Services;
+using BonakMarket.Identity.Contracts;
+using BonakMarket.Messaging.Contracts;
 using BonakMarket.Web.Controllers;
 
 namespace BonakMarket.Identity;
@@ -60,6 +62,9 @@ internal sealed class Startup : StarterBase
         services.AddScoped<SmsOtpQuotaService>();
         services.AddScoped<SmsOtpChallengeService>();
         services.AddScoped<SmsOtpLoginService>();
+        services.AddMessageHandler<CustomerRegistrationCommittedMessage, CustomerRegistrationCommittedHandler>(
+            CustomerRegistrationCommittedMessage.MessageType, CustomerRegistrationCommittedMessage.Version,
+            CustomerRegistrationCommittedHandler.ConsumerName);
         services.AddScoped<MobileApiTokenService>();
         services.AddScoped<IMobileApiTokenService>(sp => sp.GetRequiredService<MobileApiTokenService>());
         services.AddScoped<ICustomerSessionRevoker>(sp => sp.GetRequiredService<MobileApiTokenService>());

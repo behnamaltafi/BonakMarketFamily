@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using BonakMarket.Core.Data;
 using BonakMarket.Messaging.Domain;
 
@@ -29,8 +30,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
             if (changed == 1)
             {
                 var claim = new QueueClaim(candidate.Id, owner, candidate.AttemptCount + 1, candidate.MaxAttempts);
-                await MessageHistoryStore.StartAsync(db, false, claim, ct);
-                await transaction.CommitAsync(ct);
+                await CommitClaimAsync(transaction, false, claim, ct);
                 return claim;
             }
         }
@@ -59,8 +59,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
             if (changed == 1)
             {
                 var claim = new QueueClaim(candidate.Id, owner, candidate.AttemptCount + 1, candidate.MaxAttempts);
-                await MessageHistoryStore.StartAsync(db, true, claim, ct);
-                await transaction.CommitAsync(ct);
+                await CommitClaimAsync(transaction, true, claim, ct);
                 return claim;
             }
         }
@@ -88,9 +87,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
 
         if (updated == 1)
         {
-            await MessageHistoryStore.FinishAsync(db, false, claim.Id, claim.LockId,
-                decision.NextRetryOnUtc.HasValue ? "retry" : "deadletter", decision.Code, ct);
-            await transaction.CommitAsync(ct);
+            await CommitFailureAsync(transaction, false, claim, decision, ct);
         }
 
         return updated;
@@ -108,9 +105,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
 
         if (updated == 1)
         {
-            await MessageHistoryStore.FinishAsync(db, true, claim.Id, claim.LockId,
-                decision.NextRetryOnUtc.HasValue ? "retry" : "deadletter", decision.Code, ct);
-            await transaction.CommitAsync(ct);
+            await CommitFailureAsync(transaction, true, claim, decision, ct);
         }
 
         return updated;
@@ -137,8 +132,7 @@ internal sealed class MessageClaimStore(SmartDbContext db)
                     .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
                 if (changed == 1)
                 {
-                    await MessageHistoryStore.CloseAbandonedAsync(db, true, id, ct);
-                    await transaction.CommitAsync(ct);
+                    await CommitExpiredAsync(transaction, true, id, ct);
                 }
             }
         }
@@ -158,10 +152,28 @@ internal sealed class MessageClaimStore(SmartDbContext db)
                     .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
                 if (changed == 1)
                 {
-                    await MessageHistoryStore.CloseAbandonedAsync(db, false, id, ct);
-                    await transaction.CommitAsync(ct);
+                    await CommitExpiredAsync(transaction, false, id, ct);
                 }
             }
         }
+    }
+
+    private async Task CommitClaimAsync(IDbContextTransaction transaction, bool inbox, QueueClaim claim, CancellationToken ct)
+    {
+        await MessageHistoryStore.StartAsync(db, inbox, claim, ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    private async Task CommitFailureAsync(IDbContextTransaction transaction, bool inbox, QueueClaim claim, RetryDecision decision, CancellationToken ct)
+    {
+        await MessageHistoryStore.FinishAsync(db, inbox, claim.Id, claim.LockId,
+            decision.NextRetryOnUtc.HasValue ? "retry" : "deadletter", decision.Code, ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    private async Task CommitExpiredAsync(IDbContextTransaction transaction, bool inbox, int id, CancellationToken ct)
+    {
+        await MessageHistoryStore.CloseAbandonedAsync(db, inbox, id, ct);
+        await transaction.CommitAsync(ct);
     }
 }

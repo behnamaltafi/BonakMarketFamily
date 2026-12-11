@@ -11,6 +11,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Identity.Configuration;
 using BonakMarket.Identity.Domain;
+using BonakMarket.Identity.Queries;
 
 namespace BonakMarket.Identity.Services;
 
@@ -72,8 +73,7 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
     }
 
     private Task<string> PhoneAsync(int id, CancellationToken ct) =>
-        _db.Set<SmsLoginPhone>().AsNoTracking().Where(x => x.CustomerId == id)
-            .Select(x => x.Phone).FirstOrDefaultAsync(ct);
+        VerifiedPhoneQueries.ReadAsync(_db, id, ct);
 
     private async Task<string> StampAsync(Customer customer) =>
         _users.SupportsUserSecurityStamp ? await _users.GetSecurityStampAsync(customer) : null;

@@ -899,8 +899,10 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     }
 
 
-    [Test]
-    public async Task Behpardakht_shared_workflow_persists_form_handoff_and_callback_claim()
+    [TestCase(false, 0)]
+    [TestCase(true, 0)]
+    [TestCase(true, 45)]
+    public async Task Behpardakht_shared_workflow_persists_form_handoff_and_callback_claim(bool confirmed, int code)
     {
         var native = await SeedOrderAsync(BehpardakhtProvider.SystemName);
         var snapshot = new OnlinePaymentSnapshot(native.OrderId, native.OrderGuid, native.CustomerId,
@@ -910,7 +912,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             var settings = new BehpardakhtConfigurationService(seed, _protection);
             var secret = JsonSerializer.Serialize(new BehpardakhtCredentials
             {
-                TerminalId = 123, UserName = "synthetic-user", Password = "synthetic-password"
+                TerminalId = 123, UserName = "synthetic-user", Password = "synthetic-password", StandardSaleAmountConfirmed = confirmed
             });
             Assert.That(await settings.CredentialStore.SaveAsync(_storeId, Guid.Empty, secret, Ct),
                 Is.EqualTo(MerchantConfigurationStatus.Saved));
@@ -949,7 +951,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
             Assert.That(row.ConfirmationCandidateReferenceId, Is.EqualTo("456"));
             Assert.That(db.Database.CurrentTransaction, Is.Null);
-            return Reply(Response("bpVerifySettleRequest", "0"));
+            return Reply(Response("bpVerifySettleRequest", code.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         });
         using var verifyHttp = new HttpClient(verifyHandler);
         var confirm = new OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput>(db, payments.Object,
@@ -961,18 +963,20 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(verifyHandler.Calls, Is.Zero);
         var callback = new BehpardakhtCallbackInput("AbC123", "0",
             attempt.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), "456");
-        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, callback, Ct),
-            Is.EqualTo(OnlinePaymentCallbackOutcome.RequiresReconciliation));
-        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, callback, Ct),
-            Is.EqualTo(OnlinePaymentCallbackOutcome.RequiresReconciliation));
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, callback with { FinalAmount = attempt.GatewayAmount + 1 }, Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.InvalidCorrelation));
+        Assert.That(verifyHandler.Calls, Is.Zero);
+        var expected = confirmed ? OnlinePaymentCallbackOutcome.AlreadyVerified : OnlinePaymentCallbackOutcome.RequiresReconciliation;
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, callback, Ct), Is.EqualTo(expected));
+        Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId, callback, Ct), Is.EqualTo(expected));
         Assert.That(await confirm.ConfirmCallbackAsync(_storeId, attempt.PublicId,
             callback with { SaleReferenceId = "457" }, Ct), Is.EqualTo(OnlinePaymentCallbackOutcome.InvalidCorrelation));
         Assert.That(verifyHandler.Calls, Is.EqualTo(1));
         var final = await ReadAttemptAsync(snapshot.OrderId);
-        Assert.That(final.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
-        Assert.That(final.ConfirmationResponseStatus, Is.EqualTo(0));
-        Assert.That(final.ConfirmationReferenceId, Is.Null);
-        Assert.That(final.ReferenceId, Is.Null);
+        Assert.That(final.Status, Is.EqualTo(confirmed ? PaymentAttemptStatus.Succeeded : PaymentAttemptStatus.Unknown));
+        Assert.That(final.ConfirmationResponseStatus, Is.EqualTo(code));
+        Assert.That(final.ConfirmationReferenceId, Is.EqualTo(confirmed ? "456" : null));
+        Assert.That(final.ReferenceId, Is.EqualTo(confirmed ? "456" : null));
         Assert.That(final.HoldsOrderReservation, Is.True);
         Assert.That(await new PaymentReconciliationQueries(db).Candidates(_storeId, DateTime.UtcNow, "behpardakht")
             .AnyAsync(x => x.PaymentId == attempt.PublicId, Ct), Is.True);

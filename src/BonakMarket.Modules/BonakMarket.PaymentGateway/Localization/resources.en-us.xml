@@ -165,4 +165,6 @@
     <LocaleResource Name="History.VerifiedOnUtc.Hint"><Value>Verified (UTC)</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId"><Value>Verified bank reference</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId.Hint"><Value>Verified bank reference</Value></LocaleResource>
+    <LocaleResource Name="Fields.StandardSaleAmountConfirmed"><Value>Standard full-amount sale contract confirmed</Value></LocaleResource>
+    <LocaleResource Name="Fields.StandardSaleAmountConfirmed.Hint"><Value>Confirm only after merchant validation that the terminal has no online discount or partial-charge scheme and uses an exclusive order ID namespace. Existing credentials remain unconfirmed.</Value></LocaleResource>
 </Language>

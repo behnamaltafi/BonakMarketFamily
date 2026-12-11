@@ -59,7 +59,8 @@ public sealed class PaymentGatewayAdminController(PaymentGatewayAdminService con
 
         var credential = provider == "behpardakht"
             ? JsonSerializer.Serialize(new BehpardakhtCredentials { TerminalId = input.TerminalId,
-                UserName = input.MerchantUserName, Password = input.Credential })
+                UserName = input.MerchantUserName, Password = input.Credential,
+                StandardSaleAmountConfirmed = input.StandardSaleAmountConfirmed })
             : input.Credential;
         input.MerchantUserName = null;
         input.Credential = null;

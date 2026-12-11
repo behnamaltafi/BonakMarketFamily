@@ -68,9 +68,23 @@ internal static class OnlinePaymentAdapters
             async (attempt, credential, callback, ct) =>
             {
                 var status = await client.VerifySettleAsync(attempt, credential, callback, ct);
-                // The SOAP code does not echo the amount or reference. Preserve the code
-                // separately from the untrusted callback candidate; never promote it.
-                return new(status);
+                // The terminal contract, not the browser, binds the original amount to the
+                // authenticated sale order and reference. Unknown/discounted contracts remain provisional.
+                if (!credential.StandardSaleAmountConfirmed)
+                {
+                    return new(status);
+                }
+
+                // Code 43 proves verification, not settlement. Issue one distinct settle
+                // operation within this durable confirmation claim; never retry an uncertain call.
+                if (status == 43)
+                {
+                    status = await client.SettleAsync(attempt, credential, callback, ct);
+                }
+
+                return status is 0 or 45
+                    ? new(status, attempt.ConfirmationCandidateReferenceId, null, true, attempt.GatewayAmount)
+                    : new(status);
             },
             (attempt, callback) => callback?.IsUnsuccessfulReturn(attempt) == true);
 }

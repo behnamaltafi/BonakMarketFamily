@@ -26,8 +26,11 @@ No live PSP calls or confirmed financial results were tested.
   A correlated callback with newly persisted or previously verified evidence invokes this
   service. Zarinpal v4 binds the exact persisted amount through Verify (100/101 with
   reference). PNA requires status 0, matching token/RRN and an explicitly echoed exact
-  amount; absent amount or code 2 stays provisional. Mellat remains provisional pending
-  authoritative amount binding and terminal contract. No live release is authorized.
+  amount; absent amount or code 2 stays provisional. Mellat only promotes authenticated
+  VerifySettle success (0/45), or explicit Settle success (0/45) following code 43,
+  under a version-bound, explicitly confirmed standard full-amount terminal contract.
+  The browser amount is never evidence; conflicting FinalAmount is rejected. Existing
+  credentials default to unconfirmed. No live release is authorized.
 
 ## Admin
 

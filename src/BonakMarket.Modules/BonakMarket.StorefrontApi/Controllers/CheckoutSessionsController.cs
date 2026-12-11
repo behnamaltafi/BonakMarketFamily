@@ -1,9 +1,7 @@
 #nullable enable
 using Microsoft.Extensions.Logging;
 using BonakMarket.Core.Checkout.Attributes;
-using BonakMarket.Core.Checkout.Cart.Events;
 using BonakMarket.Core.Stores;
-using BonakMarket.Events;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Checkout.Cart;
@@ -32,8 +30,8 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [StorefrontPermission(Permissions.Catalog.DisplayPrice)]
 public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequestContext request,
     CartFacade cartFacade, IShoppingCartService carts, IShippingService shipping,
-    IOrderCalculationService calculations, IOrderProcessingService processing, IStoreContext stores,
-    ICurrencyService currencies, IEventPublisher events, ILogger<CheckoutSessionsController> logger,
+    CheckoutReviewService reviews, IOrderProcessingService processing, IStoreContext stores,
+    ICurrencyService currencies, ILogger<CheckoutSessionsController> logger,
     CheckoutDraftStore drafts, CheckoutSessionState sessionState, CheckoutOptions checkoutOptions,
     CheckoutAddressChecks addressChecks, OfflineCheckoutEligibility offlineEligibility,
     CheckoutAttemptStore attempts, CheckoutDeliveryService deliveryScheduling, ILocalizationService? localization = null) : StorefrontController
@@ -364,8 +362,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (attempt?.SessionId == id) return Error(409, "checkout_attempt_exists");
         if (attempt != null && attempt.Status == "started" && !await attempts.OrderExistsAsync(attempt.SessionId, ct))
             return Error(409, "checkout_attempt_requires_reconciliation");
-        var reviewed = await GetReview(id, null, ct);
-        if (reviewed.Error != null) return reviewed.Error;
+        var reviewed = await reviews.GetAsync(id, null, ct);
+        if (reviewed.ErrorStatus is int status) return ReviewError(reviewed, status);
         return Ok(StorefrontCurrencyDisplay.Review(currencies, reviewed.Review!));
     }
 
@@ -394,8 +392,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (existing != null && existing.Status == "started" && !await attempts.OrderExistsAsync(existing.SessionId, ct))
             return Error(409, "checkout_attempt_requires_reconciliation");
 
-        var reviewed = await GetReview(id, input.Revision, ct);
-        if (reviewed.Error != null) return reviewed.Error;
+        var reviewed = await reviews.GetAsync(id, input.Revision, ct);
+        if (reviewed.ErrorStatus is int status) return ReviewError(reviewed, status);
         var quote = reviewed.Review!;
         var acceptedPrimaryTotal = StorefrontCurrencyDisplay.AcceptedPrimaryTotal(currencies, quote, input);
         if (!acceptedPrimaryTotal.HasValue)
@@ -477,56 +475,14 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         return new(id, rejected ? "rejected" : "requiresReconciliation", null, null, null, !rejected);
     }
 
-    private sealed record ReviewResult(CheckoutDraft? Draft = null, CheckoutReviewDto? Review = null, ObjectResult? Error = null);
-
-    private async Task<ReviewResult> GetReview(Guid id, int? revision, CancellationToken ct)
+    private ObjectResult ReviewError(CheckoutReviewResult reviewed, int status)
     {
-        var draft = drafts.Read();
-        if (draft == null || draft.Id != id) return new(Error: Error(404, "checkout_session_not_found"));
-        if (draft.ExpiresAt <= DateTime.UtcNow || revision.HasValue && revision != draft.Revision)
-            return new(Error: Error(409, "stale_checkout_revision"));
-        if (draft.PreparedCartFingerprint == null || !sessionState.NativeSelectionsMatch(draft) ||
-            draft.PreparedCartFingerprint != await sessionState.RawCartFingerprint(ct) || !await addressChecks.AddressesCurrent(draft, ct))
-            return new(Error: Error(409, "checkout_review_stale"));
-        var native = await NativeCart();
-        if (!await deliveryScheduling.IsCompleteAsync(draft, ct)) return new(Error: Error(409, "delivery_slot_required_or_expired"));
-        if (!await offlineEligibility.SupportsAsync(native, draft)) return new(Error: Error(409, "checkout_requires_browser"));
-        if (native.IsShippingRequired)
-        {
-            var offered = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
-            if (offered?.Count(x => x.Id == draft.Shipping!.Id &&
-                string.Equals(x.Provider, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase) &&
-                x.Rate == draft.Shipping.Rate) != 1) return new(Error: Error(409, "shipping_rate_changed"));
-        }
-        var warnings = new List<string>();
-        var validating = new ValidatingCartEvent(native, warnings);
-        await events.PublishAsync(validating);
-        if (validating.Result != null || warnings.Count > 0) return new(Error: Error(422, "checkout_native_validation_failed"));
-        var payment = new ProcessPaymentRequest { CustomerId = request.Customer.Id, StoreId = request.StoreId,
-            OrderGuid = id, PaymentMethodSystemName = draft.Payment!.SystemName,
-            DeliveryReservationId = draft.DeliveryReservationId, DeliveryReservationVersion = draft.DeliveryReservationVersion };
-        var (validationWarnings, _) = await processing.ValidateOrderPlacementAsync(payment, customer: request.Customer);
-        if (validationWarnings.Count > 0)
-        {
-            var problem = new ProblemDetails { Status = 422, Title = "checkout_native_validation_failed" };
-            problem.Extensions["warnings"] = validationWarnings;
-            return new(Error: UnprocessableEntity(problem));
-        }
-        var total = await calculations.GetShoppingCartTotalAsync(native, new ShoppingCartTotalOptions { UseRequestCache = false });
-        if (total.Total == null) return new(Error: Error(422, "checkout_total_unavailable"));
-        // Use the denomination attached to the actual calculated Money, not the
-        // customer's display currency or an independently inferred current setting.
-        var baseCurrencyCode = total.Total.Value.Currency?.CurrencyCode;
-        if (string.IsNullOrWhiteSpace(baseCurrencyCode) || baseCurrencyCode != currencies.PrimaryCurrency?.CurrencyCode)
-            return new(Error: Error(409, "checkout_currency_changed"));
-        if (OnlineCheckoutPolicy.IsSupported(draft.Payment?.SystemName) &&
-            !OnlineCheckoutPolicy.IsValidAmount(total.Total.Value.Amount, baseCurrencyCode))
-            return new(Error: Error(422, "online_payment_requires_whole_rial_total"));
-        return new(draft, new CheckoutReviewDto(id, draft.Revision, baseCurrencyCode,
-            total.Total.Value.Amount, draft.PreparedCartFingerprint, true)
-        {
-            DeliverySelection = await deliveryScheduling.SelectedAsync(draft, ct)
-        });
+        if (reviewed.Warnings == null)
+            return Error(status, reviewed.ErrorCode!);
+
+        var problem = new ProblemDetails { Status = status, Title = reviewed.ErrorCode };
+        problem.Extensions["warnings"] = reviewed.Warnings;
+        return UnprocessableEntity(problem);
     }
 
     private sealed record LoadResult(CheckoutDraft? Draft = null, CartStateDto? Cart = null,

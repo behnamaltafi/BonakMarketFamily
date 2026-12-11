@@ -216,19 +216,25 @@ public sealed class CustomerAddressService(SmartDbContext db, AddressSettings se
         // Never delete or mutate an order snapshot.
         if (wasDefault)
         {
-            var candidates = await Owned(customer).Where(a => a.Id != id && a.Country != null &&
-                a.Country.TwoLetterIsoCode == "IR" && a.Country.Published && a.Country.AllowsBilling && a.Country.AllowsShipping)
-                .Include(a => a.Country).Include(a => a.StateProvince).OrderBy(a => a.Id).ToListAsync(ct);
-            int? replacement = null;
-            foreach (var candidate in candidates)
-            {
-                if (await addressService.IsAddressValidAsync(candidate)) { replacement = candidate.Id; break; }
-            }
+            var replacement = await FindReplacementDefaultAsync(customer, id, ct);
             SetDefault(customer, replacement);
         }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return 204;
+    }
+
+    private async Task<int?> FindReplacementDefaultAsync(Customer customer, int id, CancellationToken ct)
+    {
+        var candidates = await Owned(customer).Where(a => a.Id != id && a.Country != null &&
+            a.Country.TwoLetterIsoCode == "IR" && a.Country.Published && a.Country.AllowsBilling && a.Country.AllowsShipping)
+            .Include(a => a.Country).Include(a => a.StateProvince).OrderBy(a => a.Id).ToListAsync(ct);
+        int? replacement = null;
+        foreach (var candidate in candidates)
+        {
+            if (await addressService.IsAddressValidAsync(candidate)) { replacement = candidate.Id; break; }
+        }
+        return replacement;
     }
 
     private static void SetDefault(Customer customer, int? id)

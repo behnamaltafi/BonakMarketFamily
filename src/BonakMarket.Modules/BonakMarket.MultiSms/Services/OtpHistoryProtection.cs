@@ -16,11 +16,13 @@ public sealed class OtpHistoryProtection(IDataProtectionProvider protection)
     public string Capture(SmsSendRequest request, SmsGatewaySettings settings)
     {
         if (!settings.HistoryEnabled || !settings.ShowOtpCodeInHistory || request.Kind != SmsMessageKind.Otp ||
-            request.VerificationCode is not { Length: 6 } || !request.VerificationCode.All(char.IsAsciiDigit))
+            !IsValidCode(request.VerificationCode))
             return null;
 
         return _protector.Protect(request.VerificationCode, DiagnosticLifetime);
     }
+
+    private static bool IsValidCode(string code) => code is { Length: 6 } && code.All(char.IsAsciiDigit);
 
     public string Reveal(SmsMessage message, SmsGatewaySettings settings, bool development, DateTime now)
     {
@@ -32,7 +34,7 @@ public sealed class OtpHistoryProtection(IDataProtectionProvider protection)
         try
         {
             var code = _protector.Unprotect(message.Body);
-            return code is { Length: 6 } && code.All(char.IsAsciiDigit) ? code : null;
+            return IsValidCode(code) ? code : null;
         }
         catch (CryptographicException) { return null; }
         catch (FormatException) { return null; }

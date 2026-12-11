@@ -35,6 +35,15 @@ public static class ErpReceiptAutomationPolicy
             throw new ErpIntegrationException("erp_invoice_item_mismatch");
     }
 
+    internal static void ValidateReportedPlan(ErpSalesWriteEvidence evidence, ErpInvoice invoice, decimal amount,
+        ErpPaymentAutomationSettings policy)
+    {
+        if (evidence.Receipt == null || evidence.Receipt.InvoiceId != invoice.Id ||
+            evidence.Receipt.InvoiceNumber != invoice.Number || evidence.Receipt.Amount != amount ||
+            evidence.Receipt.BankAccountId != policy.BankAccountId || evidence.Receipt.CurrencyCode != policy.ReceiptCurrencyCode)
+            throw new ErpIntegrationException("erp_receipt_evidence_mismatch");
+    }
+
     /// <summary>Recognize only a single explicitly typed receipt identity.</summary>
     public static ErpSalesWriteDocument ReceiptDocument(IReadOnlyList<ErpSalesWriteDocument> documents)
     {

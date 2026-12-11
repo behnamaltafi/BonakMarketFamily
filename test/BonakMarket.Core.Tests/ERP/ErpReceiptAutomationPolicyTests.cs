@@ -51,6 +51,28 @@ public sealed class ErpReceiptAutomationPolicyTests
     }
 
     [Test]
+    public void Reported_receipt_plan_must_match_invoice_and_current_policy()
+    {
+        var evidence = Evidence();
+        var policy = new ErpPaymentAutomationSettings { BankAccountId = 1, ReceiptCurrencyCode = "IRT" };
+        Assert.DoesNotThrow(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(evidence, Invoice(), 12000m, policy));
+
+        Assert.That(Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence with { Receipt = null }, Invoice(), 12000m, policy)).Code, Is.EqualTo("erp_receipt_evidence_mismatch"));
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence, Invoice() with { Number = 203 }, 12000m, policy));
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence, Invoice(), 12001m, policy));
+        policy.BankAccountId = 2;
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence, Invoice(), 12000m, policy));
+        policy.BankAccountId = 1;
+        policy.ReceiptCurrencyCode = "IRR";
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence, Invoice(), 12000m, policy));
+    }
+
+    [Test]
     public void Readback_requires_exact_returned_receipt_and_settlement()
     {
         var receipts = new[] { new ErpReceiptLine(301, 401, null, 23, 0m, 0m, 12000m) };

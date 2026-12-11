@@ -30,7 +30,7 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
         var amount = ErpReceiptAutomationPolicy.ConvertAmount(payment.AmountRial, policy.ReceiptCurrencyCode);
         // Validate the configured provider flags, currency and bank identity without any HTTP.
         // Invoice ID 1 is only a validation placeholder; the real invoice is determined later.
-        var reference = "BM-P-" + order.LocalOrderId.Value.ToString(CultureInfo.InvariantCulture);
+        var reference = ReceiptReference(order.LocalOrderId.Value);
         var provider = providers.Resolve<IErpSalesWriteProvider>(route.Connection.Provider);
         _ = provider.PrepareReceipt(route.Connection, new ErpReceiptRequest(reference, payment.BusinessDate, 1,
             policy.BankAccountId.Value, amount, policy.ReceiptCurrencyCode));
@@ -142,20 +142,12 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
             var amount = ErpReceiptAutomationPolicy.ConvertAmount(evidence.Payment.AmountRial, policy.ReceiptCurrencyCode);
             if (reported)
             {
-                if (evidence.Receipt == null || evidence.Receipt.InvoiceId != invoice.Id ||
-                    evidence.Receipt.InvoiceNumber != invoice.Number || evidence.Receipt.Amount != amount ||
-                    evidence.Receipt.BankAccountId != policy.BankAccountId || evidence.Receipt.CurrencyCode != policy.ReceiptCurrencyCode)
-                    throw new ErpIntegrationException("erp_receipt_evidence_mismatch");
-                var document = ErpReceiptAutomationPolicy.ReceiptDocument(evidence.Documents);
-                var receipts = await ErpOrderReconciliationService.ReadAllAsync((skip, take) =>
-                    providers.Resolve<IErpSalesProvider>(receiptRoute.Connection.Provider)
-                        .GetReceiptsAsync(receiptRoute.Connection, skip, take, document.Id, ct), ct);
-                if (receipts.Count == 0 || settlements.Count == 0 || invoice.SettledAmount == 0m)
+                ErpReceiptAutomationPolicy.ValidateReportedPlan(evidence, invoice, amount, policy);
+                if (!await ReadAndVerifyReceiptAsync(receiptRoute.Connection, evidence, invoice, settlements, ct))
                 {
                     await WaitAsync(runId, target.Status, target.FinishedUtc ?? target.StartedUtc, ct);
                     return;
                 }
-                ErpReceiptAutomationPolicy.VerifyReceipt(evidence, receipts, settlements, invoice);
                 await journal.SaveReceiptVerifiedAsync(runId, evidence, ct);
                 return;
             }
@@ -168,7 +160,7 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
                 return;
             }
             ErpReceiptAutomationPolicy.ValidateInvoice(evidence, invoice, externalOrderId, lines, settlements, amount);
-            var reference = "BM-P-" + evidence.LocalOrderId.Value.ToString(CultureInfo.InvariantCulture);
+            var reference = ReceiptReference(evidence.LocalOrderId.Value);
             var plan = new ErpReceiptDispatchEvidence(invoice.Id, invoice.Number, policy.BankAccountId.Value,
                 amount, policy.ReceiptCurrencyCode, reference);
             var request = new ErpReceiptRequest(reference, dispatch.OrderDate, invoice.Id, plan.BankAccountId, amount, plan.CurrencyCode);
@@ -188,12 +180,23 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
                 await WaitAsync(runId, target.Status, reported ? target.FinishedUtc ?? target.StartedUtc : target.StartedUtc, ct);
                 return;
             }
-            await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Status == target.Status)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, reported ? "ReviewRequired" : "BlockedBeforeSubmit")
-                    .SetProperty(x => x.ErrorCode, ex.Code)
-                    .SetProperty(x => x.FinishedUtc, (DateTime?)DateTime.UtcNow), ct);
+            await CloseBeforeOrAfterSubmissionAsync(runId, target.Status, ex.Code, ct);
             throw;
         }
+    }
+
+    private async Task<bool> ReadAndVerifyReceiptAsync(ErpConnection connection, ErpSalesWriteEvidence evidence,
+        ErpInvoice invoice, IReadOnlyList<ErpSettlement> settlements, CancellationToken ct)
+    {
+        var document = ErpReceiptAutomationPolicy.ReceiptDocument(evidence.Documents);
+        var receipts = await ErpOrderReconciliationService.ReadAllAsync((skip, take) =>
+            providers.Resolve<IErpSalesProvider>(connection.Provider)
+                .GetReceiptsAsync(connection, skip, take, document.Id, ct), ct);
+        if (receipts.Count == 0 || settlements.Count == 0 || invoice.SettledAmount == 0m)
+            return false;
+
+        ErpReceiptAutomationPolicy.VerifyReceipt(evidence, receipts, settlements, invoice);
+        return true;
     }
 
     private async Task ValidateOrderSnapshotAsync(ErpConnection connection, ErpSalesWriteEvidence evidence, CancellationToken ct)
@@ -212,10 +215,7 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
     {
         if (sinceUtc < DateTime.UtcNow.AddDays(-7))
         {
-            await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Status == status)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, status == "ReceiptReported" ? "ReviewRequired" : "BlockedBeforeSubmit")
-                    .SetProperty(x => x.ErrorCode, "erp_receipt_verification_expired")
-                    .SetProperty(x => x.FinishedUtc, (DateTime?)DateTime.UtcNow), ct);
+            await CloseBeforeOrAfterSubmissionAsync(runId, status, "erp_receipt_verification_expired", ct);
             return;
         }
 
@@ -223,6 +223,15 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
         await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Status == status)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.AttemptNumber, x => (x.AttemptNumber ?? 0) + 1), ct);
     }
+
+    private Task<int> CloseBeforeOrAfterSubmissionAsync(int runId, string status, string errorCode, CancellationToken ct)
+        => db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Status == status)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, status == "ReceiptReported" ? "ReviewRequired" : "BlockedBeforeSubmit")
+                .SetProperty(x => x.ErrorCode, errorCode)
+                .SetProperty(x => x.FinishedUtc, (DateTime?)DateTime.UtcNow), ct);
+
+    private static string ReceiptReference(int orderId)
+        => "BM-P-" + orderId.ToString(CultureInfo.InvariantCulture);
 
     private static void EnsureConnection(ErpConnection connection, int connectionId, Guid version, string source)
     {

@@ -7,13 +7,15 @@ using BonakMarket.Core.Checkout.Shipping;
 using BonakMarket.Core.Common;
 using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Data;
+using BonakMarket.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
 
 namespace BonakMarket.StorefrontApi.Services;
 
-public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestContext request, CheckoutAddressChecks addressChecks, CheckoutDeliveryService deliveryScheduling)
+public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestContext request, CheckoutAddressChecks addressChecks, CheckoutDeliveryService deliveryScheduling,
+    CheckoutAttemptStore attempts, OfflineCheckoutEligibility offlineEligibility, ICurrencyService currencies)
 {
 
     internal async Task<string> RawCartFingerprint(CancellationToken ct)
@@ -51,6 +53,33 @@ public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestCon
         if (!ready) return step;
         if (!apiEligible) return "browserCheckout";
         return prepared ? "readReview" : "prepareReview";
+    }
+
+    internal async Task<CheckoutSessionDto> ToResponseAsync(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct, Func<string> checkoutUrl)
+    {
+        var dto = await ToDto(draft, state, native, ct, checkoutUrl);
+        var attempt = await attempts.ReadAsync(ct);
+        Guid? recoveryId = attempt?.SessionId == draft.Id ||
+            await attempts.RequiresReconciliationAsync(attempt, ct)
+            ? attempt!.SessionId : null;
+        if (recoveryId == null && await StorefrontScope.Orders(db, request.Customer, request.StoreId)
+            .AsNoTracking().AnyAsync(x => x.OrderGuid == draft.Id, ct))
+            recoveryId = draft.Id;
+
+        bool prepared = draft.PreparedCartFingerprint != null;
+        bool apiEligible = recoveryId == null && dto.ReadyForReview && draft.Payment != null &&
+            db.DataProvider.ProviderType == DbSystemType.SqlServer && await offlineEligibility.SupportsAsync(native, draft);
+        // Eligibility is not a quote: only GET review supplies a confirmable amount/fingerprint.
+        return dto with
+        {
+            ShippingMethod = dto.ShippingMethod == null ? null : StorefrontCurrencyDisplay.Shipping(currencies, dto.ShippingMethod),
+            ReviewPrepared = prepared,
+            CanPrepareReview = apiEligible && !prepared,
+            CanReadReview = apiEligible && prepared,
+            RequiresBrowserSession = recoveryId == null && !apiEligible && dto.ReadyForReview,
+            NextAction = NextAction(dto.CurrentStep, dto.ReadyForReview, prepared, apiEligible, recoveryId),
+            ConfirmationSessionId = recoveryId
+        };
     }
 
     internal async Task<CheckoutSessionDto> ToDto(CheckoutDraft draft, CartStateDto state, ShoppingCart native, CancellationToken ct, Func<string> checkoutUrl)

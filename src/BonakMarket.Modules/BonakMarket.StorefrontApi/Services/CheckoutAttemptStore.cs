@@ -29,6 +29,9 @@ public sealed class CheckoutAttemptStore(SmartDbContext db, StorefrontRequestCon
     internal Task<bool> OrderExistsAsync(Guid id, CancellationToken ct) => db.Orders.IgnoreQueryFilters().AsNoTracking()
         .AnyAsync(x => x.OrderGuid == id, ct);
 
+    internal async Task<bool> RequiresReconciliationAsync(CheckoutAttempt attempt, CancellationToken ct)
+        => attempt?.Status == "started" && !await OrderExistsAsync(attempt.SessionId, ct);
+
     internal async Task<bool> TryReserveAsync(CheckoutAttempt attempt, CheckoutDraft draft, CheckoutReviewDto quote, CancellationToken ct)
     {
         Guid id = attempt.SessionId;
@@ -38,7 +41,7 @@ public sealed class CheckoutAttemptStore(SmartDbContext db, StorefrontRequestCon
             var row = await AttemptRows().SingleOrDefaultAsync(ct);
             var latest = row == null ? null : JsonSerializer.Deserialize<CheckoutAttempt>(row.Value);
             if (latest != null && (latest.SessionId == id ||
-                latest.Status == "started" && !await OrderExistsAsync(latest.SessionId, ct)))
+                await RequiresReconciliationAsync(latest, ct)))
                 return false;
             if (row == null)
             {

@@ -32,13 +32,12 @@ public sealed class CustomerServicesController(SmartDbContext db, StorefrontRequ
         {
             orders = await StorefrontScope.Orders(db, request.Customer, request.StoreId).CountAsync(ct);
             if (await Allowed(StorefrontPermissions.Returns))
-                returns = await db.ReturnCases.CountAsync(x => x.CustomerId == request.Customer.Id && x.StoreId == request.StoreId, ct);
+                returns = await StorefrontScope.Returns(db, request.Customer, request.StoreId).CountAsync(ct);
         }
         if (!settings.HideBackInStockSubscriptionsTab && await Allowed(StorefrontPermissions.StockSubscriptions))
-            stock = await db.BackInStockSubscriptions.CountAsync(x => x.CustomerId == request.Customer.Id && x.StoreId == request.StoreId, ct);
+            stock = await StorefrontScope.StockSubscriptions(db, request.Customer, request.StoreId).CountAsync(ct);
         if (rewards.Enabled && await Allowed(StorefrontPermissions.RewardPoints))
-            points = await db.RewardPointsHistory.AsNoTracking().Where(x => x.CustomerId == request.Customer.Id)
-                .OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id)
+            points = await StorefrontScope.RewardHistory(db, request.Customer)
                 .Select(x => (int?)x.PointsBalance).FirstOrDefaultAsync(ct) ?? 0;
         return Ok(new CustomerSummaryDto(cart, wishlist, orders, returns, stock, points,
             await CustomerGuildPolicy.RequiresGuildAsync(db, request.Customer, ct)));

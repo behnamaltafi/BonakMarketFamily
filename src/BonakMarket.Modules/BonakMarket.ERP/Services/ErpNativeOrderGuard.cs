@@ -99,7 +99,7 @@ public sealed class ErpNativeOrderGuard(SmartDbContext db, ErpProviderResolver p
     internal async Task<(ErpOrderRequest Request, ErpSalesWriteEvidence Evidence)> RebuildEvidenceAsync(
         ErpConnection connection, ErpSalesWriteEvidence evidence, CancellationToken ct)
     {
-        var request = await nativeOrders.BuildAsync(connection, evidence.LocalOrderId.Value, evidence.StoreId.Value,
+        var request = await BuildAsync(connection, evidence.LocalOrderId.Value, evidence.StoreId.Value,
             evidence.Dispatch.OrderDate, ct);
         var rebuilt = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", request.ReferenceKey, request, request,
             evidence.LocalOrderId, evidence.StoreId);

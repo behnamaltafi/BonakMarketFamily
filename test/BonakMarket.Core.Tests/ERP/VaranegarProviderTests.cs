@@ -30,6 +30,27 @@ public class VaranegarProviderTests
     };
 
     [Test]
+    public void Catalog_application_capability_resolves_without_enabling_writes()
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply("""{"value":[]}"""));
+        var provider = Provider(handler);
+        var resolver = new ErpProviderResolver(new IErpProvider[] { provider });
+        Assert.That(resolver.Supports("Varanegar", typeof(IErpCatalogApplicationProvider)), Is.True);
+        Assert.That(resolver.Resolve<IErpCatalogApplicationProvider>("Varanegar"), Is.SameAs(provider));
+
+        var connection = Connection();
+        connection.ProviderSettingsJson = provider.DefaultSettingsJson;
+        var settings = resolver.Resolve<IErpCatalogApplicationProvider>("Varanegar").GetApplicationSettings(connection);
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.EnablePublicPriceSync, Is.False);
+            Assert.That(settings.EnableDraftStockSync, Is.False);
+            Assert.That(settings.EnableLiveStockSync, Is.False);
+            Assert.That(handler.Requests, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task Product_mapping_preserves_identity_units_and_activity()
     {
         using var handler = new ErpTestHttpHandler(_ => Reply("""

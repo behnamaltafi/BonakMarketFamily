@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -13,6 +14,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
 using Moq;
 using NUnit.Framework;
 using BonakMarket.Core.Checkout.Orders;
@@ -443,6 +445,35 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         db.Set<PaymentAttempt>().Add(attempt);
         await db.SaveChangesAsync(Ct);
         return attempt;
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Callback_applies_only_persisted_verification_and_is_idempotent(bool verified)
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = verified ? await SeedVerifiedAttemptAsync(snapshot) : await SeedAwaitingAttemptAsync(snapshot);
+        using var handler = new FakeBank(_ => Task.FromResult(
+            Reply($"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012","amount":1000}""")));
+        using var http = new HttpClient(handler);
+        await using var db = CreateContext();
+        var native = NativeSettlement(db);
+        var lifecycle = new OnlinePaymentLifecycle(Coordinator(db, http), null, null);
+        var worker = new OnlinePaymentEndpointWorker(db, null, lifecycle, Settlement(db, native));
+        var provider = PardakhtNovinProvider.SystemName;
+        var origin = OnlinePaymentPolicy.BuildCallbackUrl(new Uri("https://store.example.test/"), attempt.PublicId, provider);
+        var fields = new[] { new KeyValuePair<string, StringValues>("Token", attempt.Authority) };
+        var expected = verified ? OnlinePaymentCallbackOutcome.AlreadyVerified : OnlinePaymentCallbackOutcome.ConfirmationObserved;
+
+        Assert.That(await worker.ObserveAsync(provider, attempt.PublicId, origin, fields, Ct), Is.EqualTo(expected));
+        Assert.That(await worker.ObserveAsync(provider, attempt.PublicId, origin, fields, Ct), Is.EqualTo(expected));
+        Assert.That(handler.Calls, Is.EqualTo(verified ? 0 : 1));
+        native.Verify(x => x.MarkOrderAsPaidAsync(It.IsAny<Order>()), verified ? Times.Once() : Times.Never());
+
+        var order = await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == snapshot.OrderId, Ct);
+        Assert.That(order.PaymentStatus, Is.EqualTo(verified ? PaymentStatus.Paid : PaymentStatus.Pending));
+        Assert.That(await db.Set<OutboxMessage>().AsNoTracking().CountAsync(x => x.MessageId == attempt.PublicId, Ct),
+            Is.EqualTo(verified ? 1 : 0));
     }
 
     [Test]

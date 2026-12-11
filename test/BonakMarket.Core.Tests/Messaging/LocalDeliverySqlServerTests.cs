@@ -2,9 +2,16 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using BonakMarket.Core.Messaging;
+using BonakMarket.MultiSms.Configuration;
+using BonakMarket.MultiSms.Domain;
+using BonakMarket.MultiSms.Services;
 using BonakMarket.Core.Data;
 using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Contracts;
@@ -487,6 +494,52 @@ public sealed class LocalDeliverySqlServerTests
         Assert.That(entries.Count, Is.EqualTo(2));
         Assert.That(entries.Any(x => x.ActorCustomerId == 42), Is.True);
         Assert.That(entries.Any(x => x.MessageRowId == pending), Is.True);
+    }
+
+    [Test]
+    public async Task DashboardDueCountRespectsPartitionOrderingRetryAndPause()
+    {
+        await SeedPendingAsync(CreateEnvelope() with { PartitionKey = "order:42" });
+        await SeedPendingAsync(CreateEnvelope() with { PartitionKey = "order:42" });
+        int retry = await SeedPendingAsync(CreateEnvelope());
+        await using var db = CreateContext();
+        await db.Set<OutboxMessage>().Where(x => x.Id == retry).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Status, OutboxStatus.RetryScheduled)
+            .SetProperty(x => x.NextRetryOnUtc, (DateTime?)DateTime.UtcNow.AddMinutes(-1)));
+
+        var queries = new MessageAdminQueries(db);
+        var settings = new MessagingSettings { EnablePartitionOrdering = true, EnableAutomaticRetry = true };
+        Assert.That(await queries.CountDueAsync(ProcessingOptions.From(settings), CancellationToken.None), Is.EqualTo(2));
+        settings.EnableAutomaticRetry = false;
+        Assert.That(await queries.CountDueAsync(ProcessingOptions.From(settings), CancellationToken.None), Is.EqualTo(1));
+        settings.EnablePartitionOrdering = false;
+        Assert.That(await queries.CountDueAsync(ProcessingOptions.From(settings), CancellationToken.None), Is.EqualTo(2));
+        settings.OutboxProcessingEnabled = false;
+        Assert.That(await queries.CountDueAsync(ProcessingOptions.From(settings), CancellationToken.None), Is.Zero);
+    }
+
+    [Test]
+    public async Task SmsHistoryNeverFlushesCallerBusinessChanges()
+    {
+        await using var caller = CreateContext();
+        caller.Set<MessagingTestRecord>().Add(new MessagingTestRecord { Name = "not-committed" });
+        var factory = new Mock<IDbContextFactory<SmartDbContext>>();
+        factory.Setup(x => x.CreateDbContextAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => (SmartDbContext)CreateContext());
+        var history = new SmsHistoryStore(caller, factory.Object, NullLogger<SmsHistoryStore>.Instance,
+            new OtpHistoryProtection(new EphemeralDataProtectionProvider()));
+        var message = await history.BeginAsync(new SmsSendRequest("+989123456789", "sample", SmsMessageKind.General),
+            new SmsGatewaySettings { HistoryEnabled = true }, CancellationToken.None);
+        Assert.That(message, Is.Not.Null);
+        await history.RecordAttemptAsync(message, "Mock", "FreeText", "Accepted", "receipt", null,
+            DateTime.UtcNow, 1, CancellationToken.None);
+
+        await using var check = CreateContext();
+        Assert.That(await check.Set<MessagingTestRecord>().CountAsync(), Is.Zero);
+        Assert.That(caller.ChangeTracker.HasChanges(), Is.True);
+        Assert.That(await check.Set<SmsMessage>().CountAsync(x => x.Id == message.Id &&
+            x.Status == "Accepted" && x.AttemptCount == 1), Is.EqualTo(1));
+        Assert.That(await check.Set<SmsSendAttempt>().CountAsync(x => x.SmsMessageId == message.Id), Is.EqualTo(1));
     }
 
     private async Task<int> SeedPendingAsync(MessageEnvelope envelope)

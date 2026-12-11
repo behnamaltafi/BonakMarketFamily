@@ -16,7 +16,7 @@ using BonakMarket.Messaging.Domain;
 namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>Applies independently verified money via the native order service and existing outbox.
-/// No provisional confirmation or public endpoint can invoke this service.</summary>
+/// Correlated callbacks may reach this boundary only for persisted verification; provisional confirmations cannot.</summary>
 internal sealed class OnlinePaymentSettlementService(
     SmartDbContext db, IOrderProcessingService orders, ICurrencyService currencies, IOutboxPublisher outbox)
 {

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
+using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Domain;
 using BonakMarket.Messaging.Models;
 
@@ -59,8 +60,9 @@ public sealed class MessageAdminQueries(SmartDbContext db)
         return query;
     }
 
-    public async Task<MessageDashboardModel> DashboardAsync(CancellationToken ct)
+    public async Task<MessageDashboardModel> DashboardAsync(MessagingSettings settings, CancellationToken ct)
     {
+        var options = ProcessingOptions.From(settings);
         var outgoing = Rows(false);
         var incoming = Rows(true);
         // Both queue enums share the persisted status codes used by this combined projection.
@@ -77,10 +79,20 @@ public sealed class MessageAdminQueries(SmartDbContext db)
             OldestWaitingUtc = await waiting.MinAsync(x => (DateTime?)x.CreatedOnUtc, ct),
             ExpiredLeases = await db.Set<OutboxMessage>().CountAsync(x => x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow, ct)
                 + await db.Set<InboxMessage>().CountAsync(x => x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow, ct),
-            DueMessages = await QueueQueries.DueOutbox(db, false).CountAsync(ct)
-                + await QueueQueries.DueInbox(db, false).CountAsync(ct),
+            DueMessages = await CountDueAsync(options, ct),
             RedactedMessages = await combined.CountAsync(x => x.RedactedOnUtc.HasValue, ct)
         };
+    }
+
+    internal async Task<int> CountDueAsync(ProcessingOptions options, CancellationToken ct)
+    {
+        int outgoing = options.OutboxEnabled
+            ? await QueueQueries.DueOutbox(db, options.PartitionOrdering, options.AutomaticRetry).CountAsync(ct)
+            : 0;
+        int incoming = options.InboxEnabled
+            ? await QueueQueries.DueInbox(db, options.PartitionOrdering, options.AutomaticRetry).CountAsync(ct)
+            : 0;
+        return outgoing + incoming;
     }
 
     public async Task<MessageDetailsModel> DetailsAsync(bool inbox, int id, int page, CancellationToken ct)

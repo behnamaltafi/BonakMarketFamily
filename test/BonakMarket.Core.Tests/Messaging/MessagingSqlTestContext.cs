@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using BonakMarket.Core.Data;
 using BonakMarket.Messaging.Domain;
+using BonakMarket.MultiSms.Domain;
 
 namespace BonakMarket.Core.Tests.Messaging;
 
@@ -22,6 +23,8 @@ internal sealed class MessagingSqlTestContext(DbContextOptions<MessagingSqlTestC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<MessagingTestRecord>();
+        modelBuilder.Entity<SmsMessage>();
+        modelBuilder.Entity<SmsSendAttempt>();
         CreateModel(modelBuilder, new[] { typeof(OutboxMessage).Assembly });
     }
 }

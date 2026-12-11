@@ -10,12 +10,13 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Stores;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 using BonakMarket.PaymentGateway.Services;
 using BonakMarket.Scheduling;
 
 namespace BonakMarket.PaymentGateway.Tasks;
 
-/// <summary>Opt-in reconciliation of verified payments and documented Zarinpal recovery.</summary>
+/// <summary>Opt-in reconciliation of verified payments and documented provider recovery.</summary>
 public sealed class PaymentRecoveryTask(SmartDbContext db, IServiceScopeFactory scopes) : ITask
 {
     private const int PageSize = 50;
@@ -35,7 +36,9 @@ public sealed class PaymentRecoveryTask(SmartDbContext db, IServiceScopeFactory 
                 x.UpdatedOnUtc <= cutoff && (x.Status == PaymentAttemptStatus.Succeeded ||
                 (x.ProviderSystemName == ZarinpalProvider.SystemName && x.Authority != null &&
                     (x.Status == PaymentAttemptStatus.AwaitingPayment || x.Status == PaymentAttemptStatus.Unknown ||
-                     x.Status == PaymentAttemptStatus.Verifying))));
+                     x.Status == PaymentAttemptStatus.Verifying)) ||
+                (x.ProviderSystemName == BehpardakhtProvider.SystemName && x.ConfirmationStartedOnUtc.HasValue &&
+                    (x.Status == PaymentAttemptStatus.Unknown || x.Status == PaymentAttemptStatus.Verifying))));
         int lastId = 0;
         while (true)
         {

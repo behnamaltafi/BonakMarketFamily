@@ -63,3 +63,7 @@ Native reuse audit: Identity/SmsOtpLoginService, native UserManager and verified
 - Reuse the version-bound credential bundle and native admin configuration. A merchant-confirmed standard full-amount, exclusive order-ID namespace contract is explicitly required; legacy bundles default to false and history freeze is preserved.
 - Authenticated combined VerifySettle 0/45 is final only under that contract. Code 43 permits one separate Settle under the durable claim; uncertain results remain reserved. Callback FinalAmount may contradict but never establish evidence.
 - Source: publicly accessible Mellat Internet Payment Gateway guide v1.39; actual terminal contract and staging tests remain mandatory. No migration or storefront API change. Fake SQL cases cover default and confirmed terminal outcomes; not executed.
+
+### Phase 11 — Mellat read-only recovery
+
+Reuse the existing recovery scheduler, immutable merchant credential resolution, revision-checked shared evidence persistence and native settlement. Mellat Inquiry requires a previously claimed sale reference; code 45 alone establishes completed settlement under the confirmed standard contract. No automatic replay, reversal, or release on ambiguous results. Source: Mellat guide v1.39, Inquiry and response code tables. Build/test/live verification not run.

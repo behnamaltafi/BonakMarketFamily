@@ -11,6 +11,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Stores;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 namespace BonakMarket.PaymentGateway.Services;
 
@@ -229,6 +230,25 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
             return false;
         }
 
+        return await PersistRecoveredEvidenceAsync(snapshot, result.Status, result.ReferenceId, ct);
+    }
+
+    /// <summary>Accepts only explicit authenticated Mellat settlement evidence.</summary>
+    internal Task<bool> PersistRecoveredBehpardakhtAsync(PaymentAttempt snapshot, int? status, CancellationToken ct)
+    {
+        RequireIndependentUnitOfWork();
+        if (adapter.SystemName != BehpardakhtProvider.SystemName || snapshot.ProviderSystemName != adapter.SystemName ||
+            status != 45 || string.IsNullOrWhiteSpace(snapshot.ConfirmationCandidateReferenceId))
+        {
+            return Task.FromResult(false);
+        }
+
+        return PersistRecoveredEvidenceAsync(snapshot, status.Value, snapshot.ConfirmationCandidateReferenceId, ct);
+    }
+
+    private async Task<bool> PersistRecoveredEvidenceAsync(PaymentAttempt snapshot, int? status, string referenceId,
+        CancellationToken ct)
+    {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var attempt = await ReadCallbackAttemptAsync(snapshot.StoreId, snapshot.PublicId, ct);
         if (attempt == null || attempt.Revision != snapshot.Revision ||
@@ -236,10 +256,10 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
             !attempt.HoldsOrderReservation || !attempt.ConfirmationStartedOnUtc.HasValue ||
             !OnlinePaymentPolicy.HasExactRialGatewayAmount(attempt) ||
             (attempt.ConfirmationReportedAmount.HasValue && attempt.ConfirmationReportedAmount != attempt.GatewayAmount) ||
-            (attempt.ConfirmationReferenceId != null && attempt.ConfirmationReferenceId != result.ReferenceId) ||
+            (attempt.ConfirmationReferenceId != null && attempt.ConfirmationReferenceId != referenceId) ||
             await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(x =>
                 x.Id != attempt.Id && x.ProviderSystemName == attempt.ProviderSystemName &&
-                x.MerchantAccountId == attempt.MerchantAccountId && x.ReferenceId == result.ReferenceId, ct))
+                x.MerchantAccountId == attempt.MerchantAccountId && x.ReferenceId == referenceId, ct))
         {
             return false;
         }
@@ -250,9 +270,9 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
             var now = DateTime.UtcNow;
             if (attempt.Status == PaymentAttemptStatus.Verifying && !attempt.ConfirmationObservedOnUtc.HasValue)
             {
-                attempt.RecordConfirmationObservation(result.Status, result.ReferenceId, null, true, now);
+                attempt.RecordConfirmationObservation(status, referenceId, null, true, now);
             }
-            attempt.RecordVerifiedPayment(attempt.Authority, result.ReferenceId, attempt.GatewayAmount,
+            attempt.RecordVerifiedPayment(attempt.Authority, referenceId, attempt.GatewayAmount,
                 PaymentAmountUnit.Rial, now);
             await PersistAttemptAndCommitAsync(attempt, transaction, ct);
             return true;

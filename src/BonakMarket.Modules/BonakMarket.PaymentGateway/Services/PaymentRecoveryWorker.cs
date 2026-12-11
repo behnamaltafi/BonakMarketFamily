@@ -5,13 +5,16 @@ using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>Recovers one unresolved payment in a fresh store-scoped unit of work.</summary>
 internal sealed class PaymentRecoveryWorker(SmartDbContext db, OnlinePaymentSettlementService settlement,
     ZarinpalConfigurationService configurations, ZarinpalClient client,
-    OnlinePaymentCoordinator<string, ZarinpalCallbackInput> coordinator)
+    OnlinePaymentCoordinator<string, ZarinpalCallbackInput> coordinator,
+    BehpardakhtConfigurationService mellatConfigurations, BehpardakhtClient mellatClient,
+    OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput> mellatCoordinator)
 {
     internal async Task RecoverAsync(int storeId, Guid paymentId, string provider, DateTime cutoff, CancellationToken ct)
     {
@@ -32,6 +35,12 @@ internal sealed class PaymentRecoveryWorker(SmartDbContext db, OnlinePaymentSett
         if (attempt.Status == PaymentAttemptStatus.Succeeded)
         {
             await settlement.ApplyAsync(storeId, paymentId, provider, ct);
+            return;
+        }
+
+        if (provider == BehpardakhtProvider.SystemName)
+        {
+            await RecoverMellatAsync(attempt, ct);
             return;
         }
 
@@ -74,5 +83,27 @@ internal sealed class PaymentRecoveryWorker(SmartDbContext db, OnlinePaymentSett
         }
 
         await settlement.ApplyAsync(storeId, paymentId, provider, ct);
+    }
+
+    private async Task RecoverMellatAsync(PaymentAttempt attempt, CancellationToken ct)
+    {
+        if (attempt.Status is not (PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Verifying) ||
+            !attempt.ConfirmationStartedOnUtc.HasValue || !attempt.OriginalOrderGuid.HasValue ||
+            !attempt.OriginalCustomerId.HasValue || !OnlinePaymentPolicy.HasExactRialGatewayAmount(attempt))
+        {
+            return;
+        }
+
+        var credential = BehpardakhtCredentialProtection.Parse(await mellatConfigurations.CredentialStore.ResolveAsync(attempt, ct));
+        if (credential?.StandardSaleAmountConfirmed != true)
+        {
+            return;
+        }
+
+        var status = await mellatClient.RecoverSettlementAsync(attempt, credential, ct);
+        if (await mellatCoordinator.PersistRecoveredBehpardakhtAsync(attempt, status, ct))
+        {
+            await settlement.ApplyAsync(attempt.StoreId, attempt.PublicId, attempt.ProviderSystemName, ct);
+        }
     }
 }

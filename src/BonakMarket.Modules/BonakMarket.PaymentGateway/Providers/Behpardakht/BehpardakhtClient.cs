@@ -78,6 +78,31 @@ internal sealed class BehpardakhtClient(HttpClient http)
         BehpardakhtCallbackInput callback, CancellationToken ct)
         => ObserveAsync("bpInquiryRequest", attempt, credentials, callback, ct);
 
+    /// <summary>Read-only recovery of a previously committed confirmation claim.</summary>
+    internal async Task<int?> RecoverSettlementAsync(PaymentAttempt attempt, BehpardakhtCredentials credentials,
+        CancellationToken ct)
+    {
+        if (attempt == null || attempt.Status is not (PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Verifying))
+        {
+            return null;
+        }
+        ValidateAttempt(attempt, credentials, attempt.Status);
+        if (!credentials.StandardSaleAmountConfirmed || !attempt.ConfirmationStartedOnUtc.HasValue ||
+            !IsSafeRefId(attempt.Authority) ||
+            !long.TryParse(attempt.ConfirmationCandidateReferenceId, NumberStyles.None, CultureInfo.InvariantCulture, out long reference) ||
+            reference <= 0)
+        {
+            return null;
+        }
+
+        // Inquiry is about prior verification; only explicit already-settled code 45
+        // establishes settlement. Neither 0 nor 43 is sufficient here.
+        var result = await CallAsync("bpInquiryRequest", credentials, attempt.Id, ct,
+            new XElement("saleOrderId", attempt.Id),
+            new XElement("saleReferenceId", reference));
+        return TryCode(result, out int status) ? status : null;
+    }
+
     private async Task<int?> ObserveAsync(string operation, PaymentAttempt attempt, BehpardakhtCredentials credentials,
         BehpardakhtCallbackInput callback, CancellationToken ct)
     {

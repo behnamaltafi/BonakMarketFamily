@@ -124,10 +124,7 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
         {
             var customer = await _db.Customers.IncludeCustomerRoles().FirstOrDefaultAsync(
                 x => x.Id == binding.CustomerId, ct);
-            if (customer is null || !customer.Active || customer.Deleted || !customer.IsRegistered() ||
-                !await _signInManager.CanSignInAsync(customer) ||
-                (_userManager.SupportsUserLockout && await _userManager.IsLockedOutAsync(customer)) ||
-                (_userManager.SupportsUserTwoFactor && await _userManager.GetTwoFactorEnabledAsync(customer)))
+            if (!await CanLoginAsync(customer))
             {
                 return;
             }
@@ -263,10 +260,7 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
         {
             customer = await _db.Customers.IncludeCustomerRoles()
                 .FirstOrDefaultAsync(x => x.Id == binding.CustomerId, ct);
-            if (customer is null || customer.Deleted || !customer.Active || !customer.IsRegistered() ||
-                !await _signInManager.CanSignInAsync(customer) ||
-                (_userManager.SupportsUserLockout && await _userManager.IsLockedOutAsync(customer)) ||
-                (_userManager.SupportsUserTwoFactor && await _userManager.GetTwoFactorEnabledAsync(customer)))
+            if (!await CanLoginAsync(customer))
             {
                 return null;
             }
@@ -416,6 +410,16 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
             _db.ChangeTracker.Clear();
             return null;
         }
+    }
+
+    private async Task<bool> CanLoginAsync(Customer customer)
+    {
+        if (customer is null || !customer.Active || customer.Deleted || !customer.IsRegistered())
+            return false;
+
+        return await _signInManager.CanSignInAsync(customer) &&
+            (!_userManager.SupportsUserLockout || !await _userManager.IsLockedOutAsync(customer)) &&
+            (!_userManager.SupportsUserTwoFactor || !await _userManager.GetTwoFactorEnabledAsync(customer));
     }
 
     public Task<bool> IsProfileIncompleteAsync(int customerId, CancellationToken ct = default)

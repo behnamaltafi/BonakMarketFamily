@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BonakMarket.ERP.Domain;
 
 namespace BonakMarket.ERP.Services;
 public static class ErpSettingsJson
@@ -17,4 +18,15 @@ public static class ErpSettingsJson
         catch (JsonException) { throw new ErpIntegrationException("invalid_settings"); }
     }
     public static string Write<T>(T value) => JsonSerializer.Serialize(value, Options);
+
+    // Preserve the saved version unless the serialized provider policy has changed.
+    internal static void ApplyProviderSettings<T>(ErpConnection connection, string before, T value)
+    {
+        var after = Write(value);
+        if (before != after)
+        {
+            connection.ProviderSettingsJson = after;
+            connection.ConfigurationVersion = Guid.NewGuid();
+        }
+    }
 }

@@ -93,12 +93,7 @@ public sealed class ErpContractPricingController(SmartDbContext db, ErpProviderR
                 if (model.IncludesTax != tax.PricesIncludeTax)
                     throw new ErpIntegrationException("catalog_tax_basis_mismatch");
 
-                var after = ErpSettingsJson.Write(settings);
-                if (before != after)
-                {
-                    connection.ProviderSettingsJson = after;
-                    connection.ConfigurationVersion = Guid.NewGuid();
-                }
+                ErpSettingsJson.ApplyProviderSettings(connection, before, settings);
                 providers.Resolve<IErpProviderConfiguration>(connection.Provider).Validate(connection);
 
                 if (route == null)

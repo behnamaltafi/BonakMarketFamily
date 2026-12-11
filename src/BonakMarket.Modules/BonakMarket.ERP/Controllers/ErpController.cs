@@ -313,12 +313,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
                 policy.StockInSmallestUnitVerified = model.StockInSmallestUnitVerified;
                 policy.MaxSnapshotAgeMinutes = model.MaxSnapshotAgeMinutes;
                 ErpCatalogApplicationPolicy.Validate(policy);
-                var after = ErpSettingsJson.Write(providerSettings);
-                if (before != after)
-                {
-                    connection.ProviderSettingsJson = after;
-                    connection.ConfigurationVersion = Guid.NewGuid();
-                }
+                ErpSettingsJson.ApplyProviderSettings(connection, before, providerSettings);
                 resolver.Resolve<IErpProviderConfiguration>(connection.Provider).Validate(connection);
             }
 

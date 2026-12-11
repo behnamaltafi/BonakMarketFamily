@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
 using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Services;
 
 namespace BonakMarket.PaymentGateway.Providers.Behpardakht;
 
@@ -183,10 +184,7 @@ internal sealed class BehpardakhtClient(HttpClient http)
     private static void ValidateAttempt(PaymentAttempt attempt, BehpardakhtCredentials credentials, PaymentAttemptStatus status)
     {
         ArgumentNullException.ThrowIfNull(attempt);
-        if (attempt.Id <= 0 || attempt.ProviderSystemName != BehpardakhtProvider.SystemName ||
-            attempt.CurrencyCode != "IRR" || attempt.GatewayAmountUnit != PaymentAmountUnit.Rial ||
-            attempt.GatewayAmount <= 0 || attempt.GatewayAmount != attempt.Amount ||
-            attempt.Status != status || !attempt.HoldsOrderReservation ||
+        if (!OnlinePaymentPolicy.IsValidGatewayAttempt(attempt, BehpardakhtProvider.SystemName, status) ||
             !attempt.OriginalOrderGuid.HasValue || !attempt.OriginalCustomerId.HasValue)
         {
             throw new InvalidOperationException("Invalid persisted Behpardakht payment intent.");

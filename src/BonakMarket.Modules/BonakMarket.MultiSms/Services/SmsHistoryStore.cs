@@ -190,5 +190,3 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
         => await _db.Set<SmsSendAttempt>().AsNoTracking()
             .Where(x => x.SmsMessageId == messageId).OrderBy(x => x.Id).ToListAsync(ct);
 }
-
-public sealed record SmsHistoryModelData(IReadOnlyList<SmsMessage> Items, int Total);

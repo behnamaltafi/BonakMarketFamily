@@ -23,7 +23,9 @@ No live PSP calls or confirmed financial results were tested.
   settings, with one credential resolution path.
 - OnlinePaymentSettlementService applies independently verified evidence using
   the native order service and existing Messaging outbox in one transaction.
-  It is not registered or invoked by provisional responses.
+  A correlated callback for an already verified attempt invokes this service;
+  provisional responses cannot invoke it or promote an attempt to verified.
+  Provider-specific authoritative finality and amount binding are still release blockers.
 
 ## Admin
 

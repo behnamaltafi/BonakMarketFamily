@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Query;
 using BonakMarket.Core.Common;
+using BonakMarket.Core.Common.Services;
 using BonakMarket.Identity.Models;
 
 namespace BonakMarket.Identity.Queries;
@@ -24,8 +25,7 @@ public static class LocationQueries
     /// <summary>Returns published cities in the requested published Iranian province.</summary>
     public static IQueryable<City> Cities(IQueryable<City> cities, int countryId, int provinceId, LocationListRequest request)
     {
-        var query = cities.Where(c => c.StateProvinceId == provinceId && c.Published &&
-            c.StateProvince.Published && c.StateProvince.CountryId == countryId);
+        var query = AddressGeography.SelectableCities(cities, countryId, provinceId);
         if (request.Id.HasValue)
             query = query.Where(c => c.Id == request.Id.Value);
 

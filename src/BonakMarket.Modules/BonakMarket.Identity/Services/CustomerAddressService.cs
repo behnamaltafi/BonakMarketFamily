@@ -183,13 +183,14 @@ public sealed class CustomerAddressService(SmartDbContext db, AddressSettings se
         var longitude = row.Longitude;
         if (input.LatitudeSpecified || input.LongitudeSpecified)
         {
-            if (!input.LatitudeSpecified || !input.LongitudeSpecified ||
-                input.Latitude.HasValue != input.Longitude.HasValue ||
-                input.Latitude is < -90 or > 90 || input.Longitude is < -180 or > 180)
+            if (!input.LatitudeSpecified || !input.LongitudeSpecified)
                 errors["location"] = ["invalid_coordinates"];
             latitude = input.Latitude;
             longitude = input.Longitude;
         }
+        if (!AddressGeography.HasValidCoordinates(latitude, longitude))
+            errors["location"] = ["invalid_coordinates"];
+
         return (latitude, longitude);
     }
 

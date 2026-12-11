@@ -10,7 +10,7 @@
 | Orders | StorefrontApi/Queries/OrderQueries.cs | Extend owned order DTO | contract tests |
 | Admin | CountryController and native country edit view | Extend same permission boundary with city management; display coordinates in shared admin editor | MVC authorization, CRUD and snapshot regression |
 
-No map vendor or province polygon dependency. Public locations only return published Iranian data. Existing address text and IDs remain intact. Coordinate omission preserves existing data and explicit null pair clears it. The backend only checks coordinate shape/range, not location membership.
+No map vendor or province polygon dependency. Public locations only return published Iranian data. Existing address text and IDs remain intact. Coordinate omission preserves existing data and explicit null pair clears it. The backend checks coordinate shape/range, not location membership. Native address validity also rejects invalid stored coordinate pairs and a non-null CityId that does not resolve to a published city in the selected published province and country. Historical text-only addresses with a null CityId remain eligible under the other native address rules. Identity writes validate the effective coordinate pair, including retained coordinates when omitted; explicit null pairs can clear invalid legacy coordinates.
 
 Validation gate: build and run tests against installed SQL Server for migration/seed, scoped city lists, CRUD and snapshot isolation; no runtime success is implied by source changes.
 

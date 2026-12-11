@@ -129,7 +129,7 @@ public sealed class ErpCustomerMappingService
         if (row == null || row.Revision != revision || row.NextLookupRetryUtc == null || row.NextLookupRetryUtc > DateTime.UtcNow)
             return;
 
-        if (row.Status is ErpCustomerSyncStatus.RequiresReview or ErpCustomerSyncStatus.PendingCreation)
+        if (ErpCustomerRetryPolicy.RequiresReconciliation(row.Status))
         {
             row.NextLookupRetryUtc = null;
             await SaveAsync(row, ct);
@@ -174,7 +174,7 @@ public sealed class ErpCustomerMappingService
         var row = await CheckedRowAsync(mappingId, revision, ct);
         if (!row.NextLookupRetryUtc.HasValue) return;
         var interrupted = await ErpCustomerMappingHistory.CloseInterruptedLookupsAsync(_db, row.Id, ct);
-        if (interrupted > 0 && row.Status is not (ErpCustomerSyncStatus.RequiresReview or ErpCustomerSyncStatus.PendingCreation))
+        if (interrupted > 0 && !ErpCustomerRetryPolicy.RequiresReconciliation(row.Status))
             SetState(row, ErpCustomerSyncStatus.Failed, "lookup_retry_cancelled");
         row.NextLookupRetryUtc = null;
         await SaveAsync(row, ct);
@@ -186,7 +186,7 @@ public sealed class ErpCustomerMappingService
         await ErpCustomerMappingHistory.CloseInterruptedLookupsAsync(_db, row.Id, ct);
         if (row.Status == ErpCustomerSyncStatus.PendingCreation)
             await ErpCustomerMappingHistory.CloseInterruptedCreationAsync(_db, row.Id, ct);
-        var canRetry = row.Status is not (ErpCustomerSyncStatus.RequiresReview or ErpCustomerSyncStatus.PendingCreation);
+        var canRetry = !ErpCustomerRetryPolicy.RequiresReconciliation(row.Status);
         row.LookupAttemptCount = retry ? row.LookupAttemptCount + 1 : 1;
         // Durable recovery deadline for an interrupted read. The company lock prevents concurrent execution.
         row.NextLookupRetryUtc = canRetry ? DateTime.UtcNow.AddMinutes(15) : null;
@@ -236,7 +236,7 @@ public sealed class ErpCustomerMappingService
         catch (Exception ex) when (ex is not ErpIntegrationException { Code: "mapping_changed_reload" or "mapping_persistence_failed" or "erp_independent_unit_of_work_required" })
         {
             var code = ErpCustomerRetryPolicy.SafeCode(ex);
-            var review = row.Status is ErpCustomerSyncStatus.RequiresReview or ErpCustomerSyncStatus.PendingCreation;
+            var review = ErpCustomerRetryPolicy.RequiresReconciliation(row.Status);
             SetState(row, review ? ErpCustomerSyncStatus.RequiresReview : ErpCustomerSyncStatus.Failed,
                 review ? row.LastErrorCode ?? "customer_write_outcome_unknown" : code);
             if (canRetry && !review)
@@ -321,7 +321,7 @@ public sealed class ErpCustomerMappingService
         await using var lease = await _locks.AcquireAsync(ErpOperationLock.ProductsKey(existing.CompanyCode), ct);
         var c = await CurrentAsync(initial, ct, existing.SourceCode);
         var row = await CheckedRowAsync(mappingId, revision, ct);
-        if (row.ErpCustomerId != null || row.Status is not (ErpCustomerSyncStatus.RequiresReview or ErpCustomerSyncStatus.PendingCreation))
+        if (row.ErpCustomerId != null || !ErpCustomerRetryPolicy.RequiresReconciliation(row.Status))
             throw new ErpIntegrationException("mapping_review_not_allowed");
 
         var identity = await _local.ReadAsync(row.CustomerId, ct);
@@ -413,7 +413,7 @@ public sealed class ErpCustomerMappingService
             throw new ErpIntegrationException("local_customer_profile_incomplete");
 
         var row = await GetOrCreateAsync(c, customerId, ct);
-        if (row.Status is ErpCustomerSyncStatus.PendingCreation or ErpCustomerSyncStatus.RequiresReview)
+        if (ErpCustomerRetryPolicy.RequiresReconciliation(row.Status))
             throw new ErpIntegrationException("customer_write_reconciliation_required");
 
         await ErpCustomerMappingHistory.CloseInterruptedLookupsAsync(_db, row.Id, ct);
@@ -436,9 +436,7 @@ public sealed class ErpCustomerMappingService
         {
             if (!MatchesLinked(row, mobile, national, identity))
             {
-                SetState(row, ErpCustomerSyncStatus.RequiresReview, "erp_customer_identity_conflict");
-                await SaveAsync(row, ct);
-                throw new ErpIntegrationException("erp_customer_identity_conflict");
+                await RejectLinkedIdentityAsync(row, ct);
             }
             // Both current identity lookups must agree on the external code. Never return a stale code.
             var mobileMatch = mobile.Single(x => x.ExternalId == row.ErpCustomerId);
@@ -446,9 +444,7 @@ public sealed class ErpCustomerMappingService
             if (string.IsNullOrWhiteSpace(mobileMatch.Code) || mobileMatch.Code.Length > 150 ||
                 !string.Equals(mobileMatch.Code, nationalMatch.Code, StringComparison.Ordinal))
             {
-                SetState(row, ErpCustomerSyncStatus.RequiresReview, "erp_customer_identity_conflict");
-                await SaveAsync(row, ct);
-                throw new ErpIntegrationException("erp_customer_identity_conflict");
+                await RejectLinkedIdentityAsync(row, ct);
             }
 
             row.ErpCustomerCode = mobileMatch.Code;
@@ -665,9 +661,16 @@ public sealed class ErpCustomerMappingService
         row.NextLookupRetryUtc = null;
     }
 
+    private async Task RejectLinkedIdentityAsync(ErpCustomerMapping row, CancellationToken ct)
+    {
+        SetState(row, ErpCustomerSyncStatus.RequiresReview, "erp_customer_identity_conflict");
+        await SaveAsync(row, ct);
+        throw new ErpIntegrationException("erp_customer_identity_conflict");
+    }
+
     private async Task RecordReadFailureAsync(ErpCustomerMapping row, string code, CancellationToken ct)
     {
-        var review = row.Status is ErpCustomerSyncStatus.RequiresReview or ErpCustomerSyncStatus.PendingCreation;
+        var review = ErpCustomerRetryPolicy.RequiresReconciliation(row.Status);
         SetState(row, review ? ErpCustomerSyncStatus.RequiresReview : ErpCustomerSyncStatus.Failed,
             review ? row.LastErrorCode ?? "customer_write_outcome_unknown" : code);
         await SaveAsync(row, ct);
@@ -678,8 +681,7 @@ public sealed class ErpCustomerMappingService
         if (_db.ChangeTracker.Entries().Any(x => !ReferenceEquals(x.Entity, row) && !ReferenceEquals(x.Entity, run) &&
             (x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)))
         {
-            _db.Entry(row).State = EntityState.Detached;
-            if (run != null) _db.Entry(run).State = EntityState.Detached;
+            Detach(row, run);
             throw new ErpIntegrationException("erp_independent_unit_of_work_required");
         }
         row.UpdatedOnUtc = DateTime.UtcNow;
@@ -687,22 +689,25 @@ public sealed class ErpCustomerMappingService
         try { await _db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException)
         {
-            _db.Entry(row).State = EntityState.Detached;
-            if (run != null) _db.Entry(run).State = EntityState.Detached;
+            Detach(row, run);
             throw new ErpIntegrationException("mapping_changed_reload");
         }
         catch (DbUpdateException)
         {
-            _db.Entry(row).State = EntityState.Detached;
-            if (run != null) _db.Entry(run).State = EntityState.Detached;
+            Detach(row, run);
             throw new ErpIntegrationException("mapping_persistence_failed");
         }
         catch
         {
-            _db.Entry(row).State = EntityState.Detached;
-            if (run != null) _db.Entry(run).State = EntityState.Detached;
+            Detach(row, run);
             throw;
         }
+    }
+
+    private void Detach(ErpCustomerMapping row, ErpSyncRun run)
+    {
+        _db.Entry(row).State = EntityState.Detached;
+        if (run != null) _db.Entry(run).State = EntityState.Detached;
     }
 
     private void RequireIndependentUnitOfWork()

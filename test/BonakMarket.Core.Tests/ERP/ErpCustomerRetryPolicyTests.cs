@@ -1,4 +1,5 @@
 using System;
+using BonakMarket.ERP.Domain;
 using BonakMarket.ERP.Services;
 using NUnit.Framework;
 
@@ -8,6 +9,16 @@ namespace BonakMarket.Core.Tests.ERP;
 public sealed class ErpCustomerRetryPolicyTests
 {
     private static readonly DateTime Now = new(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc);
+
+    [Test]
+    public void Only_pending_creation_and_manual_review_require_reconciliation()
+    {
+        foreach (var status in Enum.GetValues<ErpCustomerSyncStatus>())
+        {
+            var expected = status is ErpCustomerSyncStatus.PendingCreation or ErpCustomerSyncStatus.RequiresReview;
+            Assert.That(ErpCustomerRetryPolicy.RequiresReconciliation(status), Is.EqualTo(expected), status.ToString());
+        }
+    }
 
     [TestCase(1, 1)]
     [TestCase(2, 2)]

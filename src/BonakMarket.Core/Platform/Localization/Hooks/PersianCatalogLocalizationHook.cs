@@ -35,12 +35,7 @@ internal class PersianCatalogLocalizationHook : AsyncDbSaveHook<LocalizedPropert
 
     private async Task<HookResult> NormalizeAsync(LocalizedProperty entity, IHookedEntity entry)
     {
-        bool isCatalogName = entity.LocaleKey == "Name" && entity.LocaleKeyGroup is
-            nameof(Product) or nameof(Category) or nameof(Manufacturer) or nameof(ProductTag) or
-            nameof(ProductAttribute) or nameof(ProductAttributeOption) or nameof(ProductVariantAttributeValue) or
-            nameof(SpecificationAttribute) or nameof(SpecificationAttributeOption);
-
-        if (!isCatalogName && !(entity.LocaleKeyGroup == nameof(Category) && entity.LocaleKey == nameof(Category.FullName)))
+        if (!IsCatalogName(entity))
         {
             // Void is cached by the native hook registry for this entity type/state.
             return HookResult.Ok;
@@ -61,6 +56,16 @@ internal class PersianCatalogLocalizationHook : AsyncDbSaveHook<LocalizedPropert
         }
 
         return HookResult.Ok;
+    }
+
+    private static bool IsCatalogName(LocalizedProperty entity)
+    {
+        bool isCatalogName = entity.LocaleKey == "Name" && entity.LocaleKeyGroup is
+            nameof(Product) or nameof(Category) or nameof(Manufacturer) or nameof(ProductTag) or
+            nameof(ProductAttribute) or nameof(ProductAttributeOption) or nameof(ProductVariantAttributeValue) or
+            nameof(SpecificationAttribute) or nameof(SpecificationAttributeOption);
+
+        return isCatalogName || (entity.LocaleKeyGroup == nameof(Category) && entity.LocaleKey == nameof(Category.FullName));
     }
 
     internal static bool IsPersianCulture(string culture) =>

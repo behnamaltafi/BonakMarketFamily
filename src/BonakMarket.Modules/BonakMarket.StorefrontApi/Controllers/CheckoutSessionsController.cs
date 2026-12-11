@@ -45,8 +45,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     private const string AttemptKey = "BonakMarket.Storefront.OrderAttempt.v1";
     private bool OfflineEnabled => configuration.GetValue<bool>("StorefrontApi:EnableOfflineCheckout") && db.DataProvider.ProviderType == DbSystemType.SqlServer;
     private bool NativeCheckoutEnabled => OfflineEnabled ||
-        (db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.AnyReleased &&
-            configuration.GetValue<bool>("StorefrontApi:EnableOnlineCheckout"));
+        (db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.IsOnlineCheckoutEnabled(configuration));
 
     private bool CanPlaceWith(string? systemName) => OnlineCheckoutPolicy.IsSupported(systemName)
         ? db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.IsEnabled(configuration, systemName)

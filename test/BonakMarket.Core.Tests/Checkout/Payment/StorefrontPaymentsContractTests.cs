@@ -59,7 +59,7 @@ public class StorefrontPaymentsContractTests
     }
 
     [Test]
-    public void Storefront_payment_endpoints_are_registered_but_all_bank_releases_remain_closed()
+    public void Storefront_payment_endpoints_are_registered_without_provisional_settlement()
     {
         var services = new ServiceCollection();
         new BonakMarket.PaymentGateway.Startup().ConfigureServices(services, null);
@@ -70,6 +70,5 @@ public class StorefrontPaymentsContractTests
         Assert.That(services.Single(x => x.ServiceType == typeof(OnlinePaymentEndpointWorker)).Lifetime,
             Is.EqualTo(ServiceLifetime.Scoped));
         Assert.That(services.Any(x => x.ServiceType == typeof(OnlinePaymentSettlementService)), Is.False);
-        Assert.That(OnlineCheckoutPolicy.AnyReleased, Is.False);
     }
 }

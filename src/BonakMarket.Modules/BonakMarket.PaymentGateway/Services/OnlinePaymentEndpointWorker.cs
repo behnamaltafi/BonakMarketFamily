@@ -20,7 +20,7 @@ internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db, IConfigurat
     internal async Task<OnlinePaymentStartResult> StartAsync(int customerId, int storeId, int orderId,
         Guid key, CancellationToken ct)
     {
-        if (!OnlineCheckoutPolicy.AnyReleased || !configuration.GetValue<bool>("StorefrontApi:EnableOnlineCheckout") ||
+        if (!OnlineCheckoutPolicy.IsOnlineCheckoutEnabled(configuration) ||
             db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer")
         {
             return new(OnlinePaymentStartOutcome.ProviderDisabled);
@@ -54,9 +54,8 @@ internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db, IConfigurat
     internal async Task<OnlinePaymentCallbackOutcome> ObserveAsync(string provider, Guid paymentId, Uri actual,
         IEnumerable<KeyValuePair<string, StringValues>> fields, CancellationToken ct)
     {
-        // Do not consult the operator enable switch here: a released provider may have an
-        // outstanding payment even after new starts are disabled. The release gate is mandatory.
-        if (!OnlineCheckoutPolicy.IsReleased(provider) || !OnlineCheckoutPolicy.IsSupported(provider) ||
+        // Disabling new payments must not prevent correlation of outstanding bank attempts.
+        if (!OnlineCheckoutPolicy.IsSupported(provider) ||
             paymentId == Guid.Empty || db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer")
         {
             return OnlinePaymentCallbackOutcome.NotReady;

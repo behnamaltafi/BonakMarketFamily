@@ -29,7 +29,7 @@ public sealed class CheckoutOptions(StorefrontRequestContext request, CheckoutAd
     {
         if (!cart.Requirements.HasFlag(CheckoutRequirements.Payment)) return [];
         var methods = await payments.LoadActivePaymentProvidersAsync(cart, request.StoreId,
-            PaymentMethodType.Standard | PaymentMethodType.Redirection);
+            PaymentMethodType.Standard | PaymentMethodType.Redirection, provideFallbackMethod: false);
         return methods.Where(x => x.Value.DisplayInPaymentMethodList &&
             (!cart.ContainsRecurringItem() || x.Value.RecurringPaymentType > RecurringPaymentType.NotSupported))
             .Select(x => new CheckoutPaymentOptionDto(x.Metadata.SystemName,

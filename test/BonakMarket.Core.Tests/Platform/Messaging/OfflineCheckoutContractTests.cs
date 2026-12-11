@@ -22,7 +22,7 @@ public class OfflineCheckoutContractTests
     [TestCase(OnlineCheckoutPolicy.PardakhtNovin, "BonakMarket.PaymentGateway.Providers.PardakhtNovin.PardakhtNovinProvider")]
     [TestCase(OnlineCheckoutPolicy.Zarinpal, "BonakMarket.PaymentGateway.Providers.Zarinpal.ZarinpalProvider")]
     [TestCase(OnlineCheckoutPolicy.Behpardakht, "BonakMarket.PaymentGateway.Providers.Behpardakht.BehpardakhtProvider")]
-    public void Online_allowlist_is_exact_and_configuration_cannot_release_a_gateway(string systemName, string implementation)
+    public void Online_allowlist_is_exact_and_global_switch_controls_supported_gateways(string systemName, string implementation)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
@@ -32,7 +32,9 @@ public class OfflineCheckoutContractTests
         Assert.That(OnlineCheckoutPolicy.IsSupported(systemName, implementation, OnlineCheckoutPolicy.ModuleName), Is.True);
         Assert.That(OnlineCheckoutPolicy.IsSupported(systemName, "ThirdParty.Provider", OnlineCheckoutPolicy.ModuleName), Is.False);
         Assert.That(OnlineCheckoutPolicy.IsSupported(systemName, implementation, "Other.Module"), Is.False);
-        Assert.That(OnlineCheckoutPolicy.IsEnabled(configuration, systemName), Is.False);
+        Assert.That(OnlineCheckoutPolicy.IsEnabled(configuration, systemName), Is.True);
+        Assert.That(OnlineCheckoutPolicy.IsEnabled(new ConfigurationBuilder().Build(), systemName), Is.False);
+        Assert.That(OnlineCheckoutPolicy.IsEnabled(configuration, "Payments.Unknown"), Is.False);
         Assert.That(OfflineCheckoutPolicy.IsSupported(systemName, implementation, OnlineCheckoutPolicy.ModuleName), Is.False);
     }
 

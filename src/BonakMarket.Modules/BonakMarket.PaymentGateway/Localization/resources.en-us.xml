@@ -59,7 +59,7 @@
     <LocaleResource Name="Dashboard.Intro"><Value>Manage each gateway separately for the selected store. Saved credentials do not enable live payments.</Value></LocaleResource>
     <LocaleResource Name="Dashboard.NativeMethods"><Value>Payment methods and priority</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Blocked"><Value>Live payments are disabled</Value></LocaleResource>
-    <LocaleResource Name="Dashboard.BlockedHint"><Value>Bank protocol and checkout/settlement validation are still required. Native activation alone cannot enable payment.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.BlockedHint"><Value>New online payments are disabled by the global StorefrontApi:EnableOnlineCheckout setting. Keep it off until bank and settlement integration has been verified.</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Provider.pna"><Value>Eghtesad Novin (Pardakht Novin)</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Provider.zarinpal"><Value>Zarinpal</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Configured"><Value>Credential stored</Value></LocaleResource>
@@ -165,6 +165,4 @@
     <LocaleResource Name="History.VerifiedOnUtc.Hint"><Value>Verified (UTC)</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId"><Value>Verified bank reference</Value></LocaleResource>
     <LocaleResource Name="History.ReferenceId.Hint"><Value>Verified bank reference</Value></LocaleResource>
-    <LocaleResource Name="Fields.Released"><Value>Contract released</Value></LocaleResource>
-    <LocaleResource Name="Fields.Released.Hint"><Value>The provider contract passed the source-level release gate. Native activation is still required.</Value></LocaleResource>
 </Language>

@@ -12,8 +12,7 @@ namespace BonakMarket.PaymentGateway.Services;
 /// <summary>HTTP boundary for the internal payment workflow. Creates a fresh payment scope for each bank operation.</summary>
 public sealed class StorefrontPaymentEndpoints(IServiceScopeFactory scopes, IConfiguration configuration)
 {
-    internal bool CanStart => OnlineCheckoutPolicy.AnyReleased &&
-        configuration.GetValue<bool>("StorefrontApi:EnableOnlineCheckout");
+    internal bool CanStart => OnlineCheckoutPolicy.IsOnlineCheckoutEnabled(configuration);
 
     internal async Task<OnlinePaymentStartResult> StartAsync(int customerId, int storeId, int orderId,
         Guid key, CancellationToken ct)
@@ -33,7 +32,7 @@ public sealed class StorefrontPaymentEndpoints(IServiceScopeFactory scopes, ICon
     internal async Task<OnlinePaymentCallbackOutcome> ObserveAsync(string provider, Guid paymentId, Uri actual,
         IEnumerable<KeyValuePair<string, StringValues>> fields, CancellationToken ct)
     {
-        if (!OnlineCheckoutPolicy.IsReleased(provider))
+        if (!OnlineCheckoutPolicy.IsSupported(provider))
         {
             return OnlinePaymentCallbackOutcome.NotReady;
         }

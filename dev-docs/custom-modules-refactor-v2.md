@@ -5,6 +5,7 @@
 - Baseline: develop @ 82032b033409fc6264df3ac1f6aaa57d0f149504; fresh branch, no reuse of the abandoned PR #42 changes.
 - Scope, in order: StorefrontApi, Identity, PaymentGateway, ERP, Messaging, MultiSms, delivery scheduling, customer geography, currency, Persian normalization, localization, cross-module final review.
 - Within each scope: architecture, file organization, OOP/SOLID, duplication, complexity, overengineering, .NET practices, performance/security, regression.
+- User instruction (2026-12-11): do not check for SDK/build/test availability or run build/tests during refactoring. The user will perform build and test at the end. Continue static verification, record unexecuted validation, and do not claim runtime compatibility.
 - Preserve HTTP contract, status/error semantics, permissions, features, business rules and storage schema. Ask before any contract or schema change. No migration, production or inherited module edits.
 - AGENTS.md and dev-docs are authoritative. No new dependencies.
 
@@ -56,3 +57,12 @@ Inspected the module manifest, csproj, Startup, models inventory, controllers/se
 ## Validation gates
 
 Run dotnet build BonakMarket.sln -c Release, relevant Storefront contract/Swagger/catalog/cart/checkout tests, compare baseline and new generated OpenAPI (including nullability), and verify git ls-files --eol for all touched files. No schema or migrations. All other scopes and subsequent phases are pending.
+
+## StorefrontApi — architecture / OOP, batch 2
+
+- Read CheckoutDraftStore, CheckoutPlacementEvidenceStore, CheckoutAttempt, CheckoutOptions, checkout-sessions, offline-checkout-confirmation, order-placement-safety, native OrderProcessingService.PlaceOrder.cs, CheckoutSessionContractTests and OfflineCheckoutContractTests source. Existing docs describe historical stages; current target branch code is authoritative.
+- High maintainability finding: controller owns durable attempt storage, serializable reservation and conditional rejection alongside HTTP orchestration. Extracted CheckoutAttemptStore as a scoped concrete service; no new interface or repository framework. Controller remains responsible for HTTP errors and native placement orchestration.
+- Files: Controllers/CheckoutSessionsController.cs, Services/CheckoutAttemptStore.cs, Startup.cs, this progress document.
+- Native reuse: existing GenericAttribute rows and customer/store/key scope, existing CheckoutPlacementEvidenceStore.StageAsync, native SmartDbContext serializable transaction and native OrderProcessingService.PlaceOrderAsync are reused unchanged. The global order GUID existence guard deliberately remains unscoped, whereas confirmation reads retain strict customer/store scope. Preserve the same serialization, no tracked flush on rejection, evidence timestamp inside the transaction, commit before placement, lock lifetime and CancellationToken.None after reservation. No new tables, configuration or provider flows.
+- Static validation: HTTP action/route/permission/response declarations compare equal; CancellationToken.None count unchanged in controller; extracted query, predicate and transaction statements inspected; same scoped DI lifetime. Existing contract tests inspected, no test execution per user request. Build, runtime API/Swagger and SQL integration are deferred to the user. C# controller constructor DI dependency changed internally (evidence store replaced by attempt store); no HTTP contract approval required. Code search returned no constructor references, but repository-wide consumer verification is not exhaustive.
+- Remaining: review checkout quote/review responsibility, other Storefront services, organization of remaining types, security/performance and regression. No new confirmed behavior bug fixed in this batch.

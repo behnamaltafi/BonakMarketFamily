@@ -7,8 +7,6 @@ using BonakMarket.ERP.Domain;
 
 namespace BonakMarket.ERP.Services;
 
-public sealed record DraftProductResult(int ProductId, int ConnectionId);
-
 /// <summary>Explicit draft creation, not synchronization of live saleable fields.</summary>
 public sealed class ErpDraftProductService(SmartDbContext db, IUrlService urls)
 {

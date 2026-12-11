@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using NUnit.Framework;
+using BonakMarket.ERP.Services;
 using BonakMarket.PaymentGateway.Contracts;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Services;
@@ -48,6 +49,29 @@ public class PaymentAppliedOutboxTests
         Assert.That(root.TryGetProperty("customerId", out _), Is.False);
         Assert.That(root.TryGetProperty("merchantAccountId", out _), Is.False);
         Assert.That(root.TryGetProperty("merchantConfigurationId", out _), Is.False);
+    }
+
+    [Test]
+    public void Produced_payment_message_is_accepted_by_the_ERP_envelope_guard()
+    {
+        var attempt = Verified();
+        attempt.MarkApplied(Now);
+        var envelope = PaymentAppliedOutbox.Create(attempt);
+
+        // Match the Messaging handler invoker's wire deserialization.
+        var message = JsonSerializer.Deserialize<PaymentAppliedMessage>(
+            envelope.Payload, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(message, Is.EqualTo(new PaymentAppliedMessage(
+                attempt.PublicId, attempt.OrderId, attempt.OriginalOrderGuid.Value,
+                attempt.StoreId, attempt.Amount, attempt.CurrencyCode)));
+            Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(message, envelope), Is.True);
+            Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(message, envelope with { MessageVersion = 2 }), Is.False);
+            Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(message, envelope with { CorrelationId = Guid.NewGuid() }), Is.False);
+            Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(message, envelope with { PartitionKey = "order:43" }), Is.False);
+        });
     }
 
     [Test]

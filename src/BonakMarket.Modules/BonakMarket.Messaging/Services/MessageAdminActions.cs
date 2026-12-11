@@ -24,37 +24,9 @@ public sealed class MessageAdminActions(SmartDbContext db)
         int changed = 0;
         foreach (int id in distinct)
         {
-            int? attempts;
-            if (inbox)
-            {
-                var query = db.Set<InboxMessage>().Where(x => x.Id == id && x.RedactedOnUtc == null);
-                query = retry
-                    ? query.Where(x => (x.Status == InboxStatus.DeadLetter || x.Status == InboxStatus.RetryScheduled) && x.AttemptCount < 1000)
-                    : query.Where(x => x.Status == InboxStatus.Received || x.Status == InboxStatus.RetryScheduled || x.Status == InboxStatus.DeadLetter);
-                int updated = await query.ExecuteUpdateAsync(s => s
-                    .SetProperty(x => x.Status, retry ? InboxStatus.Received : InboxStatus.Cancelled)
-                    .SetProperty(x => x.ManualAttemptsGranted, x => retry && x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted ? x.ManualAttemptsGranted + 1 : x.ManualAttemptsGranted)
-                    .SetProperty(x => x.CancelledOnUtc, x => retry ? x.CancelledOnUtc : (DateTime?)DateTime.UtcNow)
-                    .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
-                    .SetProperty(x => x.LockId, (Guid?)null)
-                    .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
-                attempts = updated == 1 ? await db.Set<InboxMessage>().Where(x => x.Id == id).Select(x => (int?)x.AttemptCount).SingleAsync(ct) : null;
-            }
-            else
-            {
-                var query = db.Set<OutboxMessage>().Where(x => x.Id == id && x.RedactedOnUtc == null);
-                query = retry
-                    ? query.Where(x => (x.Status == OutboxStatus.DeadLetter || x.Status == OutboxStatus.RetryScheduled) && x.AttemptCount < 1000)
-                    : query.Where(x => x.Status == OutboxStatus.Pending || x.Status == OutboxStatus.RetryScheduled || x.Status == OutboxStatus.DeadLetter);
-                int updated = await query.ExecuteUpdateAsync(s => s
-                    .SetProperty(x => x.Status, retry ? OutboxStatus.Pending : OutboxStatus.Cancelled)
-                    .SetProperty(x => x.ManualAttemptsGranted, x => retry && x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted ? x.ManualAttemptsGranted + 1 : x.ManualAttemptsGranted)
-                    .SetProperty(x => x.CancelledOnUtc, x => retry ? x.CancelledOnUtc : (DateTime?)DateTime.UtcNow)
-                    .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
-                    .SetProperty(x => x.LockId, (Guid?)null)
-                    .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
-                attempts = updated == 1 ? await db.Set<OutboxMessage>().Where(x => x.Id == id).Select(x => (int?)x.AttemptCount).SingleAsync(ct) : null;
-            }
+            int? attempts = inbox
+                ? await ChangeInboxAsync(id, retry, ct)
+                : await ChangeOutboxAsync(id, retry, ct);
 
             if (!attempts.HasValue)
                 continue;
@@ -76,5 +48,37 @@ public sealed class MessageAdminActions(SmartDbContext db)
         await tx.CommitAsync(ct);
         db.ChangeTracker.Clear();
         return changed;
+    }
+
+    private async Task<int?> ChangeInboxAsync(int id, bool retry, CancellationToken ct)
+    {
+        var query = db.Set<InboxMessage>().Where(x => x.Id == id && x.RedactedOnUtc == null);
+        query = retry
+            ? query.Where(x => (x.Status == InboxStatus.DeadLetter || x.Status == InboxStatus.RetryScheduled) && x.AttemptCount < 1000)
+            : query.Where(x => x.Status == InboxStatus.Received || x.Status == InboxStatus.RetryScheduled || x.Status == InboxStatus.DeadLetter);
+        int updated = await query.ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Status, retry ? InboxStatus.Received : InboxStatus.Cancelled)
+            .SetProperty(x => x.ManualAttemptsGranted, x => retry && x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted ? x.ManualAttemptsGranted + 1 : x.ManualAttemptsGranted)
+            .SetProperty(x => x.CancelledOnUtc, x => retry ? x.CancelledOnUtc : (DateTime?)DateTime.UtcNow)
+            .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
+            .SetProperty(x => x.LockId, (Guid?)null)
+            .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
+        return updated == 1 ? await db.Set<InboxMessage>().Where(x => x.Id == id).Select(x => (int?)x.AttemptCount).SingleAsync(ct) : null;
+    }
+
+    private async Task<int?> ChangeOutboxAsync(int id, bool retry, CancellationToken ct)
+    {
+        var query = db.Set<OutboxMessage>().Where(x => x.Id == id && x.RedactedOnUtc == null);
+        query = retry
+            ? query.Where(x => (x.Status == OutboxStatus.DeadLetter || x.Status == OutboxStatus.RetryScheduled) && x.AttemptCount < 1000)
+            : query.Where(x => x.Status == OutboxStatus.Pending || x.Status == OutboxStatus.RetryScheduled || x.Status == OutboxStatus.DeadLetter);
+        int updated = await query.ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Status, retry ? OutboxStatus.Pending : OutboxStatus.Cancelled)
+            .SetProperty(x => x.ManualAttemptsGranted, x => retry && x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted ? x.ManualAttemptsGranted + 1 : x.ManualAttemptsGranted)
+            .SetProperty(x => x.CancelledOnUtc, x => retry ? x.CancelledOnUtc : (DateTime?)DateTime.UtcNow)
+            .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
+            .SetProperty(x => x.LockId, (Guid?)null)
+            .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
+        return updated == 1 ? await db.Set<OutboxMessage>().Where(x => x.Id == id).Select(x => (int?)x.AttemptCount).SingleAsync(ct) : null;
     }
 }

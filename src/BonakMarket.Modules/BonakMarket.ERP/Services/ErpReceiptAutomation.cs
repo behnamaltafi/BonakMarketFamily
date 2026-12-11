@@ -202,10 +202,7 @@ public sealed class ErpReceiptAutomation(SmartDbContext db, ErpOperationRouter r
             evidence.Dispatch.ConnectionId != connection.Id || evidence.Dispatch.ConfigurationVersion != connection.ConfigurationVersion)
             throw new ErpIntegrationException("erp_receipt_order_evidence_mismatch");
 
-        var request = await nativeOrders.BuildAsync(connection, evidence.LocalOrderId.Value, evidence.StoreId.Value,
-            evidence.Dispatch.OrderDate, ct);
-        var rebuilt = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", request.ReferenceKey, request, request,
-            evidence.LocalOrderId, evidence.StoreId);
+        var (_, rebuilt) = await nativeOrders.RebuildEvidenceAsync(connection, evidence, ct);
         if (rebuilt.CorrelationId != evidence.CorrelationId || rebuilt.RequestFingerprint != evidence.RequestFingerprint ||
             !rebuilt.ExpectedQuantities.SequenceEqual(evidence.ExpectedQuantities))
             throw new ErpIntegrationException("erp_receipt_order_evidence_mismatch");

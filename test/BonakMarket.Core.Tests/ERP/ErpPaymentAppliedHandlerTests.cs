@@ -25,6 +25,14 @@ public sealed class ErpPaymentAppliedHandlerTests
         Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment, envelope with { Source = "other" }), Is.False);
         Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment, envelope with { MessageId = Guid.NewGuid() }), Is.False);
         Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment with { CurrencyCode = "IRT" }, envelope), Is.False);
+        Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment with { PaymentId = Guid.Empty }, envelope), Is.False);
+        Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment with { OrderGuid = Guid.Empty }, envelope), Is.False);
+        Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment with { OrderId = 0 }, envelope), Is.False);
+        Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment with { StoreId = 0 }, envelope), Is.False);
+        Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment with { Amount = 0 }, envelope), Is.False);
+        Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment with { Amount = -1 }, envelope), Is.False);
+        Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(null, envelope), Is.False);
+        Assert.That(ErpPaymentAppliedHandler.ValidEnvelope(payment, null), Is.False);
     }
 
     [Test]

@@ -30,9 +30,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         if (slot == null || !slot.IsActive)
             return null;
 
-        var schedule = await db.DeliverySchedules.AsNoTracking().SingleOrDefaultAsync(x =>
-            x.Id == slot.DeliveryScheduleId && x.StoreId == storeId && x.ShippingMethodId == shippingMethodId,
-            cancellationToken);
+        var schedule = await ReadScheduleAsync(db, slot, storeId, shippingMethodId, cancellationToken);
 
         var now = DateTime.UtcNow;
         if (schedule == null || !DeliveryCalendar.IsBookable(schedule, slot.StartUtc, now))
@@ -70,9 +68,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         if (!DeliveryCalendar.IsBookable(schedule, slot.StartUtc, now))
             return null;
 
-        var expires = now.AddMinutes(schedule.ReservationTimeoutMinutes);
-        if (expires > slot.StartUtc)
-            expires = slot.StartUtc;
+        var expires = CapExpiry(now.AddMinutes(schedule.ReservationTimeoutMinutes), slot.StartUtc);
 
         DeliveryReservation reservation;
         if (existing == null)
@@ -150,9 +146,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         if (slot == null || !slot.IsActive)
             return null;
 
-        var schedule = await db.DeliverySchedules.AsNoTracking().SingleOrDefaultAsync(x =>
-            x.Id == slot.DeliveryScheduleId && x.StoreId == storeId && x.ShippingMethodId == shippingMethodId,
-            cancellationToken);
+        var schedule = await ReadScheduleAsync(db, slot, storeId, shippingMethodId, cancellationToken);
         if (schedule == null || !DeliveryCalendar.IsBookable(schedule, slot.StartUtc, now) ||
             !await db.DeliverySlots.AnyAsync(x => x.Id == existing.DeliverySlotId &&
                 x.DeliveryScheduleId == schedule.Id, cancellationToken))
@@ -170,9 +164,7 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         if (existing.ExpiresAtUtc <= now || !DeliveryCalendar.IsBookable(schedule, slot.StartUtc, now))
             return null;
 
-        var expires = existing.ExpiresAtUtc.Value;
-        if (expires > slot.StartUtc)
-            expires = slot.StartUtc;
+        var expires = CapExpiry(existing.ExpiresAtUtc.Value, slot.StartUtc);
 
         int updated = await db.DeliveryReservations
             .Where(x => x.Id == reservationId && x.Version == version && x.DeliverySlotId == existing.DeliverySlotId &&
@@ -194,6 +186,15 @@ public sealed class DeliveryReservationService(IDbContextFactory<SmartDbContext>
         existing.UpdatedOnUtc = now;
         return existing;
     }
+
+    private static Task<DeliverySchedule> ReadScheduleAsync(SmartDbContext db, DeliverySlot slot, int storeId,
+        int shippingMethodId, CancellationToken cancellationToken)
+        => db.DeliverySchedules.AsNoTracking().SingleOrDefaultAsync(x =>
+            x.Id == slot.DeliveryScheduleId && x.StoreId == storeId && x.ShippingMethodId == shippingMethodId,
+            cancellationToken);
+
+    private static DateTime CapExpiry(DateTime expires, DateTime slotStartUtc)
+        => expires > slotStartUtc ? slotStartUtc : expires;
 
     private static Task<int> AllocateAsync(SmartDbContext db, DeliverySlot slot, DeliverySchedule schedule,
         DateTime now, CancellationToken cancellationToken)

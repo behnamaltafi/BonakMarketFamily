@@ -476,6 +476,20 @@ public class StorefrontSearchContractTests
         Assert.That(result.Any(), Is.EqualTo(expected));
     }
 
+    [TestCase(SearchMode.ExactMatch, "شير ٩۰۰", "شير ٩۰۰", true)]
+    [TestCase(SearchMode.ExactMatch, "شير ٩۰۰", "شیر 900", false)]
+    [TestCase(SearchMode.StartsWith, "شير ٩۰۰", "شير ٩۰۰-A", true)]
+    [TestCase(SearchMode.StartsWith, "شير ٩۰۰", "شیر 900-A", false)]
+    [TestCase(SearchMode.Contains, "شير ٩۰۰", "A-شير ٩۰۰-B", true)]
+    [TestCase(SearchMode.Contains, "شير ٩۰۰", null, false)]
+    public void Persian_term_does_not_fold_technical_SKU(SearchMode mode, string term, string sku, bool expected)
+    {
+        var rows = new[] { new Product { Id = 1, Name = "milk", Sku = sku } }.AsQueryable();
+        var result = CatalogText.ApplyNormalizedSearch(rows, Array.Empty<LocalizedProperty>().AsQueryable(),
+            term, new[] { "sku" }, mode, 1);
+        Assert.That(result.Any(), Is.EqualTo(expected));
+    }
+
     [Test]
     public void PersianSearchUsesOnlyCurrentLanguageAndConfiguredFields()
     {

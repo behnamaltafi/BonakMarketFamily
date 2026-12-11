@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -30,6 +31,8 @@ public class ModuleLocalizationTests
 
             var enResources = english.Descendants("LocaleResource").ToDictionary(GetResourcePath);
             var faResources = persian.Descendants("LocaleResource").ToDictionary(GetResourcePath);
+            Assert.That(enResources.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(enResources.Count));
+            Assert.That(faResources.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(faResources.Count));
             Assert.That(faResources.Keys, Is.EquivalentTo(enResources.Keys), persianFile);
 
             foreach (var (key, resource) in enResources)

@@ -135,7 +135,7 @@ public sealed class MessagingAdminController(
     [HttpPost, ValidateAntiForgeryToken, Permission(MessagingPermissions.Configure)]
     public async Task<IActionResult> Configure(MessagingConfigurationModel model)
     {
-        if (model.LockDurationSeconds < model.HandlerTimeoutSeconds + 30)
+        if (model.LockDurationSeconds < model.HandlerTimeoutSeconds + ProcessingOptions.LeaseSafetyMarginSeconds)
             ModelState.AddModelError(nameof(model.LockDurationSeconds), T("Plugins.Messaging.InvalidLease").Value);
         if (!ModelState.IsValid)
             return View(model);

@@ -32,9 +32,8 @@ public sealed class OfflineCheckoutEligibility(StorefrontRequestContext request,
         return provider != null && !provider.Value.RequiresInteraction && !provider.Value.RequiresConfirmation &&
             (OfflineCheckoutPolicy.IsSupported(provider.Metadata.SystemName, provider.Value.GetType().FullName,
                 provider.Metadata.ModuleDescriptor?.SystemName) ||
-            (OnlineCheckoutPolicy.IsReleased(provider.Metadata.SystemName) &&
-                OnlineCheckoutPolicy.IsSupported(provider.Metadata.SystemName, provider.Value.GetType().FullName,
-                    provider.Metadata.ModuleDescriptor?.SystemName))) &&
+            OnlineCheckoutPolicy.IsSupported(provider.Metadata.SystemName, provider.Value.GetType().FullName,
+                provider.Metadata.ModuleDescriptor?.SystemName)) &&
             await payments.IsPaymentProviderActiveAsync(provider.Metadata.SystemName, native, request.StoreId);
     }
 }

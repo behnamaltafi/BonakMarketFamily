@@ -40,7 +40,7 @@ public sealed class BehpardakhtCredentialTests
     }
 
     [Test]
-    public void Native_provider_is_hard_blocked()
+    public void Native_provider_rejects_untrusted_direct_placement()
     {
         var provider = new BehpardakhtProvider();
         Assert.That(provider.DisplayInPaymentMethodList, Is.False);

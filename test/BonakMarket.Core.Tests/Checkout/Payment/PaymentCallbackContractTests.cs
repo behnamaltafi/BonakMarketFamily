@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Primitives;
 using NUnit.Framework;
 using BonakMarket.PaymentGateway.Controllers;
@@ -38,7 +37,7 @@ public sealed class PaymentCallbackContractTests
     }
 
     [Test]
-    public async Task Disabled_callbacks_do_not_resolve_any_payment_service()
+    public async Task Malformed_callbacks_do_not_resolve_any_payment_service()
     {
         var http = new DefaultHttpContext();
         http.Request.Scheme = "https";
@@ -46,7 +45,7 @@ public sealed class PaymentCallbackContractTests
         {
             ControllerContext = new ControllerContext { HttpContext = http }
         };
-        var id = Guid.NewGuid();
+        var id = Guid.Empty;
         foreach (var response in new[]
         {
             await controller.PardakhtNovin(id, CancellationToken.None),
@@ -54,7 +53,7 @@ public sealed class PaymentCallbackContractTests
             await controller.Behpardakht(id, CancellationToken.None)
         })
         {
-            Assert.That(((StatusCodeResult)response).StatusCode, Is.EqualTo(503));
+            Assert.That(response, Is.TypeOf<BadRequestResult>());
         }
         Assert.That(http.Response.Headers.CacheControl.ToString(), Is.EqualTo("no-store"));
         Assert.That(http.Response.Headers["Referrer-Policy"].ToString(), Is.EqualTo("no-referrer"));
@@ -63,18 +62,10 @@ public sealed class PaymentCallbackContractTests
     }
 
     [Test]
-    public async Task Operator_switch_cannot_open_an_unreleased_provider_or_create_a_scope()
+    public async Task Unknown_callback_providers_do_not_create_a_scope()
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
-        {
-            ["StorefrontApi:EnableOnlineCheckout"] = "true"
-        }).Build();
-
-        var service = new StorefrontPaymentEndpoints(null, configuration);
-        Assert.That(service.CanStart, Is.False);
-        Assert.That((await service.StartAsync(1, 1, 1, Guid.NewGuid(), CancellationToken.None)).Outcome,
-            Is.EqualTo(OnlinePaymentStartOutcome.ProviderDisabled));
-        Assert.That(await service.ObserveAsync(OnlineCheckoutPolicy.Behpardakht, Guid.NewGuid(),
+        var service = new StorefrontPaymentEndpoints(null);
+        Assert.That(await service.ObserveAsync("Payments.Unknown", Guid.NewGuid(),
             new Uri("https://store.example.test/"), Array.Empty<KeyValuePair<string, StringValues>>(), CancellationToken.None),
             Is.EqualTo(OnlinePaymentCallbackOutcome.NotReady));
     }

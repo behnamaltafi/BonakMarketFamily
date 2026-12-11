@@ -47,7 +47,7 @@ public sealed class StorefrontPaymentsController(StorefrontRequestContext reques
     }
 
     /// <summary>
-    /// Starts a released provider after the owned native order commits, using its original
+    /// Starts an active provider after the owned native order commits, using its original
     /// accepted quote. Same-key recovery never resends an ambiguous bank request.
     /// </summary>
     [HttpPost("api/storefront/v1/orders/{orderId:int}/payments")]
@@ -69,8 +69,7 @@ public sealed class StorefrontPaymentsController(StorefrontRequestContext reques
 
         var parsedKey = Guid.ParseExact(key, "D");
         var existing = await payments.FindExistingAsync(request.Customer.Id, request.StoreId, orderId, parsedKey, ct);
-        if (existing != null && (existing.Status != "created" || !endpoints.CanStart)) return Ok(existing);
-        if (!endpoints.CanStart) return Error(503, "online_payment_unavailable");
+        if (existing != null && existing.Status != "created") return Ok(existing);
 
         try
         {

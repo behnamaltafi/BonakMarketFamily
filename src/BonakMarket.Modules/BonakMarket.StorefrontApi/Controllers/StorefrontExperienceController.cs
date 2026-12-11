@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 using BonakMarket.Core.Common.Services;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core;
 using BonakMarket.Core.Catalog;
 using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Checkout.Orders;
+using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Content.Media;
 using BonakMarket.Core.Content.Topics;
 using BonakMarket.Core.Data;
@@ -24,7 +24,7 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [StorefrontPermission(StorefrontPermissions.Catalog)]
 public sealed class StorefrontExperienceController(SmartDbContext db, StorefrontRequestContext request,
     IWorkContext work, IStoreContext stores, IMediaService media,
-    ShoppingCartSettings cart, OrderSettings orders, RewardPointsSettings rewards, CustomerSettings customers, ICurrencyService currencies, IConfiguration configuration) : StorefrontController
+    ShoppingCartSettings cart, OrderSettings orders, RewardPointsSettings rewards, CustomerSettings customers, ICurrencyService currencies, IPaymentService payments) : StorefrontController
 {
     [HttpGet("bootstrap"), PublicCatalog]
     public async Task<ActionResult<StorefrontBootstrapDto>> Bootstrap([FromServices] CatalogSettings catalog)
@@ -35,13 +35,31 @@ public sealed class StorefrontExperienceController(SmartDbContext db, Storefront
         var primary = currencies.PrimaryCurrency;
         var logo = store.LogoMediaFileId > 0
             ? await media.GetUrlAsync(store.LogoMediaFileId, 400, doFallback: false) : null;
+        // Bootstrap is a store capability hint, not a cart-specific eligibility decision.
+        bool sqlServer = db.DataProvider.ProviderType == DbSystemType.SqlServer;
+        bool nativeCheckout = false;
+        bool onlinePayment = false;
+        if (sqlServer)
+        {
+            var providers = await payments.LoadAllPaymentProvidersAsync(onlyEnabled: true, storeId: store.Id);
+            foreach (var provider in providers)
+            {
+                var metadata = provider.Metadata;
+                var implementation = provider.Value.GetType().FullName;
+                var moduleName = metadata.ModuleDescriptor?.SystemName;
+                onlinePayment |= primary.CurrencyCode == "IRR" &&
+                    OnlineCheckoutPolicy.IsSupported(metadata.SystemName, implementation, moduleName);
+                nativeCheckout |= OfflineCheckoutPolicy.IsSupported(metadata.SystemName, implementation, moduleName);
+            }
+        }
+        nativeCheckout |= onlinePayment;
         return Ok(new StorefrontBootstrapDto(store.Id, store.Name, logo,
             new(language.Id, language.Name, language.LanguageCulture, language.Rtl ? "rtl" : "ltr"),
             new(currency.CurrencyCode, currency.RoundNumDecimals),
             new(primary.CurrencyCode, primary.RoundNumDecimals),
             new(cart.ShowDiscountBox, cart.ShowGiftCardBox, rewards.Enabled, cart.AllowActivatableCartItems,
                 orders.ReturnRequestsEnabled, !customers.HideBackInStockSubscriptionsTab,
-                configuration.GetValue<bool>("StorefrontApi:EnableOfflineCheckout") && db.DataProvider.ProviderType == DbSystemType.SqlServer, false)
+                nativeCheckout, onlinePayment)
             {
                 ShowBestsellersOnHomepage = catalog.ShowBestsellersOnHomepage && catalog.NumberOfBestsellersOnHomepage > 0,
                 NumberOfBestsellersOnHomepage = Math.Max(0, catalog.NumberOfBestsellersOnHomepage)

@@ -1,6 +1,6 @@
 # Storefront release checklist
 Branch feature/customer-api-jwt-only. Source review is not a successful build or a production approval.
-Keep StorefrontApi:EnableOfflineCheckout false until SQL Server and native browser concurrency tests pass.
+Keep unverified payment methods inactive in native payment administration until SQL Server, native browser concurrency and provider integration tests pass. Storefront-specific activation switches are no longer used.
 
 ## Automated validation
 Use the existing .NET 10 toolchain:

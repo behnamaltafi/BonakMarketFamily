@@ -89,7 +89,20 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
         return customer;
     }
 
-    private MobileApiTokenPair Pair(MobileApiSession session, string refreshSecret, SymmetricSecurityKey key, CustomerIdentitySettings settings)
+    // Validate the credential shape and session before evaluating current/previous hashes.
+    // Rotation and logout intentionally apply different replay rules.
+    private async Task<(MobileApiSession Session, string PresentedHash)> ReadRefreshSessionAsync(string refreshToken, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(refreshToken) || refreshToken.Length > 128) return default;
+        var pieces = refreshToken.Split('.');
+        if (pieces.Length != 2 || !Guid.TryParseExact(pieces[0], "N", out var sid) || pieces[1].Length != 43)
+            return default;
+        var session = await _db.Set<MobileApiSession>().AsNoTracking().SingleOrDefaultAsync(x => x.SessionId == sid, ct);
+        if (await CheckSessionAsync(session, ct) == null) return default;
+        return (session, Hash(pieces[1]));
+    }
+
+    private static MobileApiTokenPair Pair(MobileApiSession session, string refreshSecret, SymmetricSecurityKey key, CustomerIdentitySettings settings)
     {
         var now = DateTime.UtcNow;
         var expires = now.AddMinutes(settings.EffectiveAccessTokenLifetimeMinutes());
@@ -131,13 +144,9 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
     public async Task<MobileApiTokenPair> RefreshAsync(string refreshToken, CancellationToken ct)
     {
         var key = SigningKey();
-        if (key == null || string.IsNullOrEmpty(refreshToken) || refreshToken.Length > 128) return null;
-        var pieces = refreshToken.Split('.');
-        if (pieces.Length != 2 || !Guid.TryParseExact(pieces[0], "N", out var sid) || pieces[1].Length != 43)
-            return null;
-        var session = await _db.Set<MobileApiSession>().AsNoTracking().SingleOrDefaultAsync(x => x.SessionId == sid, ct);
-        if (await CheckSessionAsync(session, ct) == null) return null;
-        var presented = Hash(pieces[1]);
+        if (key == null) return null;
+        var (session, presented) = await ReadRefreshSessionAsync(refreshToken, ct);
+        if (session == null) return null;
         if (!Matches(session.RefreshHash, presented))
         {
             if (Matches(session.PreviousRefreshHash, presented))
@@ -177,14 +186,9 @@ internal sealed class MobileApiTokenService : IMobileApiTokenService, ICustomerS
 
     public async Task<bool> RevokeRefreshAsync(string refreshToken, CancellationToken ct)
     {
-        if (!IsEnabled || string.IsNullOrEmpty(refreshToken) || refreshToken.Length > 128)
-            return false;
-        var pieces = refreshToken.Split('.');
-        if (pieces.Length != 2 || !Guid.TryParseExact(pieces[0], "N", out var sid) || pieces[1].Length != 43)
-            return false;
-        var session = await _db.Set<MobileApiSession>().AsNoTracking().SingleOrDefaultAsync(x => x.SessionId == sid, ct);
-        if (await CheckSessionAsync(session, ct) == null) return false;
-        var presented = Hash(pieces[1]);
+        if (!IsEnabled) return false;
+        var (session, presented) = await ReadRefreshSessionAsync(refreshToken, ct);
+        if (session == null) return false;
         // A previous/consumed credential must not revoke a newer session through logout.
         if (!Matches(session.RefreshHash, presented)) return false;
         var utc = DateTime.UtcNow;

@@ -58,8 +58,8 @@
     <LocaleResource Name="Dashboard.Title"><Value>Online payment gateways</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Intro"><Value>Manage each gateway separately for the selected store. Saved credentials do not enable live payments.</Value></LocaleResource>
     <LocaleResource Name="Dashboard.NativeMethods"><Value>Payment methods and priority</Value></LocaleResource>
-    <LocaleResource Name="Dashboard.Blocked"><Value>Live payments are disabled</Value></LocaleResource>
-    <LocaleResource Name="Dashboard.BlockedHint"><Value>New online payments are disabled by the global StorefrontApi:EnableOnlineCheckout setting. Keep it off until bank and settlement integration has been verified.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Blocked"><Value>Live payment verification pending</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.BlockedHint"><Value>Enable a provider in Payment methods only after its bank and settlement integration has been verified.</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Provider.pna"><Value>Eghtesad Novin (Pardakht Novin)</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Provider.zarinpal"><Value>Zarinpal</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Configured"><Value>Credential stored</Value></LocaleResource>

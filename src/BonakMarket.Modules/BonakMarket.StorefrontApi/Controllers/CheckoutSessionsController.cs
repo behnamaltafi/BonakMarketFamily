@@ -1,7 +1,6 @@
 #nullable enable
 using System.Text.Json;
 using System.Data;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using BonakMarket.Core.Checkout.Attributes;
 using BonakMarket.Core.Checkout.Cart.Events;
@@ -34,7 +33,7 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [StorefrontPermission(Permissions.Cart.AccessShoppingCart)]
 [StorefrontPermission(Permissions.Catalog.DisplayPrice)]
 public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequestContext request,
-    CartFacade cartFacade, IShoppingCartService carts, IShippingService shipping, IConfiguration configuration,
+    CartFacade cartFacade, IShoppingCartService carts, IShippingService shipping,
     IOrderCalculationService calculations, IOrderProcessingService processing, IStoreContext stores,
     ICurrencyService currencies, IEventPublisher events, ILogger<CheckoutSessionsController> logger,
     CheckoutDraftStore drafts, CheckoutSessionState sessionState, CheckoutOptions checkoutOptions,
@@ -43,13 +42,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 {
     private const int RevisionConflict = 409;
     private const string AttemptKey = "BonakMarket.Storefront.OrderAttempt.v1";
-    private bool OfflineEnabled => configuration.GetValue<bool>("StorefrontApi:EnableOfflineCheckout") && db.DataProvider.ProviderType == DbSystemType.SqlServer;
-    private bool NativeCheckoutEnabled => OfflineEnabled ||
-        (db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.IsOnlineCheckoutEnabled(configuration));
-
-    private bool CanPlaceWith(string? systemName) => OnlineCheckoutPolicy.IsSupported(systemName)
-        ? db.DataProvider.ProviderType == DbSystemType.SqlServer && OnlineCheckoutPolicy.IsEnabled(configuration, systemName)
-        : OfflineEnabled;
+    private bool NativeCheckoutEnabled => db.DataProvider.ProviderType == DbSystemType.SqlServer;
 
     // Scheduling is a shipping capability. Native placement and provider
     // eligibility remain enforced by the existing checkout gates.
@@ -336,7 +329,6 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!CheckoutSessionState.ShippingComplete(draft, native) || draft.Payment == null)
             return Error(422, "checkout_selection_required");
         if (!await deliveryScheduling.IsCompleteAsync(draft, ct)) return Error(409, "delivery_slot_required_or_expired");
-        if (!CanPlaceWith(draft.Payment.SystemName)) return Error(409, "native_checkout_disabled");
         if (!await offlineEligibility.SupportsAsync(native, draft)) return Error(409, "checkout_requires_browser");
         var previous = await ReadAttempt(ct);
         if (previous != null && previous.Status == "started" && !await OrderExists(previous.SessionId, ct))
@@ -538,7 +530,6 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             return new(Error: Error(409, "checkout_review_stale"));
         var native = await NativeCart();
         if (!await deliveryScheduling.IsCompleteAsync(draft, ct)) return new(Error: Error(409, "delivery_slot_required_or_expired"));
-        if (!CanPlaceWith(draft.Payment?.SystemName)) return new(Error: Error(409, "native_checkout_disabled"));
         if (!await offlineEligibility.SupportsAsync(native, draft)) return new(Error: Error(409, "checkout_requires_browser"));
         if (native.IsShippingRequired)
         {
@@ -610,7 +601,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
 
         bool prepared = draft.PreparedCartFingerprint != null;
         bool apiEligible = recoveryId == null && dto.ReadyForReview && draft.Payment != null &&
-            CanPlaceWith(draft.Payment.SystemName) && await offlineEligibility.SupportsAsync(native, draft);
+            NativeCheckoutEnabled && await offlineEligibility.SupportsAsync(native, draft);
         // Eligibility is not a quote: only GET review supplies a confirmable amount/fingerprint.
         return dto with
         {

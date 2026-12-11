@@ -119,7 +119,7 @@ public class PardakhtNovinClientTests
     }
 
     [Test]
-    public void Native_provider_is_blocked_even_if_invoked_directly()
+    public void Native_provider_rejects_untrusted_direct_placement()
     {
         var provider = new PardakhtNovinProvider();
         Assert.That(provider.DisplayInPaymentMethodList, Is.False);

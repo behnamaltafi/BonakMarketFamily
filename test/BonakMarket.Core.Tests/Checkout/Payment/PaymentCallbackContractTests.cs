@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Primitives;
 using NUnit.Framework;
 using BonakMarket.PaymentGateway.Controllers;
@@ -63,22 +62,9 @@ public sealed class PaymentCallbackContractTests
     }
 
     [Test]
-    public async Task Global_switch_blocks_new_starts_and_unknown_callback_providers_do_not_create_a_scope()
+    public async Task Unknown_callback_providers_do_not_create_a_scope()
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
-        {
-            ["StorefrontApi:EnableOnlineCheckout"] = "false"
-        }).Build();
-
-        var service = new StorefrontPaymentEndpoints(null, configuration);
-        Assert.That(service.CanStart, Is.False);
-        var enabled = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
-        {
-            ["StorefrontApi:EnableOnlineCheckout"] = "true"
-        }).Build();
-        Assert.That(new StorefrontPaymentEndpoints(null, enabled).CanStart, Is.True);
-        Assert.That((await service.StartAsync(1, 1, 1, Guid.NewGuid(), CancellationToken.None)).Outcome,
-            Is.EqualTo(OnlinePaymentStartOutcome.ProviderDisabled));
+        var service = new StorefrontPaymentEndpoints(null);
         Assert.That(await service.ObserveAsync("Payments.Unknown", Guid.NewGuid(),
             new Uri("https://store.example.test/"), Array.Empty<KeyValuePair<string, StringValues>>(), CancellationToken.None),
             Is.EqualTo(OnlinePaymentCallbackOutcome.NotReady));

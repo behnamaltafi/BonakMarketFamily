@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
 using BonakMarket.StorefrontApi.Services;
@@ -10,18 +9,11 @@ using BonakMarket.StorefrontApi.Services;
 namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>HTTP boundary for the internal payment workflow. Creates a fresh payment scope for each bank operation.</summary>
-public sealed class StorefrontPaymentEndpoints(IServiceScopeFactory scopes, IConfiguration configuration)
+public sealed class StorefrontPaymentEndpoints(IServiceScopeFactory scopes)
 {
-    internal bool CanStart => OnlineCheckoutPolicy.IsOnlineCheckoutEnabled(configuration);
-
     internal async Task<OnlinePaymentStartResult> StartAsync(int customerId, int storeId, int orderId,
         Guid key, CancellationToken ct)
     {
-        if (!CanStart)
-        {
-            return new(OnlinePaymentStartOutcome.ProviderDisabled);
-        }
-
         // Explicit scope boundary: never share the HTTP request's tracked cart/customer entities
         // or deferred SaveChanges with a durable bank intent.
         await using var scope = scopes.CreateAsyncScope();

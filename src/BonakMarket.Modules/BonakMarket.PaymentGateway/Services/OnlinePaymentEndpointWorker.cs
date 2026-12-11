@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Primitives;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Stores;
@@ -14,14 +13,13 @@ using BonakMarket.StorefrontApi.Services;
 namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>Runs each external payment operation in a clean, independent unit of work.</summary>
-internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db, IConfiguration configuration,
+internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db,
     OnlinePaymentPlacementResolver placement, OnlinePaymentLifecycle lifecycle)
 {
     internal async Task<OnlinePaymentStartResult> StartAsync(int customerId, int storeId, int orderId,
         Guid key, CancellationToken ct)
     {
-        if (!OnlineCheckoutPolicy.IsOnlineCheckoutEnabled(configuration) ||
-            db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer")
+        if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer")
         {
             return new(OnlinePaymentStartOutcome.ProviderDisabled);
         }
@@ -30,10 +28,6 @@ internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db, IConfigurat
         if (snapshot == null)
         {
             return new(OnlinePaymentStartOutcome.OrderNotPayable);
-        }
-        if (!OnlineCheckoutPolicy.IsEnabled(configuration, snapshot.ProviderSystemName))
-        {
-            return new(OnlinePaymentStartOutcome.ProviderDisabled);
         }
 
         var result = await lifecycle.StartAsync(snapshot, ct);

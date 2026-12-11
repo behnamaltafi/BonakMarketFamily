@@ -2,11 +2,10 @@
 
 Three native providers: Pardakht Novin Arian, Zarinpal and Behpardakht Mellat.
 **Not verified for live payments.** Native payment activation and store-scoped
-credentials control provider eligibility; the global StorefrontApi:EnableOnlineCheckout
-switch defaults to off and blocks new online checkout/payment starts. There is no
-hardcoded release flag. Keep the switch off in production until merchant contract,
-final confirmation and native settlement integration are verified. No live PSP
-calls or confirmed financial results were tested.
+credentials control provider eligibility. There are no separate Storefront activation
+switches. Leave unverified providers inactive in the native admin until merchant
+contract, final confirmation and native settlement integration are verified.
+No live PSP calls or confirmed financial results were tested.
 
 ## Architecture
 

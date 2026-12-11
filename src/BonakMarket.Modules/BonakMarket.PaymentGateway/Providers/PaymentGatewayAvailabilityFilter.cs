@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Common.Services;
 using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
@@ -12,9 +11,8 @@ using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.PaymentGateway.Providers;
 
-/// <summary>Native discovery excludes online gateways outside released, configured storefront checkout.</summary>
-public sealed class PaymentGatewayAvailabilityFilter(IConfiguration configuration,
-    StorefrontRequestContext storefront, ICurrencyService currencies,
+/// <summary>Native discovery excludes online gateways outside configured, authenticated storefront checkout.</summary>
+public sealed class PaymentGatewayAvailabilityFilter(StorefrontRequestContext storefront, ICurrencyService currencies,
     PardakhtNovinConfigurationService pna, ZarinpalConfigurationService zarinpal,
     BehpardakhtConfigurationService behpardakht) : IPaymentMethodFilter
 {
@@ -26,7 +24,7 @@ public sealed class PaymentGatewayAvailabilityFilter(IConfiguration configuratio
             return false;
         }
 
-        if (!OnlineCheckoutPolicy.IsEnabled(configuration, systemName) || storefront?.Customer == null ||
+        if (storefront?.Customer == null ||
             storefront.IsGuestCart || storefront.StoreId != request.StoreId || request.StoreId <= 0 ||
             request.Cart == null || currencies.PrimaryCurrency?.CurrencyCode != "IRR")
         {

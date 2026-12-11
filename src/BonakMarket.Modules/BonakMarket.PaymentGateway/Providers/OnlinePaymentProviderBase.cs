@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Widgets;
 using BonakMarket.StorefrontApi.Security;
@@ -11,10 +10,10 @@ namespace BonakMarket.PaymentGateway.Providers;
 
 /// <summary>Native placement is pending-only and must never contact a bank inside PlaceOrder.</summary>
 public abstract class OnlinePaymentProviderBase(string systemName,
-    CheckoutPlacementEvidenceStore evidence, IConfiguration configuration,
+    CheckoutPlacementEvidenceStore evidence,
     StorefrontRequestContext storefront) : PaymentMethodBase
 {
-    public override bool DisplayInPaymentMethodList => OnlineCheckoutPolicy.IsEnabled(configuration, systemName);
+    public override bool DisplayInPaymentMethodList => storefront?.Customer != null && !storefront.IsGuestCart && storefront.StoreId > 0;
     public override Widget GetPaymentInfoWidget() => null;
 
     public override async Task<PreProcessPaymentResult> PreProcessPaymentAsync(ProcessPaymentRequest request)
@@ -35,7 +34,7 @@ public abstract class OnlinePaymentProviderBase(string systemName,
 
     private async Task RequireTrustedPlacementAsync(ProcessPaymentRequest request)
     {
-        if (!OnlineCheckoutPolicy.IsEnabled(configuration, systemName) ||
+        if (!OnlineCheckoutPolicy.IsSupported(systemName) ||
             evidence == null || request == null || storefront?.Customer == null ||
             storefront.IsGuestCart || storefront.Customer.Id != request.CustomerId ||
             storefront.StoreId != request.StoreId || request.CustomerId <= 0 || request.StoreId <= 0 ||

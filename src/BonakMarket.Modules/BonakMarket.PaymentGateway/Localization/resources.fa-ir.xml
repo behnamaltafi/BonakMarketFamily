@@ -58,8 +58,8 @@
     <LocaleResource Name="Dashboard.Title"><Value>درگاه‌های پرداخت آنلاین</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Intro"><Value>تنظیمات هر درگاه را به‌صورت مستقل برای فروشگاه انتخاب‌شده مدیریت کنید. ذخیره اطلاعات پذیرندگی به معنی فعال شدن پرداخت واقعی نیست.</Value></LocaleResource>
     <LocaleResource Name="Dashboard.NativeMethods"><Value>روش‌های پرداخت و اولویت نمایش</Value></LocaleResource>
-    <LocaleResource Name="Dashboard.Blocked"><Value>پرداخت واقعی غیرفعال است</Value></LocaleResource>
-    <LocaleResource Name="Dashboard.BlockedHint"><Value>پرداخت آنلاین جدید از طریق تنظیم سراسری StorefrontApi:EnableOnlineCheckout غیرفعال است. تا تأیید یکپارچگی بانک و تسویه، این تنظیم را غیرفعال نگه دارید.</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.Blocked"><Value>تأیید پرداخت عملیاتی در انتظار تکمیل است</Value></LocaleResource>
+    <LocaleResource Name="Dashboard.BlockedHint"><Value>درگاه را فقط پس از تأیید یکپارچگی بانک و تسویه از صفحه روش‌های پرداخت فعال کنید.</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Provider.pna"><Value>اقتصاد نوین (پرداخت نوین آرین)</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Provider.zarinpal"><Value>زرین‌پال</Value></LocaleResource>
     <LocaleResource Name="Dashboard.Configured"><Value>اطلاعات ذخیره شده</Value></LocaleResource>

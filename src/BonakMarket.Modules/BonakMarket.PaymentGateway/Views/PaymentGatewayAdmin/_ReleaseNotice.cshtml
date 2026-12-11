@@ -1,9 +1,4 @@
-@using BonakMarket.StorefrontApi.Services
-@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
-@if (!OnlineCheckoutPolicy.IsOnlineCheckoutEnabled(Configuration))
-{
-    <div class="alert alert-warning">
-        <strong>@T("Plugins.PaymentGateway.Dashboard.Blocked")</strong>
-        <div>@T("Plugins.PaymentGateway.Dashboard.BlockedHint")</div>
-    </div>
-}
+<div class="alert alert-warning">
+    <strong>@T("Plugins.PaymentGateway.Dashboard.Blocked")</strong>
+    <div>@T("Plugins.PaymentGateway.Dashboard.BlockedHint")</div>
+</div>

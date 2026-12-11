@@ -39,7 +39,7 @@ public sealed class ZarinpalCredentialTests
     }
 
     [Test]
-    public void Native_provider_is_hard_blocked()
+    public void Native_provider_rejects_untrusted_direct_placement()
     {
         var provider = new ZarinpalProvider();
         Assert.That(provider.DisplayInPaymentMethodList, Is.False);

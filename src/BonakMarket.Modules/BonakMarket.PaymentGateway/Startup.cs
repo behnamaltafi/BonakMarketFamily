@@ -29,7 +29,7 @@ internal sealed class Startup : StarterBase
         AddBankClient<BehpardakhtClient>(services);
         services.AddScoped<StorefrontPaymentQueries>();
         services.AddScoped<OnlinePaymentPlacementResolver>();
-        // Native activation and the global online checkout switch govern new payment starts.
+        // Native provider activation governs new payment starts.
         services.AddScoped(sp => new OnlinePaymentCoordinator<string, string>(
             sp.GetRequiredService<SmartDbContext>(), sp.GetRequiredService<IPaymentService>(),
             OnlinePaymentAdapters.PardakhtNovin(sp.GetRequiredService<PardakhtNovinConfigurationService>(),

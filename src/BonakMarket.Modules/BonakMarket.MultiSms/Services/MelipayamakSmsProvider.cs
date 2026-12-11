@@ -13,11 +13,7 @@ public sealed class MelipayamakSmsProvider : ISmsProvider, ITemplateSmsProvider
 {
     private const string Legacy = "https://rest.payamak-panel.com/api/SendSMS/";
     private const string ConsoleApi = "https://console.melipayamak.com/api/send/";
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
-    {
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        AllowAutoRedirect = false
-    }) { Timeout = TimeSpan.FromSeconds(12) };
+    private static readonly HttpClient Client = SmsHttpClientFactory.Create();
     private readonly SmsCredentialProtection _credentials;
     public MelipayamakSmsProvider(SmsCredentialProtection credentials) => _credentials = credentials;
     public string Name => "Melipayamak";

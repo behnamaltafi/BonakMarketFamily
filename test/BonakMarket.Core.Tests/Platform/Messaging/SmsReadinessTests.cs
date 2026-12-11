@@ -68,6 +68,7 @@ public class SmsReadinessTests
         config.FreeTextFallback1 = "Melipayamak";
         config.FreeTextFailover = true;
         config.MelipayamakFreeTextEnabled = true;
+        config.MelipayamakSender = "1000";
         config.EncryptedMelipayamakApiToken = "test";
         var result = SmsReadinessService.EvaluateFreeText(config, new[] { new MelipayamakSmsProvider(null) });
         Assert.That(result.IsReady, Is.True);

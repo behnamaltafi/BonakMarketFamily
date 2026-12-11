@@ -30,13 +30,16 @@ public class ProductFilterRequest : SearchPageRequest, IValidatableObject
 
     private static int[] NormalizeIds(int[]? ids) =>
         (ids ?? []).Distinct().OrderBy(x => x).ToArray();
+    private static bool HasInvalidIds(int[]? ids) =>
+        (ids?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds || ids?.Any(x => x <= 0) == true;
+
     public virtual IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
-        if ((CategoryIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds || CategoryIds?.Any(x => x <= 0) == true)
+        if (HasInvalidIds(CategoryIds))
             yield return new ValidationResult("Invalid category IDs.", new[] { nameof(CategoryIds) });
-        if ((BrandIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds || BrandIds?.Any(x => x <= 0) == true)
+        if (HasInvalidIds(BrandIds))
             yield return new ValidationResult("Invalid brand IDs.", new[] { nameof(BrandIds) });
-        if ((SpecificationOptionIds?.Length ?? 0) > StorefrontLimits.MaxCatalogFilterIds || SpecificationOptionIds?.Any(x => x <= 0) == true)
+        if (HasInvalidIds(SpecificationOptionIds))
             yield return new ValidationResult("Invalid specification option IDs.", new[] { nameof(SpecificationOptionIds) });
         if (MinPrice < 0 || MaxPrice < 0 || MinPrice > MaxPrice)
             yield return new ValidationResult("Invalid price range.", new[] { nameof(MinPrice), nameof(MaxPrice) });

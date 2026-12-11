@@ -31,6 +31,33 @@ namespace BonakMarket.Core.Tests.Platform.Messaging;
 [TestFixture]
 public class StorefrontSearchContractTests
 {
+    [Test]
+    public void Product_filter_validation_preserves_error_order_and_member_names()
+    {
+        var filter = new ProductFilterRequest
+        {
+            CategoryIds = new[] { 0 },
+            BrandIds = new[] { -1 },
+            SpecificationOptionIds = Enumerable.Repeat(1, StorefrontLimits.MaxCatalogFilterIds + 1).ToArray()
+        };
+
+        var errors = filter.Validate(new ValidationContext(filter)).ToArray();
+
+        Assert.That(errors.Select(x => x.ErrorMessage), Is.EqualTo(new[]
+        {
+            "Invalid category IDs.", "Invalid brand IDs.", "Invalid specification option IDs."
+        }));
+        Assert.That(errors.SelectMany(x => x.MemberNames), Is.EqualTo(new[]
+        {
+            nameof(ProductFilterRequest.CategoryIds), nameof(ProductFilterRequest.BrandIds), nameof(ProductFilterRequest.SpecificationOptionIds)
+        }));
+
+        filter.CategoryIds = null;
+        filter.BrandIds = Array.Empty<int>();
+        filter.SpecificationOptionIds = Enumerable.Repeat(1, StorefrontLimits.MaxCatalogFilterIds).ToArray();
+        Assert.That(filter.Validate(new ValidationContext(filter)), Is.Empty);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void ProductImagesHonorNativeFallbackSetting(bool hideDefaultPictures)

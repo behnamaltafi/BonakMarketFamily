@@ -42,7 +42,3 @@ public sealed class ConnectionModel
     public string[] Providers { get; set; } = [];
     public string[] AuthenticationTypes { get; set; } = [];
 }
-public sealed record ErpIndexModel(IReadOnlyList<ErpConnectionListItem> Connections, IReadOnlyList<ErpSyncRun> Runs);
-public sealed record ErpConnectionListItem(int Id, string CompanyCode, string Code, string Name, string Provider, bool Enabled, string SourceCode);
-public sealed record CatalogModel(int ConnectionId, int Skip, IReadOnlyList<ErpCatalogProduct> Rows, IReadOnlyList<ProductTemplateOption> Templates);
-public sealed record ProductTemplateOption(int Id, string Name);

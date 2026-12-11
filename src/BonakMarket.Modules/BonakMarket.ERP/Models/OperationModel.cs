@@ -3,6 +3,7 @@ using BonakMarket.ERP.Domain;
 using BonakMarket.Web.Modelling;
 
 namespace BonakMarket.ERP.Models;
+
 [LocalizedDisplay("Plugins.ERP.Fields.")]
 public sealed class OperationModel
 {
@@ -21,4 +22,3 @@ public sealed class OperationModel
     [LocalizedDisplay("*BatchSize")]
     [Range(1, 100)] public int BatchSize { get; set; } = 100;
 }
-public sealed record OperationsModel(IReadOnlyList<ErpOperationConfiguration> Routes, IReadOnlyList<ErpConnectionListItem> Connections, string[] Operations);

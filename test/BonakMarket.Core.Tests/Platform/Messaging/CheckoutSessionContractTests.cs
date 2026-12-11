@@ -46,7 +46,7 @@ public class CheckoutSessionContractTests
         var revision = typeof(CheckoutSessionsController).GetMethod(nameof(CheckoutSessionsController.Abandon))
             .GetParameters().Single(x => x.Name == "revision");
         Assert.That(revision.IsDefined(typeof(BindRequiredAttribute), false), Is.True);
-        Assert.That(revision.IsDefined(typeof(RangeAttribute), false), Is.True);
+        Assert.That(revision.IsDefined(typeof(System.ComponentModel.DataAnnotations.RangeAttribute), false), Is.True);
     }
 
     [TestCase("placed", true, false, "viewOrder")]

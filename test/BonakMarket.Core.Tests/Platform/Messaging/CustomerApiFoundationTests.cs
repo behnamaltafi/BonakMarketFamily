@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using NUnit.Framework;
 using BonakMarket.Identity.Filters;
 using BonakMarket.Identity.Models;
@@ -122,7 +123,7 @@ public class CustomerApiFoundationTests
     {
         var http = new DefaultHttpContext();
         http.Request.Path = "/Error/404";
-        http.Features.Set<IStatusCodeReExecuteFeature>(new StatusCodeReExecuteFeature
+        http.Features.Set<IStatusCodeReExecuteFeature>(new TestStatusCodeReExecuteFeature
         {
             OriginalPath = "/api/identity/v1/me/addresses/123",
             OriginalStatusCode = 404
@@ -155,5 +156,15 @@ public class CustomerApiFoundationTests
         Assert.That(identity.HasPreviousPage, Is.EqualTo(previous));
         Assert.That(storefront.HasNextPage, Is.EqualTo(next));
         Assert.That(storefront.HasPreviousPage, Is.EqualTo(previous));
+    }
+
+    private sealed class TestStatusCodeReExecuteFeature : IStatusCodeReExecuteFeature
+    {
+        public string OriginalPath { get; set; } = string.Empty;
+        public string OriginalPathBase { get; set; } = string.Empty;
+        public string OriginalQueryString { get; set; }
+        public int OriginalStatusCode { get; set; }
+        public Endpoint Endpoint { get; set; }
+        public RouteValueDictionary RouteValues { get; set; }
     }
 }

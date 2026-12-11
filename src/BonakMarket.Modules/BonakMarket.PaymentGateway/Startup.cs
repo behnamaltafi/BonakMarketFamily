@@ -47,6 +47,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<StorefrontPaymentEndpoints>();
         services.AddScoped<PaymentReconciliationQueries>();
         services.AddScoped<PaymentHistoryQueries>();
+        services.AddScoped<PaymentGatewayAdminService>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, PaymentModelConfigurer>();
     }
 
@@ -55,7 +56,7 @@ internal sealed class Startup : StarterBase
         services.AddHttpClient<TClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(20);
-            client.MaxResponseContentBufferSize = 65536;
+            client.MaxResponseContentBufferSize = BankResponseReader.MaxBodyBytes;
         }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
             () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
     }

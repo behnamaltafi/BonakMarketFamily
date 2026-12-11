@@ -1,5 +1,5 @@
 #nullable enable
-
+using BonakMarket.Core.Common;
 
 namespace BonakMarket.StorefrontApi.Services;
 
@@ -24,5 +24,5 @@ public static class OnlineCheckoutPolicy
         });
 
     public static bool IsValidAmount(decimal amount, string? currencyCode)
-        => currencyCode == "IRR" && amount > 0 && amount <= long.MaxValue && amount == decimal.Truncate(amount);
+        => RialPaymentAmount.IsValid(amount, currencyCode);
 }

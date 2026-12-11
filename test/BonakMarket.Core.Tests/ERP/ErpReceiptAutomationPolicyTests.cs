@@ -30,6 +30,24 @@ public sealed class ErpReceiptAutomationPolicyTests
         Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ConvertAmount(120000, null));
     }
 
+    [TestCase(1L, "IRR", 1L)]
+    [TestCase(10L, "IRT", 1L)]
+    [TestCase(999999999999L, "IRR", 999999999999L)]
+    [TestCase(9999999999990L, "IRT", 999999999999L)]
+    public void Receipt_conversion_accepts_exact_supported_boundary(long rials, string code, long expected)
+        => Assert.That(ErpReceiptAutomationPolicy.ConvertAmount(rials, code), Is.EqualTo((decimal)expected));
+
+    [TestCase(0L, "IRR")]
+    [TestCase(-1L, "IRR")]
+    [TestCase(1L, "IRT")]
+    [TestCase(1000000000000L, "IRR")]
+    [TestCase(10000000000000L, "IRT")]
+    [TestCase(10L, "irt")]
+    [TestCase(10L, "USD")]
+    public void Receipt_conversion_rejects_unrepresentable_amount_without_rounding(long rials, string code)
+        => Assert.That(Assert.Throws<ErpIntegrationException>(() =>
+            ErpReceiptAutomationPolicy.ConvertAmount(rials, code)).Code, Is.EqualTo("erp_receipt_amount_conversion_invalid"));
+
     [Test]
     public void Full_unpaid_invoice_with_exact_quantities_is_eligible()
         => Assert.DoesNotThrow(() => ErpReceiptAutomationPolicy.ValidateInvoice(Evidence(), Invoice(), 101,
@@ -48,6 +66,28 @@ public sealed class ErpReceiptAutomationPolicyTests
             new[] { Line() with { IsDeleted = null } }, Array.Empty<ErpSettlement>(), 12000m));
         Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateInvoice(Evidence(), Invoice(), 101,
             new[] { Line() }, new[] { new ErpSettlement(1, 201, 301, 100m, null) }, 12000m));
+    }
+
+    [Test]
+    public void Reported_receipt_plan_must_match_invoice_and_current_policy()
+    {
+        var evidence = Evidence();
+        var policy = new ErpPaymentAutomationSettings { BankAccountId = 1, ReceiptCurrencyCode = "IRT" };
+        Assert.DoesNotThrow(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(evidence, Invoice(), 12000m, policy));
+
+        Assert.That(Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence with { Receipt = null }, Invoice(), 12000m, policy)).Code, Is.EqualTo("erp_receipt_evidence_mismatch"));
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence, Invoice() with { Number = 203 }, 12000m, policy));
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence, Invoice(), 12001m, policy));
+        policy.BankAccountId = 2;
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence, Invoice(), 12000m, policy));
+        policy.BankAccountId = 1;
+        policy.ReceiptCurrencyCode = "IRR";
+        Assert.Throws<ErpIntegrationException>(() => ErpReceiptAutomationPolicy.ValidateReportedPlan(
+            evidence, Invoice(), 12000m, policy));
     }
 
     [Test]

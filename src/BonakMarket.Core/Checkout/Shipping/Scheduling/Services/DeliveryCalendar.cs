@@ -22,29 +22,7 @@ public static class DeliveryCalendar
         var weekly = weeklyRules.Where(x => x.IsActive).ToList();
         var overrides = exceptions.ToList();
 
-        if (weekly.Any(x => x.DeliveryScheduleId != schedule.Id || !Enum.IsDefined(x.DayOfWeek)) ||
-            overrides.Any(x => x.DeliveryScheduleId != schedule.Id))
-        {
-            throw new ArgumentException("Calendar rules must belong to the same schedule and have valid weekdays.");
-        }
-
-        foreach (var group in weekly.GroupBy(x => x.DayOfWeek))
-        {
-            ValidateWindows(group.Select(x => (x.StartMinute, x.EndMinute, x.Capacity)));
-        }
-
-        foreach (var group in overrides.GroupBy(x => x.Date))
-        {
-            if (group.Any(x => x.IsClosed))
-            {
-                if (group.Count() != 1 || group.Any(x => x.StartMinute != 0 || x.EndMinute != 0 || x.Capacity != 0))
-                    throw new ArgumentException("A date closure must be exclusive and have no capacity or time window.");
-            }
-            else
-            {
-                ValidateWindows(group.Select(x => (x.StartMinute, x.EndMinute, x.Capacity)));
-            }
-        }
+        ValidateRules(schedule, weekly, overrides);
 
         var byDay = weekly.ToLookup(x => x.DayOfWeek);
         var byDate = overrides.ToLookup(x => x.Date);
@@ -123,6 +101,34 @@ public static class DeliveryCalendar
         var zone = TimeZoneInfo.FindSystemTimeZoneById(schedule.TimeZoneId);
         var firstDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc, zone));
         return (zone, nowUtc.AddMinutes(schedule.MinimumLeadTimeMinutes), firstDate.AddDays(schedule.MaxBookingDays - 1));
+    }
+
+    private static void ValidateRules(DeliverySchedule schedule, IReadOnlyList<DeliveryWeeklyRule> weekly,
+        IReadOnlyList<DeliveryScheduleException> overrides)
+    {
+        if (weekly.Any(x => x.DeliveryScheduleId != schedule.Id || !Enum.IsDefined(x.DayOfWeek)) ||
+            overrides.Any(x => x.DeliveryScheduleId != schedule.Id))
+        {
+            throw new ArgumentException("Calendar rules must belong to the same schedule and have valid weekdays.");
+        }
+
+        foreach (var group in weekly.GroupBy(x => x.DayOfWeek))
+        {
+            ValidateWindows(group.Select(x => (x.StartMinute, x.EndMinute, x.Capacity)));
+        }
+
+        foreach (var group in overrides.GroupBy(x => x.Date))
+        {
+            if (group.Any(x => x.IsClosed))
+            {
+                if (group.Count() != 1 || group.Any(x => x.StartMinute != 0 || x.EndMinute != 0 || x.Capacity != 0))
+                    throw new ArgumentException("A date closure must be exclusive and have no capacity or time window.");
+            }
+            else
+            {
+                ValidateWindows(group.Select(x => (x.StartMinute, x.EndMinute, x.Capacity)));
+            }
+        }
     }
 
     private static void ValidateWindows(IEnumerable<(int Start, int End, int Capacity)> windows)

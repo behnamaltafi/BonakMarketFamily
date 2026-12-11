@@ -70,6 +70,46 @@ public sealed class SmsGatewaySender : ISmsSender
             throw new InvalidOperationException("SMS delivery is disabled.");
         }
 
+        var prepared = await PrepareTemplateAsync(request, templateMode, cancelToken);
+        request = prepared.Request;
+        var template = prepared.Template;
+        var values = prepared.Values;
+
+        var names = testProvider is null ? SmsRouting.Providers(settings, templateMode) : new[] { testProvider };
+        if (!settings.DeliveryRoutingConfigured || names.Length == 0)
+            throw new InvalidOperationException("Configure the SMS route first.");
+
+        if (names.Any(x => string.Equals(x, "Mock", StringComparison.OrdinalIgnoreCase)) &&
+            (names.Length != 1 || !_providers.TryGetValue(names[0], out var mock) || !SmsRouting.IsReady(mock, settings, templateMode)))
+            throw new InvalidOperationException("Mock SMS transport must be enabled in Development and isolated.");
+
+        var historyMessage = await BeginHistoryAsync(request, settings, isTest, cancelToken);
+
+        for (var i = 0; i < names.Length; i++)
+        {
+            cancelToken.ThrowIfCancellationRequested();
+            if (!_providers.TryGetValue(names[i], out var provider))
+            {
+                if (i + 1 < names.Length) continue;
+                throw new InvalidOperationException("Unrecognized SMS provider.");
+            }
+            try
+            {
+                var id = await AttemptAsync(provider, request, settings, historyMessage, template, values, cancelToken);
+                return new SmsSendResult(provider.Name, id);
+            }
+            catch (SmsProviderException ex) when (ex.SafeToFailover && i + 1 < names.Length && !cancelToken.IsCancellationRequested)
+            {
+                _logger.LogWarning("SMS provider {Provider} rejected the request; trying {Next}.", provider.Name, names[i + 1]);
+            }
+        }
+
+        throw new InvalidOperationException("No SMS provider accepted the request.");
+    }
+
+    private async Task<(SmsSendRequest Request, SmsTemplateDefinition Template, IReadOnlyDictionary<string, string> Values)> PrepareTemplateAsync(
+        SmsSendRequest request, bool templateMode, CancellationToken cancelToken)
+    {
         bool otp = request.Kind == SmsMessageKind.Otp;
         if (otp && (!templateMode || request.VerificationCode is not { Length: 6 } || !request.VerificationCode.All(char.IsAsciiDigit)))
             throw new ArgumentException("OTP requires an approved template and six-digit code.");
@@ -96,14 +136,11 @@ public sealed class SmsGatewaySender : ISmsSender
             request = request with { DeliveryMode = SmsDeliveryMode.Template, TemplateKey = template.Key };
         }
 
-        var names = testProvider is null ? SmsRouting.Providers(settings, templateMode) : new[] { testProvider };
-        if (!settings.DeliveryRoutingConfigured || names.Length == 0)
-            throw new InvalidOperationException("Configure the SMS route first.");
+        return (request, template, values);
+    }
 
-        if (names.Any(x => string.Equals(x, "Mock", StringComparison.OrdinalIgnoreCase)) &&
-            (names.Length != 1 || !_providers.TryGetValue(names[0], out var mock) || !SmsRouting.IsReady(mock, settings, templateMode)))
-            throw new InvalidOperationException("Mock SMS transport must be enabled in Development and isolated.");
-
+    private async Task<SmsMessage> BeginHistoryAsync(SmsSendRequest request, SmsGatewaySettings settings, bool isTest, CancellationToken cancelToken)
+    {
         SmsMessage historyMessage = null;
         if (_history is not null)
         {
@@ -120,26 +157,7 @@ public sealed class SmsGatewaySender : ISmsSender
             }
         }
 
-        for (var i = 0; i < names.Length; i++)
-        {
-            cancelToken.ThrowIfCancellationRequested();
-            if (!_providers.TryGetValue(names[i], out var provider))
-            {
-                if (i + 1 < names.Length) continue;
-                throw new InvalidOperationException("Unrecognized SMS provider.");
-            }
-            try
-            {
-                var id = await AttemptAsync(provider, request, settings, historyMessage, template, values, cancelToken);
-                return new SmsSendResult(provider.Name, id);
-            }
-            catch (SmsProviderException ex) when (ex.SafeToFailover && i + 1 < names.Length && !cancelToken.IsCancellationRequested)
-            {
-                _logger.LogWarning("SMS provider {Provider} rejected the request; trying {Next}.", provider.Name, names[i + 1]);
-            }
-        }
-
-        throw new InvalidOperationException("No SMS provider accepted the request.");
+        return historyMessage;
     }
 
     private async Task<string> AttemptAsync(

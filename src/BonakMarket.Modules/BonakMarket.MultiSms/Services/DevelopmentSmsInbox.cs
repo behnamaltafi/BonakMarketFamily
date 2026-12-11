@@ -59,5 +59,3 @@ public sealed class DevelopmentSmsInbox
         _items.RemoveAll(x => x.CreatedOnUtc < cutoff);
     }
 }
-
-public sealed record DevelopmentSmsEnvelope(string Id, string Phone, string Message, DateTime CreatedOnUtc);

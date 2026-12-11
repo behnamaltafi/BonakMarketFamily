@@ -63,19 +63,7 @@ public sealed class MessagingAdminController(
             return BadRequest();
         }
 
-        command.Page = Math.Clamp(command.Page, 1, 100000);
-        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
-        var allowed = new HashSet<string>(StringComparer.Ordinal)
-        {
-            nameof(MessageRowModel.Id), nameof(MessageRowModel.MessageType), nameof(MessageRowModel.Route),
-            nameof(MessageRowModel.Status), nameof(MessageRowModel.Priority), nameof(MessageRowModel.AttemptCount),
-            nameof(MessageRowModel.CreatedOnUtc), nameof(MessageRowModel.NextRetryOnUtc)
-        };
-        command.Sorting = (command.Sorting ?? new List<SortDescriptor>()).Where(x => x != null && allowed.Contains(x.Member)).Take(1).ToList();
-        if (command.Sorting.Count == 0)
-            command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
-        else if (command.Sorting[0].Member != nameof(MessageRowModel.Id))
-            command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
+        NormalizeGridCommand(command);
 
         ct.ThrowIfCancellationRequested();
         var page = await queries.Filter(inbox, deadLetter, filter)
@@ -135,7 +123,7 @@ public sealed class MessagingAdminController(
     [HttpPost, ValidateAntiForgeryToken, Permission(MessagingPermissions.Configure)]
     public async Task<IActionResult> Configure(MessagingConfigurationModel model)
     {
-        if (model.LockDurationSeconds < model.HandlerTimeoutSeconds + 30)
+        if (model.LockDurationSeconds < model.HandlerTimeoutSeconds + ProcessingOptions.LeaseSafetyMarginSeconds)
             ModelState.AddModelError(nameof(model.LockDurationSeconds), T("Plugins.Messaging.InvalidLease").Value);
         if (!ModelState.IsValid)
             return View(model);
@@ -162,11 +150,43 @@ public sealed class MessagingAdminController(
         return RedirectToAction(nameof(Configure));
     }
 
+    private static void NormalizeGridCommand(GridCommand command)
+    {
+        command.Page = Math.Clamp(command.Page, 1, 100000);
+        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
+        var allowed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            nameof(MessageRowModel.Id), nameof(MessageRowModel.MessageType), nameof(MessageRowModel.Route),
+            nameof(MessageRowModel.Status), nameof(MessageRowModel.Priority), nameof(MessageRowModel.AttemptCount),
+            nameof(MessageRowModel.CreatedOnUtc), nameof(MessageRowModel.NextRetryOnUtc)
+        };
+        command.Sorting = (command.Sorting ?? new List<SortDescriptor>()).Where(x => x != null && allowed.Contains(x.Member)).Take(1).ToList();
+        if (command.Sorting.Count == 0 || command.Sorting[0].Member != nameof(MessageRowModel.Id))
+            command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
+    }
+
     private async Task SetActionPermissionsAsync()
     {
         ViewBag.CanRetry = await permissions.AuthorizeAsync(MessagingPermissions.Retry);
         ViewBag.CanCancel = await permissions.AuthorizeAsync(MessagingPermissions.Cancel);
         ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
+    }
+
+    private static bool TryParseIds(string ids, out int[] parsed)
+    {
+        parsed = null;
+        var parts = ids.Split(new[] { ',', ' ', '\r', '\n', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is < 1 or > 100)
+            return false;
+
+        parsed = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], out parsed[i]) || parsed[i] <= 0)
+                return false;
+        }
+
+        return true;
     }
 
     private async Task<IActionResult> ChangeAsync(bool inbox, bool retry, string ids, string reason, CancellationToken ct)
@@ -175,16 +195,8 @@ public sealed class MessagingAdminController(
             string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
             return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
 
-        var parts = ids.Split(new[] { ',', ' ', '\r', '\n', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length is < 1 or > 100)
+        if (!TryParseIds(ids, out var parsed))
             return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
-
-        var parsed = new int[parts.Length];
-        for (int i = 0; i < parts.Length; i++)
-        {
-            if (!int.TryParse(parts[i], out parsed[i]) || parsed[i] <= 0)
-                return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
-        }
 
         int actor = (workContext.CurrentImpersonator ?? workContext.CurrentCustomer)?.Id ?? 0;
         if (actor <= 0)

@@ -14,6 +14,11 @@ public sealed class CheckoutOptions(StorefrontRequestContext request, CheckoutAd
     IShippingService shipping, IPaymentService payments)
 {
 
+    // Compare the selected shipping identity and exact native rate, not its display metadata.
+    internal static bool MatchesSelectedShipping(CheckoutShippingOptionDto selected, int id, string? provider, decimal rate)
+        => selected.Id == id && selected.Rate == rate &&
+            string.Equals(selected.Provider, provider, StringComparison.OrdinalIgnoreCase);
+
     internal async Task<List<CheckoutShippingOptionDto>?> QuoteShipping(ShoppingCart cart, int addressId, CancellationToken ct)
     {
         var address = await addressChecks.OwnedAddress(addressId, ct);

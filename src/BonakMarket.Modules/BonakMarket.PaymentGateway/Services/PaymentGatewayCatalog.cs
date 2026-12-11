@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.PaymentGateway.Services;
@@ -22,6 +24,21 @@ public static class PaymentGatewayCatalog
         Behpardakht => OnlineCheckoutPolicy.Behpardakht,
         _ => throw new ArgumentException("Unsupported payment provider.", nameof(key))
     };
+
+    // Keep an explicit translatable allowlist for operational reports, not a client-side policy call.
+    internal static IQueryable<PaymentAttempt> FilterAttempts(IQueryable<PaymentAttempt> attempts, string provider = All)
+    {
+        var query = attempts.Where(x => x.ProviderSystemName == OnlineCheckoutPolicy.PardakhtNovin ||
+            x.ProviderSystemName == OnlineCheckoutPolicy.Zarinpal ||
+            x.ProviderSystemName == OnlineCheckoutPolicy.Behpardakht);
+        if (provider != All)
+        {
+            string systemName = SystemName(provider);
+            query = query.Where(x => x.ProviderSystemName == systemName);
+        }
+
+        return query;
+    }
 
     internal static string CallbackSegment(string systemName) => systemName switch
     {

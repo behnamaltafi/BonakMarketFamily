@@ -57,6 +57,8 @@ internal sealed class Startup : StarterBase
         services.AddScoped<IUserValidator<Customer>, PhoneUsernameValidator>();
         if (appContext.IsInstalled)
             services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, VerifiedPhoneCookie.Configure);
+        services.AddScoped<SmsOtpQuotaService>();
+        services.AddScoped<SmsOtpChallengeService>();
         services.AddScoped<SmsOtpLoginService>();
         services.AddScoped<MobileApiTokenService>();
         services.AddScoped<IMobileApiTokenService>(sp => sp.GetRequiredService<MobileApiTokenService>());

@@ -5,14 +5,17 @@ namespace BonakMarket.ERP.Services;
 /// <summary>Conservative full-payment settlement policy for one verified invoice only.</summary>
 public static class ErpReceiptAutomationPolicy
 {
+    private const int RialsPerToman = 10;
+    private const long MaximumReceiptAmount = 999999999999L;
+
     /// <summary>Convert verified whole rials to the explicitly configured exact ERP unit.</summary>
     public static decimal ConvertAmount(long amountRial, string currencyCode)
     {
         if (amountRial <= 0 || currencyCode is not ("IRR" or "IRT") ||
-            (currencyCode == "IRT" && amountRial % 10 != 0))
+            (currencyCode == "IRT" && amountRial % RialsPerToman != 0))
             throw new ErpIntegrationException("erp_receipt_amount_conversion_invalid");
-        var amount = currencyCode == "IRR" ? amountRial : amountRial / 10;
-        if (amount > 999999999999L)
+        var amount = currencyCode == "IRR" ? amountRial : amountRial / RialsPerToman;
+        if (amount > MaximumReceiptAmount)
             throw new ErpIntegrationException("erp_receipt_amount_conversion_invalid");
         return amount;
     }
@@ -33,6 +36,15 @@ public static class ErpReceiptAutomationPolicy
             !ErpSalesEvidencePolicy.Aggregate(lines.Select(x => new ErpOrderQuantity(x.ProductId, x.Quantity.Value)))
                 .SequenceEqual(evidence.ExpectedQuantities))
             throw new ErpIntegrationException("erp_invoice_item_mismatch");
+    }
+
+    internal static void ValidateReportedPlan(ErpSalesWriteEvidence evidence, ErpInvoice invoice, decimal amount,
+        ErpPaymentAutomationSettings policy)
+    {
+        if (evidence.Receipt == null || evidence.Receipt.InvoiceId != invoice.Id ||
+            evidence.Receipt.InvoiceNumber != invoice.Number || evidence.Receipt.Amount != amount ||
+            evidence.Receipt.BankAccountId != policy.BankAccountId || evidence.Receipt.CurrencyCode != policy.ReceiptCurrencyCode)
+            throw new ErpIntegrationException("erp_receipt_evidence_mismatch");
     }
 
     /// <summary>Recognize only a single explicitly typed receipt identity.</summary>

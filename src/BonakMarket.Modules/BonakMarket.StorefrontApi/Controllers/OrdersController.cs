@@ -16,6 +16,10 @@ namespace BonakMarket.StorefrontApi.Controllers;
 public sealed class OrdersController(OrderQueries orders, IOrderProcessingService processing, ISettingFactory settings,
     StorefrontRequestContext request, IPaymentService payments, IPermissionService permissions, ILocalizationService localization = null) : StorefrontController
 {
+    private string InvoiceUrl(int id) => Url.Action("Print", "Order", new { id, pdf = true, area = "" });
+
+    private string PaymentUrl(int id) => Url.Action("Details", "Order", new { id, area = "" });
+
     [HttpGet]
     public async Task<ActionResult<PageDto<OrderDto>>> Get([FromQuery] OrderSearchRequest filter, CancellationToken ct) =>
         Ok(await orders.ListAsync(filter, ct));
@@ -36,8 +40,8 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
         return Ok(order with
         {
             AllowedActions = new(canReorder, false, canReturn, canRetry, false, true),
-            BrowserInvoiceUrl = Url.Action("Print", "Order", new { id, pdf = true, area = "" }),
-            BrowserPaymentUrl = canRetry ? Url.Action("Details", "Order", new { id, area = "" }) : null
+            BrowserInvoiceUrl = InvoiceUrl(id),
+            BrowserPaymentUrl = canRetry ? PaymentUrl(id) : null
         });
     }
 
@@ -53,7 +57,7 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
             OrderStatusMapping.Payment(order.PaymentStatusId, localization), order.PaymentStatus == BonakMarket.Core.Checkout.Payment.PaymentStatus.Paid,
             order.PaidDateUtc, order.UpdatedOnUtc, display.Amount(order.OrderTotal), display.Amount(order.RefundedAmount),
             order.CustomerCurrencyCode, order.CurrencyRate, canRetry, true,
-            canRetry ? Url.Action("Details", "Order", new { id, area = "" }) : null));
+            canRetry ? PaymentUrl(id) : null));
     }
 
     [HttpGet("{id:int}/browser-actions")]
@@ -61,8 +65,8 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
     {
         var order = await orders.FindOwnedAsync(id, ct);
         if (order == null) return Error(404, "order_not_found");
-        return Ok(new OrderBrowserActionsDto(Url.Action("Print", "Order", new { id, pdf = true, area = "" }),
-            Url.Action("Details", "Order", new { id, area = "" }), await payments.CanRePostProcessPaymentAsync(order), true));
+        return Ok(new OrderBrowserActionsDto(InvoiceUrl(id),
+            PaymentUrl(id), await payments.CanRePostProcessPaymentAsync(order), true));
     }
 
     [HttpPost("{id:int}/reorder")]

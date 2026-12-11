@@ -12,14 +12,7 @@ namespace BonakMarket.MultiSms.Services;
 /// </summary>
 public sealed class KavenegarSmsProvider : ISmsProvider, ITemplateSmsProvider
 {
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
-    {
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        AllowAutoRedirect = false
-    })
-    {
-        Timeout = TimeSpan.FromSeconds(12)
-    };
+    private static readonly HttpClient Client = SmsHttpClientFactory.Create();
 
     private readonly SmsCredentialProtection _credentials;
 

@@ -18,8 +18,7 @@ public sealed class RewardPointsController(SmartDbContext db, StorefrontRequestC
     public async Task<ActionResult<RewardPointsDto>> Get([FromQuery] RewardPointSearchRequest page, CancellationToken ct)
     {
         if (!settings.Enabled) return Error(403, "reward_points_disabled");
-        var query = db.RewardPointsHistory.AsNoTracking().Where(x => x.CustomerId == request.Customer.Id)
-            .OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
+        var query = StorefrontScope.RewardHistory(db, request.Customer);
         var balance = await query.Select(x => (int?)x.PointsBalance).FirstOrDefaultAsync(ct) ?? 0;
         var history = await CommerceListQueries.SortRewards(CommerceListQueries.FilterRewardPoints(query, page), page.Sort)
             .Select(x => new { x.Id, x.Points, x.PointsBalance, x.UsedAmount, x.Message, x.CreatedOnUtc,

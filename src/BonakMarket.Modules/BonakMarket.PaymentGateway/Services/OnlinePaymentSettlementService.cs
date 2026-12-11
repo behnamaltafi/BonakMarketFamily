@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Common.Services;
@@ -95,55 +96,7 @@ internal sealed class OnlinePaymentSettlementService(
                 return OnlinePaymentSettlementOutcome.RequiresReview;
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-
-            // Use existing native transaction fields. Do not assign PaymentStatus or publish
-            // OrderPaidEvent ourselves. Native MarkOrderAsPaidAsync handles notes, status,
-            // reward/gift-card effects, queued email and its existing event.
-            order.AuthorizationTransactionId = attempt.Authority;
-            order.CaptureTransactionId = attempt.ReferenceId;
-            attempt.MarkApplied(DateTime.UtcNow);
-
-            await orders.MarkOrderAsPaidAsync(order);
-            if (order.PaymentStatus != PaymentStatus.Paid || !order.PaidDateUtc.HasValue ||
-                order.CaptureTransactionId != attempt.ReferenceId ||
-                order.AuthorizationTransactionId != attempt.Authority)
-            {
-                throw new InvalidOperationException("Native payment processing did not produce the expected result.");
-            }
-
-            // The publisher only stages in this same scoped SmartDbContext. This is a
-            // distinct durable fact, NOT a second publication of native OrderPaidEvent.
-            var message = PaymentAppliedOutbox.Create(attempt);
-            outbox.Enqueue(message, MessageDestinations.Local);
-
-            // Native SaveChanges calls use this same scope and outer transaction. No bank
-            // network call is made here. All DB writes commit together or are rolled back.
-            // Nontransactional native event consumers remain an activation blocker.
-            await db.SaveChangesAsync(CancellationToken.None);
-            // Confirm both rows were actually saved in this scope (e.g. a native
-            // deferred SaveChanges must not produce a false successful outcome).
-            var persistedAttempt = await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(
-                x => x.Id == attempt.Id && x.Revision == attempt.Revision &&
-                    x.ApplicationStatus == PaymentApplicationStatus.Applied, CancellationToken.None);
-            var persistedOrder = await db.Set<Order>().AsNoTracking().AnyAsync(
-                x => x.Id == order.Id && x.PaymentStatusId == (int)PaymentStatus.Paid &&
-                    x.PaidDateUtc != null && x.CaptureTransactionId == attempt.ReferenceId &&
-                    x.AuthorizationTransactionId == attempt.Authority, CancellationToken.None);
-            var persistedMessage = await db.Set<OutboxMessage>().AsNoTracking().AnyAsync(
-                x => x.MessageId == message.MessageId && x.MessageType == message.MessageType &&
-                    x.MessageVersion == message.MessageVersion && x.StoreId == message.StoreId &&
-                    x.CorrelationId == message.CorrelationId && x.PartitionKey == message.PartitionKey &&
-                    x.Source == message.Source && x.Payload == message.Payload &&
-                    x.Destination == MessageDestinations.Local && x.Status == OutboxStatus.Pending,
-                CancellationToken.None);
-            if (!persistedAttempt || !persistedOrder || !persistedMessage)
-            {
-                throw new InvalidOperationException("The native order, payment attempt and durable event were not persisted together.");
-            }
-
-            await transaction.CommitAsync(CancellationToken.None);
-            return OnlinePaymentSettlementOutcome.Applied;
+            return await ApplyVerifiedAsync(attempt, order, transaction, cancellationToken);
         }
         finally
         {
@@ -151,5 +104,59 @@ internal sealed class OnlinePaymentSettlementService(
             // commit. Prevent a later SaveChanges from accidentally replaying tracked writes.
             db.ChangeTracker.Clear();
         }
+    }
+
+    private async Task<OnlinePaymentSettlementOutcome> ApplyVerifiedAsync(PaymentAttempt attempt, Order order,
+        IDbContextTransaction transaction, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Use existing native transaction fields. Do not assign PaymentStatus or publish
+        // OrderPaidEvent ourselves. Native MarkOrderAsPaidAsync handles notes, status,
+        // reward/gift-card effects, queued email and its existing event.
+        order.AuthorizationTransactionId = attempt.Authority;
+        order.CaptureTransactionId = attempt.ReferenceId;
+        attempt.MarkApplied(DateTime.UtcNow);
+
+        await orders.MarkOrderAsPaidAsync(order);
+        if (order.PaymentStatus != PaymentStatus.Paid || !order.PaidDateUtc.HasValue ||
+            order.CaptureTransactionId != attempt.ReferenceId ||
+            order.AuthorizationTransactionId != attempt.Authority)
+        {
+            throw new InvalidOperationException("Native payment processing did not produce the expected result.");
+        }
+
+        // The publisher only stages in this same scoped SmartDbContext. This is a
+        // distinct durable fact, NOT a second publication of native OrderPaidEvent.
+        var message = PaymentAppliedOutbox.Create(attempt);
+        outbox.Enqueue(message, MessageDestinations.Local);
+
+        // Native SaveChanges calls use this same scope and outer transaction. No bank
+        // network call is made here. All DB writes commit together or are rolled back.
+        // Nontransactional native event consumers remain an activation blocker.
+        await db.SaveChangesAsync(CancellationToken.None);
+        // Confirm both rows were actually saved in this scope (e.g. a native
+        // deferred SaveChanges must not produce a false successful outcome).
+        var persistedAttempt = await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(
+            x => x.Id == attempt.Id && x.Revision == attempt.Revision &&
+                x.ApplicationStatus == PaymentApplicationStatus.Applied, CancellationToken.None);
+        var persistedOrder = await db.Set<Order>().AsNoTracking().AnyAsync(
+            x => x.Id == order.Id && x.PaymentStatusId == (int)PaymentStatus.Paid &&
+                x.PaidDateUtc != null && x.CaptureTransactionId == attempt.ReferenceId &&
+                x.AuthorizationTransactionId == attempt.Authority, CancellationToken.None);
+        var persistedMessage = await db.Set<OutboxMessage>().AsNoTracking().AnyAsync(
+            x => x.MessageId == message.MessageId && x.MessageType == message.MessageType &&
+                x.MessageVersion == message.MessageVersion && x.StoreId == message.StoreId &&
+                x.CorrelationId == message.CorrelationId && x.PartitionKey == message.PartitionKey &&
+                x.Source == message.Source && x.Payload == message.Payload &&
+                x.Destination == MessageDestinations.Local && x.Status == OutboxStatus.Pending,
+            CancellationToken.None);
+        if (!persistedAttempt || !persistedOrder || !persistedMessage)
+        {
+            throw new InvalidOperationException("The native order, payment attempt and durable event were not persisted together.");
+        }
+
+        await transaction.CommitAsync(CancellationToken.None);
+        return OnlinePaymentSettlementOutcome.Applied;
     }
 }

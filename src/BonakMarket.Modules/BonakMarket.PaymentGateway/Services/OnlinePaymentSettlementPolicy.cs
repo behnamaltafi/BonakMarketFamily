@@ -15,9 +15,7 @@ internal static class OnlinePaymentSettlementPolicy
     {
         if (attempt == null || attempt.Status != PaymentAttemptStatus.Succeeded ||
             !attempt.VerifiedOnUtc.HasValue || string.IsNullOrWhiteSpace(attempt.ReferenceId) ||
-            attempt.ReferenceId.Length > 256 || attempt.CurrencyCode != "IRR" ||
-            attempt.Amount <= 0 || attempt.GatewayAmount != attempt.Amount ||
-            attempt.GatewayAmountUnit != PaymentAmountUnit.Rial)
+            attempt.ReferenceId.Length > 256 || !OnlinePaymentPolicy.HasExactRialGatewayAmount(attempt))
         {
             return false;
         }

@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Services;
 
 namespace BonakMarket.PaymentGateway.Providers.Zarinpal;
 
@@ -115,13 +116,7 @@ internal sealed class ZarinpalClient(HttpClient http)
             };
             request.Headers.Accept.ParseAdd("application/json");
             using var response = await http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-            var body = await response.Content.ReadAsByteArrayAsync(ct);
-            return body.Length is > 0 and <= 65536
-                ? JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 16 }) : null;
+            return await BankResponseReader.ReadJsonAsync(response, ct);
         }
         catch (HttpRequestException)
         {
@@ -165,10 +160,7 @@ internal sealed class ZarinpalClient(HttpClient http)
     private static void Validate(PaymentAttempt attempt, string merchantId, PaymentAttemptStatus status)
     {
         ArgumentNullException.ThrowIfNull(attempt);
-        if (attempt.Id <= 0 || attempt.ProviderSystemName != ZarinpalProvider.SystemName ||
-            attempt.CurrencyCode != "IRR" || attempt.GatewayAmountUnit != PaymentAmountUnit.Rial ||
-            attempt.GatewayAmount <= 0 || attempt.GatewayAmount != attempt.Amount ||
-            attempt.Status != status || !attempt.HoldsOrderReservation ||
+        if (!OnlinePaymentPolicy.IsValidGatewayAttempt(attempt, ZarinpalProvider.SystemName, status) ||
             !attempt.OriginalOrderGuid.HasValue || !attempt.OriginalCustomerId.HasValue)
         {
             throw new InvalidOperationException("Invalid persisted Zarinpal payment intent.");

@@ -95,6 +95,17 @@ public sealed class ErpNativeOrderGuard(SmartDbContext db, ErpProviderResolver p
             ParseId(mappings[0].ErpCustomerId), lines);
     }
 
+    // Callers validate the pinned dispatch and native identifiers before rebuilding.
+    internal async Task<(ErpOrderRequest Request, ErpSalesWriteEvidence Evidence)> RebuildEvidenceAsync(
+        ErpConnection connection, ErpSalesWriteEvidence evidence, CancellationToken ct)
+    {
+        var request = await nativeOrders.BuildAsync(connection, evidence.LocalOrderId.Value, evidence.StoreId.Value,
+            evidence.Dispatch.OrderDate, ct);
+        var rebuilt = ErpSalesEvidencePolicy.Create(connection, "CreateOrder", request.ReferenceKey, request, request,
+            evidence.LocalOrderId, evidence.StoreId);
+        return (request, rebuilt);
+    }
+
     private static int ParseId(string value)
         => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
             ? id : throw new ErpIntegrationException("invalid_external_id");

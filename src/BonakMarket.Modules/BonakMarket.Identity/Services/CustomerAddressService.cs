@@ -128,35 +128,8 @@ public sealed class CustomerAddressService(SmartDbContext db, AddressSettings se
         var address1 = Read("address1", input.Address1);
         var address2 = Read("address2", input.Address2);
         var zip = Read("zipPostalCode", input.ZipPostalCode);
-        var province = input.StateProvinceId > 0 ? input.StateProvinceId : null;
-        if (province == null) errors["stateProvinceId"] = ["required"];
-        if (province.HasValue && !await db.StateProvinces.AnyAsync(p => p.Id == province && p.CountryId == country.Id && p.Published, ct))
-            errors["stateProvinceId"] = ["invalid_province"];
-
-        // Legacy clients can submit the existing city name; resolve it to the same city record.
-        var cityId = input.CityId ?? (id.HasValue && row.StateProvinceId == province &&
-            (string.IsNullOrEmpty(city) || city == row.City) ? row.CityId : null);
-        var available = db.Cities.Where(c => c.StateProvinceId == province && c.Published);
-        var selectedCity = cityId.HasValue
-            ? await available.SingleOrDefaultAsync(c => c.Id == cityId.Value, ct)
-            : await available.FirstOrDefaultAsync(c => c.Name == city ||
-                (city == "Tehran" && c.Name == "تهران") || (city == "تهران" && c.Name == "Tehran"), ct);
-        // Preserve historical unclassified addresses when their city/province were not changed.
-        var unchangedLegacy = id.HasValue && !input.CityId.HasValue && row.CityId == null &&
-            row.StateProvinceId == province && !string.IsNullOrEmpty(city) && city == row.City;
-        if (selectedCity == null && !unchangedLegacy) errors["cityId"] = ["invalid_city"];
-
-        var latitude = row.Latitude;
-        var longitude = row.Longitude;
-        if (input.LatitudeSpecified || input.LongitudeSpecified)
-        {
-            if (!input.LatitudeSpecified || !input.LongitudeSpecified ||
-                input.Latitude.HasValue != input.Longitude.HasValue ||
-                input.Latitude is < -90 or > 90 || input.Longitude is < -180 or > 180)
-                errors["location"] = ["invalid_coordinates"];
-            latitude = input.Latitude;
-            longitude = input.Longitude;
-        }
+        var (province, selectedCity) = await ResolveLocationAsync(country, row, id, input, city, errors, ct);
+        var (latitude, longitude) = ResolveCoordinates(row, input, errors);
         if (errors.Count != 0) return (null, errors, 422);
         var makeDefault = input.IsDefault || !await Owned(customer).AnyAsync(ct);
         if (makeDefault && (!country.AllowsBilling || !country.AllowsShipping))
@@ -177,6 +150,48 @@ public sealed class CustomerAddressService(SmartDbContext db, AddressSettings se
         }
         await transaction.CommitAsync(ct);
         return (await GetAsync(customer, row.Id, ct), null, id.HasValue ? 200 : 201);
+    }
+
+    private async Task<(int? Province, City SelectedCity)> ResolveLocationAsync(
+        Country country, Address row, int? id, AddressUpdateRequest input, string city,
+        Dictionary<string, string[]> errors, CancellationToken ct)
+    {
+        var province = input.StateProvinceId > 0 ? input.StateProvinceId : null;
+        if (province == null) errors["stateProvinceId"] = ["required"];
+        if (province.HasValue && !await db.StateProvinces.AnyAsync(p => p.Id == province && p.CountryId == country.Id && p.Published, ct))
+            errors["stateProvinceId"] = ["invalid_province"];
+
+        // Legacy clients can submit the existing city name; resolve it to the same city record.
+        var cityId = input.CityId ?? (id.HasValue && row.StateProvinceId == province &&
+            (string.IsNullOrEmpty(city) || city == row.City) ? row.CityId : null);
+        var available = db.Cities.Where(c => c.StateProvinceId == province && c.Published);
+        var selectedCity = cityId.HasValue
+            ? await available.SingleOrDefaultAsync(c => c.Id == cityId.Value, ct)
+            : await available.FirstOrDefaultAsync(c => c.Name == city ||
+                (city == "Tehran" && c.Name == "تهران") || (city == "تهران" && c.Name == "Tehran"), ct);
+        // Preserve historical unclassified addresses when their city/province were not changed.
+        var unchangedLegacy = id.HasValue && !input.CityId.HasValue && row.CityId == null &&
+            row.StateProvinceId == province && !string.IsNullOrEmpty(city) && city == row.City;
+        if (selectedCity == null && !unchangedLegacy) errors["cityId"] = ["invalid_city"];
+        return (province, selectedCity);
+    }
+
+    private static (decimal? Latitude, decimal? Longitude) ResolveCoordinates(
+        Address row, AddressUpdateRequest input, Dictionary<string, string[]> errors)
+    {
+        var latitude = row.Latitude;
+        var longitude = row.Longitude;
+        if (input.LatitudeSpecified || input.LongitudeSpecified)
+        {
+            if (!input.LatitudeSpecified || !input.LongitudeSpecified)
+                errors["location"] = ["invalid_coordinates"];
+            latitude = input.Latitude;
+            longitude = input.Longitude;
+        }
+        if (!AddressGeography.HasValidCoordinates(latitude, longitude))
+            errors["location"] = ["invalid_coordinates"];
+
+        return (latitude, longitude);
     }
 
     public async Task<int> DefaultAsync(Customer customer, int id, CancellationToken ct)
@@ -202,19 +217,25 @@ public sealed class CustomerAddressService(SmartDbContext db, AddressSettings se
         // Never delete or mutate an order snapshot.
         if (wasDefault)
         {
-            var candidates = await Owned(customer).Where(a => a.Id != id && a.Country != null &&
-                a.Country.TwoLetterIsoCode == "IR" && a.Country.Published && a.Country.AllowsBilling && a.Country.AllowsShipping)
-                .Include(a => a.Country).Include(a => a.StateProvince).OrderBy(a => a.Id).ToListAsync(ct);
-            int? replacement = null;
-            foreach (var candidate in candidates)
-            {
-                if (await addressService.IsAddressValidAsync(candidate)) { replacement = candidate.Id; break; }
-            }
+            var replacement = await FindReplacementDefaultAsync(customer, id, ct);
             SetDefault(customer, replacement);
         }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return 204;
+    }
+
+    private async Task<int?> FindReplacementDefaultAsync(Customer customer, int id, CancellationToken ct)
+    {
+        var candidates = await Owned(customer).Where(a => a.Id != id && a.Country != null &&
+            a.Country.TwoLetterIsoCode == "IR" && a.Country.Published && a.Country.AllowsBilling && a.Country.AllowsShipping)
+            .Include(a => a.Country).Include(a => a.StateProvince).OrderBy(a => a.Id).ToListAsync(ct);
+        int? replacement = null;
+        foreach (var candidate in candidates)
+        {
+            if (await addressService.IsAddressValidAsync(candidate)) { replacement = candidate.Id; break; }
+        }
+        return replacement;
     }
 
     private static void SetDefault(Customer customer, int? id)

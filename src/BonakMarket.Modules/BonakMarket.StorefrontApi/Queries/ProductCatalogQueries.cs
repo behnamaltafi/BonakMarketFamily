@@ -246,6 +246,26 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
     {
         const int limit = 50;
         var products = (await SearchSourceAsync(filter.ToSearchRequest(), ct, settings)).Select(x => x.Id).Distinct();
+        var (categoryItems, brandItems, categoriesTruncated, brandsTruncated, languageId) = await CategoryAndBrandFacetsAsync(products, limit, ct);
+        var (specifications, specificationsTruncated) = await SpecificationFacetsAsync(products, limit, languageId, ct);
+        var matched = db.Set<Product>().AsNoTracking().Where(x => products.Contains(x.Id));
+        var total = await matched.CountAsync(ct);
+        var inStock = await ApplyStockFilter(matched, true).CountAsync(ct);
+        var range = await PriceRangeAsync(matched, total, priceCurrencyCode, ct);
+        return new(total, categoryItems, brandItems, categoriesTruncated, brandsTruncated)
+        {
+            Availability = new(inStock, total - inStock),
+            PriceRange = range,
+            Specifications = specifications,
+            SpecificationsTruncated = specificationsTruncated
+        };
+    }
+
+
+    private async Task<(CatalogFacetValueDto[] Categories, CatalogFacetValueDto[] Brands,
+        bool CategoriesTruncated, bool BrandsTruncated, int LanguageId)> CategoryAndBrandFacetsAsync(
+        IQueryable<int> products, int limit, CancellationToken ct)
+    {
         var visibleCategories = StorefrontScope.Categories(db, request.Customer, request.StoreId);
         var visibleBrands = StorefrontScope.Brands(db, request.Customer, request.StoreId);
         var categoryCounts = db.Set<ProductCategory>().AsNoTracking()
@@ -281,6 +301,13 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
         CatalogFacetValueDto Localize(CatalogFacetValueDto item, string entity) =>
             labels.TryGetValue((entity, item.Id), out var label) && !string.IsNullOrWhiteSpace(label)
                 ? item with { Name = label } : item;
+        return (categoryItems.Select(x => Localize(x, nameof(Category))).ToArray(),
+            brandItems.Select(x => Localize(x, nameof(Manufacturer))).ToArray(), categories.Count > limit, brands.Count > limit, languageId);
+    }
+
+    private async Task<(SpecificationFacetDto[] Items, bool Truncated)> SpecificationFacetsAsync(
+        IQueryable<int> products, int limit, int languageId, CancellationToken ct)
+    {
         // Bound option counts across all matching visible products; no per-product queries.
         var specificationCounts = await FilterableSpecifications(db.Set<ProductSpecificationAttribute>().AsNoTracking())
             .Where(x => products.Contains(x.ProductId))
@@ -304,9 +331,12 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
             g.Select(x => new CatalogFacetValueDto(x.OptionId,
                 CatalogLocalization.ValueOrFallback(optionLabels, x.OptionId, nameof(SpecificationAttributeOption.Name), x.OptionName), x.Count)).ToArray()
         )).ToArray();
-        var matched = db.Set<Product>().AsNoTracking().Where(x => products.Contains(x.Id));
-        var total = await matched.CountAsync(ct);
-        var inStock = await ApplyStockFilter(matched, true).CountAsync(ct);
+        return (specifications, specificationCounts.Count > limit);
+    }
+
+    private async Task<CatalogPriceRangeDto> PriceRangeAsync(IQueryable<Product> matched, int total,
+        string priceCurrencyCode, CancellationToken ct)
+    {
         CatalogPriceRangeDto range = null;
         if (priceCurrencyCode != null && total > 0)
         {
@@ -320,13 +350,6 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
                 .Select(g => new CatalogPriceRangeDto(g.Min(), g.Max(), priceCurrencyCode)).FirstOrDefaultAsync(ct);
             range = ConvertRangeToDisplay(currencies, work.WorkingCurrency, range);
         }
-        return new(total, categoryItems.Select(x => Localize(x, nameof(Category))).ToArray(),
-            brandItems.Select(x => Localize(x, nameof(Manufacturer))).ToArray(), categories.Count > limit, brands.Count > limit)
-        {
-            Availability = new(inStock, total - inStock),
-            PriceRange = range,
-            Specifications = specifications,
-            SpecificationsTruncated = specificationCounts.Count > limit
-        };
+        return range;
     }
 }

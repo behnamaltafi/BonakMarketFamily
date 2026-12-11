@@ -32,14 +32,17 @@ public sealed class ErpPaymentAutomation(SmartDbContext db, IConfiguration confi
             throw new ErpIntegrationException("erp_receipt_policy_unverified");
     }
 
+    internal static bool HasValidIdentity(PaymentAppliedMessage message)
+        => message.PaymentId != Guid.Empty && message.OrderGuid != Guid.Empty &&
+            message.OrderId > 0 && message.StoreId > 0 && message.Amount > 0 && message.CurrencyCode == "IRR";
+
     internal static string Fingerprint(ErpPaymentAutomationSettings policy)
         => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(policy)));
 
     internal async Task<ErpAppliedPaymentEvidence> ReadVerifiedAsync(PaymentAppliedMessage message, ErpPaymentAutomationSettings policy, CancellationToken ct)
     {
         ValidatePolicy(policy);
-        if (message.PaymentId == Guid.Empty || message.OrderGuid == Guid.Empty || message.OrderId <= 0 ||
-            message.StoreId <= 0 || message.Amount <= 0 || message.CurrencyCode != "IRR" ||
+        if (!HasValidIdentity(message) ||
             currencies.PrimaryCurrency.CurrencyCode != "IRR")
             throw new ErpIntegrationException("erp_payment_identity_mismatch");
 

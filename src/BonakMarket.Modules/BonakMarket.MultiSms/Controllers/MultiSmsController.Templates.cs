@@ -96,34 +96,7 @@ public sealed partial class MultiSmsController
             submitted.Select(x => x.Provider).Distinct(StringComparer.Ordinal).Count() != providers.Length ||
             providers.Any(p => !submitted.Any(x => x.Provider == p.Name)))
             return BadRequest();
-        var desired = new Dictionary<string, SmsTemplateMapping>(StringComparer.Ordinal);
-        foreach (var item in submitted)
-        {
-            var externalId = item.ExternalTemplateId?.Trim();
-            item.ConfigurationIssue = SmsReadinessService.ProviderIssue(providers.Single(p => p.Name == item.Provider), settings, true);
-            if (string.IsNullOrWhiteSpace(externalId)) continue;
-
-            var slots = item.ParameterSlots is { Length: > 0 }
-                ? item.ParameterSlots.Select(s => s?.Trim() ?? "").ToArray() : ParseList(item.Slots);
-            if (model.IsOtp)
-            {
-                if (item.Provider == "Kavenegar") slots = ["token"];
-                else if (item.Provider == "Melipayamak") slots = ["0"];
-                else if (item.Provider == "SmsIr" && (slots.Length == 0 || slots.All(string.IsNullOrWhiteSpace))) slots = ["Code"];
-            }
-            item.ParameterSlots = slots;
-            item.Slots = string.Join(", ", slots);
-            var provider = (ITemplateSmsProvider)providers.Single(p => p.Name == item.Provider);
-            if (externalId.Length > 100 || slots.Length != names.Length || slots.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 50) ||
-                slots.Distinct(StringComparer.OrdinalIgnoreCase).Count() != slots.Length ||
-                !provider.IsValidMapping(externalId, slots) ||
-                !SmsTemplateRules.IsValidDefinition(names, model.IsOtp))
-            {
-                ModelState.AddModelError("", $"Invalid parameter mapping for {item.Provider}.");
-                continue;
-            }
-            desired[item.Provider] = new SmsTemplateMapping(externalId, names.Zip(slots).ToDictionary(x => x.First, x => x.Second));
-        }
+        var desired = ReadDesiredMappings(model, settings, names, providers, submitted);
         if (!ModelState.IsValid) return View(model);
 
         if (entity is null)
@@ -159,6 +132,41 @@ public sealed partial class MultiSmsController
         }
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(Template), new { id = entity.Id });
+    }
+
+    private Dictionary<string, SmsTemplateMapping> ReadDesiredMappings(SmsTemplateEditorModel model,
+        SmsGatewaySettings settings, string[] names, ISmsProvider[] providers, List<SmsTemplateMappingEditor> submitted)
+    {
+        var desired = new Dictionary<string, SmsTemplateMapping>(StringComparer.Ordinal);
+        foreach (var item in submitted)
+        {
+            var externalId = item.ExternalTemplateId?.Trim();
+            item.ConfigurationIssue = SmsReadinessService.ProviderIssue(providers.Single(p => p.Name == item.Provider), settings, true);
+            if (string.IsNullOrWhiteSpace(externalId)) continue;
+
+            var slots = item.ParameterSlots is { Length: > 0 }
+                ? item.ParameterSlots.Select(s => s?.Trim() ?? "").ToArray() : ParseList(item.Slots);
+            if (model.IsOtp)
+            {
+                if (item.Provider == "Kavenegar") slots = ["token"];
+                else if (item.Provider == "Melipayamak") slots = ["0"];
+                else if (item.Provider == "SmsIr" && (slots.Length == 0 || slots.All(string.IsNullOrWhiteSpace))) slots = ["Code"];
+            }
+            item.ParameterSlots = slots;
+            item.Slots = string.Join(", ", slots);
+            var provider = (ITemplateSmsProvider)providers.Single(p => p.Name == item.Provider);
+            if (externalId.Length > 100 || slots.Length != names.Length || slots.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 50) ||
+                slots.Distinct(StringComparer.OrdinalIgnoreCase).Count() != slots.Length ||
+                !provider.IsValidMapping(externalId, slots) ||
+                !SmsTemplateRules.IsValidDefinition(names, model.IsOtp))
+            {
+                ModelState.AddModelError("", $"Invalid parameter mapping for {item.Provider}.");
+                continue;
+            }
+            desired[item.Provider] = new SmsTemplateMapping(externalId, names.Zip(slots).ToDictionary(x => x.First, x => x.Second));
+        }
+
+        return desired;
     }
 
     [HttpPost, ValidateAntiForgeryToken]

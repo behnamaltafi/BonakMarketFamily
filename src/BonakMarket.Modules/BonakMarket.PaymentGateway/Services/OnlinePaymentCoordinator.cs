@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Data;
@@ -16,6 +17,8 @@ namespace BonakMarket.PaymentGateway.Services;
 internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
     SmartDbContext db, IPaymentService payments, OnlinePaymentAdapter<TCredential, TCallback> adapter)
 {
+    private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(15);
+
     /// <summary>
     /// Starts at most one bank request per persisted attempt. Requires an independent clean scope
     /// and a trusted native placement snapshot, never a request DTO.
@@ -61,7 +64,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         {
             // Even a disconnected caller must not release the reservation or trigger a second
             // sale. A crash or failed cleanup leaves the durable Initiating state unresolved.
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var cleanup = new CancellationTokenSource(CleanupTimeout);
             result = await PersistOutcomeAsync(snapshot, claim.Attempt, response, cleanup.Token);
         }
 
@@ -99,7 +102,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         }
         finally
         {
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var cleanup = new CancellationTokenSource(CleanupTimeout);
             outcome = await PersistConfirmationAsync(claim.Attempt, observation, cleanup.Token);
         }
 
@@ -158,8 +161,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         {
             db.Attach(attempt);
             attempt.BeginVerification(DateTime.UtcNow, correlation.CandidateReference);
-            await SaveAttemptAsync(attempt, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await PersistAttemptAndCommitAsync(attempt, transaction, cancellationToken);
             return (attempt, credential, null);
         }
         finally
@@ -187,8 +189,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
             // and final settlement contract is confirmed. Store evidence, leave Unknown.
             attempt.RecordConfirmationObservation(observation?.BankStatus, observation?.ReferenceId,
                 observation?.ReportedAmount, observation?.HasMatchingConfirmation, DateTime.UtcNow);
-            await SaveAttemptAsync(attempt, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await PersistAttemptAndCommitAsync(attempt, transaction, cancellationToken);
             return observation?.HasMatchingConfirmation == true
                 ? OnlinePaymentCallbackOutcome.ConfirmationObserved
                 : OnlinePaymentCallbackOutcome.RequiresReconciliation;
@@ -260,8 +261,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         try
         {
             attempts.Add(attempt);
-            await SaveAttemptAsync(attempt, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await PersistAttemptAndCommitAsync(attempt, transaction, cancellationToken);
             return (attempt, null);
         }
         finally
@@ -306,8 +306,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         {
             db.Attach(attempt);
             attempt.BeginInitiation(DateTime.UtcNow);
-            await SaveAttemptAsync(attempt, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await PersistAttemptAndCommitAsync(attempt, transaction, cancellationToken);
             return (attempt, credential, callbackUrl, null);
         }
         finally
@@ -345,8 +344,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
                 attempt.MarkUnknown(DateTime.UtcNow);
             }
 
-            await SaveAttemptAsync(attempt, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            await PersistAttemptAndCommitAsync(attempt, transaction, cancellationToken);
 
             // Never disclose a redirect until the authority is durably persisted.
             return attempt.Status == PaymentAttemptStatus.AwaitingPayment
@@ -361,7 +359,7 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
 
     // Native SaveChanges can be deferred by a surrounding unit of work. Never issue
     // a PSP call or disclose a token unless the claimed revision actually reached SQL.
-    private async Task SaveAttemptAsync(PaymentAttempt attempt, CancellationToken ct)
+    private async Task PersistAttemptAndCommitAsync(PaymentAttempt attempt, IDbContextTransaction transaction, CancellationToken ct)
     {
         await db.SaveChangesAsync(ct);
         if (!await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(x =>
@@ -370,6 +368,8 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         {
             throw new InvalidOperationException("Payment attempt was not persisted in the current transaction.");
         }
+
+        await transaction.CommitAsync(ct);
     }
 
     private Task<Order> ReadOrderAsync(OnlinePaymentSnapshot snapshot, CancellationToken cancellationToken)

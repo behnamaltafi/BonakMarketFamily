@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Services;
 
 namespace BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 
@@ -113,18 +114,7 @@ internal sealed class PardakhtNovinClient(HttpClient http)
         try
         {
             using var response = await http.PostAsJsonAsync(endpoint, payload, WireOptions, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            if (body.Length == 0 || body.Length > 65536)
-            {
-                return null;
-            }
-
-            return JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 16 });
+            return await BankResponseReader.ReadJsonAsync(response, cancellationToken);
         }
         catch (HttpRequestException)
         {
@@ -144,10 +134,7 @@ internal sealed class PardakhtNovinClient(HttpClient http)
     private static void ValidateAttempt(PaymentAttempt attempt, string corporationPin, PaymentAttemptStatus status)
     {
         ArgumentNullException.ThrowIfNull(attempt);
-        if (attempt.Id <= 0 || attempt.ProviderSystemName != PardakhtNovinProvider.SystemName ||
-            attempt.CurrencyCode != "IRR" || attempt.GatewayAmountUnit != PaymentAmountUnit.Rial ||
-            attempt.GatewayAmount <= 0 || attempt.GatewayAmount != attempt.Amount ||
-            attempt.Status != status || !attempt.HoldsOrderReservation)
+        if (!OnlinePaymentPolicy.IsValidGatewayAttempt(attempt, PardakhtNovinProvider.SystemName, status))
         {
             throw new InvalidOperationException("Invalid persisted PNA payment intent.");
         }

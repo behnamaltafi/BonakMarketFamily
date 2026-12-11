@@ -37,10 +37,13 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
 
     public async Task<ErpPage<ErpProduct>> GetProductsAsync(ErpConnection c, int skip, int take, CancellationToken ct)
     {
-        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
-        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var (settings, code) = ReadPriceSettings(c);
         var rows = await odata.ReadAsync<ProductRow>(c, settings.ProductsPath, skip, take, ct);
-        return new(rows.Select(x => new ErpProduct(Id(x.Id), Required(x.GoodsCode), Required(x.GoodsName),
+        return new(rows.Select(x => MapProduct(x, code)).ToArray());
+    }
+
+    private static ErpProduct MapProduct(ProductRow x, string code)
+        => new ErpProduct(Id(x.Id), Required(x.GoodsCode), Required(x.GoodsName),
             Flag(x.NoSaleFlag), Flag(x.NoStockFlag), OptionalId(x.BrandRef), x.BrandName,
             OptionalId(x.ManufacturerRef), x.ManufacturerName, OptionalId(x.GoodsGroupRef),
             x.UnitName, x.PackUnitName, x.CartonType, x.DefaultBarcode ?? x.Barcode1, x.GTIN,
@@ -48,13 +51,11 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         {
             SourcePriceCurrencyCode = code,
             RialPrices = VaranegarPriceCurrency.Normalize(code, x.SalePrice, x.UserPrice, x.ManufacturerPrice)
-        }).ToArray());
-    }
+        };
 
     public async Task<ErpPage<ErpPrice>> GetPricesAsync(ErpConnection c, int skip, int take, CancellationToken ct)
     {
-        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
-        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var (settings, code) = ReadPriceSettings(c);
         var rows = await odata.ReadAsync<PriceRow>(c, settings.PricesPath, skip, take, ct);
         return new(rows.Select(x => MapPrice(x, code)).ToArray());
     }
@@ -74,8 +75,7 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         if (!GetContractPricingSettings(c).Enabled || !int.TryParse(productId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ||
             id <= 0 || id.ToString(CultureInfo.InvariantCulture) != productId)
             throw new ErpIntegrationException("erp_contract_price_policy_unverified");
-        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
-        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var (settings, code) = ReadPriceSettings(c);
         var rates = new List<ErpPrice>();
         var seen = new HashSet<int>();
         var filter = "GoodsRef eq " + productId;
@@ -109,8 +109,7 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
 
     public async Task<ErpPage<ErpStock>> GetInventoryAsync(ErpConnection c, int skip, int take, CancellationToken ct)
     {
-        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
-        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var (settings, code) = ReadPriceSettings(c);
         var rows = await odata.ReadAsync<StockRow>(c, settings.InventoryPath, skip, take, ct);
         return new(rows.Select(x => MapStock(x, code)).ToArray());
     }
@@ -132,8 +131,7 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
         if (warehouseId < 0 || productIds == null || productIds.Count is < 1 or > 100 ||
             productIds.Distinct(StringComparer.Ordinal).Count() != productIds.Count)
             throw new ErpIntegrationException("invalid_catalog_stock_scope");
-        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
-        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        var (settings, code) = ReadPriceSettings(c);
         var ids = productIds.Select(x => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 &&
             id.ToString(CultureInfo.InvariantCulture) == x ? id : throw new ErpIntegrationException("invalid_external_id")).ToArray();
         var result = new List<ErpStock>();
@@ -169,6 +167,13 @@ public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPol
     public async Task<ErpPage<ErpWarehouse>> GetWarehousesAsync(ErpConnection c, int skip, int take, CancellationToken ct)
         => new((await odata.ReadAsync<WarehouseRow>(c, ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson).WarehousesPath, skip, take, ct))
             .Select(x => new ErpWarehouse(Id(x.Id), x.StockDCCode, Required(x.StockDCName), OptionalId(x.DCRef))).ToArray());
+
+    private static (VaranegarSettings Settings, string Code) ReadPriceSettings(ErpConnection c)
+    {
+        var settings = ErpSettingsJson.Read<VaranegarSettings>(c.ProviderSettingsJson);
+        var code = VaranegarPriceCurrency.Validate(settings.PriceCurrencyCode);
+        return (settings, code);
+    }
 
     private static string Required(string value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 400
         ? value : throw new ErpIntegrationException("invalid_required_text");

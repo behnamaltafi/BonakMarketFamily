@@ -107,7 +107,7 @@ internal static class CustomerApiProblemFactory
     private static bool IsStableCode(string value)
         => !string.IsNullOrWhiteSpace(value) && value.Length <= 100 && Regex.IsMatch(value, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$");
 
-    private static ProblemDetails Create(HttpContext http, int status, string code)
+    internal static ProblemDetails Create(HttpContext http, int status, string code)
     {
         var problem = new ProblemDetails { Status = status, Title = code };
         problem.Extensions["code"] = code;

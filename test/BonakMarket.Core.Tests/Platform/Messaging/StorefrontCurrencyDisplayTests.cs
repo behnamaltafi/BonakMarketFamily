@@ -100,6 +100,26 @@ public class StorefrontCurrencyDisplayTests
     }
 
     [Test]
+    public void Required_and_optional_amounts_use_native_conversion_without_rounding()
+    {
+        var currencies = CreateService();
+        var result = StorefrontCurrencyDisplay.Line(currencies,
+            new CartLinePricingDto("IRR", 1m, null, 3m, 0m, true));
+
+        Assert.That(result.UnitPrice, Is.EqualTo(0.1m));
+        Assert.That(result.LineTotal, Is.EqualTo(0.3m));
+        Assert.That(result.RegularUnitPrice, Is.Null);
+        Assert.That(result.DiscountAmount, Is.Zero);
+
+        var mock = Mock.Get(currencies);
+        mock.Verify(x => x.ConvertToWorkingCurrency(1m), Times.Once);
+        mock.Verify(x => x.ConvertToWorkingCurrency(3m), Times.Once);
+        // Currency-code lookup and zero discount each use the native zero conversion.
+        mock.Verify(x => x.ConvertToWorkingCurrency(0m), Times.Exactly(2));
+        mock.Verify(x => x.ConvertToWorkingCurrency(It.IsAny<decimal>()), Times.Exactly(4));
+    }
+
+    [Test]
     public void Same_working_and_primary_currency_does_not_change_amount()
     {
         Assert.That(StorefrontCurrencyDisplay.Amount(CreateService(true), 125m), Is.EqualTo(125m));

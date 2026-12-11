@@ -10,7 +10,3 @@ public sealed class ErpProviderResolver(IEnumerable<IErpProvider> providers)
         => providers.OfType<T>().SingleOrDefault(x => string.Equals(x.SystemName, name, StringComparison.OrdinalIgnoreCase))
             ?? throw new ErpIntegrationException("unsupported_provider_operation");
 }
-public sealed class ErpIntegrationException(string code) : Exception(code)
-{
-    public string Code { get; } = code;
-}

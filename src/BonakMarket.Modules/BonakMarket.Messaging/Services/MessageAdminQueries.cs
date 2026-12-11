@@ -37,7 +37,7 @@ public sealed class MessageAdminQueries(SmartDbContext db)
     {
         var query = Rows(inbox);
         if (deadLetter)
-            query = query.Where(x => x.Status == 4 || x.Status == 6);
+            query = query.Where(x => x.Status == (int)InboxStatus.DeadLetter || x.Status == (int)InboxStatus.RequiresReview);
         if (filter.Status.HasValue)
             query = query.Where(x => x.Status == filter.Status.Value);
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -63,16 +63,17 @@ public sealed class MessageAdminQueries(SmartDbContext db)
     {
         var outgoing = Rows(false);
         var incoming = Rows(true);
+        // Both queue enums share the persisted status codes used by this combined projection.
         var combined = outgoing.Concat(incoming);
         var counts = await combined.GroupBy(x => x.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(ct);
         int Count(int status) => counts.FirstOrDefault(x => x.Status == status)?.Count ?? 0;
-        var waiting = combined.Where(x => x.Status == 0 || x.Status == 2);
+        var waiting = combined.Where(x => x.Status == (int)InboxStatus.Received || x.Status == (int)InboxStatus.RetryScheduled);
         return new MessageDashboardModel
         {
-            OutboxWaiting = await outgoing.CountAsync(x => x.Status == 0 || x.Status == 2, ct),
-            InboxWaiting = await incoming.CountAsync(x => x.Status == 0 || x.Status == 2, ct),
-            Processing = Count(1), DeadLetter = Count(4), RequiresReview = Count(6),
-            CompletedLastDay = await combined.CountAsync(x => x.Status == 3 && x.CompletedOnUtc >= DateTime.UtcNow.AddDays(-1), ct),
+            OutboxWaiting = await outgoing.CountAsync(x => x.Status == (int)InboxStatus.Received || x.Status == (int)InboxStatus.RetryScheduled, ct),
+            InboxWaiting = await incoming.CountAsync(x => x.Status == (int)InboxStatus.Received || x.Status == (int)InboxStatus.RetryScheduled, ct),
+            Processing = Count((int)InboxStatus.Processing), DeadLetter = Count((int)InboxStatus.DeadLetter), RequiresReview = Count((int)InboxStatus.RequiresReview),
+            CompletedLastDay = await combined.CountAsync(x => x.Status == (int)InboxStatus.Processed && x.CompletedOnUtc >= DateTime.UtcNow.AddDays(-1), ct),
             OldestWaitingUtc = await waiting.MinAsync(x => (DateTime?)x.CreatedOnUtc, ct),
             ExpiredLeases = await db.Set<OutboxMessage>().CountAsync(x => x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow, ct)
                 + await db.Set<InboxMessage>().CountAsync(x => x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow, ct),

@@ -48,27 +48,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
             if (snapshot.CanPrice) warnings.AddRange(cartWarnings);
         }
 
-        ShoppingCartSubtotal sub = null;
-        ShoppingCartTotal total = null;
-        decimal? shipping = null, tax = null;
-        var includingTax = work.TaxDisplayType == TaxDisplayType.IncludingTax;
-        if (snapshot.CanPrice && !invalid)
-        {
-            sub = await calculations.GetShoppingCartSubtotalAsync(active, includeTax: includingTax, cache: false);
-            if (active.HasItems)
-            {
-                // Native total calculation can persist normalized credit usage. Do not invoke it for
-                // an API estimate with a nonzero credit selection; leave total unknown until native checkout.
-                if (request.Customer.GenericAttributes.UseCreditBalanceDuringCheckout == 0m)
-                    total = await calculations.GetShoppingCartTotalAsync(active, new ShoppingCartTotalOptions
-                    {
-                        IncludeTax = includingTax, UseRequestCache = false
-                    });
-                else warnings.Add("credit_balance_requires_native_checkout");
-                shipping = (await calculations.GetShoppingCartShippingTotalAsync(active, includingTax)).ShippingTotal?.Amount;
-                tax = (await calculations.GetShoppingCartTaxTotalAsync(active)).Price.Amount;
-            }
-        }
+        var (sub, total, shipping, tax, includingTax) = await ReadAmountsAsync(active, snapshot.CanPrice, invalid, warnings);
 
         var lines = WithPrices(snapshot.Lines, sub);
         var applied = total?.AppliedGiftCards?.ToDictionary(x => x.GiftCard.Id, x => x.UsableAmount.Amount);
@@ -141,12 +121,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
             }
 
             var image = pictureIds.TryGetValue(product.Id, out var picture) ? images.GetValueOrDefault(picture) : null;
-            var selected = new List<CartVariantDto>();
-            var selectedAttributes = await attributes.MaterializeProductVariantAttributesAsync(item.AttributeSelection);
-            var selectedValues = await attributes.MaterializeProductVariantAttributeValuesAsync(item.AttributeSelection);
-            foreach (var attribute in selectedAttributes.Where(x => x.ProductId == item.ProductId && ProductSelection.SupportsControl(x.AttributeControlType)))
-                selected.AddRange(selectedValues.Where(x => x.ProductVariantAttributeId == attribute.Id)
-                    .Select(x => new CartVariantDto(attribute.Id, attribute.ProductAttribute?.Name, x.Id, x.Name)));
+            var selected = await ReadVariantsAsync(item);
 
             var quantities = product.ParseAllowedQuantities();
             var min = Math.Max(1, quantities.Length > 0 ? quantities[0] : product.OrderMinimumQuantity);
@@ -171,6 +146,44 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
         lines = lines.Select(x => x.ParentItemId.HasValue && rootActivity.TryGetValue(x.ParentItemId.Value, out var active)
             ? x with { Active = active } : x).ToList();
         return (native, lines, canPrice);
+    }
+
+    private async Task<(ShoppingCartSubtotal Subtotal, ShoppingCartTotal Total, decimal? Shipping, decimal? Tax, bool IncludingTax)>
+        ReadAmountsAsync(ShoppingCart active, bool canPrice, bool invalid, List<string> warnings)
+    {
+        ShoppingCartSubtotal sub = null;
+        ShoppingCartTotal total = null;
+        decimal? shipping = null, tax = null;
+        var includingTax = work.TaxDisplayType == TaxDisplayType.IncludingTax;
+        if (canPrice && !invalid)
+        {
+            sub = await calculations.GetShoppingCartSubtotalAsync(active, includeTax: includingTax, cache: false);
+            if (active.HasItems)
+            {
+                // Native total calculation can persist normalized credit usage. Do not invoke it for
+                // an API estimate with a nonzero credit selection; leave total unknown until native checkout.
+                if (request.Customer.GenericAttributes.UseCreditBalanceDuringCheckout == 0m)
+                    total = await calculations.GetShoppingCartTotalAsync(active, new ShoppingCartTotalOptions
+                    {
+                        IncludeTax = includingTax, UseRequestCache = false
+                    });
+                else warnings.Add("credit_balance_requires_native_checkout");
+                shipping = (await calculations.GetShoppingCartShippingTotalAsync(active, includingTax)).ShippingTotal?.Amount;
+                tax = (await calculations.GetShoppingCartTaxTotalAsync(active)).Price.Amount;
+            }
+        }
+        return (sub, total, shipping, tax, includingTax);
+    }
+
+    private async Task<List<CartVariantDto>> ReadVariantsAsync(ShoppingCartItem item)
+    {
+        var selected = new List<CartVariantDto>();
+        var selectedAttributes = await attributes.MaterializeProductVariantAttributesAsync(item.AttributeSelection);
+        var selectedValues = await attributes.MaterializeProductVariantAttributeValuesAsync(item.AttributeSelection);
+        foreach (var attribute in selectedAttributes.Where(x => x.ProductId == item.ProductId && ProductSelection.SupportsControl(x.AttributeControlType)))
+            selected.AddRange(selectedValues.Where(x => x.ProductVariantAttributeId == attribute.Id)
+                .Select(x => new CartVariantDto(attribute.Id, attribute.ProductAttribute?.Name, x.Id, x.Name)));
+        return selected;
     }
 
     private static IEnumerable<OrganizedShoppingCartItem> Flatten(OrganizedShoppingCartItem item)

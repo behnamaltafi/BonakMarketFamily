@@ -1,8 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using BonakMarket.Core.Data;
-using BonakMarket.Core.Identity;
 using BonakMarket.Identity.Models;
 using BonakMarket.Identity.Services;
 
@@ -17,12 +14,10 @@ namespace BonakMarket.Identity.Controllers;
 public sealed class ProfileApiController : CustomerAccountApiController
 {
     private readonly CustomerProfileService _profile;
-    private readonly SmartDbContext _db;
 
-    public ProfileApiController(CustomerProfileService profile, SmartDbContext db)
+    public ProfileApiController(CustomerProfileService profile)
     {
         _profile = profile;
-        _db = db;
     }
 
     /// <summary>Returns the current customer's profile without accepting a customer identifier.</summary>
@@ -32,7 +27,7 @@ public sealed class ProfileApiController : CustomerAccountApiController
     {
         var (customer, error) = await RequireAccountAsync();
         if (error is not null) return error;
-        return Ok(await ReadProfileAsync(customer, ct));
+        return Ok(await _profile.ReadProfileAsync(customer, ct));
     }
 
     /// <summary>Updates the native profile and returns the current representation.</summary>
@@ -51,15 +46,7 @@ public sealed class ProfileApiController : CustomerAccountApiController
                 { Status = 422, Title = "validation_failed" };
             return new ObjectResult(problem) { StatusCode = 422, ContentTypes = { "application/problem+json" } };
         }
-        return Ok(await ReadProfileAsync(customer, ct));
+        return Ok(await _profile.ReadProfileAsync(customer, ct));
     }
 
-    private async Task<CustomerProfileDto> ReadProfileAsync(Customer customer, CancellationToken ct)
-    {
-        var phone = await _profile.GetVerifiedPhoneAsync(customer.Id, ct);
-        var required = await _profile.IsProfileIncompleteAsync(customer.Id, ct);
-        var guild = await _db.Guilds.AsNoTracking().Where(x => x.Id == customer.GuildId).Select(x => new GuildDto(x.Id, x.Code, x.Title, x.IsActive)).FirstOrDefaultAsync(ct);
-        var email = customer.Email?.EndsWith("@accounts.invalid", StringComparison.OrdinalIgnoreCase) == true ? null : customer.Email;
-        return new(customer.Id, customer.Username, customer.FirstName, customer.LastName, email, phone, required, customer.NationalCode, guild, required ? new[] { "guildId" } : Array.Empty<string>());
-    }
 }

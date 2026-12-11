@@ -24,15 +24,7 @@ public sealed class PaymentReconciliationQueries(SmartDbContext db)
         var requestCutoff = utcNow.AddMinutes(-2);
         var createdCutoff = utcNow.AddMinutes(-10);
         var awaitingCutoff = utcNow.AddMinutes(-30);
-        var query = db.Set<PaymentAttempt>().AsNoTracking()
-            .Where(x => x.ProviderSystemName == PardakhtNovinProvider.SystemName ||
-                x.ProviderSystemName == ZarinpalProvider.SystemName ||
-                x.ProviderSystemName == BehpardakhtProvider.SystemName);
-        if (provider != "all")
-        {
-            string systemName = PaymentGatewayCatalog.SystemName(provider);
-            query = query.Where(x => x.ProviderSystemName == systemName);
-        }
+        var query = PaymentGatewayCatalog.FilterAttempts(db.Set<PaymentAttempt>().AsNoTracking(), provider);
         if (storeId.HasValue)
         {
             query = query.Where(x => x.StoreId == storeId.Value);

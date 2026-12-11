@@ -4,6 +4,8 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Messaging;
 using BonakMarket.Identity.Domain;
+using BonakMarket.Identity.Models;
+using BonakMarket.Identity.Queries;
 
 namespace BonakMarket.Identity.Services;
 
@@ -19,8 +21,7 @@ public sealed class CustomerProfileService : IStorefrontSmsProfileService
     }
 
     public Task<string> GetVerifiedPhoneAsync(int customerId, CancellationToken ct = default)
-        => _db.Set<SmsLoginPhone>().AsNoTracking().Where(x => x.CustomerId == customerId)
-            .Select(x => x.Phone).FirstOrDefaultAsync(ct);
+        => VerifiedPhoneQueries.ReadAsync(_db, customerId, ct);
 
     public async Task<bool> IsProfileIncompleteAsync(int customerId, CancellationToken ct = default)
     {
@@ -69,6 +70,15 @@ public sealed class CustomerProfileService : IStorefrontSmsProfileService
             if (binding != null) binding.ProfileCompletedOnUtc = previousCompletion;
         }
         return result;
+    }
+
+    internal async Task<CustomerProfileDto> ReadProfileAsync(Customer customer, CancellationToken ct)
+    {
+        var phone = await GetVerifiedPhoneAsync(customer.Id, ct);
+        var required = await IsProfileIncompleteAsync(customer.Id, ct);
+        var guild = await _db.Guilds.AsNoTracking().Where(x => x.Id == customer.GuildId).Select(x => new GuildDto(x.Id, x.Code, x.Title, x.IsActive)).FirstOrDefaultAsync(ct);
+        var email = customer.Email?.EndsWith("@accounts.invalid", StringComparison.OrdinalIgnoreCase) == true ? null : customer.Email;
+        return new(customer.Id, customer.Username, customer.FirstName, customer.LastName, email, phone, required, customer.NationalCode, guild, required ? new[] { "guildId" } : Array.Empty<string>());
     }
 
     private static IdentityResult Failed(string field, string code) =>

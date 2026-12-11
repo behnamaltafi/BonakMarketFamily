@@ -17,6 +17,8 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
     private readonly SmartDbContext _db;
     private readonly ILogger<SmsHistoryStore> _logger;
     private readonly OtpHistoryProtection _otpHistory;
+    private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(6);
+    private const int CleanupBatchSize = 250;
     private static long _lastCleanupUtcTicks;
 
     public SmsHistoryStore(SmartDbContext db, ILogger<SmsHistoryStore> logger, OtpHistoryProtection otpHistory)
@@ -129,13 +131,7 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
     /// </summary>
     private async Task PruneIfDueAsync(int retentionDays)
     {
-        var ticks = DateTime.UtcNow.Ticks;
-        var previous = Interlocked.Read(ref _lastCleanupUtcTicks);
-        if (ticks - previous < TimeSpan.FromHours(6).Ticks ||
-            Interlocked.CompareExchange(ref _lastCleanupUtcTicks, ticks, previous) != previous)
-        {
-            return;
-        }
+        if (!TryStartCleanup()) return;
 
         try
         {
@@ -143,7 +139,7 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
             var expiredIds = await _db.Set<SmsMessage>().AsNoTracking()
                 .Where(x => x.CreatedOnUtc < cutoff)
                 .OrderBy(x => x.CreatedOnUtc)
-                .Take(250).Select(x => x.Id).ToArrayAsync();
+                .Take(CleanupBatchSize).Select(x => x.Id).ToArrayAsync();
             if (expiredIds.Length == 0) return;
 
             await _db.Set<SmsSendAttempt>()
@@ -157,6 +153,14 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
         {
             _logger.LogWarning("Automatic SMS history retention cleanup failed.");
         }
+    }
+
+    private static bool TryStartCleanup()
+    {
+        var ticks = DateTime.UtcNow.Ticks;
+        var previous = Interlocked.Read(ref _lastCleanupUtcTicks);
+        return ticks - previous >= CleanupInterval.Ticks &&
+            Interlocked.CompareExchange(ref _lastCleanupUtcTicks, ticks, previous) == previous;
     }
 
     public async Task<SmsHistoryModelData> SearchAsync(
@@ -190,5 +194,3 @@ public sealed class SmsHistoryStore : ISmsHistoryWriter
         => await _db.Set<SmsSendAttempt>().AsNoTracking()
             .Where(x => x.SmsMessageId == messageId).OrderBy(x => x.Id).ToListAsync(ct);
 }
-
-public sealed record SmsHistoryModelData(IReadOnlyList<SmsMessage> Items, int Total);

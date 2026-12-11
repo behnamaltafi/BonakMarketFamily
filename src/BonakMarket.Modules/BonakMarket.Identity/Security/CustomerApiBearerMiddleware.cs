@@ -53,16 +53,14 @@ public sealed class CustomerApiBearerMiddleware(RequestDelegate next)
         {
             context.Response.StatusCode = 401;
             context.Response.Headers.WWWAuthenticate = "Bearer";
-            var problem = new ProblemDetails { Status = 401, Title = "invalid_access_token" };
             if (CustomerApiProblemFilter.IsCanonicalPath(context.Request.Path))
             {
-                problem.Extensions["code"] = "invalid_access_token";
-                problem.Extensions["traceId"] = System.Diagnostics.Activity.Current?.Id ?? context.TraceIdentifier;
+                var problem = CustomerApiProblemFactory.Create(context, 401, "invalid_access_token");
                 await context.Response.WriteAsJsonAsync(problem, options: (System.Text.Json.JsonSerializerOptions)null,
-                    contentType: "application/problem+json", cancellationToken: context.RequestAborted);
+                    contentType: CustomerApiProblemFactory.ContentType, cancellationToken: context.RequestAborted);
             }
             else
-                await context.Response.WriteAsJsonAsync(problem, context.RequestAborted);
+                await context.Response.WriteAsJsonAsync(new ProblemDetails { Status = 401, Title = "invalid_access_token" }, context.RequestAborted);
             return;
         }
 

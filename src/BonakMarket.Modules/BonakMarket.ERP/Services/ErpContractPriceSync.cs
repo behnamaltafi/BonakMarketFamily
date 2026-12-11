@@ -25,24 +25,10 @@ public sealed class ErpContractPriceSync(SmartDbContext db, ErpProviderResolver 
         if (!policy.Enabled)
             throw new ErpIntegrationException("erp_contract_price_policy_unverified");
 
-        if (!await db.Set<ErpOperationConfiguration>().AsNoTracking().AnyAsync(x => x.Id == route.Id &&
-                x.Revision == route.Revision && x.Enabled && x.ScheduleEnabled && x.ConnectionId == connection.Id, ct) ||
-            !await db.Set<ErpConnection>().AsNoTracking().AnyAsync(x => x.Id == connection.Id &&
-                x.ConfigurationVersion == connection.ConfigurationVersion && x.Enabled, ct))
-            throw new ErpIntegrationException("erp_contract_price_configuration_changed");
+        await VerifyCurrentConfigurationAsync(connection, route, ct);
 
         var started = DateTime.UtcNow;
-        await db.Set<ErpSyncRun>().Where(x => x.ConnectionId == connection.Id && x.Operation == Operation && x.Status == "Running")
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Interrupted")
-                .SetProperty(x => x.ErrorCode, "previous_execution_interrupted")
-                .SetProperty(x => x.FinishedUtc, (DateTime?)started), ct);
-        var run = new ErpSyncRun
-        {
-            ConnectionId = connection.Id, Operation = Operation, Status = "Running", StartedUtc = started,
-            Offset = route.NextOffset, CorrelationId = Guid.NewGuid()
-        };
-        db.Set<ErpSyncRun>().Add(run);
-        await db.SaveChangesAsync(ct);
+        var run = await ErpCatalogRunJournal.StartAsync(db, connection, Operation, route.NextOffset, started, ct);
         try
         {
             var mappings = await db.Set<ErpCatalogProduct>().AsNoTracking()
@@ -74,11 +60,7 @@ public sealed class ErpContractPriceSync(SmartDbContext db, ErpProviderResolver 
             }
     
             using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
-            if (!await db.Set<ErpOperationConfiguration>().AsNoTracking().AnyAsync(x => x.Id == route.Id &&
-                x.Revision == route.Revision && x.Enabled && x.ScheduleEnabled && x.ConnectionId == connection.Id, ct) ||
-                !await db.Set<ErpConnection>().AsNoTracking().AnyAsync(x => x.Id == connection.Id &&
-                    x.ConfigurationVersion == connection.ConfigurationVersion && x.Enabled, ct))
-                throw new ErpIntegrationException("erp_contract_price_configuration_changed");
+            await VerifyCurrentConfigurationAsync(connection, route, ct);
             var ids = mappings.Select(x => x.Id).ToArray();
             var current = await db.Set<ErpCatalogProduct>().AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new { x.Id, x.ProductId, x.ExternalId }).ToListAsync(ct);
@@ -127,5 +109,14 @@ public sealed class ErpContractPriceSync(SmartDbContext db, ErpProviderResolver 
             catch { /* The next job marks an abandoned Running record interrupted. */ }
             throw;
         }
+    }
+
+    private async Task VerifyCurrentConfigurationAsync(ErpConnection connection, ErpOperationConfiguration route, CancellationToken ct)
+    {
+        if (!await db.Set<ErpOperationConfiguration>().AsNoTracking().AnyAsync(x => x.Id == route.Id &&
+                x.Revision == route.Revision && x.Enabled && x.ScheduleEnabled && x.ConnectionId == connection.Id, ct) ||
+            !await db.Set<ErpConnection>().AsNoTracking().AnyAsync(x => x.Id == connection.Id &&
+                x.ConfigurationVersion == connection.ConfigurationVersion && x.Enabled, ct))
+            throw new ErpIntegrationException("erp_contract_price_configuration_changed");
     }
 }

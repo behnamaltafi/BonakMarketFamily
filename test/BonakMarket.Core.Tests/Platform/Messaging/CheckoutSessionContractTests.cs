@@ -84,6 +84,18 @@ public class CheckoutSessionContractTests
         => Assert.That(typeof(CheckoutPaymentSelectionRequest).GetProperties().Select(x => x.Name),
             Is.EquivalentTo(new[] { "Revision", "SystemName" }));
 
+    [TestCase(1, "provider", 100, true)]
+    [TestCase(1, "PROVIDER", 100, true)]
+    [TestCase(2, "provider", 100, false)]
+    [TestCase(1, "other", 100, false)]
+    [TestCase(1, "provider", 101, false)]
+    [TestCase(1, null, 100, false)]
+    public void Selected_shipping_matches_only_the_native_identity_and_rate(int id, string provider, int rate, bool expected)
+    {
+        var selected = new CheckoutShippingOptionDto(1, "Provider", "Name", "Description", 100m);
+        Assert.That(CheckoutOptions.MatchesSelectedShipping(selected, id, provider, rate), Is.EqualTo(expected));
+    }
+
     [Test]
     public void Shipping_rate_is_a_required_precondition()
     {

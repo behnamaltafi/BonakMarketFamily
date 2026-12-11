@@ -141,26 +141,7 @@
         return null;
     }
 
-    function parseOne(text, pattern, locale) {
-        const expanded = expand(pattern, locale);
-        const fields = expanded.match(tokens) || [];
-        if (!fields.some(token => dateTokens.has(token))) return moment(text, expanded, locale, true);
-
-        let regex = '^';
-        const entries = fields.map(token => {
-            const capture = capturePattern(token);
-            if (capture) {
-                regex += '(' + capture + ')';
-                return { token, capture: true };
-            }
-            const literal = token.startsWith('[') ? token.slice(1, -1) :
-                token.startsWith('\\') ? token.slice(1) : token;
-            regex += /^\s+$/.test(literal) ? '\\s+' : escapeRegex(literal);
-            return { token, literal };
-        });
-        const match = new RegExp(regex + '$', 'u').exec(text);
-        if (!match) return moment.invalid();
-
+    function readDateFields(entries, match) {
         let index = 1;
         const now = parts(moment());
         let year = now.year, month = 1, day = 1;
@@ -187,6 +168,30 @@
                     day = Number(value); hasDay = true; break;
             }
         }
+        return { year, month, day, hasYear, hasMonth, hasDay };
+    }
+
+    function parseOne(text, pattern, locale) {
+        const expanded = expand(pattern, locale);
+        const fields = expanded.match(tokens) || [];
+        if (!fields.some(token => dateTokens.has(token))) return moment(text, expanded, locale, true);
+
+        let regex = '^';
+        const entries = fields.map(token => {
+            const capture = capturePattern(token);
+            if (capture) {
+                regex += '(' + capture + ')';
+                return { token, capture: true };
+            }
+            const literal = token.startsWith('[') ? token.slice(1, -1) :
+                token.startsWith('\\') ? token.slice(1) : token;
+            regex += /^\s+$/.test(literal) ? '\\s+' : escapeRegex(literal);
+            return { token, literal };
+        });
+        const match = new RegExp(regex + '$', 'u').exec(text);
+        if (!match) return moment.invalid();
+
+        const { year, month, day, hasYear, hasMonth, hasDay } = readDateFields(entries, match);
 
         const gregorian = toGregorian(year, month, day);
         if (!gregorian) return moment.invalid();

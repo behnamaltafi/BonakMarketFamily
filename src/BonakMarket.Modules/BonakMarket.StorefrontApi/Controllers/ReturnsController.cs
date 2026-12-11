@@ -19,12 +19,17 @@ namespace BonakMarket.StorefrontApi.Controllers;
 public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContext request, IOrderProcessingService processing,
     OrderSettings settings, LocalizationSettings localization, IMessageFactory messages, ILocalizationService statusLocalization = null, ILogger<ReturnsController> logger = null) : StorefrontController
 {
-    private IQueryable<ReturnCase> Owned() => db.ReturnCases.Where(x => x.CustomerId == request.Customer.Id && x.StoreId == request.StoreId);
+    private IQueryable<ReturnCase> Owned() => StorefrontScope.Returns(db, request.Customer, request.StoreId);
     private IQueryable<Order> Orders() => StorefrontScope.Orders(db, request.Customer, request.StoreId);
-    private IQueryable<ReturnCaseDto> Project(IQueryable<ReturnCase> query)
+    private IQueryable<OrderItem> OwnedItems()
     {
         var orders = Orders();
-        var items = db.OrderItems.AsNoTracking().Where(x => orders.Any(o => o.Id == x.OrderId));
+        return db.OrderItems.AsNoTracking().Where(x => orders.Any(o => o.Id == x.OrderId));
+    }
+
+    private IQueryable<ReturnCaseDto> Project(IQueryable<ReturnCase> query)
+    {
+        var items = OwnedItems();
         // Keep existing owned cases even if their original item was removed.
         return from x in query
                join item in items on x.OrderItemId equals item.Id into ownedItems
@@ -46,8 +51,7 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
         var query = CommerceListQueries.FilterReturns(Owned().AsNoTracking(), page);
         if (page.OrderId.HasValue || page.ProductId.HasValue)
         {
-            var orders = Orders();
-            var items = db.OrderItems.AsNoTracking().Where(x => orders.Any(o => o.Id == x.OrderId));
+            var items = OwnedItems();
             if (page.OrderId.HasValue) items = items.Where(x => x.OrderId == page.OrderId.Value);
             if (page.ProductId.HasValue) items = items.Where(x => x.ProductId == page.ProductId.Value);
             query = query.Where(x => items.Any(i => i.Id == x.OrderItemId));
@@ -125,6 +129,18 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
         await transaction.CommitAsync(ct);
         // The return is already committed. A notification failure is not a failed return
         // and must not encourage the client to submit the same quantity again.
+        var warnings = await NotifyStoreOwnerAsync(order, cases);
+        var created = cases.Select(x => Localize(new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity,
+            x.ReasonForReturn, x.RequestedAction, x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc)
+        {
+            OrderId = order.Id,
+            ProductId = order.OrderItems.First(i => i.Id == x.OrderItemId).ProductId
+        })).ToArray();
+        return StatusCode(201, new ReturnCreatedDto(order.Id, created.Select(x => x.Id).ToArray(), created) { Warnings = warnings });
+    }
+
+    private async Task<List<string>> NotifyStoreOwnerAsync(Order order, List<ReturnCase> cases)
+    {
         var warnings = new List<string>();
         foreach (var item in cases)
         {
@@ -139,12 +155,6 @@ public sealed class ReturnsController(SmartDbContext db, StorefrontRequestContex
                 if (warnings.Count == 0) warnings.Add("return_notification_failed");
             }
         }
-        var created = cases.Select(x => Localize(new ReturnCaseDto(x.Id, x.OrderItemId, x.Quantity,
-            x.ReasonForReturn, x.RequestedAction, x.CustomerComments, x.ReturnCaseStatusId, x.CreatedOnUtc)
-        {
-            OrderId = order.Id,
-            ProductId = order.OrderItems.First(i => i.Id == x.OrderItemId).ProductId
-        })).ToArray();
-        return StatusCode(201, new ReturnCreatedDto(order.Id, created.Select(x => x.Id).ToArray(), created) { Warnings = warnings });
+        return warnings;
     }
 }

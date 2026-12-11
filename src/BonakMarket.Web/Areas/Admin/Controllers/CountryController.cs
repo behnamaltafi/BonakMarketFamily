@@ -517,8 +517,8 @@ public class CountryController : AdminController
                 return NotFound();
             }
 
-            var city = await _db.Cities.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.Id == editId.Value && x.StateProvinceId == province.Id && x.StateProvince.CountryId == countryId, ct);
+            var city = await ScopedCities(countryId, province.Id).AsNoTracking()
+                .SingleOrDefaultAsync(x => x.Id == editId.Value, ct);
             if (city == null)
             {
                 return NotFound();
@@ -609,8 +609,7 @@ public class CountryController : AdminController
     public async Task<IActionResult> CityDelete(int countryId, int provinceId, int id, CancellationToken ct)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
-        var city = await _db.Cities.SingleOrDefaultAsync(c => c.Id == id && c.StateProvinceId == provinceId &&
-            c.StateProvince.CountryId == countryId, ct);
+        var city = await ScopedCities(countryId, provinceId).SingleOrDefaultAsync(c => c.Id == id, ct);
         if (city == null) return NotFound();
         if (await _db.Addresses.IgnoreQueryFilters().AnyAsync(a => a.CityId == id, ct))
             NotifyError(T("Admin.Configuration.Countries.Cities.InUse"));
@@ -622,6 +621,9 @@ public class CountryController : AdminController
         await transaction.CommitAsync(ct);
         return RedirectToAction(nameof(Cities), new { countryId, provinceId });
     }
+
+    private IQueryable<City> ScopedCities(int countryId, int provinceId)
+        => _db.Cities.Where(c => c.StateProvinceId == provinceId && c.StateProvince.CountryId == countryId);
 
     /// <summary>
     /// Permission validation is not required here.

@@ -1,9 +1,11 @@
+using System.Linq;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NUnit.Framework;
 using BonakMarket.Identity.Controllers;
 using BonakMarket.Identity.Models;
+using BonakMarket.Identity.Queries;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.Core.Common;
 
@@ -40,6 +42,32 @@ public class AddressGeographyContractTests
         Assert.That(contract.GetProperty("CityId")?.PropertyType, Is.EqualTo(typeof(int?)));
         Assert.That(contract.GetProperty("Latitude")?.PropertyType, Is.EqualTo(typeof(decimal?)));
         Assert.That(contract.GetProperty("Longitude")?.PropertyType, Is.EqualTo(typeof(decimal?)));
+    }
+
+    [Test]
+    public void Public_locations_require_published_parent_and_city_in_country()
+    {
+        var province = new StateProvince { Id = 1, CountryId = 10, Published = true, Name = "A" };
+        var hidden = new StateProvince { Id = 2, CountryId = 10, Published = false, Name = "B" };
+        var other = new StateProvince { Id = 3, CountryId = 20, Published = true, Name = "C" };
+        var empty = new StateProvince { Id = 4, CountryId = 10, Published = true, Name = "D" };
+        var cities = new[]
+        {
+            new City { Id = 1, StateProvinceId = 1, StateProvince = province, Published = true, Name = "First", DisplayOrder = 2 },
+            new City { Id = 2, StateProvinceId = 1, StateProvince = province, Published = true, Name = "Second", DisplayOrder = 1 },
+            new City { Id = 3, StateProvinceId = 1, StateProvince = province, Published = false, Name = "Hidden" },
+            new City { Id = 4, StateProvinceId = 2, StateProvince = hidden, Published = true, Name = "Hidden parent" },
+            new City { Id = 5, StateProvinceId = 3, StateProvince = other, Published = true, Name = "Other country" }
+        }.AsQueryable();
+        var request = new LocationListRequest();
+
+        Assert.That(LocationQueries.Provinces(new[] { province, hidden, other, empty }.AsQueryable(), cities, 10, request)
+            .Select(x => x.Id).ToArray(), Is.EqualTo(new[] { 1 }));
+        Assert.That(LocationQueries.Cities(cities, 10, 1, request).Select(x => x.Id).ToArray(), Is.EqualTo(new[] { 2, 1 }));
+        Assert.That(LocationQueries.Cities(cities, 10, 2, request).ToArray(), Is.Empty);
+        Assert.That(LocationQueries.Cities(cities, 10, 3, request).ToArray(), Is.Empty);
+        request.Id = 1;
+        Assert.That(LocationQueries.Cities(cities, 10, 1, request).Select(x => x.Id).ToArray(), Is.EqualTo(new[] { 1 }));
     }
 
     [TestCase(nameof(LocationController.Provinces), "provinces")]

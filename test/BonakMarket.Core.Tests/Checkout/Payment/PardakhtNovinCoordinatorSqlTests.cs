@@ -351,7 +351,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             var row = await ReadAttemptAsync(snapshot.OrderId);
             Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
             Assert.That(row.ConfirmationStartedOnUtc, Is.Not.Null);
-            return Reply($"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012"}""");
+            return Reply(JsonSerializer.Serialize(new { status = 0, token = attempt.Authority, rrn = "123456789012" }));
         });
         using var http = new HttpClient(handler);
         var coordinator = Coordinator(db, http);
@@ -454,9 +454,10 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     {
         var snapshot = await SeedOrderAsync();
         var attempt = verified ? await SeedVerifiedAttemptAsync(snapshot) : await SeedAwaitingAttemptAsync(snapshot);
-        using var handler = new FakeBank(_ => Task.FromResult(Reply(freshEvidence
-            ? $"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012","amount":1000}"""
-            : $"""{"status":0,"token":"{{attempt.Authority}}","rrn":"123456789012"}""")));
+        var bankResponse = freshEvidence
+            ? JsonSerializer.Serialize(new { status = 0, token = attempt.Authority, rrn = "123456789012", amount = 1000 })
+            : JsonSerializer.Serialize(new { status = 0, token = attempt.Authority, rrn = "123456789012" });
+        using var handler = new FakeBank(_ => Task.FromResult(Reply(bankResponse)));
         using var http = new HttpClient(handler);
         await using var db = CreateContext();
         var native = NativeSettlement(db);
@@ -477,6 +478,25 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(order.PaymentStatus, Is.EqualTo(shouldApply ? PaymentStatus.Paid : PaymentStatus.Pending));
         Assert.That(await db.Set<OutboxMessage>().AsNoTracking().CountAsync(x => x.MessageId == attempt.PublicId, Ct),
             Is.EqualTo(shouldApply ? 1 : 0));
+    }
+
+    [Test]
+    public async Task Previously_confirmed_pna_without_fresh_finality_stays_provisional()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        var response = JsonSerializer.Serialize(new { status = 2, token = attempt.Authority, rrn = "123456789012", amount = 1000 });
+        using var handler = new FakeBank(_ => Task.FromResult(Reply(response)));
+        using var http = new HttpClient(handler);
+        await using var db = CreateContext();
+
+        Assert.That(await Coordinator(db, http).ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.ConfirmationObserved));
+        var row = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(row.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(row.ReferenceId, Is.Null);
+        Assert.That(row.HoldsOrderReservation, Is.True);
+        await AssertNativePendingAsync(snapshot.OrderId);
     }
 
     [Test]

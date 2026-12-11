@@ -116,13 +116,7 @@ internal sealed class ZarinpalClient(HttpClient http)
             };
             request.Headers.Accept.ParseAdd("application/json");
             using var response = await http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-            var body = await response.Content.ReadAsByteArrayAsync(ct);
-            return body.Length is > 0 and <= 65536
-                ? JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 16 }) : null;
+            return await BankResponseReader.ReadJsonAsync(response, ct);
         }
         catch (HttpRequestException)
         {

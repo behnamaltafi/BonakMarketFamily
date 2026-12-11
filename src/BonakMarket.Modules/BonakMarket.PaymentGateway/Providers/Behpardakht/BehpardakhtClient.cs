@@ -116,13 +116,8 @@ internal sealed class BehpardakhtClient(HttpClient http)
         try
         {
             using var response = await http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            var bytes = await response.Content.ReadAsByteArrayAsync(ct);
-            if (bytes.Length == 0 || bytes.Length > 65536)
+            var bytes = await BankResponseReader.ReadBodyAsync(response, ct);
+            if (bytes == null)
             {
                 return null;
             }

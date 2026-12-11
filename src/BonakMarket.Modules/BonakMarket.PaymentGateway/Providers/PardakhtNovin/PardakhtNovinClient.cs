@@ -114,18 +114,7 @@ internal sealed class PardakhtNovinClient(HttpClient http)
         try
         {
             using var response = await http.PostAsJsonAsync(endpoint, payload, WireOptions, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            if (body.Length == 0 || body.Length > 65536)
-            {
-                return null;
-            }
-
-            return JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 16 });
+            return await BankResponseReader.ReadJsonAsync(response, cancellationToken);
         }
         catch (HttpRequestException)
         {

@@ -34,9 +34,8 @@ public sealed class CheckoutSessionState(SmartDbContext db, StorefrontRequestCon
         var option = ga.SelectedShippingOption;
         return customer.BillingAddressId == draft.BillingAddressId && customer.ShippingAddressId == draft.ShippingAddressId &&
             string.Equals(ga.SelectedPaymentMethod, draft.Payment?.SystemName, StringComparison.OrdinalIgnoreCase) &&
-            (draft.Shipping == null ? option == null : option != null && option.ShippingMethodId == draft.Shipping.Id &&
-                string.Equals(option.ShippingRateComputationMethodSystemName, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase) &&
-                option.Rate == draft.Shipping.Rate);
+            (draft.Shipping == null ? option == null : option != null && CheckoutOptions.MatchesSelectedShipping(
+                draft.Shipping, option.ShippingMethodId, option.ShippingRateComputationMethodSystemName, option.Rate));
     }
 
     internal static bool AddressesComplete(CheckoutDraft draft, ShoppingCart cart) =>

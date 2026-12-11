@@ -160,8 +160,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (!StorefrontCurrencyDisplay.MatchesShipping(currencies, option, input))
             return Error(409, "shipping_rate_changed");
 
-        if (draft.Shipping != null && draft.Shipping.Id == option.Id && draft.Shipping.Rate == option.Rate &&
-            string.Equals(draft.Shipping.Provider, option.Provider, StringComparison.OrdinalIgnoreCase))
+        if (draft.Shipping != null && CheckoutOptions.MatchesSelectedShipping(draft.Shipping, option.Id, option.Provider, option.Rate))
             return Ok(await ToDto(draft, loaded.Cart!, native, ct));
 
         if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
@@ -260,8 +259,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             return false;
 
         var options = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
-        return options?.Count(x => x.Id == draft.Shipping.Id && x.Rate == draft.Shipping.Rate &&
-            string.Equals(x.Provider, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase)) == 1;
+        return options?.Count(x => CheckoutOptions.MatchesSelectedShipping(draft.Shipping, x.Id, x.Provider, x.Rate)) == 1;
     }
 
     [HttpGet("{id:guid}/payment-methods")]
@@ -290,9 +288,7 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (native.IsShippingRequired)
         {
             var offered = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
-            if (offered == null || !offered.Any(x => x.Id == draft.Shipping!.Id &&
-                string.Equals(x.Provider, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase) &&
-                x.Rate == draft.Shipping.Rate))
+            if (offered == null || !offered.Any(x => CheckoutOptions.MatchesSelectedShipping(draft.Shipping!, x.Id, x.Provider, x.Rate)))
                 return Error(409, "shipping_rate_changed");
         }
         var available = await checkoutOptions.AvailablePaymentMethods(native);
@@ -334,9 +330,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         if (native.IsShippingRequired)
         {
             var response = await shipping.GetShippingOptionsAsync(native, delivery, storeId: request.StoreId);
-            var matches = response.ShippingOptions.Where(x => x.ShippingMethodId == draft.Shipping!.Id &&
-                string.Equals(x.ShippingRateComputationMethodSystemName, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase) &&
-                x.Rate == draft.Shipping.Rate).ToList();
+            var matches = response.ShippingOptions.Where(x => CheckoutOptions.MatchesSelectedShipping(
+                draft.Shipping!, x.ShippingMethodId, x.ShippingRateComputationMethodSystemName, x.Rate)).ToList();
             if (matches.Count != 1) return Error(409, "shipping_rate_changed");
             selected = matches[0];
         }

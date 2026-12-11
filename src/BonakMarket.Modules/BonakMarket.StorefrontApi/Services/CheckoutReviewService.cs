@@ -34,9 +34,7 @@ public sealed class CheckoutReviewService(StorefrontRequestContext request, Chec
         if (native.IsShippingRequired)
         {
             var offered = await checkoutOptions.QuoteShipping(native, draft.ShippingAddressId!.Value, ct);
-            if (offered?.Count(x => x.Id == draft.Shipping!.Id &&
-                string.Equals(x.Provider, draft.Shipping.Provider, StringComparison.OrdinalIgnoreCase) &&
-                x.Rate == draft.Shipping.Rate) != 1) return new(ErrorStatus: 409, ErrorCode: "shipping_rate_changed");
+            if (offered?.Count(x => CheckoutOptions.MatchesSelectedShipping(draft.Shipping!, x.Id, x.Provider, x.Rate)) != 1) return new(ErrorStatus: 409, ErrorCode: "shipping_rate_changed");
         }
         var warnings = new List<string>();
         var validating = new ValidatingCartEvent(native, warnings);

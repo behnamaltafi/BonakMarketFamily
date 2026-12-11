@@ -40,14 +40,7 @@ public sealed class ErpCatalogService(SmartDbContext db, ErpProviderResolver res
         // The caller holds the operation lock; any older Running record for
         // this connection and operation cannot still own that lock.
         var now = DateTime.UtcNow;
-        await db.Set<ErpSyncRun>().Where(x => x.ConnectionId == c.Id && x.Operation == "Products" && x.Status == "Running")
-            .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, "Interrupted")
-                .SetProperty(x => x.ErrorCode, "previous_execution_interrupted")
-                .SetProperty(x => x.FinishedUtc, (DateTime?)now), ct);
-        var run = new ErpSyncRun { ConnectionId = c.Id, Operation = "Products", Status = "Running",
-            StartedUtc = now, Offset = skip, CorrelationId = Guid.NewGuid() };
-        db.Set<ErpSyncRun>().Add(run);
-        await db.SaveChangesAsync(ct);
+        var run = await ErpCatalogRunJournal.StartAsync(db, c, "Products", skip, now, ct);
         try
         {
             var page = await resolver.Resolve<IErpProductProvider>(c.Provider).GetProductsAsync(c, skip, take, ct);

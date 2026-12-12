@@ -8,6 +8,8 @@ public static class ShoppingListLimits
     public const int MaxItems = 200;
     public const int MaxQuantity = 1000;
     public const int MaxVariants = 30;
+    public const int MaxPageNumber = 10000;
+    public const int MaxPageSize = 100;
     public const int MaxSelectionLength = 2400;
     public const int FingerprintLength = 64;
 }

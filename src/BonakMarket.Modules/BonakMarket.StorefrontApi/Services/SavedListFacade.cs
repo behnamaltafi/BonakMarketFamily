@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Checkout.ShoppingLists;
 using BonakMarket.Core.Data;
+using BonakMarket.Core.Security;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Queries;
 using BonakMarket.StorefrontApi.Security;
@@ -9,7 +10,7 @@ namespace BonakMarket.StorefrontApi.Services;
 
 /// <summary>Adapts Core shopping lists to the storefront catalog and native cart contracts.</summary>
 public sealed class SavedListFacade(IShoppingListService lists, StorefrontRequestContext request,
-    SmartDbContext db, ProductCatalogMapper products, CartFacade cart)
+    SmartDbContext db, ProductCatalogMapper products, CartFacade cart, IPermissionService permissions)
 {
     /// <summary>Lists private purchase plans.</summary>
     public async Task<PageDto<SavedListSummaryDto>> ListAsync(PageRequest page, CancellationToken ct)
@@ -115,10 +116,14 @@ public sealed class SavedListFacade(IShoppingListService lists, StorefrontReques
         if (items.Count == 0)
             return [];
 
-        var ids = items.Select(x => x.ProductId).Distinct().ToArray();
-        var visible = await StorefrontScope.Products(db, request.Customer, request.StoreId, forDetail: true)
-            .AsNoTracking().Where(x => ids.Contains(x.Id)).ToListAsync(ct);
-        var mapped = (await products.MapAsync(visible, true, forListing: false, ct: ct)).ToDictionary(x => x.Id);
+        var mapped = new Dictionary<int, ProductDto>();
+        if (await permissions.AuthorizeAsync(StorefrontPermissions.Catalog, request.Customer))
+        {
+            var ids = items.Select(x => x.ProductId).Distinct().ToArray();
+            var visible = await StorefrontScope.Products(db, request.Customer, request.StoreId, forDetail: true)
+                .AsNoTracking().Where(x => ids.Contains(x.Id)).ToListAsync(ct);
+            mapped = (await products.MapAsync(visible, true, forListing: false, ct: ct)).ToDictionary(x => x.Id);
+        }
 
         return items.Select(x => new SavedListItemDto(x.Id, x.ProductId, x.Quantity, Variants(x),
             mapped.GetValueOrDefault(x.ProductId), x.CreatedOnUtc, x.UpdatedOnUtc)).ToList();

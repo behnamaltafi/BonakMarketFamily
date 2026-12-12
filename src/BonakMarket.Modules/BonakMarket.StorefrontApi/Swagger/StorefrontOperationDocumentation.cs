@@ -160,7 +160,10 @@ internal static class StorefrontOperationDocumentation
 
     private static string RequestExample(string route, string method) => (method, route) switch
     {
-        ("POST", "cart/items" or "wishlist/items") => """{"productId":37,"quantity":2,"variants":[]}""",
+        ("POST", "cart/items" or "wishlist/items" or "saved-lists/{listid}/items") => """{"productId":37,"quantity":2,"variants":[]}""",
+        ("POST", "saved-lists") => """{"name":"Weekly purchase"}""",
+        ("PUT", "saved-lists/{listid}") => """{"name":"Monthly purchase"}""",
+        ("PUT", "saved-lists/{listid}/items/{itemid}") => """{"quantity":3}""",
         ("PUT", "cart/items/{id}" or "wishlist/items/{id}") => """{"quantity":3,"active":true}""",
         ("POST", "cart/coupon" or "cart/gift-cards") => """{"code":"EXAMPLE-CODE"}""",
         ("PUT", "cart/reward-points") => """{"use":true}""",

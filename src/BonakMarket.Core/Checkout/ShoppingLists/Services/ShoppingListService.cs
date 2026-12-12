@@ -240,7 +240,9 @@ public sealed class ShoppingListService(IDbContextFactory<SmartDbContext> factor
     private static void ValidatePage(int pageIndex, int pageSize)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
-        if (pageIndex >= 10000 || pageSize < 1 || pageSize > 100)
+        if (pageIndex >= ShoppingListLimits.MaxPageNumber)
+            throw new ArgumentOutOfRangeException(nameof(pageIndex));
+        if (pageSize < 1 || pageSize > ShoppingListLimits.MaxPageSize)
             throw new ArgumentOutOfRangeException(nameof(pageSize));
     }
 

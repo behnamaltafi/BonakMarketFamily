@@ -49,6 +49,7 @@ public sealed class SavedListsController(SavedListFacade lists, CartFacade cart)
 
     /// <summary>Adds a selection or sets its quantity if it already exists in this list.</summary>
     [HttpPost("{listId:int}/items")]
+    [StorefrontPermission(StorefrontPermissions.Catalog)]
     public async Task<ActionResult<SavedListItemDto>> SetItem(int listId, [FromBody] AddCartItem input, CancellationToken ct) =>
         Ok(await lists.SetItemAsync(listId, input, ct));
 

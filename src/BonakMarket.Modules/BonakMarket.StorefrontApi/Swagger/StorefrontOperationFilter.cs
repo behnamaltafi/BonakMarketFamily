@@ -278,6 +278,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         {
             AddResponse(operation, "404", "Owned list, selection or visible product not found.");
             if (method is "POST" or "PUT" or "DELETE") AddResponse(operation, "409", "Name already exists, list limit reached or concurrent change.");
+            if (route.EndsWith("/items/{itemid}/cart")) AddResponse(operation, "422", "Native cart validation rejected the selection.");
         }
         if (section == "wishlist" && method == "POST") AddResponse(operation, "409", "Unsupported product configuration.");
 

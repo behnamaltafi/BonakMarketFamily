@@ -9,7 +9,7 @@ namespace BonakMarket.StorefrontApi.Services;
 
 /// <summary>Adapts Core shopping lists to the storefront catalog and native cart contracts.</summary>
 public sealed class SavedListFacade(IShoppingListService lists, StorefrontRequestContext request,
-    SmartDbContext db, ProductCatalogMapper products)
+    SmartDbContext db, ProductCatalogMapper products, CartFacade cart)
 {
     /// <summary>Lists private purchase plans.</summary>
     public async Task<PageDto<SavedListSummaryDto>> ListAsync(PageRequest page, CancellationToken ct)
@@ -59,6 +59,56 @@ public sealed class SavedListFacade(IShoppingListService lists, StorefrontReques
     /// <summary>Deletes an owned selection.</summary>
     public Task DeleteItemAsync(int id, int itemId, CancellationToken ct) =>
         lists.DeleteItemAsync(request.Customer, request.StoreId, id, itemId, ct);
+
+
+    /// <summary>Copies one owned selection using the same native cart pipeline as a normal add.</summary>
+    public async Task<CartChange> CopyItemAsync(int id, int itemId, CancellationToken ct)
+    {
+        var items = await lists.GetForCartAsync(request.Customer, request.StoreId, id, itemId, ct);
+        return await AddToCartAsync(items[0], ct);
+    }
+
+    /// <summary>Copies all selections in stable order, stopping at the first rejection.</summary>
+    public async Task<SavedListCopyResultDto> CopyAllAsync(int id, CancellationToken ct)
+    {
+        var items = await lists.GetForCartAsync(request.Customer, request.StoreId, id, null, ct);
+        var results = new List<SavedListCopyLineDto>(items.Count);
+        bool showWarnings = await cart.CanDisplayPriceAsync();
+        bool rejected = false;
+
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (rejected)
+            {
+                results.Add(new(item.Id, item.ProductId, "not_attempted", null, []));
+                continue;
+            }
+
+            var result = await AddToCartAsync(item, ct);
+            rejected = result.Status != 200;
+            IReadOnlyList<string> warnings = showWarnings && result.Warnings != null ? result.Warnings : [];
+            results.Add(new(item.Id, item.ProductId, rejected ? "rejected" : "added", result.Code, warnings));
+        }
+
+        // Native cart validation can leave modified tracked entities on a rejection.
+        // Do not run any further native writes or read a potentially stale tracked snapshot in this request.
+        if (rejected)
+        {
+            string status = results.Any(x => x.Status == "added") ? "partial" : "rejected";
+            return new(status, results, null, true);
+        }
+
+        return new(items.Count == 0 ? "empty" : "completed", results, await cart.StateAsync(ct), false);
+    }
+
+    private Task<CartChange> AddToCartAsync(ShoppingListItem item, CancellationToken ct) =>
+        cart.AddAsync(new AddCartItem
+        {
+            ProductId = item.ProductId,
+            Quantity = item.Quantity,
+            Variants = Variants(item)
+        }, ct);
 
     private async Task<List<SavedListItemDto>> MapItemsAsync(IReadOnlyList<ShoppingListItem> items, CancellationToken ct)
     {

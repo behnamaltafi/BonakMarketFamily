@@ -12,7 +12,7 @@ namespace BonakMarket.StorefrontApi.Controllers;
 [StorefrontPermission(StorefrontPermissions.Wishlist)]
 [StorefrontPermission(Permissions.Cart.AccessWishlist)]
 [SavedListExceptionFilter]
-public sealed class SavedListsController(SavedListFacade lists) : StorefrontController
+public sealed class SavedListsController(SavedListFacade lists, CartFacade cart) : StorefrontController
 {
     /// <summary>Lists private purchase plans with item counts.</summary>
     [HttpGet]
@@ -65,4 +65,23 @@ public sealed class SavedListsController(SavedListFacade lists) : StorefrontCont
         await lists.DeleteItemAsync(listId, itemId, ct);
         return NoContent();
     }
+
+    /// <summary>Copies a single owned selection into the native shopping cart without removing it from the list.</summary>
+    [HttpPost("{listId:int}/items/{itemId:int}/cart")]
+    [StorefrontPermission(StorefrontPermissions.Cart)]
+    [StorefrontPermission(Permissions.Cart.AccessShoppingCart)]
+    public async Task<ActionResult<CartStateDto>> CopyItem(int listId, int itemId, CancellationToken ct)
+    {
+        var result = await lists.CopyItemAsync(listId, itemId, ct);
+        if (result.Status != 200)
+            return await CartProblemResponse.FailureAsync(result, cart);
+        return Ok(await cart.StateAsync(ct, result.Warnings));
+    }
+
+    /// <summary>Copies an entire list. Each successful addition is committed natively; a rejection stops the operation.</summary>
+    [HttpPost("{listId:int}/cart")]
+    [StorefrontPermission(StorefrontPermissions.Cart)]
+    [StorefrontPermission(Permissions.Cart.AccessShoppingCart)]
+    public async Task<ActionResult<SavedListCopyResultDto>> CopyAll(int listId, CancellationToken ct) =>
+        Ok(await lists.CopyAllAsync(listId, ct));
 }

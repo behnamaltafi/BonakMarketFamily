@@ -35,6 +35,8 @@ internal static class StorefrontOperationDocumentation
         ["POST saved-lists/{listid}/items"] = ("Set saved selection", "Adds a product and variant selection or sets the existing selection quantity. Does not increment the quantity on replay."),
         ["PUT saved-lists/{listid}/items/{itemid}"] = ("Set saved quantity", "Sets the desired quantity using the saved item ID, not the product ID."),
         ["DELETE saved-lists/{listid}/items/{itemid}"] = ("Delete saved selection", "Removes the owned selection, including unavailable products."),
+        ["POST saved-lists/{listid}/items/{itemid}/cart"] = ("Copy saved selection to cart", "Uses native cart validation and retains the list. Not retry-safe; reload the cart after an ambiguous response."),
+        ["POST saved-lists/{listid}/cart"] = ("Copy saved list to cart", "Non-atomic copy in item ID order. Stops at the first rejection; response includes added, rejected and not_attempted outcomes. Reload cart when reloadCartRequired is true. Do not retry the whole list blindly."),
         ["GET products"] = ("List products", "Search, filter, sort and page visible products."),
         ["GET products/suggestions"] = ("Read search suggestions", "Bounded instant search suggestions, without paging."),
         ["GET products/facets"] = ("Read product filter facets", "Returns counts and bounds for the same catalog filters."),

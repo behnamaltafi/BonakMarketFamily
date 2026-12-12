@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Serialization;
 
 namespace BonakMarket.StorefrontApi.Controllers;
 

@@ -1076,9 +1076,12 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         using var http = new HttpClient(handler);
         var service = new PaymentRefundService(db, new(db, _protection), new(http), native.Object, currencies.Object, stores.Object);
         var key = Guid.NewGuid();
+        var guard = new NativeOrderRefundGuard(db);
+        Assert.That(await guard.BlocksNativeRefundAsync(attempt.OrderId), Is.False);
         Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, key, 1001, 7, Ct), Is.False);
         Assert.That(await service.CreateAsync(int.MaxValue, attempt.PublicId, key, 400, 7, Ct), Is.False);
         Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, key, 400, 7, Ct), Is.True);
+        Assert.That(await guard.BlocksNativeRefundAsync(attempt.OrderId), Is.True);
         Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, key, 400, 7, Ct), Is.True);
         Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, key, 401, 7, Ct), Is.False);
         Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 1, 7, Ct), Is.False);
@@ -1112,6 +1115,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         var final = await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == attempt.OrderId, Ct);
         Assert.That(final.RefundedAmount, Is.EqualTo(1000m));
         Assert.That(final.PaymentStatus, Is.EqualTo(PaymentStatus.Refunded));
+        Assert.That(await guard.BlocksNativeRefundAsync(attempt.OrderId), Is.True);
         Assert.That(handler.Calls, Is.EqualTo(2));
         native.Verify(x => x.ApplyConfirmedExternalRefundAsync(It.IsAny<Order>(), It.IsAny<decimal>(), It.IsAny<decimal>()), Times.Exactly(2));
         Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 1, 7, Ct), Is.False);
@@ -1198,6 +1202,35 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
             await db.SaveChangesAsync(Ct);
         });
         return native;
+    }
+
+    [Test]
+    public async Task Pna_inquiry_recovery_uses_existing_claim_and_never_repeats_confirm()
+    {
+        var snapshot = await SeedOrderAsync();
+        var attempt = await SeedAwaitingAttemptAsync(snapshot);
+        await using var db = CreateContext();
+        using var confirmationHandler = new FakeBank(_ => Task.FromResult(Reply("", HttpStatusCode.ServiceUnavailable)));
+        using var confirmationHttp = new HttpClient(confirmationHandler);
+        var coordinator = Coordinator(db, confirmationHttp);
+        Assert.That(await coordinator.ConfirmCallbackAsync(_storeId, attempt.PublicId, attempt.Authority, Ct),
+            Is.EqualTo(OnlinePaymentCallbackOutcome.RequiresReconciliation));
+        var pending = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(pending.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        var response = JsonSerializer.Serialize(new { status = 2, token = attempt.Authority, amount = 1000, rrn = "123456789012" });
+        using var inquiryHandler = new FakeBank(_ => Task.FromResult(Reply(response)));
+        using var inquiryHttp = new HttpClient(inquiryHandler);
+        var result = await new PardakhtNovinClient(inquiryHttp).InquiryAsync(pending, Pin, Ct);
+        Assert.That(await coordinator.PersistRecoveredPardakhtNovinAsync(pending, result, Ct), Is.True);
+        Assert.That(await coordinator.PersistRecoveredPardakhtNovinAsync(pending, result, Ct), Is.False);
+        var recovered = await ReadAttemptAsync(snapshot.OrderId);
+        Assert.That(recovered.Status, Is.EqualTo(PaymentAttemptStatus.Succeeded));
+        Assert.That(recovered.ReferenceId, Is.EqualTo("123456789012"));
+        Assert.That(recovered.HoldsOrderReservation, Is.True);
+        Assert.That(recovered.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.NotApplied));
+        Assert.That(confirmationHandler.Calls, Is.EqualTo(1));
+        Assert.That(inquiryHandler.Calls, Is.EqualTo(1));
+        await AssertNativePendingAsync(snapshot.OrderId);
     }
 
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(OnlinePaymentSnapshot snapshot)

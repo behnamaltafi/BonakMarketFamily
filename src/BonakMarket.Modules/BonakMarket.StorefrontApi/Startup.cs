@@ -11,6 +11,7 @@ using BonakMarket.StorefrontApi.Security;
 using BonakMarket.StorefrontApi.Services;
 using BonakMarket.StorefrontApi.Queries;
 using BonakMarket.StorefrontApi.Swagger;
+using BonakMarket.StorefrontApi.Serialization;
 
 namespace BonakMarket.StorefrontApi;
 
@@ -43,6 +44,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<GuestCartSqlLock>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, GuestCartModelConfigurer>();
         services.AddStorefrontSwagger();
+        services.AddStorefrontJson();
     }
 
     public override void BuildPipeline(RequestPipelineBuilder builder)

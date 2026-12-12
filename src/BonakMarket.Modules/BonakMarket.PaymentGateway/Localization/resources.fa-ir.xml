@@ -167,4 +167,8 @@
     <LocaleResource Name="History.ReferenceId.Hint"><Value>شماره مرجع تأییدشده</Value></LocaleResource>
     <LocaleResource Name="Fields.StandardSaleAmountConfirmed"><Value>تأیید قرارداد پرداخت استاندارد با مبلغ کامل</Value></LocaleResource>
     <LocaleResource Name="Fields.StandardSaleAmountConfirmed.Hint"><Value>فقط پس از تأیید پذیرنده مبنی بر نبود تخفیف آنلاین یا پرداخت بخشی از مبلغ و اختصاص شناسه سفارش به این سامانه فعال کنید. تنظیمات قبلی تأیید نشده باقی می‌مانند.</Value></LocaleResource>
+    <LocaleResource Name="Inquiry.Title"><Value>استعلام فقط خواندنی بانک</Value></LocaleResource>
+    <LocaleResource Name="Inquiry.NotFinal"><Value>استعلام آزمایشی پرداخت نوین. نتیجه صرفاً برای بررسی است و وضعیت سفارش، پرداخت یا رزرو را تغییر نمی‌دهد.</Value></LocaleResource>
+    <LocaleResource Name="Inquiry.AmountMatch"><Value>تطابق مبلغ تراکنش</Value></LocaleResource>
+    <LocaleResource Name="Inquiry.Unproven"><Value>تأیید نشده</Value></LocaleResource>
 </Language>

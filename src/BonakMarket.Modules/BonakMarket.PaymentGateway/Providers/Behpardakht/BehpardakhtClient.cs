@@ -103,6 +103,84 @@ internal sealed class BehpardakhtClient(HttpClient http)
         return TryCode(result, out int status) ? status : null;
     }
 
+    /// <summary>
+    /// Wire-only reversal for a verified but unsettled sale. A future durable reversal claim
+    /// must establish the absence of settlement and the merchant's allowed reversal window.
+    /// Never call this from callback, checkout, or the native synchronous refund action.
+    /// </summary>
+    internal async Task<int?> SubmitReversalAsync(PaymentAttempt attempt, BehpardakhtCredentials credentials,
+        long requestId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        ValidateAttempt(attempt, credentials, PaymentAttemptStatus.Unknown);
+        if (!credentials.StandardSaleAmountConfirmed || requestId <= 0 ||
+            !attempt.ConfirmationStartedOnUtc.HasValue ||
+            attempt.ConfirmationResponseStatus != 43 ||
+            attempt.ApplicationStatus != PaymentApplicationStatus.NotApplied ||
+            attempt.VerifiedOnUtc.HasValue ||
+            !long.TryParse(attempt.ConfirmationCandidateReferenceId, NumberStyles.None,
+                CultureInfo.InvariantCulture, out long reference) || reference <= 0)
+        {
+            throw new InvalidOperationException("A verified, unsettled sale and a durable reversal claim are required.");
+        }
+
+        // Transport only. Do not retry or interpret a response as an order refund.
+        var result = await CallAsync("bpReversalRequest", credentials, requestId, ct,
+            new XElement("saleOrderId", attempt.Id),
+            new XElement("saleReferenceId", reference));
+        return TryCode(result, out int status) ? status : null;
+    }
+
+    /// <summary>
+    /// Submits a full or partial refund to the original card, using the caller's
+    /// independently persisted unique refund request ID. Code zero is acceptance only.
+    /// No native order status is changed by this transport.
+    /// </summary>
+    internal async Task<BehpardakhtRefundSubmission> SubmitRefundAsync(PaymentAttempt attempt,
+        BehpardakhtCredentials credentials, long requestId, long refundAmount, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        ValidateAttempt(attempt, credentials, PaymentAttemptStatus.Succeeded);
+        // Keep refund order IDs outside the Int32 sale identity range. A durable refund
+        // ledger must allocate and reserve them and enforce aggregate refundable balance.
+        if (!credentials.StandardSaleAmountConfirmed || requestId <= int.MaxValue ||
+            refundAmount <= 0 || refundAmount > attempt.GatewayAmount ||
+            attempt.ApplicationStatus != PaymentApplicationStatus.Applied || !attempt.VerifiedOnUtc.HasValue ||
+            !string.Equals(attempt.ReferenceId, attempt.ConfirmationCandidateReferenceId, StringComparison.Ordinal) ||
+            !long.TryParse(attempt.ReferenceId, NumberStyles.None,
+                CultureInfo.InvariantCulture, out long reference) || reference <= 0)
+        {
+            throw new InvalidOperationException("A settled payment and a valid reserved refund amount are required.");
+        }
+
+        var result = await CallAsync("bpRefundRequest", credentials, requestId, ct,
+            new XElement("saleOrderId", attempt.Id),
+            new XElement("saleReferenceId", reference),
+            new XElement("refundAmount", refundAmount));
+        if (result == null)
+        {
+            return new(null, null);
+        }
+
+        var parts = result.Split(',');
+        if (!TryCode(parts[0].Trim(), out int status))
+        {
+            return new(null, null);
+        }
+        if (status != 0)
+        {
+            return new(status, null);
+        }
+
+        if (parts.Length != 2 || !long.TryParse(parts[1].Trim(), NumberStyles.None,
+            CultureInfo.InvariantCulture, out long tracking) || tracking <= 0)
+        {
+            return new(null, null);
+        }
+
+        return new(status, tracking.ToString(CultureInfo.InvariantCulture));
+    }
+
     private async Task<int?> ObserveAsync(string operation, PaymentAttempt attempt, BehpardakhtCredentials credentials,
         BehpardakhtCallbackInput callback, CancellationToken ct)
     {
@@ -120,7 +198,7 @@ internal sealed class BehpardakhtClient(HttpClient http)
         return TryCode(result, out int status) ? status : null;
     }
 
-    private async Task<string> CallAsync(string operation, BehpardakhtCredentials credentials, int orderId,
+    private async Task<string> CallAsync(string operation, BehpardakhtCredentials credentials, long orderId,
         CancellationToken ct, params XElement[] parameters)
     {
         var requestXml = new XElement(Soap + "Envelope",

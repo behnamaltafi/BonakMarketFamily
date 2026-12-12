@@ -67,3 +67,15 @@ Native reuse audit: Identity/SmsOtpLoginService, native UserManager and verified
 ### Phase 11 — Mellat read-only recovery
 
 Reuse the existing recovery scheduler, immutable merchant credential resolution, revision-checked shared evidence persistence and native settlement. Mellat Inquiry requires a previously claimed sale reference; code 45 alone establishes completed settlement under the confirmed standard contract. No automatic replay, reversal, or release on ambiguous results. Source: Mellat guide v1.39, Inquiry and response code tables. Build/test/live verification not run.
+
+### Phase 12 — bank inquiry and refund transport
+
+Native reuse audit: PaymentAttempt/Map holds purchase identity and one reservation; native OrderProcessingService.Payment.cs RefundAsync/PartiallyRefundAsync immediately increments RefundedAmount after the provider returns, so it cannot accept an asynchronous bank acknowledgement. PaymentMethodBase refund flags remain false. OrderNote has no structured immutable identity or refund reservation; the existing outbox prohibits external financial side effects in local handlers. No schema change is approved for this phase under AGENTS.md. Do not repurpose either as a financial ledger.
+
+| Requirement | Native source | Decision | Verification |
+| --- | --- | --- | --- |
+| PNA read-only inquiry | PardakhtNovinClient, MerchantCredentialStore, PaymentGatewayAdminController.Details | Candidate POST to publicly listed TransactionInfoByToken using existing pin/token shape; strict flat response observation and no finality inference. Admin POST uses selected store and native read permissions/antiforgery. | Fake transport exact amount, mismatch, duplicate keys |
+| Mellat reverse and refund | BehpardakhtClient SOAP transport; PaymentMethodBase | Internal wire-only methods, no caller, no automatic refund, no new status mapping. Refund initial 0 is pending, not completed. | Fake refund SOAP amount and request ID, bounds and response tests |
+| Durable refund application | Native order refund/offline lifecycle; PaymentAttempt | Requires separate durable refund intent, unique provider request ID, amount reservation, final provider inquiry and transactional application. No speculative reuse of order notes or message tables. | Pending schema approval and PSP finality contract |
+
+Sources: https://wordpress.org/plugins/pars-kit/ (PNA endpoints; request/response format for Inquiry is a candidate, Reverse payload/finality not established), https://github.com/shetabit/multipay/blob/master/src/Drivers/Pna/Pna.php (pin/token confirmation), https://www.scribd.com/document/1001735011/Mellat-PGW-Tech-Doc-Ver-1-39-Fa (sections on reversal and refund: 0 is initial acceptance only; separate refund inquiry guide required). No active financial reversal entry point, no live request, no schema, no API contract change, no build or test run.

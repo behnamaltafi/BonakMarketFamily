@@ -16,6 +16,7 @@ internal sealed class PardakhtNovinClient(HttpClient http)
 {
     private const string NormalSaleUrl = "https://pna.shaparak.ir/mhipg/api/Payment/NormalSale";
     private const string ConfirmUrl = "https://pna.shaparak.ir/mhipg/api/Payment/confirm";
+    private const string InquiryUrl = "https://pna.shaparak.ir/mhipg/api/Inquiry/TransactionInfoByToken";
     internal const string PaymentUrl = "https://pna.shaparak.ir/mhui/home/index/";
     private static readonly JsonSerializerOptions WireOptions = new()
     {
@@ -107,6 +108,45 @@ internal sealed class PardakhtNovinClient(HttpClient http)
         }
 
         return new(status, rrn, amount, matchesRequest: !amount.HasValue || amount.Value == attempt.GatewayAmount);
+    }
+
+    /// <summary>
+    /// Read-only candidate REST inquiry. The public endpoint is known; the exact merchant
+    /// request/response version must be validated. No response code is treated as financial finality.
+    /// </summary>
+    internal async Task<PardakhtNovinInquiryResult> InquiryAsync(PaymentAttempt attempt, string corporationPin,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        ValidateAttempt(attempt, corporationPin, attempt.Status);
+        if (!IsSafeToken(attempt.Authority) || !attempt.OriginalOrderGuid.HasValue ||
+            !attempt.OriginalCustomerId.HasValue)
+        {
+            throw new InvalidOperationException("An original persisted payment token is required.");
+        }
+
+        using var document = await PostAsync(InquiryUrl,
+            new { CorporationPin = corporationPin, Token = attempt.Authority }, ct);
+        var root = document?.RootElement ?? default;
+        if (!IsUnambiguousObject(root) || !TryReadStatus(root, out int status))
+        {
+            return new(null, null, false);
+        }
+
+        if (!TryReadIdentifier(root, "token", out string token) ||
+            !string.Equals(token, attempt.Authority, StringComparison.Ordinal))
+        {
+            return new(status, null, false);
+        }
+
+        if (!TryReadIdentifier(root, "amount", out string reported) ||
+            !long.TryParse(reported, NumberStyles.None, CultureInfo.InvariantCulture, out long amount) || amount <= 0)
+        {
+            return new(status, null, false);
+        }
+
+        // Do not surface or store the raw payload, PAN, token, or any other merchant data.
+        return new(status, amount, amount == attempt.GatewayAmount);
     }
 
     private async Task<JsonDocument> PostAsync<T>(string endpoint, T payload, CancellationToken cancellationToken)

@@ -167,4 +167,8 @@
     <LocaleResource Name="History.ReferenceId.Hint"><Value>Verified bank reference</Value></LocaleResource>
     <LocaleResource Name="Fields.StandardSaleAmountConfirmed"><Value>Standard full-amount sale contract confirmed</Value></LocaleResource>
     <LocaleResource Name="Fields.StandardSaleAmountConfirmed.Hint"><Value>Confirm only after merchant validation that the terminal has no online discount or partial-charge scheme and uses an exclusive order ID namespace. Existing credentials remain unconfirmed.</Value></LocaleResource>
+    <LocaleResource Name="Inquiry.Title"><Value>Read-only bank inquiry</Value></LocaleResource>
+    <LocaleResource Name="Inquiry.NotFinal"><Value>Experimental PNA inquiry. The response is an observation only and never changes the order, reservation, or payment status.</Value></LocaleResource>
+    <LocaleResource Name="Inquiry.AmountMatch"><Value>Correlated amount matches</Value></LocaleResource>
+    <LocaleResource Name="Inquiry.Unproven"><Value>Not established</Value></LocaleResource>
 </Language>

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using BonakMarket.Collections;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Security;
@@ -186,6 +187,44 @@ public sealed class PaymentGatewayAdminController(PaymentGatewayAdminService con
         }
         ViewBag.CanReconcile = true;
         return View(model);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Inquiry(Guid paymentId,
+        [FromServices] PaymentHistoryQueries queries, CancellationToken ct)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        if (store == null || paymentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+        var model = await queries.DetailsAsync(store.Id, paymentId, ct);
+        if (model == null || model.Provider != PaymentGatewayCatalog.PardakhtNovin)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var service = HttpContext.RequestServices.GetRequiredService<PardakhtNovinInquiryService>();
+            var result = await service.ReadAsync(store.Id, paymentId, ct);
+            ViewBag.InquiryStatus = result?.BankStatus;
+            ViewBag.InquiryAmount = result?.ReportedAmount;
+            ViewBag.InquiryMatches = result?.MatchesAmount == true;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            // Do not expose bank response, merchant configuration, or exception text.
+            ViewBag.InquiryStatus = null;
+        }
+        ViewBag.InquiryAttempted = true;
+        ViewBag.CanReconcile = true;
+        return View(nameof(Details), model);
     }
 
     [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]

@@ -118,6 +118,31 @@ public class PardakhtNovinClientTests
         Assert.That(result.HasMatchingConfirmation, Is.False);
     }
 
+    [TestCase("""{"status":0,"token":"token-123","amount":1000}""", true)]
+    [TestCase("""{"status":0,"token":"token-123","amount":999}""", false)]
+    [TestCase("""{"status":0,"token":"other","amount":1000}""", false)]
+    [TestCase("""{"status":0,"token":"token-123","Status":2,"amount":1000}""", false)]
+    public async Task Inquiry_is_read_only_and_correlates_exact_amount(string reply, bool matches)
+    {
+        var attempt = new PaymentAttempt(42, 1, "Payments.PardakhtNovin", Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), 1000m, "IRR", PaymentAmountUnit.Rial, Now) { Id = 123 };
+        attempt.BindOrderIdentity(Guid.NewGuid(), 1, Now);
+        attempt.BeginInitiation(Now);
+        attempt.RecordAuthority("token-123", null, Now);
+        var revision = attempt.Revision;
+        var handler = new Stub(reply);
+        using var http = new HttpClient(handler);
+        var result = await new PardakhtNovinClient(http).InquiryAsync(attempt, Pin, CancellationToken.None);
+        Assert.That(result.MatchesAmount, Is.EqualTo(matches));
+        Assert.That(handler.Url, Is.EqualTo("https://pna.shaparak.ir/mhipg/api/Inquiry/TransactionInfoByToken"));
+        using var body = JsonDocument.Parse(handler.Body);
+        Assert.That(body.RootElement.GetProperty("Token").GetString(), Is.EqualTo(attempt.Authority));
+        Assert.That(body.RootElement.GetProperty("CorporationPin").GetString(), Is.EqualTo(Pin));
+        Assert.That(attempt.Revision, Is.EqualTo(revision));
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.AwaitingPayment));
+        Assert.That(handler.Calls, Is.EqualTo(1));
+    }
+
     [Test]
     public void Native_provider_rejects_untrusted_direct_placement()
     {

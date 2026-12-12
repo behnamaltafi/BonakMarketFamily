@@ -1122,8 +1122,10 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(identity), true);
         var candidate = new BonakMarket.PaymentGateway.Migrations.ConfirmationCandidateReference();
         runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(candidate), true);
+        var refund = new BonakMarket.PaymentGateway.Migrations.RefundFoundation();
+        runner.ApplyMigrationUp(conventions.GetMigrationInfoForMigration(refund), true);
         versions.LoadVersionInfo();
-        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(4));
+        Assert.That(versions.VersionInfo.AppliedMigrations().Count(), Is.EqualTo(5));
     }
 
     private async Task<OnlinePaymentSnapshot> SeedOrderAsync(string provider = PardakhtNovinProvider.SystemName, int? storeId = null)

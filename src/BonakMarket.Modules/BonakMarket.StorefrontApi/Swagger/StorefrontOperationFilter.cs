@@ -33,6 +33,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             "cart" => "Cart",
             "orders" => "Orders",
             "wishlist" => "Wishlist",
+            "saved-lists" => "Saved Lists",
             "reward-points" => "Reward Points",
             "stock-subscriptions" => "Stock Subscriptions",
             "checkout" => "Checkout",
@@ -272,6 +273,11 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         {
             AddResponse(operation, "404", "Resource not found in the current customer/store scope.");
             AddResponse(operation, "422", "Native business validation failed.");
+        }
+        if (section == "saved-lists")
+        {
+            AddResponse(operation, "404", "Owned list, selection or visible product not found.");
+            if (method is "POST" or "PUT" or "DELETE") AddResponse(operation, "409", "Name already exists, list limit reached or concurrent change.");
         }
         if (section == "wishlist" && method == "POST") AddResponse(operation, "409", "Unsupported product configuration.");
 

@@ -66,6 +66,7 @@ internal static class StorefrontOperationDocumentation
         ["GET orders/{id}"] = ("Read order detail", "Returns owned order, historical amounts, line items, shipments and allowed actions."),
         ["GET orders/{id}/payment-status"] = ("Read order payment status", "Read-only native order status; does not verify or capture at the bank."),
         ["GET orders/{id}/browser-actions"] = ("Read browser order actions", "Returns native browser links. Native browser authentication is required."),
+        ["POST orders/{id}/cancel"] = ("Cancel an order", "Cancels an eligible owned pending cash-on-delivery order. No request body or refund. Repeating a committed cancellation returns its native status."),
         ["POST orders/{id}/reorder"] = ("Reorder products", "Adds native eligible items to the current cart; returns the cart, not a new order."),
         ["GET recurring-payments"] = ("List recurring payments", "Pages the customer's recurring payment records."),
         ["POST recurring-payments/{id}/cancel"] = ("Cancel recurring payment", "Uses native cancellation rules for an owned recurring payment. Returns 204."),

@@ -25,7 +25,7 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
         Ok(await orders.ListAsync(filter, ct));
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<OrderDetailDto>> Get(int id, CancellationToken ct)
+    public async Task<ActionResult<OrderDetailDto>> Get(int id, [FromServices] OrderCancellationService cancellation, CancellationToken ct)
     {
         var order = await orders.DetailAsync(id, ct);
         if (order == null) return Error(404, "order_not_found");
@@ -39,7 +39,7 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
         var canRetry = await payments.CanRePostProcessPaymentAsync(entity);
         return Ok(order with
         {
-            AllowedActions = new(canReorder, false, canReturn, canRetry, false, true),
+            AllowedActions = new(canReorder, await cancellation.CanCancelAsync(entity, ct), canReturn, canRetry, false, true),
             BrowserInvoiceUrl = InvoiceUrl(id),
             BrowserPaymentUrl = canRetry ? PaymentUrl(id) : null
         });
@@ -67,6 +67,25 @@ public sealed class OrdersController(OrderQueries orders, IOrderProcessingServic
         if (order == null) return Error(404, "order_not_found");
         return Ok(new OrderBrowserActionsDto(InvoiceUrl(id),
             PaymentUrl(id), await payments.CanRePostProcessPaymentAsync(order), true));
+    }
+
+    /// <summary>Cancels an eligible owned order using the native lifecycle. Does not refund payments.</summary>
+    [HttpPost("{id:int}/cancel")]
+    [ProducesResponseType(typeof(OrderCancellationDto), 200)]
+    [ProducesResponseType(typeof(ProblemDetails), 404)]
+    [ProducesResponseType(typeof(ProblemDetails), 409)]
+    [ProducesResponseType(typeof(ProblemDetails), 503)]
+    public async Task<ActionResult<OrderCancellationDto>> Cancel(int id, [FromServices] OrderCancellationService cancellation, CancellationToken ct)
+    {
+        var result = await cancellation.CancelAsync(id, ct);
+        return result switch
+        {
+            OrderCancellationResult.Cancelled => Ok(new OrderCancellationDto(id,
+                OrderStatusMapping.Order((int)OrderStatus.Cancelled, localization))),
+            OrderCancellationResult.NotFound => Error(404, "order_not_found"),
+            OrderCancellationResult.NotAllowed => Error(409, "order_cancellation_not_allowed"),
+            _ => Error(503, "order_cancellation_unavailable")
+        };
     }
 
     [HttpPost("{id:int}/reorder")]

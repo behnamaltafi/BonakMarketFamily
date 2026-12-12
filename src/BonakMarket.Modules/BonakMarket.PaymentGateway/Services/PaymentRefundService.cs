@@ -176,7 +176,14 @@ internal sealed class PaymentRefundService(SmartDbContext db, BehpardakhtConfigu
                     return false;
                 }
 
-                credential = await ReadCredentialsAsync(attempt, ct);
+                try
+                {
+                    credential = await ReadCredentialsAsync(attempt, ct);
+                }
+                catch (Exception) when (!ct.IsCancellationRequested)
+                {
+                    return false;
+                }
                 if (credential?.RefundContractConfirmed != true)
                 {
                     return false;

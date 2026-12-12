@@ -22,5 +22,6 @@ internal static class PaymentRefundPolicy
     internal static bool CanReserve(PaymentAttempt attempt, Order order, long appliedRefunds, long amount)
         => MatchesPaidOrder(attempt, order) && appliedRefunds >= 0 &&
             order.RefundedAmount == appliedRefunds && appliedRefunds <= attempt.Amount &&
+            order.PaymentStatus == (appliedRefunds == 0 ? PaymentStatus.Paid : PaymentStatus.PartiallyRefunded) &&
             amount > 0 && amount <= attempt.Amount - appliedRefunds;
 }

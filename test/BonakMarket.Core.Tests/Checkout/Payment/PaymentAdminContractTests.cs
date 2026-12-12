@@ -76,7 +76,7 @@ public sealed class PaymentAdminContractTests
         Assert.That(legacy.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Any(x => x.IsDefined(typeof(HttpPostAttribute), true)), Is.False);
         var admin = typeof(PaymentGatewayAdminController);
-        foreach (var action in new[] { "Save", "HistoryData", "ReconciliationData" })
+        foreach (var action in new[] { "Save", "HistoryData", "ReconciliationData", "Inquiry", "CreateRefund", "CancelRefund", "SubmitRefund", "ReviewRefund" })
         {
             var method = admin.GetMethod(action);
             Assert.That(method.IsDefined(typeof(HttpPostAttribute), true), Is.True);

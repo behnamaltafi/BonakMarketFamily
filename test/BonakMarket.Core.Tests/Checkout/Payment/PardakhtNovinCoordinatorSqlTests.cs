@@ -57,7 +57,9 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     private bool _ownsDatabase;
     private int _storeId;
 
-    [OneTimeSetUp]
+    // Isolate each scenario: immutable merchant history intentionally prevents credential
+    // changes and repeated configuration across parameterized tests.
+    [SetUp]
     public async Task SetUpDatabaseAsync()
     {
         var connection = Environment.GetEnvironmentVariable("BONAK_PAYMENT_TEST_SQLSERVER");
@@ -142,7 +144,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         }
     }
 
-    [OneTimeTearDown]
+    [TearDown]
     public async Task DropDatabaseAsync()
     {
         try
@@ -1047,6 +1049,160 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(order.CaptureTransactionId, Is.EqualTo(reference));
         Assert.That((await ReadAttemptAsync(snapshot.OrderId)).ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.Applied));
         Assert.That(await db.Set<OutboxMessage>().AsNoTracking().CountAsync(x => x.MessageId == attempt.PublicId, Ct), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Refund_claim_reserves_amount_and_applies_native_partial_and_full_once()
+    {
+        var attempt = await SeedPaidMellatForRefundAsync(true);
+        await using var db = CreateContext();
+        var native = NativeRefund(db);
+        var currencies = new Mock<ICurrencyService>();
+        currencies.SetupGet(x => x.PrimaryCurrency).Returns(new Currency { CurrencyCode = "IRR" });
+        var stores = new Mock<IStoreContext>();
+        stores.SetupGet(x => x.CurrentStore).Returns(new Store { Id = _storeId });
+        int bankCalls = 0;
+        var handler = new FakeBank(async ct =>
+        {
+            Assert.That(db.Database.CurrentTransaction, Is.Null);
+            await using var check = CreateContext();
+            var active = await check.Set<PaymentRefund>().AsNoTracking().SingleAsync(
+                x => x.PaymentAttemptId == attempt.Id && x.HoldsReservation, ct);
+            Assert.That(active.Status, Is.EqualTo(PaymentRefundStatus.Submitting));
+            Assert.That(active.BankRequestId, Is.GreaterThan(int.MaxValue));
+            string tracking = (++bankCalls == 1 ? "123456" : "123457");
+            return Reply($"<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><b:bpRefundRequestResponse xmlns:b=\"http://interfaces.core.sw.bps.com/\"><return>0, {tracking}</return></b:bpRefundRequestResponse></s:Body></s:Envelope>");
+        });
+        using var http = new HttpClient(handler);
+        var service = new PaymentRefundService(db, new(db, _protection), new(http), native.Object, currencies.Object, stores.Object);
+        var key = Guid.NewGuid();
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, key, 1001, 7, Ct), Is.False);
+        Assert.That(await service.CreateAsync(int.MaxValue, attempt.PublicId, key, 400, 7, Ct), Is.False);
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, key, 400, 7, Ct), Is.True);
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, key, 400, 7, Ct), Is.True);
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, key, 401, 7, Ct), Is.False);
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 1, 7, Ct), Is.False);
+        var draft = (await service.GetPageAsync(_storeId, attempt.PublicId, 1, 7, Ct)).Rows.Single();
+        Assert.That(await service.SubmitAsync(_storeId, attempt.PublicId, draft.RefundId, draft.Revision, 7, Ct), Is.True);
+        Assert.That(await service.SubmitAsync(_storeId, attempt.PublicId, draft.RefundId, draft.Revision, 7, Ct), Is.False);
+        var pending = (await service.GetPageAsync(_storeId, attempt.PublicId, 1, 8, Ct)).Rows.Single();
+        Assert.That(pending.Status, Is.EqualTo(PaymentRefundStatus.Pending));
+        Assert.That(await service.SubmitAsync(_storeId, attempt.PublicId, pending.RefundId, pending.Revision, 7, Ct), Is.False);
+        Assert.That(await service.CancelAsync(_storeId, attempt.PublicId, pending.RefundId, pending.Revision, 8, Ct), Is.False);
+        Assert.That(await service.ReviewAsync(_storeId, attempt.PublicId, pending.RefundId, pending.Revision,
+            pending.BankRequestId, 400, true, pending.Tracking, "report-1", 7, Ct), Is.False);
+        Assert.That(await service.ReviewAsync(_storeId, attempt.PublicId, pending.RefundId, pending.Revision,
+            pending.BankRequestId, 401, true, pending.Tracking, "report-1", 8, Ct), Is.False);
+        var nativeOrder = await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == attempt.OrderId, Ct);
+        Assert.That(nativeOrder.RefundedAmount, Is.Zero);
+        Assert.That(nativeOrder.PaymentStatus, Is.EqualTo(PaymentStatus.Paid));
+        Assert.That(handler.Calls, Is.EqualTo(1));
+        Assert.That(await service.ReviewAsync(_storeId, attempt.PublicId, pending.RefundId, pending.Revision,
+            pending.BankRequestId, 400, true, pending.Tracking, "report-1", 8, Ct), Is.True);
+        Assert.That(await service.ReviewAsync(_storeId, attempt.PublicId, pending.RefundId, pending.Revision,
+            pending.BankRequestId, 400, true, pending.Tracking, "report-1", 8, Ct), Is.False);
+
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 601, 7, Ct), Is.False);
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 600, 7, Ct), Is.True);
+        var next = (await service.GetPageAsync(_storeId, attempt.PublicId, 1, 7, Ct)).Rows.First();
+        Assert.That(await service.SubmitAsync(_storeId, attempt.PublicId, next.RefundId, next.Revision, 7, Ct), Is.True);
+        next = (await service.GetPageAsync(_storeId, attempt.PublicId, 1, 8, Ct)).Rows.First();
+        Assert.That(await service.ReviewAsync(_storeId, attempt.PublicId, next.RefundId, next.Revision,
+            next.BankRequestId, 600, true, next.Tracking, "report-2", 8, Ct), Is.True);
+        var final = await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == attempt.OrderId, Ct);
+        Assert.That(final.RefundedAmount, Is.EqualTo(1000m));
+        Assert.That(final.PaymentStatus, Is.EqualTo(PaymentStatus.Refunded));
+        Assert.That(handler.Calls, Is.EqualTo(2));
+        native.Verify(x => x.PartiallyRefundOfflineAsync(It.IsAny<Order>(), It.IsAny<decimal>()), Times.Exactly(2));
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 1, 7, Ct), Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Unconfirmed_contract_or_lost_reply_never_allows_unsafe_refund_replay(bool contract)
+    {
+        var attempt = await SeedPaidMellatForRefundAsync(contract);
+        await using var db = CreateContext();
+        var currencies = new Mock<ICurrencyService>();
+        currencies.SetupGet(x => x.PrimaryCurrency).Returns(new Currency { CurrencyCode = "IRR" });
+        var stores = new Mock<IStoreContext>();
+        stores.SetupGet(x => x.CurrentStore).Returns(new Store { Id = _storeId });
+        using var handler = new FakeBank(_ => Task.FromResult(Reply("", HttpStatusCode.ServiceUnavailable)));
+        using var http = new HttpClient(handler);
+        var native = NativeRefund(db);
+        var service = new PaymentRefundService(db, new(db, _protection), new(http), native.Object, currencies.Object, stores.Object);
+        Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 1000, 7, Ct), Is.True);
+        var draft = (await service.GetPageAsync(_storeId, attempt.PublicId, 1, 7, Ct)).Rows.Single();
+        Assert.That(await service.SubmitAsync(_storeId, attempt.PublicId, draft.RefundId, draft.Revision, 7, Ct), Is.EqualTo(contract));
+        var current = (await service.GetPageAsync(_storeId, attempt.PublicId, 1, 7, Ct)).Rows.Single();
+        Assert.That(current.Status, Is.EqualTo(contract ? PaymentRefundStatus.Unknown : PaymentRefundStatus.Draft));
+        if (contract)
+        {
+            Assert.That(await service.SubmitAsync(_storeId, attempt.PublicId, current.RefundId, current.Revision, 7, Ct), Is.False);
+            Assert.That(await service.CancelAsync(_storeId, attempt.PublicId, current.RefundId, current.Revision, 7, Ct), Is.False);
+            Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 1, 7, Ct), Is.False);
+        }
+        else
+        {
+            Assert.That(await service.CancelAsync(_storeId, attempt.PublicId, current.RefundId, current.Revision, 7, Ct), Is.True);
+        }
+        Assert.That(handler.Calls, Is.EqualTo(contract ? 1 : 0));
+        Assert.That((await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == attempt.OrderId, Ct)).RefundedAmount, Is.Zero);
+        native.Verify(x => x.RefundOfflineAsync(It.IsAny<Order>()), Times.Never);
+        native.Verify(x => x.PartiallyRefundOfflineAsync(It.IsAny<Order>(), It.IsAny<decimal>()), Times.Never);
+    }
+
+    private async Task<PaymentAttempt> SeedPaidMellatForRefundAsync(bool contract)
+    {
+        var snapshot = await SeedOrderAsync(BehpardakhtProvider.SystemName);
+        await using var db = CreateContext();
+        var settings = new BehpardakhtConfigurationService(db, _protection);
+        var secret = JsonSerializer.Serialize(new BehpardakhtCredentials
+        {
+            TerminalId = 123, UserName = "synthetic-user", Password = "synthetic-password",
+            StandardSaleAmountConfirmed = true, RefundContractConfirmed = contract
+        });
+        Assert.That(await settings.CredentialStore.SaveAsync(_storeId, Guid.Empty, secret, Ct),
+            Is.EqualTo(MerchantConfigurationStatus.Saved));
+        var config = await settings.CredentialStore.ReadAsync(_storeId, Ct);
+        var now = DateTime.UtcNow;
+        var attempt = new PaymentAttempt(snapshot.OrderId, _storeId, BehpardakhtProvider.SystemName,
+            config.AccountId, config.ConfigurationId, snapshot.IdempotencyKey, snapshot.Amount, "IRR",
+            PaymentAmountUnit.Rial, now);
+        attempt.BindOrderIdentity(snapshot.OrderGuid, snapshot.CustomerId, now);
+        attempt.BeginInitiation(now);
+        attempt.RecordAuthority("AbC123", null, now);
+        attempt.BeginVerification(now, "456");
+        attempt.RecordVerifiedPayment("AbC123", "456", attempt.GatewayAmount, PaymentAmountUnit.Rial, now);
+        attempt.MarkApplied(now);
+        db.Set<PaymentAttempt>().Add(attempt);
+        var order = await db.Set<Order>().SingleAsync(x => x.Id == snapshot.OrderId, Ct);
+        order.PaymentStatus = PaymentStatus.Paid;
+        order.PaidDateUtc = now;
+        order.AuthorizationTransactionId = attempt.Authority;
+        order.CaptureTransactionId = attempt.ReferenceId;
+        await db.SaveChangesAsync(Ct);
+        return attempt;
+    }
+
+    private static Mock<IOrderProcessingService> NativeRefund(SmartDbContext db)
+    {
+        var native = new Mock<IOrderProcessingService>(MockBehavior.Strict);
+        native.Setup(x => x.RefundOfflineAsync(It.IsAny<Order>())).Returns(async (Order order) =>
+        {
+            Assert.That(db.Database.CurrentTransaction, Is.Not.Null);
+            order.RefundedAmount = order.OrderTotal;
+            order.PaymentStatus = PaymentStatus.Refunded;
+            await db.SaveChangesAsync(Ct);
+        });
+        native.Setup(x => x.PartiallyRefundOfflineAsync(It.IsAny<Order>(), It.IsAny<decimal>())).Returns(async (Order order, decimal amount) =>
+        {
+            Assert.That(db.Database.CurrentTransaction, Is.Not.Null);
+            order.RefundedAmount += amount;
+            order.PaymentStatus = PaymentStatus.PartiallyRefunded;
+            await db.SaveChangesAsync(Ct);
+        });
+        return native;
     }
 
     private async Task<PaymentAttempt> SeedVerifiedAttemptAsync(OnlinePaymentSnapshot snapshot)

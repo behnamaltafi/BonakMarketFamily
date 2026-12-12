@@ -94,3 +94,7 @@ Approved module schema extension: PaymentRefund / PaymentRefundMap and FluentMig
 | Automatic finality | Mellat guide v1.39 refers to separate refund inquiry document | Not inferred from code 0; no automatic refund result lookup or retry. Reversal transport stays unwired. | Obtain final inquiry contract and real merchant validation |
 
 Operational caveat: native offline and external refund writers cannot be universally blocked from this module alone. Do not enable refund submission until exclusive workflow and ACL controls are validated. The existing immutable merchant history freeze is retained. No actual bank call, Build, Test or migration execution.
+
+### Phase 15 — refund regression cases
+
+The existing local-only SQL fixture now isolates each scenario rather than sharing a database across credential-history cases (the immutable configuration rule would otherwise cause test-order failures). Added source tests for committed claim before fake bank I/O, amount bound, store scope, idempotency, accepted-but-pending, independent review, two partial refunds reaching full native status, disabled merchant flag, unknown response and retained reservation. Existing admin contract tests verify antiforgery on new writes. Tests were not run.

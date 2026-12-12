@@ -79,6 +79,12 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
                 case ("CartLineDto", "availability"):
                     SetValues(value, "available", "price_on_request", "validation_failed", "unavailable");
                     break;
+                case ("SavedListCopyResultDto", "status"):
+                    SetValues(value, "empty", "completed", "partial", "rejected");
+                    break;
+                case ("SavedListCopyLineDto", "status"):
+                    SetValues(value, "added", "rejected", "not_attempted");
+                    break;
                 case ("CartStateDto", "cartType"):
                     SetValues(value, "guest", "customer");
                     break;

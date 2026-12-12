@@ -20,9 +20,9 @@ public sealed class ShoppingListService(IDbContextFactory<SmartDbContext> factor
         await AuthorizeAsync(customer, storeId);
         ValidatePage(pageIndex, pageSize);
         await using var db = await factory.CreateDbContextAsync(ct);
-        return await Summaries(db, Owned(db, customer, storeId).AsNoTracking()
-            .OrderByDescending(x => x.UpdatedOnUtc).ThenByDescending(x => x.Id))
-            .ToPagedList(pageIndex, pageSize).LoadAsync(cancelToken: ct);
+        var query = Summaries(db, Owned(db, customer, storeId).AsNoTracking()
+            .OrderByDescending(x => x.UpdatedOnUtc).ThenByDescending(x => x.Id));
+        return await LoadPageAsync(query, pageIndex, pageSize, ct);
     }
 
     /// <inheritdoc/>
@@ -34,8 +34,9 @@ public sealed class ShoppingListService(IDbContextFactory<SmartDbContext> factor
         await using var db = await factory.CreateDbContextAsync(ct);
         var owned = Owned(db, customer, storeId).AsNoTracking().Where(x => x.Id == listId);
         var summary = await Summaries(db, owned).SingleOrDefaultAsync(ct) ?? throw Missing();
-        var items = await db.ShoppingListItems.AsNoTracking().Where(x => owned.Any(l => l.Id == x.ShoppingListId))
-            .OrderBy(x => x.Id).ToPagedList(pageIndex, pageSize).LoadAsync(cancelToken: ct);
+        var query = db.ShoppingListItems.AsNoTracking().Where(x => owned.Any(l => l.Id == x.ShoppingListId))
+            .OrderBy(x => x.Id);
+        var items = await LoadPageAsync(query, pageIndex, pageSize, ct);
         return new(summary, items);
     }
 
@@ -235,6 +236,13 @@ public sealed class ShoppingListService(IDbContextFactory<SmartDbContext> factor
     {
         if (quantity < 1 || quantity > ShoppingListLimits.MaxQuantity)
             throw new ShoppingListException(ShoppingListError.InvalidQuantity);
+    }
+
+    private static async Task<IPagedList<T>> LoadPageAsync<T>(IQueryable<T> query, int pageIndex, int pageSize, CancellationToken ct)
+    {
+        var page = await query.ToPagedList(pageIndex, pageSize).LoadAsync(cancelToken: ct);
+        // Detach the returned pageable from the factory context, which is disposed after this operation.
+        return page.ToList().ToPagedList(pageIndex, pageSize, page.TotalCount);
     }
 
     private static void ValidatePage(int pageIndex, int pageSize)

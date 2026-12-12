@@ -1,61 +1,65 @@
 # Customer saved lists — phase 1
 
-Status: native reuse audit and design reviewed; implementation is gated on explicit approval of the Core-owned schema extension. No runtime contract or database changes are included in this commit.
+Status: implemented on the phase branch after explicit approval of the Core and schema changes. Build, test execution and database migration execution remain pending.
 
-## Scope
+## Ownership and scope
 
-Support the Bonak Figma saved-list screens (section 608:23630): customers can create, rename and delete named lists, view their item counts and details, add or remove a product, and copy a selected item into their shopping cart. A saved list is a persistent shopping plan, not a second cart, stock reservation, order, or price source.
+The named shopping-list capability belongs to Core/Checkout/ShoppingLists. ShoppingListService owns list lifecycle, validation, customer/store isolation and persistence. StorefrontApi provides request authorization, DTOs, paging, current catalog projection and native cart orchestration. Core has no StorefrontApi dependency.
 
-Domain ownership: place ShoppingList, ShoppingListItem, IShoppingListService and ShoppingListService in BonakMarket.Core/Checkout/ShoppingLists; keep DTOs, verified request scope and HTTP orchestration in StorefrontApi. Core must not depend on StorefrontApi. Reuse native cart operations through Core services, or the existing CartFacade at the API boundary for transport-specific cart handling. Do not add a Core dependency on CartFacade.
-
-Keep the existing /api/storefront/v1/wishlist endpoints, default Wishlist behavior, cart state, checkout, admin MVC, and sharing unchanged. Do not migrate old wishlist entries implicitly. Named lists are private to the verified customer and current store.
+The existing single Wishlist, shopping cart, checkout, orders, sharing, ERP integration and MVC behavior are not replaced or changed. No automatic migration of existing Wishlist items is performed. A saved list is a persistent shopping plan, not a reservation, price source or order.
 
 ## Native reuse audit
 
-| Requirement | Native source (under src/) | Decision and reason | Verification |
+| Requirement | Native source (under src/) | Decision | Verification |
 | --- | --- | --- | --- |
-| Named list lifecycle and counts | BonakMarket.Core/Checkout/Cart/Domain/ShoppingCartType.cs; BonakMarket.Core/Common/Domain/CollectionGroup.cs; BonakMarket.Core/Common/Services/CollectionGroupService.cs; BonakMarket.Web/Areas/Admin/Controllers/CollectionGroupController.cs | Extend via Core-owned shopping-list state. Native Wishlist is one cart type per customer/store; CollectionGroup is global entity classification managed through configuration permissions, not a private shopping list. GenericAttributeService is attribute storage, not a relational list aggregate. Do not repurpose these models or create synthetic customers. | Multiple independent lists, empty lists, rename/delete isolation, counts, uniqueness and concurrency. |
-| Existing wishlist | BonakMarket.Modules/BonakMarket.StorefrontApi/Controllers/WishlistController.cs; BonakMarket.Web/Controllers/ShoppingCartController.cs (Wishlist); BonakMarket.Web/Areas/Admin/Controllers/ShoppingCartController.cs (CurrentWishlists); BonakMarket.Core/Checkout/Cart/Domain/ShoppingCartItem.cs | Reuse existing behavior without edits. Named lists must not alter native item quantity, sharing, guest merging, or wishlist-to-cart semantics. | Existing CartStateContractTests and native ShoppingCartServiceTests remain unchanged and pass. |
-| Catalog and prices | BonakMarket.Modules/BonakMarket.StorefrontApi/Security/StorefrontScope.cs (Products); Services/CatalogFacade.cs; Services/ProductCatalogMapper.cs | Reuse scoped visibility and native price projection. Store references and customer-selected quantity only, never snapshot price or duplicate pricing logic. | Hidden, deleted, store-restricted and ACL-restricted products expose no metadata; price permission applies; removed products can be removed from an owned list. |
-| Selection validation | BonakMarket.Modules/BonakMarket.StorefrontApi/Services/ProductSelection.cs; Models/AddCartItem.cs; Models/VariantChoice.cs | Reuse supported configuration boundaries; do not accept raw attribute data. A saved product may become unavailable. Adding to the actual cart must validate the current selection. | Duplicate/invalid variant IDs, unsupported controls, quantities and changed variants. |
-| Copy to cart | BonakMarket.Modules/BonakMarket.StorefrontApi/Services/CartFacade.cs (AddAsync, API boundary only); BonakMarket.Core/Checkout/Cart/Services/IShoppingCartService.cs (AddToCartAsync); BonakMarket.Core/Checkout/Cart/Services/ShoppingCartService.cs | Core-owned capability with a thin API adapter to the native cart pipeline; list remains unchanged after copy. Do not call TransferAsync, which can remove a native wishlist source according to settings. Return native cart warnings and current state. | Valid item, stock or quantity failure, permissions, no list deletion, no silent duplicate on client retry. |
-| Authorization and paging | BonakMarket.Modules/BonakMarket.StorefrontApi/Controllers/StorefrontController.cs; Security/StorefrontRequestContext.cs; Controllers/WishlistController.cs; Queries/NativePaging.cs; Models/PageRequest.cs | Reuse verified request scope and both storefront/native Wishlist permissions; require both cart permissions for copy. Apply ownership on every query and mutation, stable paging, and no client-supplied owner or store. | Guest and cross-customer/store access, missing permissions, 404 for inaccessible IDs, stable bounded paging. |
-| Persistence | BonakMarket.Modules/BonakMarket.StorefrontApi/Startup.cs (module model assembly); Domain/GuestCartToken.cs; Migrations/20261127163000_GuestCart.cs | Proposed smallest Core-owned relational extension; explicit approval required before changing Core or schema. Use FluentMigrator, not EF migrations. | Relational constraints, upgrade, customer/store cleanup, concurrent requests, real SQL Server translation. |
+| Named list lifecycle | BonakMarket.Core/Checkout/Cart/Domain/ShoppingCartType.cs; Core/Common/Domain/CollectionGroup.cs; Core/Common/Services/CollectionGroupService.cs | Core extension. Native Wishlist is one cart type; CollectionGroup is global classification, not a private shopping list. Generic attributes are not a relational list aggregate. | ShoppingListSqlServerTests: independent lists, rename/delete, counts, uniqueness. |
+| Existing wishlist | BonakMarket.Modules/BonakMarket.StorefrontApi/Controllers/WishlistController.cs; BonakMarket.Web/Controllers/ShoppingCartController.cs; Core/Checkout/Cart/Domain/ShoppingCartItem.cs | Reuse unchanged. No writes to native wishlist from named-list operations. | SavedListContractTests and existing CartStateContractTests. |
+| Catalog and prices | StorefrontApi/Security/StorefrontScope.cs; Services/ProductCatalogMapper.cs; Core/Catalog/Products/Extensions/ProductQueryExtensions.cs; Core/Platform/Security/Services/IAclService.cs; Core/Platform/Stores/Services/IStoreMappingService.cs | Reuse native visibility, store/role mappings and price projection. Store references and desired quantities only. | SQL tests and native catalog/price permission integration before merge. |
+| Selection validation | StorefrontApi/Models/AddCartItem.cs; Models/VariantChoice.cs; Services/ProductSelection.cs; Core/Catalog/Attributes/Domain/ProductVariantAttribute.cs | Reuse the native attribute/value relationship and list/multiple-choice rules for saved selections; native cart validates actual purchase at copy time. Do not accept client raw attributes. | ShoppingListSelectionTests, ShoppingListSqlServerTests. |
+| Copy to cart | StorefrontApi/Services/CartFacade.cs (AddAsync); Core/Checkout/Cart/Services/IShoppingCartService.cs (AddToCartAsync) | Native cart add, not TransferAsync, so named list never moves/deletes. Copy all is sequential and stops on first rejection. No duplicated price, required-product or stock logic. | SavedListContractTests; native cart integration still required. |
+| Authorization and paging | StorefrontApi/Controllers/StorefrontController.cs; Security/StorefrontRequestContext.cs; Queries/NativePaging.cs; Core/Platform/Security/Services/IPermissionService.cs; native ToPagedList | Use verified customer and current store; both Wishlist permissions required, both Cart permissions for copy, Catalog permission for adding items and product projections. Core enforces registered/active customer, native permission, ownership and bounded pagination. | ShoppingListAccessTests, ShoppingListSqlServerTests, SavedListContractTests, SwaggerContractTests. |
+| Persistence | Core/Checkout/SmartDbContext.ShoppingLists.cs; Core/Checkout/Bootstrapping/CheckoutStarter.cs; Core/Migrations/20261212200000_ShoppingLists.cs | Approved Core-owned relational extension using FluentMigrator. Two tables, unique composite indexes, FK cascade from customer/store to list and from list to item. | SQL model tests; migration upgrade and concurrency integration before release. |
 
-No dedicated named-list implementation was identified in the inspected develop tree, including ERP modules. The existing native Wishlist is the closest functionality, but it does not provide named list ownership.
+All verification listed above is planned or implemented as test code, not claimed executed.
 
-## Proposed Core persistence (approval required)
+## Persistence and behavior
 
-- ShoppingList: Id, CustomerId, StoreId, Name, NormalizedName, CreatedOnUtc, UpdatedOnUtc.
-- ShoppingListItem: Id, SavedListId, ProductId, Quantity, canonical supported variant selection, CreatedOnUtc, UpdatedOnUtc.
-- Add a unique owner/store/normalized-name index and a unique list/product/canonical-selection key; enforce list ownership, bounded names and quantities, and cascading list-item deletion.
-- Define customer/store deletion cleanup explicitly; do not cascade product deletion into unrelated carts or orders. Retain an unavailable item only while it can be safely displayed as an owned reference without catalog metadata.
-- Specify provider-compatible indexing and canonicalization before writing migration; test races at the database boundary. Do not rely on a pre-insert existence check alone.
+- ShoppingList: Id, CustomerId, StoreId, Name, NameKey, CreatedOnUtc, UpdatedOnUtc.
+- ShoppingListItem: Id, ShoppingListId, ProductId, Quantity, VariantSelection, SelectionKey, CreatedOnUtc, UpdatedOnUtc.
+- Name is trimmed, limited to 100 characters and unique within customer/store under Unicode compatibility normalization and invariant case folding. NameKey and SelectionKey are fixed-width SHA-256 fingerprints of canonical data, avoiding provider-specific text collation for uniqueness.
+- A canonical selection is sorted numeric attribute/value identifiers. An identical selection in the same list sets quantity rather than incrementing it. Distinct variants of a product can be independent lines.
+- Maximum 50 lists per customer/store, 200 distinct selections per list, quantity 1–1000, and 30 variant choices. Lists and item pages use the existing 1-based page/pageSize contract. Serializable writes protect cardinality checks, with unique indexes as database enforcement. Concurrent conflicts return 409 when recognized; after a database/transport error, reload before retry.
+- Physical customer/store deletion cascades to lists and items. A soft-deleted customer cannot access the retained lists. Product deletion does not delete list items: they remain removable owned references without catalog metadata.
+- No price or availability is stored. Current product data uses the existing native catalog mapper and price permission. A missing, hidden or inaccessible product is represented by a null product field. Catalog prices are indicative at pricingQuantity, not guaranteed prices for the saved desired quantity or variant. Use the existing product quote or native cart state for selected-quantity pricing.
 
-## Proposed additive endpoints
+## Additive endpoints
 
-Prefix: /api/storefront/v1/saved-lists. These are new endpoints, not changes to existing contracts.
+Prefix: /api/storefront/v1/saved-lists. Use customer Bearer authentication. Existing /wishlist and /cart routes are unchanged.
 
-| Method | Path | Purpose |
+| Method | Path | Successful response |
 | --- | --- | --- |
-| GET | / | Page list summaries, including itemCount. |
-| POST | / | Create a list with a trimmed name. |
-| GET | /{listId} | Return list details and bounded item page. |
-| PUT | /{listId} | Rename list. |
-| DELETE | /{listId} | Delete list and its own items. |
-| POST | /{listId}/items | Add or explicitly set a product selection and quantity. |
-| PUT | /{listId}/items/{itemId} | Change quantity. |
-| DELETE | /{listId}/items/{itemId} | Remove the owned item. |
-| POST | /{listId}/items/{itemId}/cart | Copy through the native cart pipeline, return cart state. |
+| GET | /?page=1&pageSize=20 | 200 PageDto<SavedListSummaryDto> |
+| POST | / | 201 SavedListSummaryDto |
+| GET | /{listId}?page=1&pageSize=20 | 200 SavedListDetailDto |
+| PUT | /{listId} | 200 SavedListSummaryDto |
+| DELETE | /{listId} | 204 |
+| POST | /{listId}/items | 200 SavedListItemDto (sets quantity) |
+| PUT | /{listId}/items/{itemId} | 200 SavedListItemDto |
+| DELETE | /{listId}/items/{itemId} | 204 |
+| POST | /{listId}/items/{itemId}/cart | 200 CartStateDto |
+| POST | /{listId}/cart | 200 SavedListCopyResultDto |
 
-Proposed defaults: name max 100 characters; at most 50 lists and 200 items per list; use existing quantity and paging limits. Names are unique within a customer/store after normalization; adding an identical selection to the same list sets the requested quantity rather than incrementing it, so a replay does not duplicate the entry. A product can exist independently in multiple lists. Copy to cart follows native add semantics and is not retry-safe; reload cart after an ambiguous response. Do not change the default wishlist or automatically move any items.
+Create/rename: `{"name":"Weekly purchase"}`.
 
-## Implementation and review gates
+Set selection: `{"productId":37,"quantity":2,"variants":[]}`. For selected variants, pass `{"variantAttributeId":4,"valueId":8}` objects in variants. Use the actual IDs from the catalog. Quantity update: `{"quantity":3}`. The saved item ID is distinct from product ID and native cart line ID.
 
-1. Obtain explicit approval for Core and schema changes under root AGENTS.md.
-2. Commit Core entities and FluentMigrator schema together with model configuration and relational constraints. Review ownership, cleanup, uniqueness, migration consistency, and rollback policy before committing.
-3. Commit Core persistence/domain service and additive StorefrontApi adapter with one type per file. Reuse native selection, catalog, permission and cart services; avoid redundant interfaces and calculations.
-4. Commit focused contract, security, validation and relational test coverage. Verify no existing DTO, route or behavior changed. Document frontend integration and rollout prerequisites.
-5. Review each pending diff as a reviewer before creating its commit; fix findings first. Follow OOP/SOLID/DRY/KISS, native-first reuse, English code, and repository line-ending conventions. Record verification failures rather than masking them.
+Copy operations take no request body. They do not remove the saved list or its selections. Copy one uses native cart success/error semantics. Copy all returns status empty/completed/partial/rejected, and a per-selection outcome added/rejected/not_attempted. After the first native rejection no further cart writes or potentially stale tracked-cart read are performed. The prior successful additions remain; on rejection cart is null and reloadCartRequired is true. Fetch GET /api/storefront/v1/cart. Do not automatically replay copy requests after a rejection, timeout or lost response; native AddAsync is incremental and not idempotent. Inspect the cart first.
 
-Build and test execution are intentionally deferred to the developer. Before merge, run targeted tests and actual SQL Server integration; this document does not claim that any feature code has been implemented or verified.
+## Rollout and review
+
+- Build the solution and publish both BonakMarket.Core and BonakMarket.StorefrontApi with their dependencies, following normal deployment procedure.
+- Back up the database and apply the new FluentMigrator migration through the normal native migration process in a test environment before production. It is not executed by this work.
+- Run ShoppingListSelectionTests, ShoppingListAccessTests, SavedListContractTests, SwaggerContractTests and existing cart/wishlist tests. To opt in to ShoppingListSqlServerTests, set BONAK_SHOPPING_LIST_TEST_SQLSERVER to an isolated local SQL Server connection. It creates and drops only a generated test database; it verifies the EF model, not the upgrade migration.
+- Before merge, verify SQL Server upgrade and concurrent inserts, real native cart integration (including quantity and required products), partial copy recovery, catalog ACL and price permission, and existing checkout regressions.
+- Each commit was reviewed for ownership, dependency direction, native reuse, approved scope, existing API compatibility and changed paths. Line endings were normalized to CRLF in the edited files; local git ls-files --eol, compilation, tests and actual deployment were not executed through the connector.
+

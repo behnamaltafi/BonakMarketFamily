@@ -109,12 +109,14 @@ internal sealed class BehpardakhtClient(HttpClient http)
     /// Never call this from callback, checkout, or the native synchronous refund action.
     /// </summary>
     internal async Task<int?> SubmitReversalAsync(PaymentAttempt attempt, BehpardakhtCredentials credentials,
-        long requestId, CancellationToken ct)
+        long requestId, DateTime utcNow, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(attempt);
         ValidateAttempt(attempt, credentials, PaymentAttemptStatus.Unknown);
         if (!credentials.StandardSaleAmountConfirmed || requestId <= 0 ||
-            !attempt.ConfirmationStartedOnUtc.HasValue ||
+            !attempt.ConfirmationStartedOnUtc.HasValue || utcNow.Kind != DateTimeKind.Utc ||
+            utcNow < attempt.ConfirmationStartedOnUtc.Value ||
+            utcNow - attempt.ConfirmationStartedOnUtc.Value > TimeSpan.FromHours(3) ||
             attempt.ConfirmationResponseStatus != 43 ||
             attempt.ApplicationStatus != PaymentApplicationStatus.NotApplied ||
             attempt.VerifiedOnUtc.HasValue ||

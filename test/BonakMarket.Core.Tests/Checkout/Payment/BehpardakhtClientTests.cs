@@ -126,6 +126,40 @@ public sealed class BehpardakhtClientTests
         Assert.That(attempt.HoldsOrderReservation, Is.True);
     }
 
+    [Test]
+    public async Task Reversal_uses_original_sale_reference_without_mutating_attempt()
+    {
+        var attempt = Verifying();
+        attempt.RecordConfirmationObservation(43, null, null, false, Now);
+        var credentials = Credentials;
+        credentials.StandardSaleAmountConfirmed = true;
+        var handler = new Stub(Reply("bpReversalRequest", "0"));
+        using var http = new HttpClient(handler);
+        var result = await new BehpardakhtClient(http).SubmitReversalAsync(
+            attempt, credentials, 123, Now.AddMinutes(1), CancellationToken.None);
+        Assert.That(result, Is.EqualTo(0));
+        Assert.That(handler.Body, Does.Contain("<saleOrderId>123</saleOrderId>"));
+        Assert.That(handler.Body, Does.Contain("<saleReferenceId>456</saleReferenceId>"));
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(attempt.HoldsOrderReservation, Is.True);
+        Assert.That(handler.Calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Reversal_after_window_fails_before_network()
+    {
+        var attempt = Verifying();
+        attempt.RecordConfirmationObservation(43, null, null, false, Now);
+        var credentials = Credentials;
+        credentials.StandardSaleAmountConfirmed = true;
+        var handler = new Stub(Reply("bpReversalRequest", "0"));
+        using var http = new HttpClient(handler);
+        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await new BehpardakhtClient(http).SubmitReversalAsync(
+                attempt, credentials, 123, Now.AddHours(4), CancellationToken.None));
+        Assert.That(handler.Calls, Is.Zero);
+    }
+
     [TestCase("0, 183800538958", true)]
     [TestCase("0", false)]
     [TestCase("0,0", false)]

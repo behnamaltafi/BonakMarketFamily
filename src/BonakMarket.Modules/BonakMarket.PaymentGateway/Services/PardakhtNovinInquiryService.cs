@@ -10,9 +10,9 @@ namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>Operator-initiated read-only inquiry scoped to the selected store and original merchant.</summary>
 internal sealed class PardakhtNovinInquiryService(SmartDbContext db, PardakhtNovinConfigurationService settings,
-    PardakhtNovinClient client)
+    PardakhtNovinClient client) : IPardakhtNovinInquiryService
 {
-    internal async Task<PardakhtNovinInquiryResult> ReadAsync(int storeId, Guid paymentId, CancellationToken ct)
+    public async Task<PardakhtNovinInquiryResult> ReadAsync(int storeId, Guid paymentId, CancellationToken ct)
     {
         if (storeId <= 0 || paymentId == Guid.Empty || db.Database.CurrentTransaction != null ||
             System.Transactions.Transaction.Current != null || db.ChangeTracker.HasChanges())

@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using BonakMarket.Collections;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Security;
@@ -191,7 +190,7 @@ public sealed class PaymentGatewayAdminController(PaymentGatewayAdminService con
 
     [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
     public async Task<IActionResult> Inquiry(Guid paymentId,
-        [FromServices] PaymentHistoryQueries queries, CancellationToken ct)
+        [FromServices] PaymentHistoryQueries queries, [FromServices] IPardakhtNovinInquiryService inquiry, CancellationToken ct)
     {
         if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
         {
@@ -211,8 +210,7 @@ public sealed class PaymentGatewayAdminController(PaymentGatewayAdminService con
 
         try
         {
-            var service = HttpContext.RequestServices.GetRequiredService<PardakhtNovinInquiryService>();
-            var result = await service.ReadAsync(store.Id, paymentId, ct);
+            var result = await inquiry.ReadAsync(store.Id, paymentId, ct);
             ViewBag.InquiryStatus = result?.BankStatus;
             ViewBag.InquiryAmount = result?.ReportedAmount;
             ViewBag.InquiryMatches = result?.MatchesAmount == true;

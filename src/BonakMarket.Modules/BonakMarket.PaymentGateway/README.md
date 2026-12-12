@@ -46,6 +46,18 @@ and reconciliation require native order read permission in addition to
 payment configuration read permission. Legacy PNA GET bookmarks redirect;
 the duplicate legacy write/data endpoints are removed.
 
+PNA details offer an experimental read-only bank inquiry using the stored merchant
+and token. The public inquiry endpoint is known, but its exact REST wire version
+is not confirmed. The result is deliberately not persisted as verified evidence,
+never updates order/reservation, and shows only a status and correlated amount.
+
+Mellat reversal and refund wire methods are internal and not exposed to admin,
+checkout or scheduled jobs. Refund code 0 is initial acceptance only, not a
+completed refund. A separate durable financial operation record, aggregate
+refundable-amount reservation and the bank's separate refund inquiry contract
+are required before enabling live refund actions. Native synchronous refund flags
+remain false. No reversal or refund may be retried on timeout.
+
 ## Customer API (after end-to-end verification)
 
 1. Complete native Storefront checkout prepare, review and confirm. Use the

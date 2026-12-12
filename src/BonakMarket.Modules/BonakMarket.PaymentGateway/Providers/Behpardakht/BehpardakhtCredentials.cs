@@ -11,4 +11,5 @@ internal sealed class BehpardakhtCredentials
     public string UserName { get; set; }
     public string Password { get; set; }
     public bool StandardSaleAmountConfirmed { get; set; }
+    public bool RefundContractConfirmed { get; set; }
 }

@@ -171,6 +171,7 @@ public sealed class BehpardakhtClientTests
         attempt.MarkApplied(Now);
         var credentials = Credentials;
         credentials.StandardSaleAmountConfirmed = true;
+        credentials.RefundContractConfirmed = true;
         var handler = new Stub(Reply("bpRefundRequest", reply));
         using var http = new HttpClient(handler);
         const long requestId = 2147483648L;
@@ -193,6 +194,7 @@ public sealed class BehpardakhtClientTests
         attempt.MarkApplied(Now);
         var credentials = Credentials;
         credentials.StandardSaleAmountConfirmed = true;
+        credentials.RefundContractConfirmed = true;
         var handler = new Stub(Reply("bpRefundRequest", "0,123"));
         using var http = new HttpClient(handler);
         Assert.ThrowsAsync<InvalidOperationException>(async () =>

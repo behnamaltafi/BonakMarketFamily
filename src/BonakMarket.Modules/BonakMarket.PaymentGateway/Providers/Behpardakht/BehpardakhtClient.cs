@@ -145,7 +145,7 @@ internal sealed class BehpardakhtClient(HttpClient http)
         ValidateAttempt(attempt, credentials, PaymentAttemptStatus.Succeeded);
         // Keep refund order IDs outside the Int32 sale identity range. A durable refund
         // ledger must allocate and reserve them and enforce aggregate refundable balance.
-        if (!credentials.StandardSaleAmountConfirmed || requestId <= int.MaxValue ||
+        if (!credentials.StandardSaleAmountConfirmed || !credentials.RefundContractConfirmed || requestId <= int.MaxValue ||
             refundAmount <= 0 || refundAmount > attempt.GatewayAmount ||
             attempt.ApplicationStatus != PaymentApplicationStatus.Applied || !attempt.VerifiedOnUtc.HasValue ||
             !string.Equals(attempt.ReferenceId, attempt.ConfirmationCandidateReferenceId, StringComparison.Ordinal) ||

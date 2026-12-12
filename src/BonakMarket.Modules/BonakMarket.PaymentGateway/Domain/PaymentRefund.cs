@@ -105,7 +105,7 @@ public sealed class PaymentRefund : BaseEntity
     {
         if (Status is not (PaymentRefundStatus.Submitting or PaymentRefundStatus.Pending or PaymentRefundStatus.Unknown) ||
             !HoldsReservation || reviewer <= 0 || reviewer == SubmittedBy ||
-            !SubmittedOnUtc.HasValue || !IsEvidenceReference(evidenceReference) ||
+            !SubmittedBy.HasValue || !SubmittedOnUtc.HasValue || !IsEvidenceReference(evidenceReference) ||
             (completed && !IsTrackingReference(trackingReference)) ||
             (trackingReference != null && !IsTrackingReference(trackingReference)) ||
             (TrackingReference != null && TrackingReference != trackingReference))
@@ -123,8 +123,7 @@ public sealed class PaymentRefund : BaseEntity
     }
 
     internal static bool IsTrackingReference(string value)
-        => !string.IsNullOrEmpty(value) && value.Length <= 32 && value.All(char.IsAsciiDigit) &&
-            value.Any(c => c != '0');
+        => !string.IsNullOrEmpty(value) && value.Length <= 19 && value[0] != '0' && value.All(char.IsAsciiDigit);
 
     internal static bool IsEvidenceReference(string value)
         => !string.IsNullOrEmpty(value) && value.Length <= 100 &&

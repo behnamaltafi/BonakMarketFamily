@@ -48,6 +48,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<StorefrontPaymentEndpoints>();
         services.AddScoped<PaymentReconciliationQueries>();
         services.AddScoped<PaymentRecoveryWorker>();
+        services.AddScoped<IPaymentRefundService, PaymentRefundService>();
         services.AddScoped<IPardakhtNovinInquiryService, PardakhtNovinInquiryService>();
         services.AddScoped<PaymentHistoryQueries>();
         services.AddScoped<PaymentGatewayAdminService>();

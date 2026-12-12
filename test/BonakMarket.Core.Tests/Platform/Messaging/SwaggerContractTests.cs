@@ -385,6 +385,15 @@ public class SwaggerContractTests
         Assert.That(storefront.Components.Schemas["CartTransferDto"].Properties.Keys, Does.Contain("sourceRemoved"));
         foreach (var route in new[] { "/cart/items", "/cart/total", "/wishlist/items" })
             Assert.That(storefront.Paths["/api/storefront/v1" + route].Operations[OperationType.Get].Deprecated, Is.True);
+        var notifications = storefront.Paths["/api/storefront/v1/notifications"].Operations[OperationType.Get];
+        Assert.That(notifications.Parameters.Select(x => x.Name), Does.Contain("isRead").And.Contain("page").And.Contain("pageSize"));
+        var markRead = storefront.Paths["/api/storefront/v1/notifications/{id}/read"].Operations[OperationType.Put];
+        Assert.That(markRead.RequestBody, Is.Null);
+        Assert.That(markRead.Responses.Keys, Does.Contain("204").And.Contain("404").And.Not.Contain("200"));
+        Assert.That(storefront.Paths["/api/storefront/v1/notifications/read-all"].Operations[OperationType.Put].Responses.Keys, Does.Contain("204").And.Not.Contain("200"));
+        Assert.That(storefront.Components.Schemas["CustomerNotificationDto"].Properties.Keys,
+            Is.EquivalentTo(new[] { "id", "type", "title", "message", "createdOnUtc", "readOnUtc", "orderId" }));
+        Assert.That(storefront.Components.Schemas["NotificationUnreadCountDto"].Properties.Keys, Does.Contain("unreadCount"));
         var cancel = storefront.Paths["/api/storefront/v1/orders/{id}/cancel"].Operations[OperationType.Post];
         Assert.That(cancel.RequestBody, Is.Null);
         Assert.That(cancel.Responses.Keys, Does.Contain("200").And.Contain("404").And.Contain("409").And.Contain("503"));

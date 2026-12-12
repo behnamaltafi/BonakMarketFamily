@@ -50,6 +50,9 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
             // Publish existing wire values; do not rename states or change domain enums.
             switch (type.Name, name)
             {
+                case ("CustomerNotificationDto", "type"):
+                    SetValues(value, "order_placed", "payment_confirmed", "order_shipped", "order_delivered", "order_cancelled", "unknown");
+                    break;
                 case ("CheckoutSessionDto", "nextAction"):
                     SetValues(value, "restart", "addresses", "shippingMethod", "deliverySlot", "paymentMethod",
                         "prepareReview", "readReview", "browserCheckout", "recoverConfirmation");

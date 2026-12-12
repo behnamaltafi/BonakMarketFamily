@@ -1,10 +1,10 @@
 # Customer notifications — phase 3 design and native reuse audit
 
-Status: design checkpoint only. No runtime, Core, schema, native UI or existing contract changes. The proposed initial scope is an in-app transactional notification center for registered customers. It is not SMS/email history, push delivery or marketing campaigns. The exact visual requirements were not independently revalidated against Figma for this phase.
+Status: implementation checkpoint. Core and the additive Storefront contracts were explicitly approved. The initial scope is an in-app transactional notification center for registered customers. Build and relational verification are still required. It is not SMS/email history, push delivery or marketing campaigns. The exact visual requirements were not independently revalidated against Figma for this phase.
 
 ## Ownership and approval
 
-A customer notification is durable customer-owned business state, independent of the delivery channel. The proposed authoritative owner is Core/Platform/Messaging (entity, lifecycle and query/service); StorefrontApi is the transport adapter. Do not add a competing notification store to StorefrontApi, repurpose operational message rows or expose email/SMS bodies. Before implementing, obtain explicit approval for the Core entity/map, native FluentMigrator schema/registration, transactional notification production at appropriate native order/shipment boundaries, and privacy lifecycle integration. Assess the exact hooks and transaction coverage before modifying them; any additional module or infrastructure changes need separate approval.
+A customer notification is durable customer-owned business state, independent of the delivery channel. The proposed authoritative owner is Core/Platform/Messaging (entity, lifecycle and query/service); StorefrontApi is the transport adapter. Do not add a competing notification store to StorefrontApi, repurpose operational message rows or expose email/SMS bodies. The user approved the Core entity/map, native FluentMigrator schema/registration, order notification production and privacy lifecycle integration. Additional module or infrastructure changes require separate approval.
 
 ## Native Reuse Audit
 
@@ -21,16 +21,16 @@ Inspected develop e3f8311f3baaff05ec930ecee86be0a29fb76141, root AGENTS.md, dev-
 | Ownership, authorization and API paging | StorefrontApi/Security/StorefrontScope.cs, Orders; StorefrontAuthorizationFilter; Permissions.cs; Models/PageRequest.cs; Queries/NativePaging.cs | Reuse JWT/customer/store security, permissions, standard paging and ProblemDetails. Add a dedicated notifications permission and provision it via the existing permission lifecycle (verify existing installations). | 401/403/404, isolation across customers and stores, bounded paging and stable ordering. |
 | Privacy | Core/Platform/Identity/Events/CustomerAnonymizedEvent.cs, GdprCustomerDataExportedEvent.cs, GuestCustomerDeletingEvent.cs | Minimize retained data, reuse native anonymization/export/deletion lifecycle; review exact hooks before implementation. | No cross-customer access after anonymization or deletion; retention and export tests. |
 
-## Proposed v1 contract (additive, not implemented)
+## v1 contract (additive)
 
 - GET /api/storefront/v1/notifications?isRead=false&page=1&pageSize=20 — PageDto<CustomerNotificationDto>; optional read filter and standard bounded paging, descending CreatedOnUtc then Id.
 - GET /api/storefront/v1/notifications/unread-count — NotificationUnreadCountDto.
 - PUT /api/storefront/v1/notifications/{id}/read — bodyless idempotent mark-read; 204 or scoped 404.
-- PUT /api/storefront/v1/notifications/read-all — bodyless mark currently visible unread notifications for this customer/store, 204. Define concurrent insert semantics explicitly before coding.
+- PUT /api/storefront/v1/notifications/read-all — bodyless mark currently visible unread notifications for this customer/store, 204. The single conditional update acknowledges visible unread rows matched by the statement.
 
 CustomerNotificationDto: id, type (stable code), title, message, createdOnUtc, readOnUtc (nullable), orderId (nullable when not order-related). Keep related resource identifiers typed and scoped. No domain entities, raw HTML, recipient phone/email, provider payload or arbitrary redirect URLs. Use native EN/FA localization; do not hardcode Persian in code. Store typed event facts and localize the display at read time where possible. Do not accept CustomerId or StoreId from clients. Reuse PageRequest/PageDto and the standard serialization and Swagger infrastructure.
 
-## Proposed implementation steps after approval
+## Implementation plan reviewed after approval
 
 1. Confirm existing native event/save/transaction boundaries and approved data retention policy. Design one native customer notification entity with customer/store scope, immutable event identity (database unique constraint), occurrence timestamp and nullable read timestamp; indexed owner/store/read/time access. Use native FluentMigrator only; do not execute migration.
 2. Add native query/read lifecycle and atomic idempotent creation at approved native boundaries. Ensure rolled-back transactions cannot create visible notifications. If native operations span multiple commits, explicitly resolve the completion boundary instead of reporting uncommitted side effects as success. Do not reconstruct history from localized order-note strings.
@@ -38,3 +38,15 @@ CustomerNotificationDto: id, type (stable code), title, message, createdOnUtc, r
 4. Add targeted contract, policy and actual SQL Server integration tests for isolation, rollback, duplicate events, stable paging, read-all concurrency, and native workflows. Review each diff before committing. No build, tests or migrations were executed at this checkpoint.
 
 Initial proposed transactional types: order placed, payment confirmed, order shipped, delivered, cancelled. Do not implement promotions, bulk manual campaigns, push/device tokens, preference management or historical backfill without a separate scope decision.
+
+
+## Implementation and review notes
+
+- Core owns the entity, event identity, access scope, read lifecycle and migration. Storefront only maps localized DTOs and HTTP responses; all five milestone codes are stable. The module permission provider installs Notifications for Registered and the controller also requires the existing Orders permission.
+- The native DbSaveChangesOperation explicitly supports entities staged by pre-save hooks in the same EF SaveChanges; DefaultDbHookProcessor propagates completion callback failures (individual callbacks only log). OrderNotificationHook stages at OnBeforeSaveCompletedAsync, with persisted status comparisons and a unique (OrderId, Kind) index. New pending order insertion relies on EF FK fix-up. The native placement transaction and verified online settlement transaction include these saves. Native cancellation is a committed status fact, NOT proof of completed restock, refund or delivery release; native cancellation can use multiple saves.
+- Full-order milestones only; partial shipment does not claim full shipment, zero-value paid orders do not report a financial payment, no backfill of imported terminal orders. Native SQL/bulk writes that bypass save hooks are not covered. No email, SMS, marketing, push or ERP changes.
+- Original owner/store are retained, and access additionally requires the still-visible native order and active registered customer. The FK cascades physical order deletion; GDPR export includes only fact metadata and native anonymization deletes notification rows. Ordinary soft deletion hides rows. Retention follows order history and native anonymization; no unapproved TTL.
+- Read operations are uncached; read updates use one conditional SQL statement. Read-all acknowledges the visible unread rows matched by that statement; rows inserted afterward remain unread. Repeated reads preserve first-read time.
+- Native module initialization refreshes changed XML resources; native module hash checks installed DLLs and manifest for permission provisioning. Verify permission and locale import on existing deployments.
+- Review gate: uniqueness rejects concurrent duplicate inserts rather than permitting duplicate notifications. A competing stale native writer may fail a save on the unique index when no shared serialization exists; this is a release verification blocker, not a guarantee of safe concurrency for every admin workflow. Do not retry native financial or cancellation operations automatically. The notification table must exist before deploying the new hook.
+- No builds, tests or migrations were executed. Policy, HTTP/Swagger contract and opt-in SQL Server test source is added. The relational fixture directly exercises the native pre-save callback, FK fix-up, rollback, repeated milestones, ownership and read scope. Run it with BONAK_NOTIFICATIONS_TEST_SQLSERVER set to an isolated local instance. Full native application hook registration, real placement/settlement rollback, concurrent writers, migration upgrade and privacy lifecycle still require verification before production release. The prior order cancellation release gate is unchanged.

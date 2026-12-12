@@ -118,6 +118,16 @@ public partial class GdprTool : IGdprTool
                 model["BackInStockSubscriptions"] = await backInStockSubscriptions.SelectAwait(x => _messageModelProvider.CreateModelPartAsync(x, true, "CustomerId")).ToListAsync();
             }
 
+            // Customer notification facts, without rendered messages or delivery diagnostics.
+            var notifications = await _db.CustomerNotifications.AsNoTracking()
+                .Where(x => x.CustomerId == customer.Id).OrderBy(x => x.Id)
+                .Select(x => new { x.Id, x.StoreId, x.OrderId, x.Kind, x.CreatedOnUtc, x.ReadOnUtc })
+                .ToListAsync();
+            if (notifications.Count != 0)
+            {
+                model["CustomerNotifications"] = notifications;
+            }
+
             // INFO: we're not going to export: 
             // - Activity log
             // It doesn't feel right and GDPR rules are not very clear about this. Let's wait and see :-)
@@ -214,6 +224,9 @@ public partial class GdprTool : IGdprTool
 
         // SAVE!!!
         await _db.SaveChangesAsync();
+
+        // Delete private notification history after the customer has been anonymized.
+        await _db.CustomerNotifications.Where(x => x.CustomerId == customer.Id).ExecuteDeleteAsync();
 
         // Now it is safe to delete shopping cart & wishlist
         await _db.ShoppingCartItems

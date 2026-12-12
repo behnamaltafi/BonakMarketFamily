@@ -29,6 +29,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<CatalogQueries>();
         services.AddScoped<OrderCancellationService>();
         services.AddScoped<OrderQueries>();
+        services.AddScoped<CustomerNotificationFacade>();
         services.AddScoped<CartStateReader>();
         services.AddScoped<CartAdjustments>();
         services.AddScoped<CartFacade>();

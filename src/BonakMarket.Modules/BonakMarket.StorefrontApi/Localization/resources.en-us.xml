@@ -14,4 +14,17 @@
   <LocaleResource Name="Plugins.StorefrontApi.InvalidSpecification" AppendRootKey="false"><Value>Select an existing product specification.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.InvalidQuantityUnit" AppendRootKey="false"><Value>Select an existing quantity unit.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.PackageSpecificationRequired" AppendRootKey="false"><Value>Select the package-size specification before enabling the package sale unit.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.Permissions.DisplayName.Storefront.Notifications" AppendRootKey="false"><Value>Customer notifications</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Title" AppendRootKey="false"><Value>Order placed</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Message" AppendRootKey="false"><Value>Your order has been recorded.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.payment_confirmed.Title" AppendRootKey="false"><Value>Payment confirmed</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.payment_confirmed.Message" AppendRootKey="false"><Value>Your order payment is recorded as paid.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_shipped.Title" AppendRootKey="false"><Value>Order shipped</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_shipped.Message" AppendRootKey="false"><Value>Your entire order has been marked shipped.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_delivered.Title" AppendRootKey="false"><Value>Order delivered</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_delivered.Message" AppendRootKey="false"><Value>Your order has been marked delivered.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Title" AppendRootKey="false"><Value>Order cancelled</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>Your order status has changed to cancelled.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>Order update</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>An update was recorded for your order.</Value></LocaleResource>
 </Language>

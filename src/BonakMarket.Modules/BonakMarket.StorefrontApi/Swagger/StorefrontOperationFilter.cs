@@ -32,6 +32,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             "brands" => "Brands",
             "cart" => "Cart",
             "orders" => "Orders",
+            "notifications" => "Notifications",
             "wishlist" => "Wishlist",
             "saved-lists" => "Saved Lists",
             "reward-points" => "Reward Points",

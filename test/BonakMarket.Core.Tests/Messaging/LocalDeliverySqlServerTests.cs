@@ -403,7 +403,7 @@ public sealed class LocalDeliverySqlServerTests
         }).ToListAsync();
         Assert.That(rows.Count, Is.EqualTo(1));
         Assert.That(System.Text.Json.JsonSerializer.Serialize(rows), Does.Not.Contain("not-for-admin"));
-        Assert.That((await service.DashboardAsync(CancellationToken.None)).OutboxWaiting, Is.EqualTo(2));
+        Assert.That((await service.DashboardAsync(new MessagingSettings(),CancellationToken.None)).OutboxWaiting, Is.EqualTo(2));
     }
 
     [Test]

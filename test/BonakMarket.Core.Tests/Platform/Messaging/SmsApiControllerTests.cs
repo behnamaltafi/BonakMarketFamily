@@ -323,7 +323,7 @@ public class SmsApiControllerTests
         http.Request.Scheme = "https";
         http.Request.Method = HttpMethods.Get;
         if (bearer) http.Request.Headers.Authorization = "Bearer invalid";
-        var controller = new ProfileApiController(null, null)
+        var controller = new ProfileApiController(null)
         {
             ControllerContext = new ControllerContext { HttpContext = http }
         };
@@ -352,7 +352,7 @@ public class SmsApiControllerTests
         http.Request.Scheme = "https";
         http.Request.Method = HttpMethods.Get;
         http.Items[typeof(IMobileApiTokenService)] = customer;
-        var controller = new ProfileApiController(null, null)
+        var controller = new ProfileApiController(null)
         {
             ControllerContext = new ControllerContext { HttpContext = http }
         };

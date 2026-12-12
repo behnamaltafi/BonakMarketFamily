@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Checkout.Payment;
+using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Data;
 using BonakMarket.Data.Providers;
 using BonakMarket.Engine;
@@ -49,6 +50,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<PaymentReconciliationQueries>();
         services.AddScoped<PaymentRecoveryWorker>();
         services.AddScoped<IPaymentRefundService, PaymentRefundService>();
+        services.AddScoped<IOrderRefundGuard, NativeOrderRefundGuard>();
         services.AddScoped<IPardakhtNovinInquiryService, PardakhtNovinInquiryService>();
         services.AddScoped<PaymentHistoryQueries>();
         services.AddScoped<PaymentGatewayAdminService>();

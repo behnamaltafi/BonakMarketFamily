@@ -1113,7 +1113,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         Assert.That(final.RefundedAmount, Is.EqualTo(1000m));
         Assert.That(final.PaymentStatus, Is.EqualTo(PaymentStatus.Refunded));
         Assert.That(handler.Calls, Is.EqualTo(2));
-        native.Verify(x => x.PartiallyRefundOfflineAsync(It.IsAny<Order>(), It.IsAny<decimal>()), Times.Exactly(2));
+        native.Verify(x => x.ApplyConfirmedExternalRefundAsync(It.IsAny<Order>(), It.IsAny<decimal>(), It.IsAny<decimal>()), Times.Exactly(2));
         Assert.That(await service.CreateAsync(_storeId, attempt.PublicId, Guid.NewGuid(), 1, 7, Ct), Is.False);
     }
 
@@ -1148,8 +1148,7 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
         }
         Assert.That(handler.Calls, Is.EqualTo(contract ? 1 : 0));
         Assert.That((await db.Set<Order>().AsNoTracking().SingleAsync(x => x.Id == attempt.OrderId, Ct)).RefundedAmount, Is.Zero);
-        native.Verify(x => x.RefundOfflineAsync(It.IsAny<Order>()), Times.Never);
-        native.Verify(x => x.PartiallyRefundOfflineAsync(It.IsAny<Order>(), It.IsAny<decimal>()), Times.Never);
+        native.Verify(x => x.ApplyConfirmedExternalRefundAsync(It.IsAny<Order>(), It.IsAny<decimal>(), It.IsAny<decimal>()), Times.Never);
     }
 
     private async Task<PaymentAttempt> SeedPaidMellatForRefundAsync(bool contract)
@@ -1188,18 +1187,14 @@ public sealed class PardakhtNovinCoordinatorSqlTests(bool migrated) : ServiceTes
     private static Mock<IOrderProcessingService> NativeRefund(SmartDbContext db)
     {
         var native = new Mock<IOrderProcessingService>(MockBehavior.Strict);
-        native.Setup(x => x.RefundOfflineAsync(It.IsAny<Order>())).Returns(async (Order order) =>
+        native.Setup(x => x.ApplyConfirmedExternalRefundAsync(It.IsAny<Order>(), It.IsAny<decimal>(), It.IsAny<decimal>()))
+            .Returns(async (Order order, decimal amount, decimal expectedBefore) =>
         {
             Assert.That(db.Database.CurrentTransaction, Is.Not.Null);
-            order.RefundedAmount = order.OrderTotal;
-            order.PaymentStatus = PaymentStatus.Refunded;
-            await db.SaveChangesAsync(Ct);
-        });
-        native.Setup(x => x.PartiallyRefundOfflineAsync(It.IsAny<Order>(), It.IsAny<decimal>())).Returns(async (Order order, decimal amount) =>
-        {
-            Assert.That(db.Database.CurrentTransaction, Is.Not.Null);
+            Assert.That(order.RefundedAmount, Is.EqualTo(expectedBefore));
             order.RefundedAmount += amount;
-            order.PaymentStatus = PaymentStatus.PartiallyRefunded;
+            order.PaymentStatus = order.RefundedAmount == order.OrderTotal
+                ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
             await db.SaveChangesAsync(Ct);
         });
         return native;

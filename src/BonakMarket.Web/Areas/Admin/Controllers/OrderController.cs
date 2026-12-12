@@ -2112,9 +2112,10 @@ public class OrderController : AdminController
         model.CanCapture = await _orderProcessingService.CanCaptureAsync(order);
         model.CanMarkOrderAsPaid = order.CanMarkOrderAsPaid();
         model.CanRefund = await _orderProcessingService.CanRefundAsync(order);
-        model.CanRefundOffline = order.CanRefundOffline();
+        bool canUseNativeRefund = await _orderProcessingService.CanUseNativeRefundAsync(order);
+        model.CanRefundOffline = canUseNativeRefund && order.CanRefundOffline();
         model.CanPartiallyRefund = await _orderProcessingService.CanPartiallyRefundAsync(order, decimal.Zero);
-        model.CanPartiallyRefundOffline = order.CanPartiallyRefundOffline(decimal.Zero);
+        model.CanPartiallyRefundOffline = canUseNativeRefund && order.CanPartiallyRefundOffline(decimal.Zero);
         model.CanVoid = await _orderProcessingService.CanVoidAsync(order);
         model.CanVoidOffline = order.CanVoidOffline();
 

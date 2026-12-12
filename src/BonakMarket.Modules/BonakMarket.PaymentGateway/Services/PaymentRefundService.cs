@@ -256,22 +256,9 @@ internal sealed class PaymentRefundService(SmartDbContext db, BehpardakhtConfigu
             refund.Resolve(completed, tracking, evidence, actorId, DateTime.UtcNow);
             if (completed)
             {
-                // Use the native offline bookkeeping only AFTER independent bank confirmation.
-                // This does not make a second PSP call. It preserves native notes/order rules.
-                if (applied == 0 && amount == attempt.Amount)
-                {
-                    await orders.RefundOfflineAsync(order);
-                }
-                else
-                {
-                    await orders.PartiallyRefundOfflineAsync(order, amount);
-                    // Native partial refund always sets PartiallyRefunded, including exact
-                    // remaining balance. Normalize that edge within this same transaction.
-                    if (applied + amount == attempt.Amount)
-                    {
-                        order.PaymentStatus = PaymentStatus.Refunded;
-                    }
-                }
+                // The native external-refund entry point requires this transaction and
+                // exact prior balance; the regular offline actions remain guarded.
+                await orders.ApplyConfirmedExternalRefundAsync(order, amount, applied);
 
                 var expectedStatus = applied + amount == attempt.Amount ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
                 if (order.RefundedAmount != applied + amount || order.PaymentStatus != expectedStatus)

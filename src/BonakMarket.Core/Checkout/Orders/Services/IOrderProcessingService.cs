@@ -247,6 +247,16 @@ public partial interface IOrderProcessingService
     /// <param name="amountToRefund">The amount to refund.</param>
     Task PartiallyRefundOfflineAsync(Order order, decimal amountToRefund);
 
+    /// <summary>Checks whether native offline refund actions may be used for this order.</summary>
+    Task<bool> CanUseNativeRefundAsync(Order order);
+
+    /// <summary>
+    /// Applies final external refund bookkeeping inside the caller's serializable transaction.
+    /// The trusted financial workflow must independently verify bank evidence and persist its ledger atomically.
+    /// This method never sends a bank request.
+    /// </summary>
+    Task ApplyConfirmedExternalRefundAsync(Order order, decimal amount, decimal expectedRefundedBefore);
+
     /// <summary>
     /// Gets a value indicating whether an order can be voided. Also checks if the payment provider supports to void the payment.
     /// </summary>

@@ -11,6 +11,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Stores;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 namespace BonakMarket.PaymentGateway.Services;
@@ -244,6 +245,21 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         }
 
         return PersistRecoveredEvidenceAsync(snapshot, status.Value, snapshot.ConfirmationCandidateReferenceId, ct);
+    }
+
+    /// <summary>Accepts a previously claimed confirmation only with correlated PNA inquiry evidence.</summary>
+    internal Task<bool> PersistRecoveredPardakhtNovinAsync(PaymentAttempt snapshot, PardakhtNovinInquiryResult result,
+        CancellationToken ct)
+    {
+        RequireIndependentUnitOfWork();
+        if (adapter.SystemName != PardakhtNovinProvider.SystemName || snapshot.ProviderSystemName != adapter.SystemName ||
+            result?.HasConfirmedEvidence != true || result.ReportedAmount != snapshot.GatewayAmount ||
+            !PardakhtNovinClient.IsSafeToken(snapshot.Authority))
+        {
+            return Task.FromResult(false);
+        }
+
+        return PersistRecoveredEvidenceAsync(snapshot, result.BankStatus, result.ReferenceId, ct);
     }
 
     private async Task<bool> PersistRecoveredEvidenceAsync(PaymentAttempt snapshot, int? status, string referenceId,

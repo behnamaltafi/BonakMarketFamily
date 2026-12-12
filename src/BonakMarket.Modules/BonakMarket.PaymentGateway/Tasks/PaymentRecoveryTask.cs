@@ -10,6 +10,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Stores;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.PaymentGateway.Providers.Behpardakht;
 using BonakMarket.PaymentGateway.Services;
 using BonakMarket.Scheduling;
@@ -37,7 +38,8 @@ public sealed class PaymentRecoveryTask(SmartDbContext db, IServiceScopeFactory 
                 (x.ProviderSystemName == ZarinpalProvider.SystemName && x.Authority != null &&
                     (x.Status == PaymentAttemptStatus.AwaitingPayment || x.Status == PaymentAttemptStatus.Unknown ||
                      x.Status == PaymentAttemptStatus.Verifying)) ||
-                (x.ProviderSystemName == BehpardakhtProvider.SystemName && x.ConfirmationStartedOnUtc.HasValue &&
+                ((x.ProviderSystemName == BehpardakhtProvider.SystemName || x.ProviderSystemName == PardakhtNovinProvider.SystemName) &&
+                    x.ConfirmationStartedOnUtc.HasValue &&
                     (x.Status == PaymentAttemptStatus.Unknown || x.Status == PaymentAttemptStatus.Verifying))));
         int lastId = 0;
         while (true)

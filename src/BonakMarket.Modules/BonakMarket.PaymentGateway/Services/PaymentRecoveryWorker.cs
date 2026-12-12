@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 using BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 namespace BonakMarket.PaymentGateway.Services;
@@ -14,7 +15,9 @@ internal sealed class PaymentRecoveryWorker(SmartDbContext db, OnlinePaymentSett
     ZarinpalConfigurationService configurations, ZarinpalClient client,
     OnlinePaymentCoordinator<string, ZarinpalCallbackInput> coordinator,
     BehpardakhtConfigurationService mellatConfigurations, BehpardakhtClient mellatClient,
-    OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput> mellatCoordinator)
+    OnlinePaymentCoordinator<BehpardakhtCredentials, BehpardakhtCallbackInput> mellatCoordinator,
+    PardakhtNovinConfigurationService pnaConfigurations, PardakhtNovinClient pnaClient,
+    OnlinePaymentCoordinator<string, string> pnaCoordinator)
 {
     internal async Task RecoverAsync(int storeId, Guid paymentId, string provider, DateTime cutoff, CancellationToken ct)
     {
@@ -35,6 +38,12 @@ internal sealed class PaymentRecoveryWorker(SmartDbContext db, OnlinePaymentSett
         if (attempt.Status == PaymentAttemptStatus.Succeeded)
         {
             await settlement.ApplyAsync(storeId, paymentId, provider, ct);
+            return;
+        }
+
+        if (provider == PardakhtNovinProvider.SystemName)
+        {
+            await RecoverPnaAsync(attempt, ct);
             return;
         }
 
@@ -83,6 +92,24 @@ internal sealed class PaymentRecoveryWorker(SmartDbContext db, OnlinePaymentSett
         }
 
         await settlement.ApplyAsync(storeId, paymentId, provider, ct);
+    }
+
+    private async Task RecoverPnaAsync(PaymentAttempt attempt, CancellationToken ct)
+    {
+        if (attempt.Status is not (PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Verifying) ||
+            !attempt.ConfirmationStartedOnUtc.HasValue || !attempt.OriginalOrderGuid.HasValue ||
+            !attempt.OriginalCustomerId.HasValue || !OnlinePaymentPolicy.HasExactRialGatewayAmount(attempt) ||
+            !PardakhtNovinClient.IsSafeToken(attempt.Authority))
+        {
+            return;
+        }
+
+        var pin = await pnaConfigurations.CredentialStore.ResolveAsync(attempt, ct);
+        var result = await pnaClient.InquiryAsync(attempt, pin, ct);
+        if (await pnaCoordinator.PersistRecoveredPardakhtNovinAsync(attempt, result, ct))
+        {
+            await settlement.ApplyAsync(attempt.StoreId, attempt.PublicId, attempt.ProviderSystemName, ct);
+        }
     }
 
     private async Task RecoverMellatAsync(PaymentAttempt attempt, CancellationToken ct)

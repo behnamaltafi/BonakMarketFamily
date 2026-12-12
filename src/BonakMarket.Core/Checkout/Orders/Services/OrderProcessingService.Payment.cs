@@ -274,7 +274,7 @@ public partial class OrderProcessingService : IOrderProcessingService
         // Never accept a stale tracked order or join an unknown outer transaction.
         if (_db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer" ||
             _db.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null ||
-            _db.Entry(order).State != EntityState.Unchanged || _db.ChangeTracker.HasChanges())
+            _db.Entry(order).State != EfState.Unchanged || _db.ChangeTracker.HasChanges())
         {
             throw new PaymentException(T("Order.CannotRefund"));
         }
@@ -308,7 +308,7 @@ public partial class OrderProcessingService : IOrderProcessingService
         if (!ManagedOnlinePaymentMethods.Contains(order.PaymentMethodSystemName) ||
             _db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer" ||
             transaction == null || transaction.GetDbTransaction().IsolationLevel != IsolationLevel.Serializable ||
-            System.Transactions.Transaction.Current != null || _db.Entry(order).State != EntityState.Unchanged ||
+            System.Transactions.Transaction.Current != null || _db.Entry(order).State != EfState.Unchanged ||
             expectedRefundedBefore < 0 || order.RefundedAmount != expectedRefundedBefore || amount <= 0 ||
             amount > order.OrderTotal - expectedRefundedBefore)
         {

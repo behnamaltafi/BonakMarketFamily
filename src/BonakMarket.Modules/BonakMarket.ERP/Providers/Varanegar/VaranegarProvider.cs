@@ -7,7 +7,7 @@ using BonakMarket.ERP.Services;
 namespace BonakMarket.ERP.Providers.Varanegar;
 
 public sealed class VaranegarProvider(VaranegarODataClient odata, ErpEndpointPolicy endpoints) :
-    IErpProductProvider, IErpPriceProvider, IErpInventoryProvider, IErpCategoryProvider, IErpWarehouseProvider, IErpProviderConfiguration, IErpContractPriceProvider
+    IErpCatalogApplicationProvider, IErpPriceProvider, IErpCategoryProvider, IErpWarehouseProvider, IErpProviderConfiguration, IErpContractPriceProvider
 {
     public string SystemName => "Varanegar";
     public string DefaultSettingsJson => ErpSettingsJson.Write(new VaranegarSettings());

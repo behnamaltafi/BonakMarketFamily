@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Events;
 using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Data;
@@ -9,6 +11,10 @@ using BonakMarket.Core.Messaging;
 using BonakMarket.Identity.Configuration;
 using BonakMarket.Identity.Domain;
 using BonakMarket.Identity.Security;
+using BonakMarket.Core.Stores;
+using BonakMarket.Identity.Contracts;
+using BonakMarket.Messaging.Contracts;
+using BonakMarket.Messaging.Domain;
 
 namespace BonakMarket.Identity.Services;
 
@@ -27,6 +33,8 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
     private readonly IEventPublisher _events;
     private readonly SmsOtpQuotaService _quotas;
     private readonly SmsOtpChallengeService _challenges;
+    private readonly IOutboxPublisher _outbox;
+    private readonly IStoreContext _storeContext;
 
     public SmsOtpLoginService(
         SmartDbContext db,
@@ -37,7 +45,9 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
         SignInManager<Customer> signInManager,
         IEventPublisher events,
         SmsOtpQuotaService quotas,
-        SmsOtpChallengeService challenges)
+        SmsOtpChallengeService challenges,
+        IOutboxPublisher outbox,
+        IStoreContext storeContext)
     {
         _db = db;
         _settings = settings;
@@ -48,7 +58,11 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
         _events = events;
         _quotas = quotas;
         _challenges = challenges;
+        _outbox = outbox;
+        _storeContext = storeContext;
     }
+
+    public ILogger Logger { get; set; } = NullLogger.Instance;
 
     public Task<bool> IsEnabledAsync() => _challenges.IsEnabledForPurposeAsync("login");
     public async Task<bool> IsVerificationEnabledAsync() => (await GetOtpSettingsAsync()).OtpLoginEnabled;
@@ -304,112 +318,150 @@ public sealed class SmsOtpLoginService : ISmsOtpLoginService
 
         // Consume the code atomically before adding the new Customer and phone binding.
         // The transaction rolls everything back if account creation fails.
-        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
-        try
+        await using (var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct))
         {
-            if (binding != null && !await _db.Set<SmsLoginPhone>().AsNoTracking()
-                .AnyAsync(x => x.CustomerId == binding.CustomerId && x.Phone == canonical, ct))
+            try
             {
-                await transaction.RollbackAsync(ct);
-                return null;
-            }
-            var deleted = await _db.Set<SmsOtpChallenge>()
-                .Where(x => x.Id == challenge.Id && x.Version == challenge.Version &&
-                    x.ExpiresOnUtc > DateTime.UtcNow)
-                .ExecuteDeleteAsync(ct);
-            if (deleted != 1)
-            {
-                await transaction.RollbackAsync(ct);
-                return null;
-            }
-
-            _db.Entry(challenge).State = EntityState.Detached;
-            if (binding is null)
-            {
-                var now = DateTime.UtcNow;
-                customer = new Customer
+                if (binding != null && !await _db.Set<SmsLoginPhone>().AsNoTracking()
+                    .AnyAsync(x => x.CustomerId == binding.CustomerId && x.Phone == canonical, ct))
                 {
-                    Username = username,
-                    Email = internalEmail,
-                    Active = true,
-                    CreatedOnUtc = now,
-                    LastActivityDateUtc = now
-                };
-
-                customer.CustomerRoleMappings.Add(new CustomerRoleMapping
-                {
-                    CustomerRoleId = registeredRole.Id,
-                    CustomerRole = registeredRole
-                });
-
-                var extraRoleId = customerSettings.RegisterCustomerRoleId ?? 0;
-                if (extraRoleId != 0 && extraRoleId != registeredRole.Id)
-                {
-                    var extraRole = await _db.CustomerRoles.FirstOrDefaultAsync(
-                        x => x.Id == extraRoleId && x.Active, ct);
-                    if (extraRole is not null)
-                    {
-                        customer.CustomerRoleMappings.Add(new CustomerRoleMapping
-                        {
-                            CustomerRoleId = extraRole.Id,
-                            CustomerRole = extraRole
-                        });
-                    }
+                    await transaction.RollbackAsync(ct);
+                    return null;
                 }
-
-                var result = await _userManager.CreateAsync(customer);
-                if (!result.Succeeded)
+                var deleted = await _db.Set<SmsOtpChallenge>()
+                    .Where(x => x.Id == challenge.Id && x.Version == challenge.Version &&
+                        x.ExpiresOnUtc > DateTime.UtcNow)
+                    .ExecuteDeleteAsync(ct);
+                if (deleted != 1)
                 {
                     await transaction.RollbackAsync(ct);
                     return null;
                 }
 
-                customer.GenericAttributes.Phone = username;
-
-                _db.Set<SmsLoginPhone>().Add(new SmsLoginPhone
+                _db.Entry(challenge).State = EntityState.Detached;
+                if (binding is null)
                 {
-                    CustomerId = customer.Id,
-                    Phone = canonical,
-                    VerifiedOnUtc = now
-                    // ProfileCompletedOnUtc remains null until the new user confirms details.
-                });
-                await _db.SaveChangesAsync(ct);
-            }
+                    var now = DateTime.UtcNow;
+                    customer = new Customer
+                    {
+                        Username = username,
+                        Email = internalEmail,
+                        Active = true,
+                        CreatedOnUtc = now,
+                        LastActivityDateUtc = now
+                    };
 
-            if (binding != null && !CustomerGuildPolicy.IsExempt(customer))
-            {
-                var expected = SmsPhoneNormalizer.ToProviderPhone(canonical);
-                if (customer.Username != expected)
-                {
-                    if (await _db.Customers.IgnoreQueryFilters().AnyAsync(x => x.Id != customer.Id && x.Username == expected, ct))
+                    customer.CustomerRoleMappings.Add(new CustomerRoleMapping
+                    {
+                        CustomerRoleId = registeredRole.Id,
+                        CustomerRole = registeredRole
+                    });
+
+                    var extraRoleId = customerSettings.RegisterCustomerRoleId ?? 0;
+                    if (extraRoleId != 0 && extraRoleId != registeredRole.Id)
+                    {
+                        var extraRole = await _db.CustomerRoles.FirstOrDefaultAsync(
+                            x => x.Id == extraRoleId && x.Active, ct);
+                        if (extraRole is not null)
+                        {
+                            customer.CustomerRoleMappings.Add(new CustomerRoleMapping
+                            {
+                                CustomerRoleId = extraRole.Id,
+                                CustomerRole = extraRole
+                            });
+                        }
+                    }
+
+                    var result = await _userManager.CreateAsync(customer);
+                    if (!result.Succeeded)
                     {
                         await transaction.RollbackAsync(ct);
-                        _db.ChangeTracker.Clear();
                         return null;
                     }
-                    customer.Username = expected;
-                    var update = await _userManager.UpdateAsync(customer);
-                    if (!update.Succeeded)
+
+                    customer.GenericAttributes.Phone = username;
+
+                    _db.Set<SmsLoginPhone>().Add(new SmsLoginPhone
                     {
-                        await transaction.RollbackAsync(ct);
-                        _db.ChangeTracker.Clear();
-                        return null;
+                        CustomerId = customer.Id,
+                        Phone = canonical,
+                        VerifiedOnUtc = now
+                        // ProfileCompletedOnUtc remains null until the new user confirms details.
+                    });
+                    // Stage the durable fact with the new identity and consumed OTP.
+                    // Existing sign-ins and enrollments do not produce registration messages.
+                    var registration = new CustomerRegistrationCommittedMessage(
+                        customer.Id, customer.CustomerGuid, _storeContext.CurrentStore.Id).CreateEnvelope();
+                    _outbox.Enqueue(registration, MessageDestinations.Local);
+                    await _db.SaveChangesAsync(ct);
+
+                    if (!await _db.Set<SmsLoginPhone>().AsNoTracking().AnyAsync(
+                            x => x.CustomerId == customer.Id && x.Phone == canonical, ct) ||
+                        !await _db.Set<OutboxMessage>().AsNoTracking().AnyAsync(
+                            x => x.MessageId == registration.MessageId && x.MessageType == registration.MessageType &&
+                                x.MessageVersion == registration.MessageVersion && x.Source == registration.Source &&
+                                x.StoreId == registration.StoreId && x.CorrelationId == registration.CorrelationId &&
+                                x.PartitionKey == registration.PartitionKey && x.Payload == registration.Payload &&
+                                x.Destination == MessageDestinations.Local && x.Status == OutboxStatus.Pending, ct))
+                    {
+                        throw new InvalidOperationException("Registration and its durable event were not saved together.");
                     }
                 }
+
+                if (binding != null && !CustomerGuildPolicy.IsExempt(customer))
+                {
+                    var expected = SmsPhoneNormalizer.ToProviderPhone(canonical);
+                    if (customer.Username != expected)
+                    {
+                        if (await _db.Customers.IgnoreQueryFilters().AnyAsync(x => x.Id != customer.Id && x.Username == expected, ct))
+                        {
+                            await transaction.RollbackAsync(ct);
+                            _db.ChangeTracker.Clear();
+                            return null;
+                        }
+                        customer.Username = expected;
+                        var update = await _userManager.UpdateAsync(customer);
+                        if (!update.Succeeded)
+                        {
+                            await transaction.RollbackAsync(ct);
+                            _db.ChangeTracker.Clear();
+                            return null;
+                        }
+                    }
+                }
+                await transaction.CommitAsync(ct);
             }
-            await transaction.CommitAsync(ct);
-            if (binding is null)
+            catch (DbUpdateException)
+            {
+                await transaction.RollbackAsync(ct);
+                _db.ChangeTracker.Clear();
+                return null;
+            }
+        }
+
+        // A subscriber failure cannot undo the committed customer and consumed OTP.
+        // Do not retry native events: some subscribers may already have completed.
+        if (binding is null)
+        {
+            var customerId = customer.Id;
+            try
             {
                 await _events.PublishAsync(new CustomerRegisteredEvent { Customer = customer });
             }
-            return customer;
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Post-commit customer registration event failed for customer {CustomerId}.", customerId);
+                _db.ChangeTracker.Clear();
+                customer = await _db.Customers.IncludeCustomerRoles()
+                    .FirstOrDefaultAsync(x => x.Id == customerId, ct);
+                if (!await CanLoginAsync(customer))
+                {
+                    return null;
+                }
+            }
         }
-        catch (DbUpdateException)
-        {
-            await transaction.RollbackAsync(ct);
-            _db.ChangeTracker.Clear();
-            return null;
-        }
+
+        return customer;
     }
 
     private async Task<bool> CanLoginAsync(Customer customer)

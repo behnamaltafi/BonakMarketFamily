@@ -16,6 +16,8 @@ internal sealed class PardakhtNovinClient(HttpClient http)
 {
     private const string NormalSaleUrl = "https://pna.shaparak.ir/mhipg/api/Payment/NormalSale";
     private const string ConfirmUrl = "https://pna.shaparak.ir/mhipg/api/Payment/confirm";
+    private const string InquiryUrl = "https://pna.shaparak.ir/mhipg/api/Inquiry/TransactionInfoByToken";
+    private const string ReverseUrl = "https://pna.shaparak.ir/mhipg/api/Payment/Reverse";
     internal const string PaymentUrl = "https://pna.shaparak.ir/mhui/home/index/";
     private static readonly JsonSerializerOptions WireOptions = new()
     {
@@ -89,8 +91,8 @@ internal sealed class PardakhtNovinClient(HttpClient http)
             return new(status);
         }
 
-        // The available example does not prove amount/settlement binding. Even a matching
-        // status/token/RRN is only an observation. Never synthesize a bank amount from the order.
+        // A fresh successful confirmation can be promoted only with an exact amount echoed
+        // by the bank. A missing amount or an already-confirmed code remains provisional.
         long? amount = null;
         if (TryReadIdentifier(root, "amount", out string reported))
         {
@@ -107,6 +109,91 @@ internal sealed class PardakhtNovinClient(HttpClient http)
         }
 
         return new(status, rrn, amount, matchesRequest: !amount.HasValue || amount.Value == attempt.GatewayAmount);
+    }
+
+    /// <summary>
+    /// Read-only REST inquiry, correlated to the original token and exact whole-rial amount.
+    /// The public implementation of I.P.IT.012.00 uses code 2 for an already confirmed payment.
+    /// </summary>
+    internal async Task<PardakhtNovinInquiryResult> InquiryAsync(PaymentAttempt attempt, string corporationPin,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        ValidateAttempt(attempt, corporationPin, attempt.Status);
+        if (!IsSafeToken(attempt.Authority) || !attempt.OriginalOrderGuid.HasValue ||
+            !attempt.OriginalCustomerId.HasValue)
+        {
+            throw new InvalidOperationException("An original persisted payment token is required.");
+        }
+
+        using var document = await PostAsync(InquiryUrl,
+            new { CorporationPin = corporationPin, Token = attempt.Authority }, ct);
+        var root = document?.RootElement ?? default;
+        if (!IsUnambiguousObject(root) || !TryReadStatus(root, out int status))
+        {
+            return new(null, null, false);
+        }
+
+        if (!TryReadIdentifier(root, "token", out string token) ||
+            !string.Equals(token, attempt.Authority, StringComparison.Ordinal))
+        {
+            return new(status, null, false);
+        }
+
+        if (!TryReadIdentifier(root, "amount", out string reported) ||
+            !long.TryParse(reported, NumberStyles.None, CultureInfo.InvariantCulture, out long amount) || amount <= 0)
+        {
+            return new(status, null, false);
+        }
+
+        // Do not surface or store the raw payload, PAN, token, or any other merchant data.
+        string reference = TryReadIdentifier(root, "rrn", out string rrn) &&
+            IsPositiveNumericReference(rrn) ? rrn : null;
+        return new(status, amount, amount == attempt.GatewayAmount, reference);
+    }
+
+    /// <summary>
+    /// Internal transport only: reverse a successfully confirmed, unapplied payment within the
+    /// conservative original confirmation window. A separate durable reversal claim must be
+    /// established by the caller before I/O. No native order status is changed by this method.
+    /// </summary>
+    internal async Task<int?> SubmitReversalAsync(PaymentAttempt attempt, string corporationPin,
+        DateTime utcNow, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        ValidateAttempt(attempt, corporationPin, PaymentAttemptStatus.Succeeded);
+        if (!IsSafeToken(attempt.Authority) ||
+            !attempt.OriginalOrderGuid.HasValue || !attempt.OriginalCustomerId.HasValue ||
+            attempt.ApplicationStatus != PaymentApplicationStatus.RequiresReview ||
+            !attempt.VerifiedOnUtc.HasValue || string.IsNullOrEmpty(attempt.ReferenceId) ||
+            !IsPositiveNumericReference(attempt.ReferenceId) || !attempt.ConfirmationStartedOnUtc.HasValue ||
+            utcNow.Kind != DateTimeKind.Utc || utcNow < attempt.ConfirmationStartedOnUtc.Value ||
+            utcNow - attempt.ConfirmationStartedOnUtc.Value >= TimeSpan.FromMinutes(15))
+        {
+            throw new InvalidOperationException("A verified, unapplied payment and durable reversal claim are required.");
+        }
+
+        using var document = await PostAsync(ReverseUrl,
+            new { CorporationPin = corporationPin, Token = attempt.Authority }, ct);
+        var root = document?.RootElement ?? default;
+        if (!IsUnambiguousObject(root) || !TryReadStatus(root, out int status))
+        {
+            return null;
+        }
+        // A contradictory response is unknown. Status alone remains an observation.
+        if ((TryGetField(root, "token", out _) &&
+                (!TryReadIdentifier(root, "token", out string token) || token != attempt.Authority)) ||
+            (TryGetField(root, "rrn", out _) &&
+                (!TryReadIdentifier(root, "rrn", out string rrn) || rrn != attempt.ReferenceId)) ||
+            (TryGetField(root, "amount", out _) &&
+                (!TryReadIdentifier(root, "amount", out string reported) ||
+                 !long.TryParse(reported, NumberStyles.None, CultureInfo.InvariantCulture, out long amount) ||
+                 amount != attempt.GatewayAmount)))
+        {
+            return null;
+        }
+
+        return status;
     }
 
     private async Task<JsonDocument> PostAsync<T>(string endpoint, T payload, CancellationToken cancellationToken)

@@ -17,4 +17,8 @@ public sealed class PaymentGatewayCredentialInputModel : ModelBase
     public long TerminalId { get; set; }
     [LocalizedDisplay("*MerchantUserName")]
     public string MerchantUserName { get; set; }
+    [LocalizedDisplay("*StandardSaleAmountConfirmed")]
+    public bool StandardSaleAmountConfirmed { get; set; }
+    [LocalizedDisplay("*RefundContractConfirmed")]
+    public bool RefundContractConfirmed { get; set; }
 }

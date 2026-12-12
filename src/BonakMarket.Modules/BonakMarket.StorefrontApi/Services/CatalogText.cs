@@ -50,16 +50,19 @@ internal static class CatalogText
         if (name)
             predicate = predicate.Or(Match<Product>(x => x.Name, text, mode));
         if (sku)
-            predicate = predicate.Or(Match<Product>(x => x.Sku, text, mode));
+            predicate = predicate.Or(Match<Product>(x => x.Sku, term, mode, normalize: false));
         if (description)
             predicate = predicate.Or(Match<Product>(x => x.ShortDescription, text, mode));
 
         return source.Where(predicate);
     }
 
-    private static Expression<Func<T, bool>> Match<T>(Expression<Func<T, string>> field, string term, SearchMode mode)
+    private static Expression<Func<T, bool>> Match<T>(Expression<Func<T, string>> field, string term, SearchMode mode, bool normalize = true)
     {
-        var value = StringExtensions.PersianSearchValueExpression(field, term).Body;
+        // SKU is a technical identifier: preserve the original characters and native search mode.
+        var value = normalize
+            ? StringExtensions.PersianSearchValueExpression(field, term).Body
+            : Expression.Coalesce(field.Body, Expression.Constant(string.Empty));
         Expression<Func<string, bool>> match = mode switch
         {
             SearchMode.ExactMatch => x => x == term,

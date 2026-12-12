@@ -17,6 +17,7 @@ internal sealed class ZarinpalClient(HttpClient http)
 {
     private const string RequestUrl = "https://api.zarinpal.com/pg/v4/payment/request.json";
     private const string VerifyUrl = "https://api.zarinpal.com/pg/v4/payment/verify.json";
+    private const string InquiryUrl = "https://payment.zarinpal.com/pg/v4/payment/inquiry.json";
     internal const string StartUrl = "https://www.zarinpal.com/pg/StartPay/";
 
     internal async Task<ZarinpalSaleResult> RequestAsync(PaymentAttempt attempt, string merchantId,
@@ -63,6 +64,61 @@ internal sealed class ZarinpalClient(HttpClient http)
             throw new InvalidOperationException("A committed verification claim and authority are required.");
         }
 
+        return await VerifyCoreAsync(attempt, merchantId, ct);
+    }
+
+    /// <summary>Read-only status of the stored authority; never evidence of verified amount.</summary>
+    internal async Task<string> InquiryAsync(PaymentAttempt attempt, string merchantId, CancellationToken ct)
+    {
+        ValidateRecovery(attempt, merchantId);
+        using var document = await PostAsync(InquiryUrl, new
+        {
+            merchant_id = merchantId,
+            authority = attempt.Authority
+        }, ct);
+        if (!TryReadData(document, out var data, out int code) || code != 100 ||
+            !data.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.String ||
+            (data.TryGetProperty("authority", out var authority) &&
+                (authority.ValueKind != JsonValueKind.String || authority.GetString() != attempt.Authority)))
+        {
+            return null;
+        }
+
+        string value = status.GetString();
+        return value is "VERIFIED" or "PAID" or "IN_BANK" or "FAILED" or "REVERSED" ? value : null;
+    }
+
+    /// <summary>Repeats verification only for a prior durable claim and a server-confirmed VERIFIED status.</summary>
+    internal async Task<ZarinpalVerificationResult> RecoverVerifiedAsync(PaymentAttempt attempt, string merchantId,
+        CancellationToken ct)
+    {
+        ValidateRecovery(attempt, merchantId);
+        if (!attempt.ConfirmationStartedOnUtc.HasValue)
+        {
+            throw new InvalidOperationException("An earlier confirmation claim is required.");
+        }
+
+        if (await InquiryAsync(attempt, merchantId, ct) != "VERIFIED")
+        {
+            return new(null);
+        }
+        var result = await VerifyCoreAsync(attempt, merchantId, ct);
+        return result.Status == 101 ? result : new(result.Status);
+    }
+
+    private static void ValidateRecovery(PaymentAttempt attempt, string merchantId)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        if (attempt.Status is not (PaymentAttemptStatus.AwaitingPayment or PaymentAttemptStatus.Verifying or PaymentAttemptStatus.Unknown) ||
+            !IsSafeAuthority(attempt.Authority))
+        {
+            throw new InvalidOperationException("Recovery requires an unresolved stored authority.");
+        }
+        Validate(attempt, merchantId, attempt.Status);
+    }
+
+    private async Task<ZarinpalVerificationResult> VerifyCoreAsync(PaymentAttempt attempt, string merchantId, CancellationToken ct)
+    {
         using var document = await PostAsync(VerifyUrl, new
         {
             merchant_id = merchantId,

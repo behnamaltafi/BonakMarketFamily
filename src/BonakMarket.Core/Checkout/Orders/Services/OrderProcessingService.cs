@@ -34,6 +34,7 @@ public partial class OrderProcessingService : IOrderProcessingService
     private readonly ICurrencyService _currencyService;
     private readonly IRoundingHelper _roundingHelper;
     private readonly IPaymentService _paymentService;
+    private readonly IEnumerable<IOrderRefundGuard> _refundGuards;
     private readonly IProductService _productService;
     private readonly IProductAttributeMaterializer _productAttributeMaterializer;
     private readonly IProductAttributeFormatter _productAttributeFormatter;
@@ -95,7 +96,8 @@ public partial class OrderProcessingService : IOrderProcessingService
         TaxSettings taxSettings,
         PaymentSettings paymentSettings,
         IAddressService addressService = null,
-        IDeliveryReservationService deliveryReservations = null)
+        IDeliveryReservationService deliveryReservations = null,
+        IEnumerable<IOrderRefundGuard> refundGuards = null)
     {
         _db = db;
         _addressService = addressService;
@@ -105,6 +107,7 @@ public partial class OrderProcessingService : IOrderProcessingService
         _currencyService = currencyService;
         _roundingHelper = roundingHelper;
         _paymentService = paymentService;
+        _refundGuards = refundGuards ?? Array.Empty<IOrderRefundGuard>();
         _productService = productService;
         _productAttributeMaterializer = productAttributeMaterializer;
         _productAttributeFormatter = productAttributeFormatter;

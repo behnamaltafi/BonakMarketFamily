@@ -20,7 +20,8 @@ internal static class BehpardakhtCredentialProtection
         {
             var credential = JsonSerializer.Deserialize<BehpardakhtCredentials>(value);
             return credential != null && credential.TerminalId > 0 &&
-                IsValidPart(credential.UserName) && IsValidPart(credential.Password) ? credential : null;
+                IsValidPart(credential.UserName) && IsValidPart(credential.Password) &&
+                (!credential.RefundContractConfirmed || credential.StandardSaleAmountConfirmed) ? credential : null;
         }
         catch (JsonException)
         {

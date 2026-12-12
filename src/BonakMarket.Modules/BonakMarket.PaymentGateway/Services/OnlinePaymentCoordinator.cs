@@ -10,6 +10,9 @@ using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Stores;
 using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.PaymentGateway.Providers.Zarinpal;
+using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
+using BonakMarket.PaymentGateway.Providers.Behpardakht;
 
 namespace BonakMarket.PaymentGateway.Services;
 
@@ -185,14 +188,110 @@ internal sealed class OnlinePaymentCoordinator<TCredential, TCallback>(
         try
         {
             db.Attach(attempt);
-            // Even a matching bank status/RRN is not enough until the amount-binding
-            // and final settlement contract is confirmed. Store evidence, leave Unknown.
+            var now = DateTime.UtcNow;
             attempt.RecordConfirmationObservation(observation?.BankStatus, observation?.ReferenceId,
-                observation?.ReportedAmount, observation?.HasMatchingConfirmation, DateTime.UtcNow);
+                observation?.ReportedAmount, observation?.HasMatchingConfirmation, now);
+
+            // Never promote a browser value or a mere matching wire observation. The adapter
+            // must establish authenticated finality and the original whole-rial amount.
+            bool verified = observation?.HasMatchingConfirmation == true &&
+                observation.VerifiedGatewayAmount == attempt.GatewayAmount &&
+                OnlinePaymentPolicy.HasExactRialGatewayAmount(attempt) &&
+                !string.IsNullOrWhiteSpace(observation.ReferenceId) &&
+                !await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(x =>
+                    x.Id != attempt.Id && x.ProviderSystemName == attempt.ProviderSystemName &&
+                    x.MerchantAccountId == attempt.MerchantAccountId &&
+                    x.ReferenceId == observation.ReferenceId, cancellationToken);
+            if (verified)
+            {
+                attempt.RecordVerifiedPayment(attempt.Authority, observation.ReferenceId,
+                    observation.VerifiedGatewayAmount.Value, PaymentAmountUnit.Rial, now);
+            }
+
             await PersistAttemptAndCommitAsync(attempt, transaction, cancellationToken);
-            return observation?.HasMatchingConfirmation == true
-                ? OnlinePaymentCallbackOutcome.ConfirmationObserved
-                : OnlinePaymentCallbackOutcome.RequiresReconciliation;
+            return verified ? OnlinePaymentCallbackOutcome.AlreadyVerified
+                : observation?.HasMatchingConfirmation == true
+                    ? OnlinePaymentCallbackOutcome.ConfirmationObserved
+                    : OnlinePaymentCallbackOutcome.RequiresReconciliation;
+        }
+        finally
+        {
+            db.Entry(attempt).State = EntityState.Detached;
+        }
+    }
+
+    /// <summary>Persists a verified repeat of the original Zarinpal request, never a browser or inquiry status.</summary>
+    internal async Task<bool> PersistRecoveredZarinpalAsync(PaymentAttempt snapshot, ZarinpalVerificationResult result,
+        CancellationToken ct)
+    {
+        RequireIndependentUnitOfWork();
+        if (adapter.SystemName != ZarinpalProvider.SystemName || snapshot.ProviderSystemName != adapter.SystemName ||
+            result?.Status != 101 || !result.HasMatchingReference)
+        {
+            return false;
+        }
+
+        return await PersistRecoveredEvidenceAsync(snapshot, result.Status, result.ReferenceId, ct);
+    }
+
+    /// <summary>Accepts only explicit authenticated Mellat settlement evidence.</summary>
+    internal Task<bool> PersistRecoveredBehpardakhtAsync(PaymentAttempt snapshot, int? status, CancellationToken ct)
+    {
+        RequireIndependentUnitOfWork();
+        if (adapter.SystemName != BehpardakhtProvider.SystemName || snapshot.ProviderSystemName != adapter.SystemName ||
+            status != 45 || string.IsNullOrWhiteSpace(snapshot.ConfirmationCandidateReferenceId))
+        {
+            return Task.FromResult(false);
+        }
+
+        return PersistRecoveredEvidenceAsync(snapshot, status.Value, snapshot.ConfirmationCandidateReferenceId, ct);
+    }
+
+    /// <summary>Accepts a previously claimed confirmation only with correlated PNA inquiry evidence.</summary>
+    internal Task<bool> PersistRecoveredPardakhtNovinAsync(PaymentAttempt snapshot, PardakhtNovinInquiryResult result,
+        CancellationToken ct)
+    {
+        RequireIndependentUnitOfWork();
+        if (adapter.SystemName != PardakhtNovinProvider.SystemName || snapshot.ProviderSystemName != adapter.SystemName ||
+            result?.HasConfirmedEvidence != true || result.ReportedAmount != snapshot.GatewayAmount ||
+            !PardakhtNovinClient.IsSafeToken(snapshot.Authority))
+        {
+            return Task.FromResult(false);
+        }
+
+        return PersistRecoveredEvidenceAsync(snapshot, result.BankStatus, result.ReferenceId, ct);
+    }
+
+    private async Task<bool> PersistRecoveredEvidenceAsync(PaymentAttempt snapshot, int? status, string referenceId,
+        CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var attempt = await ReadCallbackAttemptAsync(snapshot.StoreId, snapshot.PublicId, ct);
+        if (attempt == null || attempt.Revision != snapshot.Revision ||
+            attempt.Status is not (PaymentAttemptStatus.Unknown or PaymentAttemptStatus.Verifying) ||
+            !attempt.HoldsOrderReservation || !attempt.ConfirmationStartedOnUtc.HasValue ||
+            !OnlinePaymentPolicy.HasExactRialGatewayAmount(attempt) ||
+            (attempt.ConfirmationReportedAmount.HasValue && attempt.ConfirmationReportedAmount != attempt.GatewayAmount) ||
+            (attempt.ConfirmationReferenceId != null && attempt.ConfirmationReferenceId != referenceId) ||
+            await db.Set<PaymentAttempt>().AsNoTracking().AnyAsync(x =>
+                x.Id != attempt.Id && x.ProviderSystemName == attempt.ProviderSystemName &&
+                x.MerchantAccountId == attempt.MerchantAccountId && x.ReferenceId == referenceId, ct))
+        {
+            return false;
+        }
+
+        try
+        {
+            db.Attach(attempt);
+            var now = DateTime.UtcNow;
+            if (attempt.Status == PaymentAttemptStatus.Verifying && !attempt.ConfirmationObservedOnUtc.HasValue)
+            {
+                attempt.RecordConfirmationObservation(status, referenceId, null, true, now);
+            }
+            attempt.RecordVerifiedPayment(attempt.Authority, referenceId, attempt.GatewayAmount,
+                PaymentAmountUnit.Rial, now);
+            await PersistAttemptAndCommitAsync(attempt, transaction, ct);
+            return true;
         }
         finally
         {

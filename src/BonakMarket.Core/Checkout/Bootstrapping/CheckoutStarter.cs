@@ -10,6 +10,7 @@ using BonakMarket.Core.Checkout.Rules;
 using BonakMarket.Core.Checkout.Shipping;
 using BonakMarket.Core.Checkout.Shipping.Rules;
 using BonakMarket.Core.Checkout.Shipping.Scheduling;
+using BonakMarket.Core.Checkout.ShoppingLists;
 using BonakMarket.Core.Checkout.Tax;
 using BonakMarket.Core.Identity.Rules;
 using BonakMarket.Core.Rules;
@@ -40,6 +41,7 @@ internal sealed class CheckoutStarter : StarterBase
         builder.RegisterType<OrderProcessingService>().As<IOrderProcessingService>().InstancePerLifetimeScope();
         builder.RegisterType<ShoppingCartValidator>().As<IShoppingCartValidator>().InstancePerLifetimeScope();
         builder.RegisterType<ShoppingCartService>().As<IShoppingCartService>().InstancePerLifetimeScope();
+        builder.RegisterType<ShoppingListService>().As<IShoppingListService>().InstancePerLifetimeScope();
         builder.RegisterType<GiftCardService>().As<IGiftCardService>().InstancePerLifetimeScope();
         builder.RegisterType<ShippingService>().As<IShippingService>().InstancePerLifetimeScope();
         builder.RegisterType<DeliveryScheduleConfigurationService>().As<IDeliveryScheduleConfigurationService>().InstancePerLifetimeScope();

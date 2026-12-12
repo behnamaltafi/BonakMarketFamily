@@ -176,13 +176,17 @@ public class SwaggerContractTests
             "/checkout/sessions/{id}/payment-method", "/checkout/sessions/{id}/review",
             "/checkout/sessions/{id}/confirm", "/checkout/sessions/{id}/confirmation",
             "/products/{productId}/reviews", "/orders/{id}/browser-actions", "/orders/{id}/payment-status", "/cart/gift-cards",
-            "/products/{productId}/share", "/wishlist/share" })
+            "/products/{productId}/share", "/wishlist/share", "/saved-lists", "/saved-lists/{listId}",
+            "/saved-lists/{listId}/items", "/saved-lists/{listId}/items/{itemId}",
+            "/saved-lists/{listId}/items/{itemId}/cart", "/saved-lists/{listId}/cart" })
         {
             var key = "/api/storefront/v1" + path;
             Assert.That(storefront.Paths.ContainsKey(key), Is.True, key);
             foreach (var operation in storefront.Paths[key].Operations.Values)
                 Assert.That(operation.Security.Count, Is.EqualTo(1), key);
         }
+        Assert.That(storefront.Paths["/api/storefront/v1/saved-lists"].Operations[OperationType.Post].Responses.ContainsKey("201"), Is.True);
+        Assert.That(storefront.Paths["/api/storefront/v1/saved-lists/{listId}"].Operations[OperationType.Delete].Responses.ContainsKey("204"), Is.True);
         var actualOperations = storefront.Paths.SelectMany(path => path.Value.Operations.Keys
             .Select(verb => verb.ToString().ToUpperInvariant() + " " +
                 path.Key.Substring("/api/storefront/v1/".Length).ToLowerInvariant())).ToArray();

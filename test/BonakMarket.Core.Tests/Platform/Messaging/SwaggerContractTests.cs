@@ -385,6 +385,10 @@ public class SwaggerContractTests
         Assert.That(storefront.Components.Schemas["CartTransferDto"].Properties.Keys, Does.Contain("sourceRemoved"));
         foreach (var route in new[] { "/cart/items", "/cart/total", "/wishlist/items" })
             Assert.That(storefront.Paths["/api/storefront/v1" + route].Operations[OperationType.Get].Deprecated, Is.True);
+        var cancel = storefront.Paths["/api/storefront/v1/orders/{id}/cancel"].Operations[OperationType.Post];
+        Assert.That(cancel.RequestBody, Is.Null);
+        Assert.That(cancel.Responses.Keys, Does.Contain("200").And.Contain("404").And.Contain("409").And.Contain("503"));
+        Assert.That(storefront.Components.Schemas["OrderCancellationDto"].Properties.Keys, Does.Contain("orderId").And.Contain("orderStatus"));
         var reorder = storefront.Paths["/api/storefront/v1/orders/{id}/reorder"].Operations[OperationType.Post];
         Assert.That(reorder.Responses.Keys, Does.Contain("200").And.Not.Contain("204"));
         Assert.That(storefront.Components.Schemas["OrderProductPreviewDto"].Properties.Keys, Does.Contain("sku").And.Contain("thumbnailUrl"));

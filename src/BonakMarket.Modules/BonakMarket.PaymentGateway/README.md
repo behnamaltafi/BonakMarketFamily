@@ -51,12 +51,22 @@ and token. The public inquiry endpoint is known, but its exact REST wire version
 is not confirmed. The result is deliberately not persisted as verified evidence,
 never updates order/reservation, and shows only a status and correlated amount.
 
-Mellat reversal and refund wire methods are internal and not exposed to admin,
-checkout or scheduled jobs. Refund code 0 is initial acceptance only, not a
-completed refund. A separate durable financial operation record, aggregate
-refundable-amount reservation and the bank's separate refund inquiry contract
-are required before enabling live refund actions. Native synchronous refund flags
-remain false. No reversal or refund may be retried on timeout.
+Mellat refund administration is available from the payment details page.
+The new PaymentRefund table stores one active reserved intent per original
+payment. The operator creates a whole-rial draft, optionally cancels it
+before submission, or explicitly submits it once using its durable request ID.
+Submission is gated by a separate version-bound refund contract flag (off
+for all existing credentials). Code 0 with tracking is Pending, never
+completed. Unknown or pending holds the reservation indefinitely; there is
+no automatic retry. A different authorized operator may apply a final result
+from an independently verified official bank report, including request ID,
+amount and tracking/evidence reference. This is manual reconciliation, not
+an implemented bank refund inquiry. Native order refund bookkeeping runs in
+the same transaction as the ledger's completed transition and refuses any
+order/amount divergence. Do not use native offline refunds or external
+refund writers for the same payments; cross-path concurrency is a release
+blocker. Native synchronous refund flags remain false. Reversal remains
+wire-only until its durable lifecycle and finality rules are verified.
 
 ## Customer API (after end-to-end verification)
 

@@ -189,6 +189,106 @@ public sealed class PaymentGatewayAdminController(PaymentGatewayAdminService con
         return View(model);
     }
 
+    [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Refunds(Guid paymentId, int page,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        if (store == null || paymentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        int actor = Services.WorkContext.CurrentCustomer.Id;
+        var model = await refunds.GetPageAsync(store.Id, paymentId, page, actor, ct);
+        if (model == null)
+        {
+            return NotFound();
+        }
+
+        model.CanManage = await CanManageRefundsAsync();
+        return View(model);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> CreateRefund(Guid paymentId, Guid key, long amount,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+        => await RunRefundActionAsync(paymentId,
+            (storeId, actor) => refunds.CreateAsync(storeId, paymentId, key, amount, actor, ct), ct);
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> CancelRefund(Guid paymentId, Guid refundId, Guid revision,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+        => await RunRefundActionAsync(paymentId,
+            (storeId, actor) => refunds.CancelAsync(storeId, paymentId, refundId, revision, actor, ct), ct);
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> SubmitRefund(Guid paymentId, Guid refundId, Guid revision, bool acknowledge,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+        => await RunRefundActionAsync(paymentId,
+            (storeId, actor) => acknowledge
+                ? refunds.SubmitAsync(storeId, paymentId, refundId, revision, actor, ct)
+                : Task.FromResult(false), ct);
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> ReviewRefund(Guid paymentId, Guid refundId, Guid revision,
+        long bankRequestId, long amount, string outcome, string tracking, string evidence, bool acknowledge,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+        => await RunRefundActionAsync(paymentId,
+            (storeId, actor) => acknowledge && (outcome is "completed" or "not-executed")
+                ? refunds.ReviewAsync(storeId, paymentId, refundId, revision, bankRequestId, amount,
+                    outcome == "completed", tracking, evidence, actor, ct)
+                : Task.FromResult(false), ct);
+
+    private async Task<bool> CanManageRefundsAsync()
+        => await permissions.AuthorizeAsync(Permissions.Configuration.PaymentMethod.Read) &&
+            await permissions.AuthorizeAsync(Permissions.Configuration.PaymentMethod.Update) &&
+            await permissions.AuthorizeAsync(Permissions.Order.Read) &&
+            await permissions.AuthorizeAsync(Permissions.Order.Update);
+
+    private async Task<IActionResult> RunRefundActionAsync(Guid paymentId, Func<int, int, Task<bool>> action, CancellationToken ct)
+    {
+        if (!await CanManageRefundsAsync())
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        if (store == null || paymentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        bool success = false;
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                success = await action(store.Id, Services.WorkContext.CurrentCustomer.Id);
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                // A failed/uncertain financial operation must be checked in history, not retried.
+            }
+        }
+
+        if (success)
+        {
+            NotifySuccess(T(ResourcePrefix + "Refund.Saved"));
+        }
+        else
+        {
+            NotifyError(T(ResourcePrefix + "Refund.NotSaved"));
+        }
+
+        return RedirectToAction(nameof(Refunds), new { paymentId });
+    }
+
     [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
     public async Task<IActionResult> Inquiry(Guid paymentId,
         [FromServices] PaymentHistoryQueries queries, [FromServices] IPardakhtNovinInquiryService inquiry, CancellationToken ct)

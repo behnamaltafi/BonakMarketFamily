@@ -10,6 +10,10 @@
     <div class="options">
         <a asp-action="History" asp-route-provider="@Model.Provider" class="btn btn-secondary">@T("Plugins.PaymentGateway.History.Title")</a>
         <a asp-controller="Order" asp-action="Edit" asp-route-id="@Model.OrderId" asp-area="Admin" class="btn btn-outline-primary">@T("Plugins.PaymentGateway.History.OpenOrder")</a>
+        @if (Model.Provider == PaymentGatewayCatalog.Behpardakht)
+        {
+            <a asp-action="Refunds" asp-route-paymentId="@Model.PaymentId" class="btn btn-outline-primary">@T("Plugins.PaymentGateway.Refund.Title")</a>
+        }
     </div>
 </div>
 <partial name="_Navigation" />

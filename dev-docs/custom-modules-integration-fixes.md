@@ -83,3 +83,14 @@ Sources: https://wordpress.org/plugins/pars-kit/ (PNA endpoints; request/respons
 ### Phase 13 — durable refund foundation
 
 Approved module schema extension: PaymentRefund / PaymentRefundMap and FluentMigrator RefundFoundation. Native Order.RefundedAmount remains authoritative for applied refunds. PaymentAttempt keeps the original payment identity; ReturnCase concerns returned items, not a financial transfer. OrderNote has no safe unique request ID or concurrency token. The new intent uses a stable bank request ID derived from the persisted row identity in a disjoint Int64 namespace, unique idempotency key and filtered active reservation, status, audit actors and concurrency token. Pending/unknown responses retain the reservation. Existing native partial/full refund APIs are synchronous and cannot represent a pending PSP response. No schema execution. Domain tests and existing isolated migrated SQL fixture updated; not run.
+
+### Phase 14 — Mellat refund administration
+
+| Requirement | Native source | Decision | Verification |
+| --- | --- | --- | --- |
+| Draft and history | PaymentGatewayAdminController, PaymentAttempt/Map, Order.RefundedAmount | Store-scoped native admin permission and antiforgery; durable refund intent, single active reservation and key replay; exact paid native order and prior applied ledger balance required. | Domain tests and relational fixtures |
+| Submit once | BehpardakhtClient.SubmitRefundAsync, MerchantCredentialStore, existing payment transaction pattern | Version-bound independent refund contract flag defaults false; claim and check before external call, no transaction across HTTP, no retry; duplicate tracking/timeout pending or unknown. | Fake transport and SQL tests |
+| Final accounting | IOrderProcessingService.RefundOfflineAsync/PartiallyRefundOfflineAsync | Separate authorized operator attests independent official report; exact request ID/amount/tracking; reuse native bookkeeping without PSP call, atomic ledger/order update. Native partial method always sets PartiallyRefunded, so exact final balance normalizes to Refunded in same transaction. | SQL tests; native real side effects need staging |
+| Automatic finality | Mellat guide v1.39 refers to separate refund inquiry document | Not inferred from code 0; no automatic refund result lookup or retry. Reversal transport stays unwired. | Obtain final inquiry contract and real merchant validation |
+
+Operational caveat: native offline and external refund writers cannot be universally blocked from this module alone. Do not enable refund submission until exclusive workflow and ACL controls are validated. The existing immutable merchant history freeze is retained. No actual bank call, Build, Test or migration execution.

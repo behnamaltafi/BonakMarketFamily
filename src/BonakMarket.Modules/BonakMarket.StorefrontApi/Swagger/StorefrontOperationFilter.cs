@@ -21,6 +21,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         var method = context.ApiDescription.HttpMethod;
         var section = route.Split('/')[0];
         var tag = route.EndsWith("/share") ? "Sharing" :
+            route.StartsWith("me/feedbacks") ? "Feedback" :
             route.Contains("/reviews") ? "Reviews" :
             route.Contains("/return-options") || route.Contains("/returns") ? "Returns" :
             route.Contains("/shipments") ? "Shipments" :
@@ -275,6 +276,8 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             AddResponse(operation, "404", "Resource not found in the current customer/store scope.");
             AddResponse(operation, "422", "Native business validation failed.");
         }
+        if (tag == "Feedback" && method == "POST")
+            AddResponse(operation, "409", "Conversation is closed, request key conflicts or revision is stale.");
         if (section == "saved-lists")
         {
             AddResponse(operation, "404", "Owned list, selection or visible product not found.");

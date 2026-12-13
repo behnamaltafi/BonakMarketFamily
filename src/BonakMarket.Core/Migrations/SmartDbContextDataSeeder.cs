@@ -108,6 +108,57 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
 
     public void MigrateLocaleResources(LocaleResourcesBuilder builder)
     {
+        builder.AddOrUpdate("Permissions.DisplayName.Feedback").Value("Customer feedback").Value("fa", "درخواست‌های مشتریان");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Title").Value("Customer feedback").Value("fa", "درخواست‌های مشتریان");
+        builder.AddOrUpdate("Admin.CustomerFeedback.All").Value("All").Value("fa", "همه");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Filter").Value("Filter").Value("fa", "فیلتر");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Empty").Value("No conversations found.").Value("fa", "درخواستی یافت نشد.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Previous").Value("Previous").Value("fa", "قبلی");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Next").Value("Next").Value("fa", "بعدی");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Staff").Value("Support").Value("fa", "پشتیبانی");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Customer").Value("Customer").Value("fa", "مشتری");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Reply").Value("Send reply").Value("fa", "ارسال پاسخ");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Close").Value("Close").Value("fa", "بستن");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Reopen").Value("Reopen").Value("fa", "بازگشایی");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Status.PendingAdmin").Value("Waiting for support").Value("fa", "در انتظار پاسخ پشتیبانی");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Status.PendingCustomer").Value("Waiting for customer").Value("fa", "در انتظار پاسخ مشتری");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Status.Closed").Value("Closed").Value("fa", "بسته شده");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Type.Suggestion").Value("Suggestion").Value("fa", "پیشنهاد");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Type.Complaint").Value("Complaint").Value("fa", "شکایت");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Type.OrderIssue").Value("Order issue").Value("fa", "مشکل سفارش");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Type.PaymentIssue").Value("Payment issue").Value("fa", "مشکل پرداخت");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Type.DeliveryIssue").Value("Delivery issue").Value("fa", "مشکل ارسال");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Type.General").Value("General").Value("fa", "سایر موارد");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Error.InvalidInput").Value("Check the message and try again.").Value("fa", "متن پیام را بررسی کنید.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Error.Conflict").Value("The conversation changed. Reload and retry.").Value("fa", "مکالمه تغییر کرده است. دوباره بررسی کنید.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Error.Closed").Value("Reopen the conversation before replying.").Value("fa", "قبل از پاسخ، درخواست را بازگشایی کنید.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.Id").Value("Ticket ID").Value("fa", "شناسه درخواست")
+            .Hint("Ticket ID.").Hint("fa", "شناسه درخواست.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.CustomerId").Value("Customer ID").Value("fa", "شناسه مشتری")
+            .Hint("Customer ID.").Hint("fa", "شناسه مشتری.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.StoreId").Value("Store ID").Value("fa", "شناسه فروشگاه")
+            .Hint("Store ID.").Hint("fa", "شناسه فروشگاه.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.OrderId").Value("Order ID").Value("fa", "شناسه سفارش")
+            .Hint("Order ID.").Hint("fa", "شناسه سفارش.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.Subject").Value("Subject").Value("fa", "موضوع")
+            .Hint("Subject.").Hint("fa", "موضوع.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.Type").Value("Type").Value("fa", "نوع")
+            .Hint("Type.").Hint("fa", "نوع.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.Status").Value("Status").Value("fa", "وضعیت")
+            .Hint("Status.").Hint("fa", "وضعیت.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.Revision").Value("Revision").Value("fa", "نسخه")
+            .Hint("Revision.").Hint("fa", "نسخه.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.UpdatedOn").Value("Last updated").Value("fa", "آخرین تغییر")
+            .Hint("Last updated.").Hint("fa", "آخرین تغییر.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.SenderId").Value("Sender ID").Value("fa", "شناسه فرستنده")
+            .Hint("Sender ID.").Hint("fa", "شناسه فرستنده.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.IsStaff").Value("Support message").Value("fa", "پیام پشتیبانی")
+            .Hint("Support message.").Hint("fa", "پیام پشتیبانی.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.Message").Value("Message").Value("fa", "متن پیام")
+            .Hint("Message.").Hint("fa", "متن پیام.");
+        builder.AddOrUpdate("Admin.CustomerFeedback.Fields.CreatedOn").Value("Created on").Value("fa", "زمان ثبت")
+            .Hint("Created on.").Hint("fa", "زمان ثبت.");
+
         builder.AddOrUpdate("Admin.Configuration.Languages.GermanNotSupported")
             .Value("German is no longer a supported application language.")
             .Value("fa", "زبان آلمانی دیگر در این سامانه پشتیبانی نمی‌شود.");

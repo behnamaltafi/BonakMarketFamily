@@ -14,6 +14,7 @@
   <LocaleResource Name="Plugins.StorefrontApi.InvalidSpecification" AppendRootKey="false"><Value>یک مشخصه موجود انتخاب کنید.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.InvalidQuantityUnit" AppendRootKey="false"><Value>یک واحد فروش موجود انتخاب کنید.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.PackageSpecificationRequired" AppendRootKey="false"><Value>پیش از فعال‌سازی واحد فروش بسته، مشخصه تعداد بسته را انتخاب کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.Permissions.DisplayName.Storefront.Feedback" AppendRootKey="false"><Value>درخواست‌های مشتریان</Value></LocaleResource>
   <LocaleResource Name="Plugins.Permissions.DisplayName.Storefront.Notifications" AppendRootKey="false"><Value>اعلان‌های مشتری</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Title" AppendRootKey="false"><Value>ثبت سفارش</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Message" AppendRootKey="false"><Value>سفارش شما ثبت شد.</Value></LocaleResource>

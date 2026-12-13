@@ -1,0 +1,24 @@
+using BonakMarket.Core.Checkout.Orders;
+using BonakMarket.Data.Hooks;
+
+namespace BonakMarket.Core.Messaging;
+
+/// <summary>A private, durable notification of an order milestone.</summary>
+[Hookable(false)]
+public sealed class CustomerNotification : BaseEntity
+{
+    /// <summary>Customer who owned the order when the milestone was recorded.</summary>
+    public int CustomerId { get; set; }
+    /// <summary>Store in which the milestone was recorded.</summary>
+    public int StoreId { get; set; }
+    /// <summary>Native order identifier.</summary>
+    public int OrderId { get; set; }
+    /// <summary>Native order associated with the notification.</summary>
+    public Order Order { get; set; }
+    /// <summary>Immutable milestone type.</summary>
+    public CustomerNotificationKind Kind { get; set; }
+    /// <summary>UTC time at which the milestone was recorded.</summary>
+    public DateTime CreatedOnUtc { get; set; }
+    /// <summary>UTC time of first read, or null when unread.</summary>
+    public DateTime? ReadOnUtc { get; set; }
+}

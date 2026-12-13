@@ -14,4 +14,17 @@
   <LocaleResource Name="Plugins.StorefrontApi.InvalidSpecification" AppendRootKey="false"><Value>یک مشخصه موجود انتخاب کنید.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.InvalidQuantityUnit" AppendRootKey="false"><Value>یک واحد فروش موجود انتخاب کنید.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.PackageSpecificationRequired" AppendRootKey="false"><Value>پیش از فعال‌سازی واحد فروش بسته، مشخصه تعداد بسته را انتخاب کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.Permissions.DisplayName.Storefront.Notifications" AppendRootKey="false"><Value>اعلان‌های مشتری</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Title" AppendRootKey="false"><Value>ثبت سفارش</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Message" AppendRootKey="false"><Value>سفارش شما ثبت شد.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.payment_confirmed.Title" AppendRootKey="false"><Value>تأیید پرداخت</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.payment_confirmed.Message" AppendRootKey="false"><Value>وضعیت پرداخت سفارش شما به پرداخت‌شده تغییر کرد.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_shipped.Title" AppendRootKey="false"><Value>ارسال سفارش</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_shipped.Message" AppendRootKey="false"><Value>تمام اقلام سفارش شما ارسال‌شده ثبت شدند.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_delivered.Title" AppendRootKey="false"><Value>تحویل سفارش</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_delivered.Message" AppendRootKey="false"><Value>وضعیت سفارش شما به تحویل‌شده تغییر کرد.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Title" AppendRootKey="false"><Value>لغو سفارش</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>وضعیت سفارش شما به لغوشده تغییر کرد.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>به‌روزرسانی سفارش</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>وضعیت جدیدی برای سفارش شما ثبت شد.</Value></LocaleResource>
 </Language>

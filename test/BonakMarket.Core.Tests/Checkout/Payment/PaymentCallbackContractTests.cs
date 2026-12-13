@@ -41,7 +41,7 @@ public sealed class PaymentCallbackContractTests
     {
         var http = new DefaultHttpContext();
         http.Request.Scheme = "https";
-        var controller = new PaymentCallbackController(null, null)
+        var controller = new PaymentCallbackController(null)
         {
             ControllerContext = new ControllerContext { HttpContext = http }
         };
@@ -59,6 +59,23 @@ public sealed class PaymentCallbackContractTests
         Assert.That(http.Response.Headers["Referrer-Policy"].ToString(), Is.EqualTo("no-referrer"));
         http.Request.Scheme = "http";
         Assert.That(await controller.Zarinpal(id, CancellationToken.None), Is.TypeOf<BadRequestResult>());
+    }
+
+    [Test]
+    public void Browser_result_is_persian_without_database_or_payment_services()
+    {
+        var http = new DefaultHttpContext();
+        http.Request.Scheme = "https";
+        var controller = new PaymentCallbackController(null)
+        {
+            ControllerContext = new ControllerContext { HttpContext = http }
+        };
+
+        var response = (ContentResult)controller.Result();
+        Assert.That(response.ContentType, Is.EqualTo("text/plain; charset=utf-8"));
+        Assert.That(response.Content, Does.Match(@"[\u0600-\u06FF]"));
+        Assert.That(response.Content, Does.Not.Contain("Payment status"));
+        Assert.That(http.Response.Headers.CacheControl.ToString(), Is.EqualTo("no-store"));
     }
 
     [Test]

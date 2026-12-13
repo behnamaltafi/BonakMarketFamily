@@ -280,4 +280,26 @@
     <LocaleResource Name="ApiErrors.cart_product_invalid"><Value>The selected product or configuration is unavailable.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.cart_quantity_invalid"><Value>Review the permitted quantity and stock of the product.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.cart_address_country_invalid"><Value>The address country is not allowed for this order.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_length_range"><Value>Enter between {0} and {1} characters.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_exact_length"><Value>Enter exactly {0} characters.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_max_items"><Value>The maximum allowed number of items is {0}.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_min_items"><Value>The minimum allowed number of items is {0}.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_number"><Value>Enter a valid number.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_choice"><Value>Select a valid option.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_body_required"><Value>The request body is required.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_json"><Value>The request body has an invalid JSON format.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_type"><Value>The value does not match the expected data type.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_compare"><Value>The values do not match.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_date"><Value>Enter a valid date.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_phone"><Value>Enter a valid phone number.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_url"><Value>Enter a valid URL.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_category_ids"><Value>Select valid category identifiers.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_brand_ids"><Value>Select valid brand identifiers.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_specification_ids"><Value>Select valid specification option identifiers.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_price_range"><Value>Enter a valid price range.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_sort"><Value>Select a valid sort order.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_date_range"><Value>The start date must be earlier than the end date.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_order_total_range"><Value>Enter a valid order total range.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.historical_currency_required"><Value>Select the original order currency for total filters or sorting.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_otp_format"><Value>Enter a six-digit verification code.</Value></LocaleResource>
 </Language>

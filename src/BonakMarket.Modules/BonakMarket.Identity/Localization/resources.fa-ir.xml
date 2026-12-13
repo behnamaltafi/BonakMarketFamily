@@ -280,4 +280,26 @@
     <LocaleResource Name="ApiErrors.cart_product_invalid"><Value>محصول یا ترکیب انتخاب‌شده در دسترس نیست.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.cart_quantity_invalid"><Value>تعداد مجاز و موجودی محصول را بررسی کنید.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.cart_address_country_invalid"><Value>کشور آدرس برای این سفارش مجاز نیست.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_length_range"><Value>طول متن باید بین {0} و {1} نویسه باشد.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_exact_length"><Value>دقیقاً {0} نویسه وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_max_items"><Value>حداکثر تعداد اقلام مجاز {0} است.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_min_items"><Value>حداقل تعداد اقلام مجاز {0} است.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_number"><Value>عدد معتبر وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_choice"><Value>گزینه معتبر انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_body_required"><Value>ارسال محتوای درخواست الزامی است.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_json"><Value>ساختار محتوای درخواست معتبر نیست.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_type"><Value>نوع داده واردشده با نوع مورد انتظار مطابقت ندارد.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_compare"><Value>مقادیر واردشده با یکدیگر مطابقت ندارند.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_date"><Value>تاریخ معتبر وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_phone"><Value>شماره تلفن معتبر وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.validation_url"><Value>نشانی اینترنتی معتبر وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_category_ids"><Value>شناسه‌های معتبر دسته‌بندی را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_brand_ids"><Value>شناسه‌های معتبر برند را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_specification_ids"><Value>شناسه‌های معتبر گزینه‌های مشخصات را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_price_range"><Value>بازه قیمت معتبر وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_sort"><Value>روش مرتب‌سازی معتبر انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_date_range"><Value>تاریخ شروع باید پیش از تاریخ پایان باشد.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_order_total_range"><Value>بازه مبلغ سفارش معتبر وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.historical_currency_required"><Value>برای فیلتر یا مرتب‌سازی مبلغ، واحد پول اصلی سفارش را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_otp_format"><Value>کد تأیید شش‌رقمی وارد کنید.</Value></LocaleResource>
 </Language>

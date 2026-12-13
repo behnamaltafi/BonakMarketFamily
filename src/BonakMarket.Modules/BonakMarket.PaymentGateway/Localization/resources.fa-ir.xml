@@ -246,4 +246,8 @@
     <LocaleResource Name="Refund.State.Cancelled"><Value>لغوشده پیش از ارسال</Value></LocaleResource>
     <LocaleResource Name="Fields.RefundContractConfirmed"><Value>تأیید قرارداد استرداد و فرایند تطبیق</Value></LocaleResource>
     <LocaleResource Name="Fields.RefundContractConfirmed.Hint"><Value>فقط پس از تأیید قابلیت استرداد پایانه، انحصاری بودن شناسه درخواست‌ها، دسترسی به گزارش قطعی بانک و کنترل استرداد آفلاین یا خارج از سامانه فعال کنید. تنظیمات تاریخی تغییر نمی‌کنند.</Value></LocaleResource>
+    <LocaleResource Name="Customer.PaymentFailed"><Value>این تلاش برای پرداخت موفق نبود. پیش از تلاش مجدد وضعیت سفارش خود را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="Customer.PaymentCancelled"><Value>این تلاش برای پرداخت لغو شده است. وضعیت سفارش خود را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="Customer.PaymentExpired"><Value>مهلت این تلاش برای پرداخت پایان یافته است. وضعیت سفارش خود را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="Customer.PaymentPendingReview"><Value>نتیجه پرداخت در حال بررسی است. تا مشخص شدن وضعیت سفارش، پرداخت دیگری انجام ندهید.</Value></LocaleResource>
 </Language>

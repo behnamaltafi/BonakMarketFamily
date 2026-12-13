@@ -246,4 +246,8 @@
     <LocaleResource Name="Refund.State.Cancelled"><Value>Cancelled before submission</Value></LocaleResource>
     <LocaleResource Name="Fields.RefundContractConfirmed"><Value>Confirmed refund contract and reconciliation procedure</Value></LocaleResource>
     <LocaleResource Name="Fields.RefundContractConfirmed.Hint"><Value>Enable only after confirming PSP refund eligibility, exclusive request IDs, final bank report access and controls over native offline or external refunds. Historical credentials remain unchanged.</Value></LocaleResource>
+    <LocaleResource Name="Customer.PaymentFailed"><Value>This payment attempt was unsuccessful. Check your order before retrying.</Value></LocaleResource>
+    <LocaleResource Name="Customer.PaymentCancelled"><Value>This payment attempt was cancelled. Check your order status.</Value></LocaleResource>
+    <LocaleResource Name="Customer.PaymentExpired"><Value>This payment attempt has expired. Check your order status.</Value></LocaleResource>
+    <LocaleResource Name="Customer.PaymentPendingReview"><Value>The payment outcome is being checked. Do not start another payment until the order status is known.</Value></LocaleResource>
 </Language>

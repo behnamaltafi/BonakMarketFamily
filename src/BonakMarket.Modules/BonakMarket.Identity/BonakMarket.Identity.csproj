@@ -13,6 +13,6 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Localization/resources.fa-ir.xml" LogicalName="BonakMarket.Identity.CustomerApiResources.fa-ir.xml" />
+    <EmbeddedResource Include="Localization/resources.fa-ir.xml" LogicalName="BonakMarket.Identity.CustomerApiResources.fa-ir.xml" WithCulture="false" />
   </ItemGroup>
 </Project>

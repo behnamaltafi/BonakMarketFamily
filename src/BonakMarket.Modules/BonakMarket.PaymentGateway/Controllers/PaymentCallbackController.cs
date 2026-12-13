@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Primitives;
-using BonakMarket.Core.Localization;
 using BonakMarket.PaymentGateway.Services;
 using BonakMarket.StorefrontApi.Services;
 
@@ -20,7 +19,7 @@ namespace BonakMarket.PaymentGateway.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [RequestSizeLimit(16384)]
 [RequestFormLimits(ValueCountLimit = 32, KeyLengthLimit = 64, ValueLengthLimit = 1024)]
-public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoints, ILocalizationService localization) : ControllerBase
+public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoints) : ControllerBase
 {
     [HttpPost("payments/callback/pardakhtnovin/{paymentId:guid}")]
     public Task<IActionResult> PardakhtNovin(Guid paymentId, CancellationToken ct)
@@ -105,10 +104,7 @@ public sealed class PaymentCallbackController(StorefrontPaymentEndpoints endpoin
     {
         SetSecurityHeaders();
         if (!Request.IsHttps) return BadRequest();
-        const string fallback = "Payment status is not confirmed by this page. Return to the shop or app to check your order.";
-        var message = localization.GetResource("Plugins.PaymentGateway.Callback.ReturnMessage",
-            logIfNotFound: false, defaultValue: fallback);
-        return Content(message, "text/plain; charset=utf-8");
+        return Content(PaymentCustomerMessages.ReturnMessage, "text/plain; charset=utf-8");
     }
 
     private void SetSecurityHeaders()

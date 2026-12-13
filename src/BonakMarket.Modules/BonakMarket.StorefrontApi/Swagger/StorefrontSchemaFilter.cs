@@ -50,7 +50,7 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
                 value.Description = "Persian display messages in the same order as warnings. Use these for display; warnings may retain stable machine codes.";
             else if (name == "blockerMessages")
                 value.Description = "Persian display messages in the same order as the stable blocker codes.";
-            else if (name == "message" && type.Name is ("ProductQuoteDto" or "SavedListCopyLineDto" or "GuestCartConflictDto"))
+            else if (name == "message" && type.Name is ("ProductQuoteDto" or "SavedListCopyLineDto" or "GuestCartConflictDto" or "StorefrontPaymentDto"))
                 value.Description = "Persian display message for the stable code.";
 
             DescribeMonetaryField(type.Name, name, value);

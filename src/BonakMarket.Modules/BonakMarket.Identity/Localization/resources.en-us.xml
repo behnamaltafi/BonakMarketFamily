@@ -257,4 +257,27 @@
     <LocaleResource Name="ApiErrors.validation_range"><Value>Enter a value between {0} and {1}.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.validation_max_length"><Value>Enter at most {0} characters.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.validation_min_length"><Value>Enter at least {0} characters.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.checkout_access_denied"><Value>You cannot proceed to checkout.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.credit_balance_requires_native_checkout"><Value>Complete checkout in the browser to use your credit balance.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_warning_review"><Value>Review your cart or order details before continuing.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.product_requires_configuration"><Value>Configure the product before adding it to your cart.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.unsupported_required_attribute"><Value>This product requires a configuration that is not supported here.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_variant_attribute"><Value>Select a valid product attribute.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.multiple_variant_values"><Value>Select only one value for this attribute.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_variant_value"><Value>Select a valid attribute value.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.category_not_found"><Value>The category was not found.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.brand_not_found"><Value>The brand was not found.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.notification_not_found"><Value>The notification was not found.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.price_rank_candidate_limit_exceeded"><Value>Narrow the product filters to sort by price metrics.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.order_total_changed"><Value>The order total changed. Review it again.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.order_currency_changed"><Value>The order currency changed. Review it again.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_billing_address"><Value>Enter a valid Iranian billing address.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_required_product"><Value>Add the required related product and review your cart.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_required_attribute"><Value>Complete the required product attributes.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_subtotal_limit"><Value>The cart subtotal is outside the permitted range.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_price_range"><Value>The entered product price is outside the permitted range.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_bundle_invalid"><Value>Review the selected bundle products and quantities.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_product_invalid"><Value>The selected product or configuration is unavailable.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_quantity_invalid"><Value>Review the permitted quantity and stock of the product.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_address_country_invalid"><Value>The address country is not allowed for this order.</Value></LocaleResource>
 </Language>

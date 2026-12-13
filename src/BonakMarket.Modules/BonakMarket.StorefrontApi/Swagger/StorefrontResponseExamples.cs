@@ -1,3 +1,4 @@
+using BonakMarket.Identity.Filters;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 
@@ -32,6 +33,7 @@ internal static class StorefrontResponseExamples
                     ["status"] = new OpenApiInteger(status),
                     ["code"] = new OpenApiString(ErrorCode(status)),
                     ["title"] = new OpenApiString(ErrorCode(status)),
+                    ["detail"] = new OpenApiString(CustomerApiWarningLocalizer.CodeMessage(ErrorCode(status))),
                     ["traceId"] = new OpenApiString("example-trace-id")
                 };
             }
@@ -46,6 +48,8 @@ internal static class StorefrontResponseExamples
         }
     }
 
+    private static string Display(string code) => System.Text.Json.JsonSerializer.Serialize(CustomerApiWarningLocalizer.CodeMessage(code));
+
     private static string Example(OpenApiSchema schema)
     {
         var name = schema?.Reference?.Id;
@@ -57,13 +61,13 @@ internal static class StorefrontResponseExamples
         return name switch
         {
             "GuestCartCreatedDto" => """{"guestCartToken":"EXAMPLE_ONLY","expiresOnUtc":"2030-01-01T10:00:00Z"}""",
-            "CartStateDto" => """{"revision":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","items":[],"summary":{"itemCount":0,"totalQuantity":0,"activeQuantity":0,"currencyCode":null,"subTotal":null,"subTotalDiscountAmount":null,"subTotalAfterDiscount":null,"orderDiscountAmount":null,"shippingAmount":null,"taxAmount":null,"taxInclusive":null,"giftCardAmount":null,"rewardPointsAmount":null,"redeemedRewardPoints":null,"creditBalanceAmount":null,"estimatedTotal":null,"payableTotal":null},"appliedCoupon":null,"appliedGiftCards":[],"useRewardPoints":false,"checkout":{"canStart":false,"shippingRequired":false,"blockers":["cart_empty","authentication_required"]},"warnings":[],"cartType":"guest"}""",
+            "CartStateDto" => """{"revision":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","items":[],"summary":{"itemCount":0,"totalQuantity":0,"activeQuantity":0,"currencyCode":null,"subTotal":null,"subTotalDiscountAmount":null,"subTotalAfterDiscount":null,"orderDiscountAmount":null,"shippingAmount":null,"taxAmount":null,"taxInclusive":null,"giftCardAmount":null,"rewardPointsAmount":null,"redeemedRewardPoints":null,"creditBalanceAmount":null,"estimatedTotal":null,"payableTotal":null},"appliedCoupon":null,"appliedGiftCards":[],"useRewardPoints":false,"checkout":{"canStart":false,"shippingRequired":false,"blockers":["cart_empty","authentication_required"],"blockerMessages":[""" + Display("cart_empty") + "," + Display("authentication_required") + """]},"warnings":[],"warningMessages":[],"cartType":"guest"}""",
             "SavedListSummaryDto" => """{"id":12,"name":"Weekly purchase","itemCount":0,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z"}""",
             "SavedListDetailDto" => """{"list":{"id":12,"name":"Weekly purchase","itemCount":0,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z"},"items":""" + EmptyPage + "}",
             "SavedListItemDto" => """{"id":15,"productId":37,"quantity":2,"variants":[],"product":null,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z"}""",
-            "SavedListCopyResultDto" => """{"status":"partial","items":[{"itemId":15,"productId":37,"status":"added","code":null,"warnings":[]},{"itemId":16,"productId":38,"status":"rejected","code":"cart_validation_failed","warnings":[]},{"itemId":17,"productId":39,"status":"not_attempted","code":null,"warnings":[]}],"cart":null,"reloadCartRequired":true}""",
-            "WishlistStateDto" => """{"revision":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","items":[],"itemCount":0,"totalQuantity":0,"warnings":[]}""",
-            "ProductQuoteDto" => """{"productId":37,"quantity":2,"isValid":true,"code":null,"pricing":{"currencyCode":"IRT","unitPrice":50000,"regularUnitPrice":55000,"lineTotal":100000,"discountAmount":10000,"lineDiscountAmount":10000,"taxInclusive":true},"warnings":[],"requiresCartValidation":true}""",
+            "SavedListCopyResultDto" => """{"status":"partial","items":[{"itemId":15,"productId":37,"status":"added","code":null,"warnings":[],"warningMessages":[]},{"itemId":16,"productId":38,"status":"rejected","code":"cart_validation_failed","message":""" + Display("cart_validation_failed") + ""","warnings":[],"warningMessages":[]},{"itemId":17,"productId":39,"status":"not_attempted","code":null,"warnings":[],"warningMessages":[]}],"cart":null,"reloadCartRequired":true}""",
+            "WishlistStateDto" => """{"revision":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","items":[],"itemCount":0,"totalQuantity":0,"warnings":[],"warningMessages":[]}""",
+            "ProductQuoteDto" => """{"productId":37,"quantity":2,"isValid":true,"code":null,"pricing":{"currencyCode":"IRT","unitPrice":50000,"regularUnitPrice":55000,"lineTotal":100000,"discountAmount":10000,"lineDiscountAmount":10000,"taxInclusive":true},"warnings":[],"warningMessages":[],"requiresCartValidation":true}""",
             "CheckoutReviewPreparedDto" => """{"sessionId":"00000000-0000-4000-8000-000000000001","revision":6}""",
             "CheckoutReviewDto" => """{"sessionId":"00000000-0000-4000-8000-000000000001","revision":6,"currencyCode":"IRT","payableTotal":125000,"cartFingerprint":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","canConfirm":true,"deliverySelection":null}""",
             "CheckoutConfirmationDto" => """{"sessionId":"00000000-0000-4000-8000-000000000001","status":"requiresReconciliation","orderId":null,"orderNumber":null,"paymentStatus":null,"requiresReconciliation":true,"nextAction":"pollConfirmation"}""",
@@ -73,7 +77,7 @@ internal static class StorefrontResponseExamples
             "FeedbackDetailDto" => """{"feedback":{"id":12,"subject":"Delivery question","type":5,"status":1,"orderId":37,"revision":1,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z","closedOnUtc":null},"messages":{"items":[{"id":15,"isStaff":false,"message":"When will my order arrive?","createdOnUtc":"2030-01-01T10:00:00Z"}],"page":1,"pageSize":20,"totalCount":1,"totalPages":1,"hasNextPage":false,"hasPreviousPage":false}}""",
             "NotificationUnreadCountDto" => """{"unreadCount":2}""",
             "OrderCancellationDto" => """{"orderId":37,"orderStatus":{"id":40,"code":"cancelled","title":"Cancelled"}}""",
-            "ReturnCreatedDto" => """{"orderId":37,"returnIds":[15],"items":[{"id":15,"orderItemId":42,"quantity":1,"reasonForReturn":"Example reason","requestedAction":"Example action","customerComments":null,"statusId":0,"createdOnUtc":"2030-01-01T05:00:00Z","status":{"id":0,"code":"pending","title":"Pending"},"orderId":37,"productId":37}],"warnings":[]}""",
+            "ReturnCreatedDto" => """{"orderId":37,"returnIds":[15],"items":[{"id":15,"orderItemId":42,"quantity":1,"reasonForReturn":"Example reason","requestedAction":"Example action","customerComments":null,"statusId":0,"createdOnUtc":"2030-01-01T05:00:00Z","status":{"id":0,"code":"pending","title":"Pending"},"orderId":37,"productId":37}],"warnings":[],"warningMessages":[]}""",
             "RewardPointsDto" => """{"balance":0,"history":""" + EmptyPage + "}",
             _ => null
         };

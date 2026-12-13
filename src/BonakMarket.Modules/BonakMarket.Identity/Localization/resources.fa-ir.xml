@@ -257,4 +257,27 @@
     <LocaleResource Name="ApiErrors.validation_range"><Value>مقدار باید بین {0} و {1} باشد.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.validation_max_length"><Value>حداکثر {0} نویسه وارد کنید.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.validation_min_length"><Value>حداقل {0} نویسه وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.checkout_access_denied"><Value>شما مجوز ثبت سفارش ندارید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.credit_balance_requires_native_checkout"><Value>برای استفاده از اعتبار حساب، ثبت سفارش را در مرورگر تکمیل کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_warning_review"><Value>پیش از ادامه، اطلاعات سبد خرید یا سفارش خود را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.product_requires_configuration"><Value>پیش از افزودن به سبد خرید، تنظیمات محصول را تکمیل کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.unsupported_required_attribute"><Value>این محصول به تنظیماتی نیاز دارد که در این بخش پشتیبانی نمی‌شوند.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_variant_attribute"><Value>ویژگی معتبر محصول را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.multiple_variant_values"><Value>برای این ویژگی فقط یک مقدار انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_variant_value"><Value>مقدار معتبر برای ویژگی محصول انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.category_not_found"><Value>دسته‌بندی موردنظر یافت نشد.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.brand_not_found"><Value>برند موردنظر یافت نشد.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.notification_not_found"><Value>اعلان موردنظر یافت نشد.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.price_rank_candidate_limit_exceeded"><Value>برای مرتب‌سازی بر اساس شاخص‌های قیمت، محدوده فیلتر محصولات را کوچک‌تر کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.order_total_changed"><Value>مبلغ سفارش تغییر کرده است. دوباره آن را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.order_currency_changed"><Value>واحد پول سفارش تغییر کرده است. دوباره آن را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.invalid_billing_address"><Value>آدرس صورتحساب معتبر در ایران وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_required_product"><Value>محصول مرتبط الزامی را اضافه و سبد خرید خود را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_required_attribute"><Value>ویژگی‌های الزامی محصول را تکمیل کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_subtotal_limit"><Value>جمع مبلغ سبد خرید خارج از محدوده مجاز است.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_price_range"><Value>قیمت واردشده محصول خارج از محدوده مجاز است.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_bundle_invalid"><Value>محصولات و تعداد اقلام بسته انتخاب‌شده را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_product_invalid"><Value>محصول یا ترکیب انتخاب‌شده در دسترس نیست.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_quantity_invalid"><Value>تعداد مجاز و موجودی محصول را بررسی کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.cart_address_country_invalid"><Value>کشور آدرس برای این سفارش مجاز نیست.</Value></LocaleResource>
 </Language>

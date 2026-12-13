@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc;
+using BonakMarket.StorefrontApi.Filters;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
 using BonakMarket.Data;
@@ -49,6 +51,8 @@ internal sealed class Startup : StarterBase
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, GuestCartModelConfigurer>();
         services.AddStorefrontSwagger();
         services.AddStorefrontJson();
+        services.AddScoped<StorefrontMessageFilter>();
+        services.Configure<MvcOptions>(options => options.Filters.AddService<StorefrontMessageFilter>());
     }
 
     public override void BuildPipeline(RequestPipelineBuilder builder)

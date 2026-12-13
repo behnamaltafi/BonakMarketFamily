@@ -1,4 +1,5 @@
 #nullable enable
+using System.Text.Json.Serialization;
 namespace BonakMarket.StorefrontApi.Models;
 
 /// <summary>Resumable checkout selections. The delivery selection references a separate provisional hold; never a payment authorization.</summary>
@@ -20,4 +21,12 @@ public sealed record CheckoutSessionDto(Guid Id, int Revision, string CartRevisi
     public bool CanReadReview { get; init; }
     /// <summary>Session to recover via GET confirmation, even when it differs from this draft.</summary>
     public Guid? ConfirmationSessionId { get; init; }
+
+    /// <summary>Persian display messages corresponding to warnings, in the same order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? WarningMessages { get; init; }
+
+    /// <summary>Persian display messages corresponding to the stable blocker codes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? BlockerMessages { get; init; }
 }

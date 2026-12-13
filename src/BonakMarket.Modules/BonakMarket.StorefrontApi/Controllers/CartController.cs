@@ -1,3 +1,4 @@
+using BonakMarket.Identity.Filters;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using BonakMarket.Core.Checkout.Cart;
@@ -32,7 +33,11 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
             return Ok(result.Warning == null ? state : state with { Warnings = state.Warnings.Append(result.Warning).Distinct().ToArray() });
         }
         var problem = new ProblemDetails { Status = result.Status, Title = result.Code };
-        if (result.Conflicts?.Count > 0) problem.Extensions["conflicts"] = result.Conflicts;
+        if (result.Conflicts?.Count > 0)
+            problem.Extensions["conflicts"] = result.Conflicts.Select(x => x with
+            {
+                Message = CustomerApiWarningLocalizer.CodeMessage(x.Code)
+            }).ToArray();
         return new ObjectResult(problem) { StatusCode = result.Status, ContentTypes = { "application/problem+json" } };
     }
 

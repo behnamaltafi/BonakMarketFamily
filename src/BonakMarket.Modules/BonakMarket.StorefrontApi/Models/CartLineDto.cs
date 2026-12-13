@@ -1,4 +1,5 @@
 #nullable enable
+using System.Text.Json.Serialization;
 namespace BonakMarket.StorefrontApi.Models;
 
 public sealed record CartLineDto(int Id, int ProductId, int Quantity, bool Active, int? ParentItemId,
@@ -11,4 +12,8 @@ public sealed record CartLineDto(int Id, int ProductId, int Quantity, bool Activ
     public string? ThumbnailUrl { get; init; }
     public string? LargeImageUrl { get; init; }
     public string? OriginalImageUrl { get; init; }
+
+    /// <summary>Persian display messages corresponding to warnings, in the same order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? WarningMessages { get; init; }
 }

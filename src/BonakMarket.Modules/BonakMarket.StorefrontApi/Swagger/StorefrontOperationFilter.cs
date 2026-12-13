@@ -453,14 +453,17 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                         ["status"] = new() { Type = "integer", Format = "int32" },
                         ["code"] = new() { Type = "string", Description = "Stable machine-readable error code." },
                         ["title"] = new() { Type = "string" },
-                        ["detail"] = new() { Type = "string", Nullable = true },
+                        ["detail"] = new() { Type = "string", Nullable = true, Description = "Persian display message for the error code." },
                         ["traceId"] = new() { Type = "string" },
                         ["errors"] = new() { Type = "object", AdditionalProperties = new OpenApiSchema
                             { Type = "array", Items = new OpenApiSchema { Type = "string" } } },
+                        ["errorCodes"] = new() { Type = "object", AdditionalProperties = new OpenApiSchema { Type = "array", Items = new OpenApiSchema { Type = "string" } } },
                         ["warnings"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
+                        ["warningMessages"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" }, Description = "Persian warning messages in the same order as warnings." },
                         ["blockers"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
+                        ["blockerMessages"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" }, Description = "Persian display messages corresponding to blockers." },
                         ["sessionId"] = new() { Type = "string", Format = "uuid", Description = "Checkout session to recover when placement is unresolved." },
-                        ["conflicts"] = new() { Type = "array", Items = new OpenApiSchema { Type = "object", Properties = new Dictionary<string, OpenApiSchema> { ["itemId"] = new() { Type = "integer" }, ["productId"] = new() { Type = "integer" }, ["code"] = new() { Type = "string" } } } }
+                        ["conflicts"] = new() { Type = "array", Items = new OpenApiSchema { Type = "object", Properties = new Dictionary<string, OpenApiSchema> { ["itemId"] = new() { Type = "integer" }, ["productId"] = new() { Type = "integer" }, ["code"] = new() { Type = "string" }, ["message"] = new() { Type = "string", Nullable = true } } } }
                     }
                 }
             };

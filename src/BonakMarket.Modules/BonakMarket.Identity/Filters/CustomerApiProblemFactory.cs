@@ -31,7 +31,7 @@ internal static class CustomerApiProblemFactory
     internal static ProblemDetails Unexpected(HttpContext http)
         => Create(http, StatusCodes.Status500InternalServerError, "internal_error");
 
-    internal static IActionResult Normalize(IActionResult result, HttpContext http)
+    internal static IActionResult Normalize(IActionResult result, HttpContext http, Lazy<CustomerApiWarningLocalizer> warningLocalizer = null)
     {
         // A fallback /Error result must never serialize ErrorModel or exception data.
         if (http.Features.Get<IExceptionHandlerPathFeature>() != null)
@@ -104,9 +104,25 @@ internal static class CustomerApiProblemFactory
         {
             LocalizeValidation(validation);
         }
+        LocalizeMessages(problem, warningLocalizer);
         problem.Extensions["code"] = code;
         problem.Extensions["traceId"] = GetTraceId(http);
         return ToResult(problem);
+    }
+
+    private static void LocalizeMessages(ProblemDetails problem, Lazy<CustomerApiWarningLocalizer> warningLocalizer)
+    {
+        if (problem.Extensions.TryGetValue("blockers", out var blockers) && blockers is IEnumerable<string> blockerCodes)
+            problem.Extensions["blockerMessages"] = blockerCodes.Select(CustomerApiWarningLocalizer.CodeMessage).ToArray();
+
+        if (problem.Extensions.TryGetValue("warnings", out var warnings) && warnings is IEnumerable<string> warningValues)
+        {
+            var localized = warningLocalizer == null
+                ? CustomerApiWarningLocalizer.TranslateWithoutNative(warningValues)
+                : warningLocalizer.Value.Translate(warningValues);
+            problem.Extensions["warnings"] = localized.Warnings;
+            problem.Extensions["warningMessages"] = localized.Messages;
+        }
     }
 
     private static void LocalizeValidation(ValidationProblemDetails problem)

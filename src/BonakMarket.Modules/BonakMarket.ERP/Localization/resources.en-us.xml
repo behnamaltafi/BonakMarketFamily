@@ -526,4 +526,8 @@
     <LocaleResource Name="Errors.unsupported_order_preview_fields"><Value>The order preview contains unsupported fields.</Value></LocaleResource>
     <LocaleResource Name="Errors.erp_receipt_order_evidence_mismatch"><Value>The receipt does not match the order evidence.</Value></LocaleResource>
     <LocaleResource Name="Errors.catalog_tax_basis_mismatch"><Value>The catalog tax basis does not match.</Value></LocaleResource>
+    <LocaleResource Name="Validation.Required"><Value>This field is required.</Value></LocaleResource>
+    <LocaleResource Name="Validation.Range"><Value>Enter a valid number between {0} and {1}.</Value></LocaleResource>
+    <LocaleResource Name="Validation.MaxLength"><Value>Enter at most {0} characters.</Value></LocaleResource>
+    <LocaleResource Name="Validation.InvalidValue"><Value>Review the value entered for this field.</Value></LocaleResource>
 </Language>

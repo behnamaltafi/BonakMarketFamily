@@ -232,4 +232,5 @@
     <LocaleResource Name="Diagnostic.Reason.IncompleteConfirmation"><Value>تأییدیه ارسال ناقص است.</Value></LocaleResource>
     <LocaleResource Name="Diagnostic.Reason.MissingMapping"><Value>نگاشت قالب تعریف نشده است.</Value></LocaleResource>
     <LocaleResource Name="Diagnostic.Reason.InvalidMapping"><Value>نگاشت قالب نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Validation.InvalidValue"><Value>مقدار واردشده برای این فیلد را بررسی کنید.</Value></LocaleResource>
 </Language>

@@ -192,4 +192,6 @@
     <LocaleResource Name="History.Outcome.deadletter"><Value>ناموفق نهایی</Value></LocaleResource>
     <LocaleResource Name="History.Outcome.accepted"><Value>پذیرفته‌شده</Value></LocaleResource>
     <LocaleResource Name="History.Unknown"><Value>نامشخص</Value></LocaleResource>
+    <LocaleResource Name="Validation.Range"><Value>عدد معتبری بین {0} و {1} وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Validation.InvalidValue"><Value>مقدار واردشده برای این فیلد را بررسی کنید.</Value></LocaleResource>
 </Language>

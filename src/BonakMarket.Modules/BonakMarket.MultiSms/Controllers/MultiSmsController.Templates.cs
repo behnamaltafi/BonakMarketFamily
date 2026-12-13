@@ -73,6 +73,7 @@ public sealed partial class MultiSmsController
     [HttpPost, ValidateAntiForgeryToken, LoadSetting(false)]
     public async Task<IActionResult> Template(SmsTemplateEditorModel model, SmsGatewaySettings settings, CancellationToken ct)
     {
+        LocalizeBindingErrors();
         model.Key = model.Key?.Trim().ToUpperInvariant();
         model.Title = model.Title?.Trim();
         var names = model.IsOtp ? new[] { "Code" } : ParseList(model.Parameters);

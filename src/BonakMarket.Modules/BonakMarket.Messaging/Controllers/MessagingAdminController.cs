@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Collections;
 using BonakMarket.Core;
@@ -123,6 +125,7 @@ public sealed class MessagingAdminController(
     [HttpPost, ValidateAntiForgeryToken, Permission(MessagingPermissions.Configure)]
     public async Task<IActionResult> Configure(MessagingConfigurationModel model)
     {
+        LocalizeConfigurationErrors();
         if (model.LockDurationSeconds < model.HandlerTimeoutSeconds + ProcessingOptions.LeaseSafetyMarginSeconds)
             ModelState.AddModelError(nameof(model.LockDurationSeconds), T("Plugins.Messaging.InvalidLease").Value);
         if (!ModelState.IsValid)
@@ -205,4 +208,19 @@ public sealed class MessagingAdminController(
         NotifySuccess(T("Plugins.Messaging.ActionResult", changed, parsed.Distinct().Count() - changed));
         return RedirectToAction(nameof(Queue), new { inbox });
     }
+    // Use the existing range metadata; the model binder remains the validation authority.
+    private void LocalizeConfigurationErrors()
+    {
+        foreach (var entry in ModelState.Where(x => x.Value.Errors.Count > 0))
+        {
+            var range = typeof(MessagingConfigurationModel).GetProperty(entry.Key)?.GetCustomAttributes(typeof(RangeAttribute), true).OfType<RangeAttribute>().FirstOrDefault();
+            var message = range == null
+                ? T("Plugins.Messaging.Validation.InvalidValue").ToString()
+                : T("Plugins.Messaging.Validation.Range", range.Minimum, range.Maximum).ToString();
+
+            for (int i = 0; i < entry.Value.Errors.Count; i++)
+                entry.Value.Errors[i] = new ModelError(message);
+        }
+    }
+
 }

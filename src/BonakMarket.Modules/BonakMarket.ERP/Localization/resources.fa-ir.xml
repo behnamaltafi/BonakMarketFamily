@@ -526,4 +526,8 @@
     <LocaleResource Name="Errors.unsupported_order_preview_fields"><Value>پیش‌نمایش سفارش دارای فیلدهای پشتیبانی‌نشده است.</Value></LocaleResource>
     <LocaleResource Name="Errors.erp_receipt_order_evidence_mismatch"><Value>دریافت با مستندات سفارش مطابقت ندارد.</Value></LocaleResource>
     <LocaleResource Name="Errors.catalog_tax_basis_mismatch"><Value>مبنای مالیات کالا مطابقت ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Validation.Required"><Value>تکمیل این فیلد الزامی است.</Value></LocaleResource>
+    <LocaleResource Name="Validation.Range"><Value>عدد معتبری بین {0} و {1} وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Validation.MaxLength"><Value>حداکثر {0} نویسه وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="Validation.InvalidValue"><Value>مقدار واردشده برای این فیلد را بررسی کنید.</Value></LocaleResource>
 </Language>

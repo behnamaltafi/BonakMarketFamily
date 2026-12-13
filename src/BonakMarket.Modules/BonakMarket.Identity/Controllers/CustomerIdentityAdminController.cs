@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using BonakMarket.Core.Messaging;
 using BonakMarket.Core.Security;
 using BonakMarket.Identity.Configuration;
+using BonakMarket.Identity.Filters;
 using BonakMarket.Identity.Models;
 using BonakMarket.Web.Controllers;
 using BonakMarket.Web.Modelling.Settings;
@@ -34,6 +35,7 @@ public sealed class CustomerIdentityAdminController(ISmsDeliveryAvailability del
     [HttpPost, SaveSetting(false)]
     public async Task<IActionResult> Configure(IdentityConfigurationModel model, CustomerIdentitySettings settings, CancellationToken ct)
     {
+        CustomerApiValidationLocalization.LocalizeModelState(ModelState);
         model.OtpTemplates = await delivery.GetOtpTemplatesAsync(ct);
         if (!model.UseSeparateOtpTemplates)
         {

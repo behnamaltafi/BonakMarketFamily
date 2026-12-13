@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using BonakMarket.Core.Messaging;
@@ -62,6 +63,7 @@ public sealed partial class MultiSmsController : AdminController
     [HttpPost, SaveSetting(false)]
     public IActionResult Configure(ConfigurationModel model, SmsGatewaySettings settings)
     {
+        LocalizeBindingErrors();
         var candidate = CreateCandidate(model, settings);
 
         if (candidate.HistoryRetentionDays is < 1 or > 3650)
@@ -379,4 +381,20 @@ public sealed partial class MultiSmsController : AdminController
 
     private bool IsValidProvider(string provider)
         => _providerNames.Contains(provider, StringComparer.OrdinalIgnoreCase);
+    private void LocalizeBindingErrors()
+    {
+        foreach (var entry in ModelState.Where(x => x.Value.Errors.Count > 0))
+        {
+            var key = entry.Key switch
+            {
+                nameof(ConfigurationModel.HistoryRetentionDays) => "Retention",
+                nameof(ConfigurationModel.SmsIrLineNumber) => "LineNumber",
+                _ => "InvalidValue"
+            };
+            var message = T("Plugins.Sms.MultiSms.Validation." + key).ToString();
+            for (int i = 0; i < entry.Value.Errors.Count; i++)
+                entry.Value.Errors[i] = new ModelError(message);
+        }
+    }
+
 }

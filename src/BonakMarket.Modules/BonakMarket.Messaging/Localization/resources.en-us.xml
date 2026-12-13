@@ -192,4 +192,6 @@
     <LocaleResource Name="History.Outcome.deadletter"><Value>Terminal failure</Value></LocaleResource>
     <LocaleResource Name="History.Outcome.accepted"><Value>Accepted</Value></LocaleResource>
     <LocaleResource Name="History.Unknown"><Value>Unknown</Value></LocaleResource>
+    <LocaleResource Name="Validation.Range"><Value>Enter a valid number between {0} and {1}.</Value></LocaleResource>
+    <LocaleResource Name="Validation.InvalidValue"><Value>Review the value entered for this field.</Value></LocaleResource>
 </Language>

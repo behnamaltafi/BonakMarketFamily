@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace BonakMarket.Identity.Filters;
 
@@ -101,6 +102,18 @@ internal static class CustomerApiValidationLocalization
             return Message("validation_compare");
 
         return Message("invalid_value");
+    }
+
+    // Only call for the original MVC binding/attribute errors before adding custom localized errors.
+    internal static void LocalizeModelState(ModelStateDictionary modelState)
+    {
+        foreach (var entry in modelState.Values)
+        {
+            for (int i = 0; i < entry.Errors.Count; i++)
+            {
+                entry.Errors[i] = new ModelError(Translate(entry.Errors[i].ErrorMessage));
+            }
+        }
     }
 
     private static string Message(string code) => CustomerApiErrorLocalization.Message(code);

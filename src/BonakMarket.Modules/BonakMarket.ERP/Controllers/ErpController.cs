@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Catalog.Products;
@@ -127,6 +129,7 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
     [HttpPost]
     public async Task<IActionResult> Edit(ConnectionModel model, CancellationToken ct)
     {
+        LocalizeConnectionErrors();
         var current = model.Id == 0 ? new ErpConnection() : await db.Set<ErpConnection>().FirstOrDefaultAsync(x => x.Id == model.Id, ct);
         if (current == null) return NotFound();
         if (current.Id != 0 && current.ConfigurationVersion != model.ConfigurationVersion)
@@ -446,4 +449,26 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
             settings.ContractPricing?.Enabled == true;
 
     private string LocalizeError(string code) => ErpErrorMessages.Describe(T, code);
+    // Display the original validation constraints without revalidating or exposing input.
+    private void LocalizeConnectionErrors()
+    {
+        foreach (var entry in ModelState.Where(x => x.Value.Errors.Count > 0))
+        {
+            var property = typeof(ConnectionModel).GetProperty(entry.Key);
+            var range = property?.GetCustomAttributes(typeof(RangeAttribute), true).OfType<RangeAttribute>().FirstOrDefault();
+            var length = property?.GetCustomAttributes(typeof(MaxLengthAttribute), true).OfType<MaxLengthAttribute>().FirstOrDefault();
+            var required = property?.IsDefined(typeof(RequiredAttribute), true) == true;
+            var message = required && string.IsNullOrWhiteSpace(entry.Value.AttemptedValue)
+                ? T("Plugins.ERP.Validation.Required").ToString()
+                : range != null
+                    ? T("Plugins.ERP.Validation.Range", range.Minimum, range.Maximum).ToString()
+                    : length != null
+                        ? T("Plugins.ERP.Validation.MaxLength", length.Length).ToString()
+                        : T("Plugins.ERP.Validation.InvalidValue").ToString();
+
+            for (int i = 0; i < entry.Value.Errors.Count; i++)
+                entry.Value.Errors[i] = new ModelError(message);
+        }
+    }
+
 }

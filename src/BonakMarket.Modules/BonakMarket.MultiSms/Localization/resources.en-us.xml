@@ -232,4 +232,5 @@
     <LocaleResource Name="Diagnostic.Reason.IncompleteConfirmation"><Value>Confirmation is incomplete.</Value></LocaleResource>
     <LocaleResource Name="Diagnostic.Reason.MissingMapping"><Value>Template mapping is missing.</Value></LocaleResource>
     <LocaleResource Name="Diagnostic.Reason.InvalidMapping"><Value>Template mapping is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Validation.InvalidValue"><Value>Review the value entered for this field.</Value></LocaleResource>
 </Language>

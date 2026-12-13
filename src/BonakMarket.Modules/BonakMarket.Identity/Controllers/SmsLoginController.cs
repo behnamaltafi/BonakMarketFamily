@@ -1,3 +1,4 @@
+using BonakMarket.Identity.Filters;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Messaging;
 using Microsoft.AspNetCore.Identity;
@@ -64,6 +65,7 @@ public sealed class SmsLoginController : PublicController
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RequestCode(SmsOtpLoginModel model, CancellationToken ct)
     {
+        CustomerApiValidationLocalization.LocalizeModelState(ModelState);
         if (!await _otp.IsEnabledAsync())
         {
             return NotFound();
@@ -87,7 +89,7 @@ public sealed class SmsLoginController : PublicController
         catch (OtpFlowException ex)
         {
             model.RetryAfterSeconds = ex.RetryAfterSeconds ?? 0;
-            ModelState.AddModelError(string.Empty, T("Plugins.Identity.Customer.Otp." + ex.Code, model.RetryAfterSeconds).Value);
+            ModelState.AddModelError(string.Empty, LocalizeOtpError(ex));
         }
         return View("Index", model);
     }
@@ -97,6 +99,7 @@ public sealed class SmsLoginController : PublicController
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> VerifyCode(SmsOtpLoginModel model, CancellationToken ct)
     {
+        CustomerApiValidationLocalization.LocalizeModelState(ModelState);
         if (!await _otp.IsVerificationEnabledAsync())
         {
             return NotFound();
@@ -109,7 +112,7 @@ public sealed class SmsLoginController : PublicController
         catch (OtpFlowException ex)
         {
             model.CodeRequested = true;
-            ModelState.AddModelError(nameof(model.Code), T("Plugins.Identity.Customer.Otp." + ex.Code).Value);
+            ModelState.AddModelError(nameof(model.Code), LocalizeOtpError(ex));
             return View("Index", model);
         }
 
@@ -172,14 +175,26 @@ public sealed class SmsLoginController : PublicController
         model.ReturnUrl = Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl : null;
         model.Phone = await _profile.GetVerifiedPhoneAsync(customer.Id, ct);
         model.Guilds = await GetGuildsAsync(ct);
-        if (!ModelState.IsValid) return View("Profile", model);
+        if (!ModelState.IsValid)
+        {
+            CustomerApiValidationLocalization.LocalizeModelState(ModelState);
+            return View("Profile", model);
+        }
         var result = await _profile.CompleteProfileAsync(customer, model.FirstName, model.LastName, model.Email, model.NationalCode, model.GuildId, ct);
         if (!result.Succeeded)
         {
-            foreach (var error in result.Errors) ModelState.AddModelError(string.Empty, error.Description);
+            foreach (var error in result.Errors) ModelState.AddModelError(string.Empty, CustomerApiErrorLocalization.ValidationMessage(error.Description));
             return View("Profile", model);
         }
         return model.ReturnUrl is not null ? LocalRedirect(model.ReturnUrl) : RedirectToRoute("Homepage");
+    }
+
+    private string LocalizeOtpError(OtpFlowException exception)
+    {
+        var message = T("Plugins.Identity.Customer.Otp." + exception.Code, exception.RetryAfterSeconds ?? 0);
+        return message.IsResourceNotFound
+            ? CustomerApiErrorLocalization.Message(exception.Code)
+            : message.ToString();
     }
 
     private Task<List<GuildOptionDto>> GetGuildsAsync(CancellationToken ct) =>

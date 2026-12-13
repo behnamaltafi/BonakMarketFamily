@@ -445,11 +445,5 @@ public sealed class ErpController(SmartDbContext db, ErpProviderResolver resolve
             settings.CatalogApplication?.EnableLiveStockSync == true ||
             settings.ContractPricing?.Enabled == true;
 
-    private string LocalizeError(string code)
-    {
-        var message = T("Plugins.ERP.Errors." + code);
-        return message.IsResourceNotFound
-            ? T("Plugins.ERP.Errors.Generic", code).ToString()
-            : message.ToString();
-    }
+    private string LocalizeError(string code) => ErpErrorMessages.Describe(T, code);
 }

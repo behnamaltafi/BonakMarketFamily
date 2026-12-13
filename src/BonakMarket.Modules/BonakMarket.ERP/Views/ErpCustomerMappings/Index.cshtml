@@ -1,3 +1,4 @@
+@using BonakMarket.ERP.Services
 @model ErpCustomerMappingsModel
 @using BonakMarket.ERP.Domain
 @{
@@ -109,7 +110,7 @@
                     <td><div dir="ltr" class="text-break">@row.ErpCustomerId</div><small dir="ltr" class="d-block text-muted">@row.ErpCustomerCode</small></td>
                     <td>
                         <span class="badge @badge">@T("Plugins.ERP.CustomerMappings.Status." + row.Status)</span>
-                        @if (!string.IsNullOrEmpty(row.LastErrorCode)) { <small class="d-block text-danger text-break" dir="ltr">@row.LastErrorCode</small> }
+                        @if (!string.IsNullOrEmpty(row.LastErrorCode)) { <small class="d-block text-danger text-break" dir="ltr">@ErpErrorMessages.Describe(T, row.LastErrorCode)</small> }
                         @if (row.NextLookupRetryUtc.HasValue) { <small class="d-block text-muted">@T("Plugins.ERP.CustomerMappings.NextRetry"): @row.NextLookupRetryUtc.Value.ToString("yyyy-MM-dd HH:mm")</small> }
                     </td>
                     <td>

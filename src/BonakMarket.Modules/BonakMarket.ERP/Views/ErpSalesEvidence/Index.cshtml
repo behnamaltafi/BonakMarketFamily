@@ -1,3 +1,4 @@
+@using BonakMarket.ERP.Services
 @using System.Globalization
 @using BonakMarket.ERP.Contracts
 @model ErpSalesEvidenceResult
@@ -96,7 +97,7 @@
             <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Correlation")</dt><dd class="col-sm-8">@evidence.CorrelationId</dd>
             <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Status")</dt>
             <dd class="col-sm-8">@T("Plugins.ERP.SalesEvidence.Status." + status.Status)</dd>
-            <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Error")</dt><dd class="col-sm-8">@status.ErrorCode</dd>
+            <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Error")</dt><dd class="col-sm-8">@ErpErrorMessages.Describe(T, status.ErrorCode)</dd>
             <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.LastSynced")</dt><dd class="col-sm-8">@evidence.VerifiedUtc</dd>
         </dl>
         @if (status.Status is "Pending" or "ReviewRequired")
@@ -178,7 +179,7 @@
                 </dd>
                 @if (receipt != null)
                 {
-                    <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Error")</dt><dd class="col-sm-8">@receipt.Status.ErrorCode</dd>
+                    <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.Error")</dt><dd class="col-sm-8">@ErpErrorMessages.Describe(T, receipt.Status.ErrorCode)</dd>
                     <dt class="col-sm-4">@T("Plugins.ERP.CustomerMappings.LastSynced")</dt><dd class="col-sm-8">@receipt.Evidence.VerifiedUtc</dd>
                     @if (receipt.Evidence.Receipt != null)
                     {

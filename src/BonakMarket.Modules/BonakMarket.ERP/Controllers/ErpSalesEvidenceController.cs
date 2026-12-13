@@ -52,7 +52,7 @@ public sealed class ErpSalesEvidenceController(ErpSalesWriteJournal journal, Erp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
             return View();
         }
     }
@@ -78,7 +78,7 @@ public sealed class ErpSalesEvidenceController(ErpSalesWriteJournal journal, Erp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
             return RedirectToAction(nameof(Index), new { orderId, companyCode, sourceCode });
         }
 
@@ -108,7 +108,7 @@ public sealed class ErpSalesEvidenceController(ErpSalesWriteJournal journal, Erp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
         }
 
         return RedirectToAction(nameof(Index), new { orderId, companyCode, sourceCode });
@@ -135,7 +135,7 @@ public sealed class ErpSalesEvidenceController(ErpSalesWriteJournal journal, Erp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
         }
 
         return RedirectToAction(nameof(Index), new { orderId, companyCode, sourceCode });
@@ -164,7 +164,7 @@ public sealed class ErpSalesEvidenceController(ErpSalesWriteJournal journal, Erp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
         }
 
         return RedirectToAction(nameof(Index), new { orderId, companyCode, sourceCode });
@@ -190,7 +190,7 @@ public sealed class ErpSalesEvidenceController(ErpSalesWriteJournal journal, Erp
                 }
                 catch (ErpIntegrationException ex)
                 {
-                    NotifyError(ex.Code);
+                    NotifyError(ErpErrorMessages.Describe(T, ex.Code));
                 }
             }
         }

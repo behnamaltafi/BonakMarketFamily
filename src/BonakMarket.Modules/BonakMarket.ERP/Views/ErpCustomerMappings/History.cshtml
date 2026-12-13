@@ -1,3 +1,4 @@
+@using BonakMarket.ERP.Services
 @model ErpCustomerHistoryModel
 @{
     Layout = "_ConfigureModule";
@@ -38,7 +39,7 @@
             <td>@row.AttemptNumber</td>
             <td><span class="badge @(row.Status == "Succeeded" ? "badge-success" : row.Status == "Failed" ? "badge-danger" : row.Status == "RequiresReview" ? "badge-warning" : "badge-secondary")">@T("Plugins.ERP.CustomerMappings.Run." + row.Status)</span></td>
             <td>@row.StartedUtc</td><td>@row.FinishedUtc</td><td>@row.Rows</td>
-            <td>@row.ErrorCode</td><td>@row.CorrelationId</td>
+            <td>@ErpErrorMessages.Describe(T, row.ErrorCode)</td><td>@row.CorrelationId</td>
         </tr>
     }
         @if (!Model.Rows.Any()) { <tr><td colspan="8" class="text-center text-muted py-4">@T("Plugins.ERP.Admin.Empty")</td></tr> }

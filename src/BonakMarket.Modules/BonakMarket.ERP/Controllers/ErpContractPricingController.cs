@@ -125,8 +125,7 @@ public sealed class ErpContractPricingController(SmartDbContext db, ErpProviderR
         }
         catch (ErpIntegrationException ex)
         {
-            var message = T("Plugins.ERP.Errors." + ex.Code);
-            NotifyError(message.IsResourceNotFound ? T("Plugins.ERP.Errors.Generic", ex.Code).ToString() : message.ToString());
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
             return RedirectToAction(nameof(Index), new { id = model.Id });
         }
         NotifySuccess(T("Plugins.ERP.ContractPricing.Saved"));

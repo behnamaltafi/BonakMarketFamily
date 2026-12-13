@@ -54,7 +54,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
             return RedirectToAction(nameof(Index), new { companyCode, customerId });
         }
     }
@@ -88,7 +88,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
             return RedirectToAction(nameof(Index), new { companyCode, customerId });
         }
     }
@@ -100,7 +100,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         if (!ValidMappingRevision(id, revision))
             return BadRequest("invalid_mapping_request");
         try { await mappings.CancelLookupRetryAsync(id, revision, ct); }
-        catch (ErpIntegrationException ex) { NotifyError(ex.Code); }
+        catch (ErpIntegrationException ex) { NotifyError(ErpErrorMessages.Describe(T, ex.Code)); }
         return RedirectToAction(nameof(Index));
     }
 
@@ -117,7 +117,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
         }
         return RedirectToAction(nameof(Index));
     }
@@ -135,7 +135,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
         }
         return RedirectToAction(nameof(Index));
     }
@@ -153,7 +153,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         }
         catch (ErpIntegrationException ex)
         {
-            NotifyError(ex.Code);
+            NotifyError(ErpErrorMessages.Describe(T, ex.Code));
         }
         return RedirectToAction(nameof(Index));
     }

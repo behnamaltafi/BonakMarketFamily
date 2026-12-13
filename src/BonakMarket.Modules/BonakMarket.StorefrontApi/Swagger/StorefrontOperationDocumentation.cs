@@ -72,6 +72,12 @@ internal static class StorefrontOperationDocumentation
         ["GET downloads/{id}"] = ("Read download details", "Use the order item GUID, not the product ID. Returns available versions and agreement."),
         ["POST downloads/{id}/file"] = ("Download purchased file", "Use order item GUID; agree=true when required and optional version. Counts a successful download. May redirect to an HTTPS file."),
         ["GET downloads/{id}/license"] = ("Download license", "Use order item GUID. Returns a file or HTTPS redirect when eligible."),
+        ["GET me/feedbacks"] = ("List private feedback", "Current customer and store only. Status: 1 waiting for staff, 2 waiting for customer, 3 closed."),
+        ["POST me/feedbacks"] = ("Create private feedback", "Type: 1 suggestion, 2 complaint, 3 order issue, 4 payment issue, 5 delivery issue, 6 general. Use a stable UUID requestKey. Replaying the same payload returns the same ticket; another payload conflicts."),
+        ["GET me/feedbacks/{id}"] = ("Read private conversation", "Returns the ticket and paged plain-text messages in ascending message ID order."),
+        ["POST me/feedbacks/{id}/messages"] = ("Reply to private feedback", "Send the last observed revision. Closed tickets reject replies; reload after 409 before retrying."),
+        ["POST me/feedbacks/{id}/close"] = ("Close private feedback", "Send the last observed revision."),
+        ["POST me/feedbacks/{id}/reopen"] = ("Reopen private feedback", "Send the last observed revision; the conversation waits for staff."),
         ["GET notifications"] = ("List notifications", "Private order milestone history for the current customer and store. Filter isRead or omit it; newest first with standard paging."),
         ["GET notifications/unread-count"] = ("Count unread notifications", "Returns the current visible unread count without marking anything read."),
         ["PUT notifications/{id}/read"] = ("Mark notification read", "Bodyless and idempotent. Preserves the first-read timestamp. Returns 204 or scoped 404."),
@@ -166,6 +172,9 @@ internal static class StorefrontOperationDocumentation
     private static string RequestExample(string route, string method) => (method, route) switch
     {
         ("POST", "cart/items" or "wishlist/items" or "saved-lists/{listid}/items") => """{"productId":37,"quantity":2,"variants":[]}""",
+        ("POST", "me/feedbacks") => """{"requestKey":"00000000-0000-4000-8000-000000000003","subject":"Delivery question","type":5,"orderId":37,"message":"When will my order arrive?"}""",
+        ("POST", "me/feedbacks/{id}/messages") => """{"revision":2,"message":"Thank you for the update."}""",
+        ("POST", "me/feedbacks/{id}/close" or "me/feedbacks/{id}/reopen") => """{"revision":2}""",
         ("POST", "saved-lists") => """{"name":"Weekly purchase"}""",
         ("PUT", "saved-lists/{listid}") => """{"name":"Monthly purchase"}""",
         ("PUT", "saved-lists/{listid}/items/{itemid}") => """{"quantity":3}""",

@@ -14,6 +14,7 @@
   <LocaleResource Name="Plugins.StorefrontApi.InvalidSpecification" AppendRootKey="false"><Value>Select an existing product specification.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.InvalidQuantityUnit" AppendRootKey="false"><Value>Select an existing quantity unit.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.PackageSpecificationRequired" AppendRootKey="false"><Value>Select the package-size specification before enabling the package sale unit.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.Permissions.DisplayName.Storefront.Feedback" AppendRootKey="false"><Value>Customer feedback</Value></LocaleResource>
   <LocaleResource Name="Plugins.Permissions.DisplayName.Storefront.Notifications" AppendRootKey="false"><Value>Customer notifications</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Title" AppendRootKey="false"><Value>Order placed</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Message" AppendRootKey="false"><Value>Your order has been recorded.</Value></LocaleResource>

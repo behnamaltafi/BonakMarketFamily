@@ -302,4 +302,6 @@
     <LocaleResource Name="ApiErrors.invalid_order_total_range"><Value>Enter a valid order total range.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.historical_currency_required"><Value>Select the original order currency for total filters or sorting.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.invalid_otp_format"><Value>Enter a six-digit verification code.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.delivery_slot_required"><Value>Select a delivery time window.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.shipping_no_items"><Value>There are no items to ship.</Value></LocaleResource>
 </Language>

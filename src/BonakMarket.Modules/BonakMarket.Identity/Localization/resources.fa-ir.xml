@@ -302,4 +302,6 @@
     <LocaleResource Name="ApiErrors.invalid_order_total_range"><Value>بازه مبلغ سفارش معتبر وارد کنید.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.historical_currency_required"><Value>برای فیلتر یا مرتب‌سازی مبلغ، واحد پول اصلی سفارش را انتخاب کنید.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.invalid_otp_format"><Value>کد تأیید شش‌رقمی وارد کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.delivery_slot_required"><Value>بازه زمانی تحویل سفارش را انتخاب کنید.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.shipping_no_items"><Value>کالایی برای ارسال وجود ندارد.</Value></LocaleResource>
 </Language>

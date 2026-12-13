@@ -59,6 +59,10 @@ public sealed class CustomerApiWarningLocalizer(
         ("Checkout.EsdRevocationWaiverConfirmation.PleaseAgree", "agreement_required"),
         ("Checkout.MinOrderSubtotalAmount", "cart_subtotal_limit"),
         ("Checkout.MaxOrderSubtotalAmount", "cart_subtotal_limit"),
+        ("Checkout.DeliverySlotRequired", "delivery_slot_required"),
+        ("Checkout.DeliverySlotUnavailable", "delivery_slot_unavailable"),
+        ("Checkout.ShippingOptionCouldNotBeLoaded", "shipping_unavailable"),
+        ("Admin.System.Warnings.NoShipmentItems", "shipping_no_items"),
         ("Order.CannotCalculateShippingTotal", "shipping_unavailable"),
         ("Order.CannotCalculateOrderTotal", "checkout_total_unavailable"),
         ("Order.BillingAddressMissing", "checkout_addresses_required"),
@@ -83,7 +87,7 @@ public sealed class CustomerApiWarningLocalizer(
         => TranslateCore(warnings, TranslateNative);
 
     internal static (IReadOnlyList<string> Warnings, IReadOnlyList<string> Messages) TranslateWithoutNative(IEnumerable<string> warnings)
-        => TranslateCore(warnings, _ => CodeMessage("cart_warning_review"));
+        => TranslateCore(warnings, NativeFallback);
 
     private static (IReadOnlyList<string> Warnings, IReadOnlyList<string> Messages) TranslateCore(
         IEnumerable<string> warnings, Func<string, string> translateNative)
@@ -128,6 +132,17 @@ public sealed class CustomerApiWarningLocalizer(
 
             if (TryMatch(template.Source, value, out var arguments))
                 return FormatPersian(template.Persian, arguments, template.Fallback);
+        }
+
+        return NativeFallback(value);
+    }
+
+    private static string NativeFallback(string value)
+    {
+        foreach (var (key, fallback) in NativeResources)
+        {
+            if (string.Equals(value, key, StringComparison.Ordinal))
+                return CodeMessage(fallback);
         }
 
         return CodeMessage("cart_warning_review");

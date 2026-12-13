@@ -173,4 +173,23 @@
     <LocaleResource Name="Ui.BulkActions"><Value>عملیات گروهی</Value></LocaleResource>
     <LocaleResource Name="Ui.Actions"><Value>عملیات پیام</Value></LocaleResource>
     <LocaleResource Name="Ui.Empty"><Value>رکوردی برای نمایش وجود ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Errors.message_subscription_not_found"><Value>اشتراک متناظر پیام یافت نشد.</Value></LocaleResource>
+    <LocaleResource Name="Errors.message_transport_not_found"><Value>مسیر انتقال پیام پیکربندی‌شده در دسترس نیست.</Value></LocaleResource>
+    <LocaleResource Name="Errors.invalid_message_payload"><Value>محتوای پیام نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="Errors.permanent_business_failure"><Value>پردازش به دلیل خطای قطعی قواعد کسب‌وکار انجام نشد.</Value></LocaleResource>
+    <LocaleResource Name="Errors.processing_timeout"><Value>مهلت پردازش پیام به پایان رسید.</Value></LocaleResource>
+    <LocaleResource Name="Errors.processing_failed"><Value>پردازش پیام ناموفق بود.</Value></LocaleResource>
+    <LocaleResource Name="Errors.lease_expired"><Value>مهلت قفل پردازش پایان یافت.</Value></LocaleResource>
+    <LocaleResource Name="Errors.Unknown"><Value>خطای ناشناخته‌ای در پردازش پیام رخ داده است.</Value></LocaleResource>
+    <LocaleResource Name="History.Action.attempt"><Value>تلاش برای پردازش</Value></LocaleResource>
+    <LocaleResource Name="History.Action.manual_retry"><Value>تلاش مجدد دستی</Value></LocaleResource>
+    <LocaleResource Name="History.Action.manual_cancel"><Value>لغو دستی</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.processing"><Value>در حال پردازش</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.expired"><Value>مهلت قفل پایان یافت</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.processed"><Value>پردازش‌شده</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.published"><Value>منتشرشده</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.retry"><Value>تلاش مجدد زمان‌بندی‌شده</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.deadletter"><Value>ناموفق نهایی</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.accepted"><Value>پذیرفته‌شده</Value></LocaleResource>
+    <LocaleResource Name="History.Unknown"><Value>نامشخص</Value></LocaleResource>
 </Language>

@@ -55,12 +55,12 @@ public sealed partial class MultiSmsController
 
             var result = string.IsNullOrWhiteSpace(model.Provider)
                 ? await _sender.TestRouteAsync(request, ct) : await _sender.TestProviderAsync(request, model.Provider, ct);
-            TempData["SmsTestResult"] = T("Plugins.Sms.MultiSms.TestAccepted", result.Provider, result.MessageId).Value;
+            TempData["SmsTestResult"] = T("Plugins.Sms.MultiSms.TestAccepted", result.Provider, result.MessageId).ToString();
             TempData["SmsTestSucceeded"] = "true";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            TempData["SmsTestResult"] = T("Plugins.Sms.MultiSms.TestRejected").Value + " (" + SmsHistoryFormatter.SafeDiagnostic(ex) + ")";
+            TempData["SmsTestResult"] = T("Plugins.Sms.MultiSms.TestRejected").Value + " (" + SmsDiagnosticMessages.Describe(T, SmsHistoryFormatter.SafeDiagnostic(ex)) + ")";
             TempData["SmsTestSucceeded"] = "false";
         }
         // Post/redirect/get: refreshing must not send another paid SMS. No message or code in URL/TempData.

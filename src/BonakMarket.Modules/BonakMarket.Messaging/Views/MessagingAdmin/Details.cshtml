@@ -1,3 +1,4 @@
+@using BonakMarket.Messaging.Services
 @model MessageDetailsModel
 @{
     Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
@@ -31,7 +32,7 @@
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.NextRetryOnUtc")</dt><dd class="col-md-9 text-break">@Model.Message.NextRetryOnUtc</dd>
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.CorrelationId")</dt><dd class="col-md-9 text-break">@Model.Message.CorrelationId</dd>
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.StoreId")</dt><dd class="col-md-9 text-break">@Model.Message.StoreId</dd>
-    <dt class="col-md-3">@T("Plugins.Messaging.Fields.LastError")</dt><dd class="col-md-9 text-break">@Model.Message.LastError</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.LastError")</dt><dd class="col-md-9 text-break">@MessageDiagnosticMessages.Error(T, Model.Message.LastError)</dd>
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.RedactedOnUtc")</dt><dd class="col-md-9 text-break">@Model.Message.RedactedOnUtc</dd>
 </dl></div></div>
 @if (canRetry || canCancel)
@@ -63,7 +64,7 @@
     <tbody>
     @foreach (var entry in Model.History)
     {
-        <tr><td>@entry.AttemptNumber</td><td>@entry.Action</td><td>@entry.Outcome</td><td>@entry.ErrorCode</td><td>@entry.ActorCustomerId</td><td>@entry.Reason</td><td>@entry.StartedOnUtc</td><td>@entry.FinishedOnUtc</td></tr>
+        <tr><td>@entry.AttemptNumber</td><td>@MessageDiagnosticMessages.Action(T, entry.Action)</td><td>@MessageDiagnosticMessages.Outcome(T, entry.Outcome)</td><td>@MessageDiagnosticMessages.Error(T, entry.ErrorCode)</td><td>@entry.ActorCustomerId</td><td>@entry.Reason</td><td>@entry.StartedOnUtc</td><td>@entry.FinishedOnUtc</td></tr>
     }
         @if (!Model.History.Any()) { <tr><td colspan="8" class="text-center text-muted py-4">@T("Plugins.Messaging.Ui.Empty")</td></tr> }
     </tbody>

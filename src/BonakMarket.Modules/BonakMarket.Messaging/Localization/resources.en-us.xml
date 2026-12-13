@@ -173,4 +173,23 @@
     <LocaleResource Name="Ui.BulkActions"><Value>Bulk actions</Value></LocaleResource>
     <LocaleResource Name="Ui.Actions"><Value>Message actions</Value></LocaleResource>
     <LocaleResource Name="Ui.Empty"><Value>No records to display.</Value></LocaleResource>
+    <LocaleResource Name="Errors.message_subscription_not_found"><Value>No matching message subscription exists.</Value></LocaleResource>
+    <LocaleResource Name="Errors.message_transport_not_found"><Value>The configured message transport is unavailable.</Value></LocaleResource>
+    <LocaleResource Name="Errors.invalid_message_payload"><Value>The message payload is invalid.</Value></LocaleResource>
+    <LocaleResource Name="Errors.permanent_business_failure"><Value>A permanent business rule failure prevented processing.</Value></LocaleResource>
+    <LocaleResource Name="Errors.processing_timeout"><Value>Message processing timed out.</Value></LocaleResource>
+    <LocaleResource Name="Errors.processing_failed"><Value>Message processing failed.</Value></LocaleResource>
+    <LocaleResource Name="Errors.lease_expired"><Value>The processing lease expired.</Value></LocaleResource>
+    <LocaleResource Name="Errors.Unknown"><Value>Message processing encountered an unrecognized error.</Value></LocaleResource>
+    <LocaleResource Name="History.Action.attempt"><Value>Processing attempt</Value></LocaleResource>
+    <LocaleResource Name="History.Action.manual_retry"><Value>Manual retry</Value></LocaleResource>
+    <LocaleResource Name="History.Action.manual_cancel"><Value>Manual cancellation</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.processing"><Value>Processing</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.expired"><Value>Lease expired</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.processed"><Value>Processed</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.published"><Value>Published</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.retry"><Value>Retry scheduled</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.deadletter"><Value>Terminal failure</Value></LocaleResource>
+    <LocaleResource Name="History.Outcome.accepted"><Value>Accepted</Value></LocaleResource>
+    <LocaleResource Name="History.Unknown"><Value>Unknown</Value></LocaleResource>
 </Language>

@@ -35,7 +35,7 @@
             <option value="">@T("Plugins.Sms.MultiSms.HistoryAll")</option>
             @foreach (var state in new[] { "Pending", "Accepted", "Rejected", "Unknown" })
             {
-                <option value="@state" selected="@(Model.Status == state)">@state</option>
+                <option value="@state" selected="@(Model.Status == state)">@T("Plugins.Sms.MultiSms.Routing.TestStatus." + state)</option>
             }
         </select>
     </div>
@@ -69,7 +69,7 @@
                 <td>@(message.DeliveryMode ?? "—")</td>
                 <td>@(message.TemplateKey ?? "—")</td>
                 <td>@message.Provider</td>
-                <td>@message.Status</td>
+                <td>@T("Plugins.Sms.MultiSms.Routing.TestStatus." + message.Status)</td>
                 <td>@message.AttemptCount</td>
                 <td>
                     <a asp-controller="MultiSms" asp-action="Message" asp-area="Admin" asp-route-id="@message.Id">

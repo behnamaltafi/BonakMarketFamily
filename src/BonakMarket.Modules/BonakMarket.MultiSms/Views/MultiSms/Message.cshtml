@@ -1,3 +1,4 @@
+@using BonakMarket.MultiSms.Services
 @model SmsHistoryDetailsModel
 @using BonakMarket.MultiSms.Services
 @{
@@ -22,7 +23,7 @@
         <dt class="col-md-3">@T("Plugins.Sms.MultiSms.Routing.TemplateKey")</dt>
         <dd class="col-md-9">@(Model.Message.TemplateKey ?? "—")</dd>
         <dt class="col-md-3">@T("Plugins.Sms.MultiSms.HistoryStatus")</dt>
-        <dd class="col-md-9">@Model.Message.Status</dd>
+        <dd class="col-md-9">@T("Plugins.Sms.MultiSms.Routing.TestStatus." + Model.Message.Status)</dd>
         <dt class="col-md-3">@T("Plugins.Sms.MultiSms.HistoryProvider")</dt>
         <dd class="col-md-9">@Model.Message.Provider</dd>
         <dt class="col-md-3">@T("Plugins.Sms.MultiSms.HistoryDate")</dt>
@@ -63,10 +64,10 @@
         <td>@attempt.StartedOnUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC</td>
         <td>@attempt.Provider</td>
         <td>@(attempt.Method ?? "—")</td>
-        <td>@attempt.Status</td>
+        <td>@T("Plugins.Sms.MultiSms.Routing.TestStatus." + attempt.Status)</td>
         <td>@attempt.DurationMs ms</td>
         <td>@attempt.ProviderMessageId</td>
-        <td>@attempt.ErrorCategory</td>
+        <td>@SmsDiagnosticMessages.Describe(T, attempt.ErrorCategory)</td>
     </tr>
 }
 </tbody>

@@ -83,12 +83,12 @@ public sealed partial class MultiSmsController
         if (model.Id != 0 && entity is null) return NotFound();
         if (!SmsTemplateRules.IsName(model.Key, 80) || string.IsNullOrWhiteSpace(model.Title) || model.Title.Length > 160 ||
             !SmsTemplateRules.IsValidDefinition(names, model.IsOtp))
-            ModelState.AddModelError("", "Enter a valid key, title and 1–10 distinct parameters. OTP must have only Code.");
+            ModelState.AddModelError("", T("Plugins.Sms.MultiSms.Validation.TemplateFields").ToString());
         if (entity is not null && (entity.Key != model.Key || entity.IsOtp != model.IsOtp ||
             !JsonSerializer.Deserialize<string[]>(entity.Parameters).SequenceEqual(names)))
-            ModelState.AddModelError("", "Key, purpose and parameter schema are immutable. Create another template for a different contract.");
+            ModelState.AddModelError("", T("Plugins.Sms.MultiSms.Validation.TemplateImmutable").ToString());
         if (entity is null && await _db.Set<SmsTemplate>().AnyAsync(x => x.Key == model.Key, ct))
-            ModelState.AddModelError(nameof(model.Key), "Template key already exists.");
+            ModelState.AddModelError(nameof(model.Key), T("Plugins.Sms.MultiSms.Validation.TemplateDuplicate").ToString());
 
         var providers = TemplateProviders();
         var submitted = model.Mappings ?? [];
@@ -127,7 +127,7 @@ public sealed partial class MultiSmsController
         try { await _db.SaveChangesAsync(ct); }
         catch (DbUpdateException)
         {
-            ModelState.AddModelError("", "Could not save the template. Check for duplicate keys or concurrent updates.");
+            ModelState.AddModelError("", T("Plugins.Sms.MultiSms.Validation.TemplateSaveFailed").ToString());
             return View(model);
         }
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
@@ -160,7 +160,7 @@ public sealed partial class MultiSmsController
                 !provider.IsValidMapping(externalId, slots) ||
                 !SmsTemplateRules.IsValidDefinition(names, model.IsOtp))
             {
-                ModelState.AddModelError("", $"Invalid parameter mapping for {item.Provider}.");
+                ModelState.AddModelError("", T("Plugins.Sms.MultiSms.Validation.InvalidMapping", item.Provider).ToString());
                 continue;
             }
             desired[item.Provider] = new SmsTemplateMapping(externalId, names.Zip(slots).ToDictionary(x => x.First, x => x.Second));
@@ -198,7 +198,7 @@ public sealed partial class MultiSmsController
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            NotifyError(T("Plugins.Sms.MultiSms.TestRejected").Value + " (" + SmsHistoryFormatter.SafeDiagnostic(ex) + ")");
+            NotifyError(T("Plugins.Sms.MultiSms.TestRejected").Value + " (" + SmsDiagnosticMessages.Describe(T, SmsHistoryFormatter.SafeDiagnostic(ex)) + ")");
         }
         return RedirectToAction(nameof(Template), new { id });
     }

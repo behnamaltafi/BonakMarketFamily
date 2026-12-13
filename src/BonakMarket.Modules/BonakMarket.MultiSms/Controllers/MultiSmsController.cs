@@ -65,16 +65,16 @@ public sealed partial class MultiSmsController : AdminController
         var candidate = CreateCandidate(model, settings);
 
         if (candidate.HistoryRetentionDays is < 1 or > 3650)
-            ModelState.AddModelError(nameof(model.HistoryRetentionDays), "Retention must be between 1 and 3650 days.");
+            ModelState.AddModelError(nameof(model.HistoryRetentionDays), T("Plugins.Sms.MultiSms.Validation.Retention").ToString());
         if (candidate.MelipayamakAuthMode is not ("Console" or "Legacy"))
-            ModelState.AddModelError(nameof(model.MelipayamakAuthMode), "Select a supported authentication mode.");
+            ModelState.AddModelError(nameof(model.MelipayamakAuthMode), T("Plugins.Sms.MultiSms.Validation.AuthMode").ToString());
         if (candidate.SmsIrLineNumber is <= 0)
-            ModelState.AddModelError(nameof(model.SmsIrLineNumber), "Line number must be positive.");
+            ModelState.AddModelError(nameof(model.SmsIrLineNumber), T("Plugins.Sms.MultiSms.Validation.LineNumber").ToString());
 
         ValidateRoute(candidate, false);
         ValidateRoute(candidate, true);
         if (candidate.Enabled && string.IsNullOrWhiteSpace(candidate.FreeTextPrimary) && string.IsNullOrWhiteSpace(candidate.TemplatePrimary))
-            ModelState.AddModelError("", "Configure at least one route before enabling the gateway.");
+            ModelState.AddModelError("", T("Plugins.Sms.MultiSms.Validation.RouteRequired").ToString());
 
         if (!ModelState.IsValid)
         {
@@ -125,7 +125,7 @@ public sealed partial class MultiSmsController : AdminController
             model.TestSucceeded = false;
             var diagnostic = SmsHistoryFormatter.SafeDiagnostic(ex);
             _logger?.LogWarning("Manual SMS test failed. Diagnostic={Diagnostic}", diagnostic);
-            model.TestResult = T("Plugins.Sms.MultiSms.TestRejected").Value + " (" + diagnostic + ")";
+            model.TestResult = T("Plugins.Sms.MultiSms.TestRejected").Value + " (" + SmsDiagnosticMessages.Describe(T, diagnostic) + ")";
         }
 
         return View(nameof(Configure), model);
@@ -310,14 +310,14 @@ public sealed partial class MultiSmsController : AdminController
             names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length ||
             (names.Length > 1 && names.Any(x => string.Equals(x, "Mock", StringComparison.OrdinalIgnoreCase))))
         {
-            ModelState.AddModelError(field, "Choose unique providers in order; Mock must be isolated.");
+            ModelState.AddModelError(field, T("Plugins.Sms.MultiSms.Validation.UniqueProviders").ToString());
             return;
         }
         foreach (var name in names)
         {
             var provider = _providers.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
             if (!IsValidProvider(name) || provider is null)
-                ModelState.AddModelError(field, $"Unknown provider: {name}.");
+                ModelState.AddModelError(field, T("Plugins.Sms.MultiSms.Validation.UnknownProvider").ToString());
             else if (settings.Enabled && SmsReadinessService.ProviderIssue(provider, settings, templateMode) is string issue)
                 ModelState.AddModelError(field, name + ": " + T("Plugins.Sms.MultiSms.Readiness." + issue).Value);
         }

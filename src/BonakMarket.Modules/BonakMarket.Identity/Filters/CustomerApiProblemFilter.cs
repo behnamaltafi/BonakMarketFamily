@@ -21,6 +21,10 @@ public sealed class CustomerApiProblemFilter : IAlwaysRunResultFilter, IOrderedF
 
     public void OnResultExecuted(ResultExecutedContext context) { }
 
+    /// <summary>Creates a localized customer error for middleware outside MVC.</summary>
+    public static ProblemDetails CreateProblem(HttpContext http, int status, string code)
+        => CustomerApiProblemFactory.Create(http, status, code);
+
     /// <summary>Normalizes an MVC error using the shared customer response contract.</summary>
     public static IActionResult Normalize(IActionResult result, HttpContext http)
         => CustomerApiProblemFactory.Normalize(result, http);

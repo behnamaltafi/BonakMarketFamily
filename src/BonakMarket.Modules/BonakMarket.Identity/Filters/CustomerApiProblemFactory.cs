@@ -98,10 +98,32 @@ internal static class CustomerApiProblemFactory
         }
 
         problem.Status = status;
-        problem.Title ??= code;
+        problem.Title = IsStableCode(problem.Title) ? problem.Title : code;
+        problem.Detail = CustomerApiErrorLocalization.Message(code);
+        if (problem is ValidationProblemDetails validation)
+        {
+            LocalizeValidation(validation);
+        }
         problem.Extensions["code"] = code;
         problem.Extensions["traceId"] = GetTraceId(http);
         return ToResult(problem);
+    }
+
+    private static void LocalizeValidation(ValidationProblemDetails problem)
+    {
+        var codes = new Dictionary<string, string[]>();
+        foreach (var field in problem.Errors.Keys.ToArray())
+        {
+            var messages = problem.Errors[field];
+            var stableCodes = messages.Where(x => IsStableCode(x) || CustomerApiErrorLocalization.IsKnownCode(x)).ToArray();
+            if (stableCodes.Length > 0)
+                codes[field] = stableCodes;
+
+            problem.Errors[field] = messages.Select(CustomerApiErrorLocalization.ValidationMessage).ToArray();
+        }
+
+        if (codes.Count > 0)
+            problem.Extensions["errorCodes"] = codes;
     }
 
     private static bool IsStableCode(string value)
@@ -109,7 +131,7 @@ internal static class CustomerApiProblemFactory
 
     internal static ProblemDetails Create(HttpContext http, int status, string code)
     {
-        var problem = new ProblemDetails { Status = status, Title = code };
+        var problem = new ProblemDetails { Status = status, Title = code, Detail = CustomerApiErrorLocalization.Message(code) };
         problem.Extensions["code"] = code;
         problem.Extensions["traceId"] = GetTraceId(http);
         return problem;

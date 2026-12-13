@@ -59,6 +59,43 @@ public class CustomerApiFoundationTests
         Assert.That(original.Extensions["code"], Is.EqualTo("cart_validation_failed"));
         Assert.That(original.Extensions.ContainsKey("warnings"), Is.True);
         Assert.That(original.Errors.ContainsKey("quantity"), Is.True);
+        Assert.That(original.Errors["quantity"][0], Does.Not.EqualTo("required"));
+        Assert.That(((Dictionary<string, string[]>)original.Extensions["errorCodes"])["quantity"], Is.EqualTo(new[] { "required" }));
+    }
+
+    [Test]
+    public void Validation_range_is_localized_without_echoing_input()
+    {
+        var original = new ValidationProblemDetails(new Dictionary<string, string[]>
+        {
+            ["Revision"] = new[] { "The field Revision must be between 1 and 2147483647." },
+            ["City"] = new[] { "invalid_city" },
+            ["Other"] = new[] { "Internal exception secret" }
+        }) { Status = 400 };
+        var result = (ObjectResult)CustomerApiProblemFilter.Normalize(new BadRequestObjectResult(original), new DefaultHttpContext());
+        var problem = (ValidationProblemDetails)result.Value;
+        Assert.That(problem.Errors["Revision"][0], Does.Contain("2147483647").And.Not.Contain("The field"));
+        Assert.That(problem.Errors["City"][0], Is.Not.EqualTo("invalid_city"));
+        Assert.That(problem.Errors["Other"][0], Does.Not.Contain("secret"));
+        Assert.That(((Dictionary<string, string[]>)problem.Extensions["errorCodes"])["City"], Is.EqualTo(new[] { "invalid_city" }));
+    }
+
+    [Test]
+    public void Middleware_errors_have_a_localized_detail_and_stable_code()
+    {
+        var problem = CustomerApiProblemFilter.CreateProblem(new DefaultHttpContext(), 422, "shipping_option_unavailable");
+        Assert.That(problem.Title, Is.EqualTo("shipping_option_unavailable"));
+        Assert.That(problem.Extensions["code"], Is.EqualTo("shipping_option_unavailable"));
+        Assert.That(problem.Detail, Does.Match(@"[\u0600-\u06FF]"));
+    }
+
+    [Test]
+    public void Unknown_error_code_uses_safe_localized_fallback()
+    {
+        var problem = CustomerApiProblemFilter.CreateProblem(new DefaultHttpContext(), 409, "future_error_code");
+        Assert.That(problem.Extensions["code"], Is.EqualTo("future_error_code"));
+        Assert.That(problem.Detail, Does.Match(@"[\u0600-\u06FF]"));
+        Assert.That(problem.Detail, Does.Not.Contain("future_error_code"));
     }
 
     [Test]
@@ -96,7 +133,8 @@ public class CustomerApiFoundationTests
         Assert.That(problem.Title, Is.EqualTo("internal_error"));
         Assert.That(problem.Extensions["code"], Is.EqualTo("internal_error"));
         Assert.That(problem.Extensions["traceId"], Is.Not.Null);
-        Assert.That(problem.Detail, Is.Null);
+        Assert.That(problem.Detail, Is.Not.Null.And.Not.Empty);
+        Assert.That(problem.Detail, Does.Not.Contain("Internal"));
         Assert.That(problem.Instance, Is.Null);
         Assert.That(problem.Extensions.ContainsKey("stackTrace"), Is.False);
     }
@@ -115,7 +153,8 @@ public class CustomerApiFoundationTests
         var problem = (ProblemDetails)result.Value;
         Assert.That(result.StatusCode, Is.EqualTo(500));
         Assert.That(problem.Extensions["code"], Is.EqualTo("internal_error"));
-        Assert.That(problem.Detail, Is.Null);
+        Assert.That(problem.Detail, Is.Not.Null.And.Not.Empty);
+        Assert.That(problem.Detail, Does.Not.Contain("Internal"));
     }
 
     [Test]
@@ -141,7 +180,8 @@ public class CustomerApiFoundationTests
             new DefaultHttpContext());
         var problem = (ProblemDetails)result.Value;
         Assert.That(problem.Extensions["code"], Is.EqualTo("guest_cart_unavailable"));
-        Assert.That(problem.Detail, Is.Null);
+        Assert.That(problem.Detail, Is.Not.Null.And.Not.Empty);
+        Assert.That(problem.Detail, Does.Not.Contain("Internal"));
     }
 
     [TestCase(1, 20, 0, 0, false, false)]

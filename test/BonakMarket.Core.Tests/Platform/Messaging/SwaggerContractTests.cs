@@ -187,6 +187,10 @@ public class SwaggerContractTests
         }
         Assert.That(storefront.Paths["/api/storefront/v1/saved-lists"].Operations[OperationType.Post].Responses.ContainsKey("201"), Is.True);
         Assert.That(storefront.Paths["/api/storefront/v1/saved-lists/{listId}"].Operations[OperationType.Delete].Responses.ContainsKey("204"), Is.True);
+        var homepage = storefront.Paths["/api/storefront/v1/homepage"].Operations[OperationType.Get];
+        Assert.That(homepage.Responses["200"].Content["application/json"].Example, Is.Not.Null);
+        Assert.That(storefront.Components.Schemas["HomepageDto"].Properties.ContainsKey("sections"), Is.True);
+        Assert.That(storefront.Components.Schemas["HomepageSectionDto"].Properties["type"].Enum.Count, Is.EqualTo(7));
         var actualOperations = storefront.Paths.SelectMany(path => path.Value.Operations.Keys
             .Select(verb => verb.ToString().ToUpperInvariant() + " " +
                 path.Key.Substring("/api/storefront/v1/".Length).ToLowerInvariant())).ToArray();
@@ -257,7 +261,7 @@ public class SwaggerContractTests
         Assert.That(profile.Parameters.Any(p => p.Name == "X-Test-CSRF"), Is.False);
         Assert.That(profile.Responses.ContainsKey("422"), Is.True);
         Assert.That(profile.Responses["422"].Content["application/problem+json"].Schema.Properties.ContainsKey("code"), Is.True);
-        foreach (var path in new[] { "/bootstrap", "/pages", "/pages/{id}", "/products/facets", "/products/suggestions", "/categories", "/categories/{id}", "/brands", "/brands/{id}" })
+        foreach (var path in new[] { "/bootstrap", "/homepage", "/pages", "/pages/{id}", "/products/facets", "/products/suggestions", "/categories", "/categories/{id}", "/brands", "/brands/{id}" })
             Assert.That(storefront.Paths["/api/storefront/v1" + path].Operations[OperationType.Get].Security.Any(s => s.Count == 0), Is.True);
         foreach (var path in new[] { "/me/summary", "/me/reviews", "/me/frequently-purchased" })
             Assert.That(storefront.Paths["/api/storefront/v1" + path].Operations[OperationType.Get].Security.Any(s => s.Count == 0), Is.False);

@@ -99,6 +99,7 @@ internal static class StorefrontOperationDocumentation
         ["GET stock-subscriptions"] = ("List stock subscriptions", "Pages owned subscriptions; inStock uses native catalog sellability."),
         ["PUT stock-subscriptions/{productid}"] = ("Subscribe to stock", "Subscribe to a product by product ID. Successful response is 204."),
         ["DELETE stock-subscriptions/{id}"] = ("Remove stock subscription", "Use subscription ID from the list, not product ID. Returns 204."),
+        ["GET homepage"] = ("Read app homepage", "Ordered nonempty sections for the current customer and store. Catalog prices use the existing price permission and working currency."),
         ["GET bootstrap"] = ("Read storefront configuration", "Returns public storefront settings including working currency and feature availability."),
         ["GET pages"] = ("List content pages", "Pages visible CMS content with search and ordering."),
         ["GET pages/{id}"] = ("Read content page", "Returns a visible content page."),

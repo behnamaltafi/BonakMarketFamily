@@ -43,6 +43,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             "recurring-payments" => "Recurring Payments",
             "downloads" => "Downloads",
             "bootstrap" => "Storefront",
+            "homepage" => "Storefront",
             "pages" => "Pages",
             "me" => "Customer Services",
             "payments" => "Payments",

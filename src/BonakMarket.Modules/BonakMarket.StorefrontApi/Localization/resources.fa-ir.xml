@@ -27,4 +27,43 @@
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>وضعیت سفارش شما به لغوشده تغییر کرد.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>به‌روزرسانی سفارش</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>وضعیت جدیدی برای سفارش شما ثبت شد.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Title" AppendRootKey="false"><Value>صفحه اصلی اپلیکیشن</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Intro" AppendRootKey="false"><Value>حداکثر هشت بخش برای هر فروشگاه تنظیم کنید. بخش‌های خالی نمایش داده نمی‌شوند. تنظیمات هر فروشگاه را جداگانه ذخیره کنید. اطلاعات و قیمت محصولات تغییر نمی‌کند.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.LoadStore" AppendRootKey="false"><Value>بارگذاری فروشگاه</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.InvalidLayout" AppendRootKey="false"><Value>چیدمان نامعتبر است. هشت جایگاه، نوع معتبر، تعداد ۱ تا ۱۲، ترتیب ۰ تا ۹۹۹، حداکثر ۱۲ شناسه مثبت و غیرتکراری محصول و حداکثر سه بنر با یک مقصد برای هر بنر مجاز است.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.InvalidImage" AppendRootKey="false"><Value>تصاویر عمومی موجود با فرمت JPEG، PNG، WebP یا GIF را از پوشه file/homepage انتخاب کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.InvalidProduct" AppendRootKey="false"><Value>یک یا چند محصول انتخاب‌شده دیگر موجود نیست.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.InvalidCategory" AppendRootKey="false"><Value>یک یا چند دسته‌بندی انتخاب‌شده دیگر موجود نیست.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Disabled" AppendRootKey="false"><Value>غیرفعال</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Banners" AppendRootKey="false"><Value>بنر / اسلایدر</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Categories" AppendRootKey="false"><Value>دسته‌بندی‌ها</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Brands" AppendRootKey="false"><Value>برندها</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.FeaturedProducts" AppendRootKey="false"><Value>محصولات منتخب صفحه اصلی</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.BestSellers" AppendRootKey="false"><Value>پرفروش‌ترین‌ها</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Newest" AppendRootKey="false"><Value>جدیدترین محصولات</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.CuratedProducts" AppendRootKey="false"><Value>محصولات و بسته‌های پیشنهادی</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.StoreId" AppendRootKey="false"><Value>فروشگاه</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.StoreId.Hint" AppendRootKey="false"><Value>فروشگاهی را که قصد ویرایش چیدمان مستقل آن را دارید انتخاب کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Sections" AppendRootKey="false"><Value>بخش</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Sections.Hint" AppendRootKey="false"><Value>جایگاه‌های ثابت شناسه پایدار دارند؛ برای جابه‌جایی از ترتیب نمایش استفاده کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Kind" AppendRootKey="false"><Value>نوع بخش</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Kind.Hint" AppendRootKey="false"><Value>نوع غیرفعال بخش را پنهان می‌کند.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.DisplayOrder" AppendRootKey="false"><Value>ترتیب نمایش</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.DisplayOrder.Hint" AppendRootKey="false"><Value>عدد کمتر زودتر نمایش داده می‌شود.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TitleEn" AppendRootKey="false"><Value>عنوان انگلیسی</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TitleEn.Hint" AppendRootKey="false"><Value>اختیاری؛ در صورت خالی بودن از عنوان ترجمه‌شده نوع بخش استفاده می‌شود.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TitleFa" AppendRootKey="false"><Value>عنوان فارسی</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TitleFa.Hint" AppendRootKey="false"><Value>اختیاری؛ در صورت خالی بودن از عنوان ترجمه‌شده نوع بخش استفاده می‌شود.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ItemLimit" AppendRootKey="false"><Value>حداکثر تعداد آیتم</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ItemLimit.Hint" AppendRootKey="false"><Value>۱ تا ۱۲ آیتم کاتالوگ؛ محدودیت اصلی صفحه نخست نیز رعایت می‌شود. حداکثر سه بنر.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ProductIds" AppendRootKey="false"><Value>محصولات منتخب</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ProductIds.Hint" AppendRootKey="false"><Value>محصولات موجود را انتخاب کنید یا شناسه‌ها را با ویرگول و به ترتیب نمایش وارد کنید؛ حداکثر ۱۲ شناسه غیرتکراری.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Banners" AppendRootKey="false"><Value>بنرها</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Banners.Hint" AppendRootKey="false"><Value>ابتدا پوشه file/homepage را در مدیریت رسانه ایجاد کنید. تصاویر تبلیغاتی عمومی را آنجا بارگذاری کنید. برای هر تصویر حداکثر یک مقصد انتخاب کنید. فایل‌ها را در همان پوشه نگه دارید و بنر فعال را حذف نکنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ImageId" AppendRootKey="false"><Value>تصویر بنر</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ImageId.Hint" AppendRootKey="false"><Value>تصویر عمومی از پوشه file/homepage.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TargetProductId" AppendRootKey="false"><Value>شناسه محصول مقصد</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TargetProductId.Hint" AppendRootKey="false"><Value>اختیاری؛ هنگام انتخاب محصول، دسته‌بندی را خالی بگذارید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TargetCategoryId" AppendRootKey="false"><Value>شناسه دسته‌بندی مقصد</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TargetCategoryId.Hint" AppendRootKey="false"><Value>اختیاری؛ هنگام انتخاب دسته‌بندی، محصول را خالی بگذارید.</Value></LocaleResource>
 </Language>

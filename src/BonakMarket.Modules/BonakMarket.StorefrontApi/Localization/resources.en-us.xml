@@ -27,4 +27,43 @@
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>Your order status has changed to cancelled.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>Order update</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>An update was recorded for your order.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Title" AppendRootKey="false"><Value>App homepage</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Intro" AppendRootKey="false"><Value>Configure up to eight sections for one store. Empty sections are omitted. Save each store separately. Native product data and prices are not changed.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.LoadStore" AppendRootKey="false"><Value>Load store</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.InvalidLayout" AppendRootKey="false"><Value>Invalid layout. Use eight slots, valid section types, limits from 1 to 12, order from 0 to 999, up to 12 distinct positive product IDs and up to three banners with at most one target each.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.InvalidImage" AppendRootKey="false"><Value>Choose existing public JPEG, PNG, WebP or GIF images from file/homepage.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.InvalidProduct" AppendRootKey="false"><Value>One or more selected products no longer exist.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.InvalidCategory" AppendRootKey="false"><Value>One or more selected categories no longer exist.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Disabled" AppendRootKey="false"><Value>Disabled</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Banners" AppendRootKey="false"><Value>Banners / carousel</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Categories" AppendRootKey="false"><Value>Homepage categories</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Brands" AppendRootKey="false"><Value>Brands</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.FeaturedProducts" AppendRootKey="false"><Value>Homepage products</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.BestSellers" AppendRootKey="false"><Value>Best sellers</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.Newest" AppendRootKey="false"><Value>Newest products</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Kind.CuratedProducts" AppendRootKey="false"><Value>Curated products / packages</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.StoreId" AppendRootKey="false"><Value>Store</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.StoreId.Hint" AppendRootKey="false"><Value>Choose the store whose independent layout you want to edit.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Sections" AppendRootKey="false"><Value>Section</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Sections.Hint" AppendRootKey="false"><Value>Fixed slots provide stable IDs; use display order to move them.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Kind" AppendRootKey="false"><Value>Section type</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Kind.Hint" AppendRootKey="false"><Value>Disabled hides the section.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.DisplayOrder" AppendRootKey="false"><Value>Display order</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.DisplayOrder.Hint" AppendRootKey="false"><Value>Lower numbers appear first.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TitleEn" AppendRootKey="false"><Value>English title</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TitleEn.Hint" AppendRootKey="false"><Value>Optional; defaults to the localized section type.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TitleFa" AppendRootKey="false"><Value>Persian title</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TitleFa.Hint" AppendRootKey="false"><Value>Optional; defaults to the localized section type.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ItemLimit" AppendRootKey="false"><Value>Maximum items</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ItemLimit.Hint" AppendRootKey="false"><Value>1 to 12 catalog items; native homepage caps still apply. Banners are limited to three.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ProductIds" AppendRootKey="false"><Value>Selected products</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ProductIds.Hint" AppendRootKey="false"><Value>Select existing products or enter comma-separated IDs in display order. Maximum 12 unique IDs.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Banners" AppendRootKey="false"><Value>Banners</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.Banners.Hint" AppendRootKey="false"><Value>Create file/homepage in Media Manager first. Upload public promotional images there. Choose at most one destination for each image. Keep files in that folder; do not delete active banners.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ImageId" AppendRootKey="false"><Value>Banner image</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.ImageId.Hint" AppendRootKey="false"><Value>Public raster image from file/homepage.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TargetProductId" AppendRootKey="false"><Value>Destination product ID</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TargetProductId.Hint" AppendRootKey="false"><Value>Optional. Leave category empty when selecting a product.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TargetCategoryId" AppendRootKey="false"><Value>Destination category ID</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Home.Fields.TargetCategoryId.Hint" AppendRootKey="false"><Value>Optional. Leave product empty when selecting a category.</Value></LocaleResource>
 </Language>

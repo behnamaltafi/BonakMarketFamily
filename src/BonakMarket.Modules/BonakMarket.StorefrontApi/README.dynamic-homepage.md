@@ -1,0 +1,28 @@
+# Dynamic app homepage — phase 5
+
+Scope: app-only presentation layout, not a new commerce domain or MVC Page Builder. Native product pricing, catalog data, cart validation and native MVC homepage are unchanged. No schema or Core changes. Existing APIs remain unchanged.
+
+## Native reuse audit (develop c03c1428b2eb4324fb8fa5ba7c20d6c067785a7d)
+
+| Requirement | Native source / symbol | Decision | Verification |
+| --- | --- | --- | --- |
+| Homepage content and ordering | Web/Views/Home/Index.cshtml; HomeProductsViewComponent; HomeCategoriesViewComponent; HomeBrandsViewComponent; CatalogSettings | Reuse native homepage flags and catalog order; MVC has fixed component/zone ordering, not an app DTO. | Native flags and order regression. |
+| Page Builder and banners | dev-docs/framework/content/page-builder-and-blocks.md; Core/Content/Blocks; SystemAlbumProvider | Actual tree has block infrastructure/sample, no installed Page Builder story/layout implementation to adapt. Storefront-only layout references native public media, never interprets widget HTML. | Public media scope, stale files and typed navigation. |
+| Store layout persistence | Core/Platform/Configuration/Services/SettingFactory.cs; existing StorefrontApiAdminController | Reuse native per-store settings, single serialized bounded value; no new entity or table. App display ordering is channel presentation, not shared product state. | Multi-store save/load/cache and permission tests. |
+| Product selection | Web.Common/TagHelpers/Shared/Controls/EntityPickerTagHelper.cs; CatalogFacade; StorefrontScope; ProductCatalogMapper | Native admin picker plus scoped ordered ID query; no copied prices, availability or product persistence. | Manual ordering, unpublished/ACL/store exclusion and pricing. |
+| Product packages | ProductBundleItem; Storefront ProductSelection.SupportsProduct | Curated existing products/packages only. Native bundled products still require configuration; this does not implement bundle purchase/cart support. | Existing ProductDto.CanAddToCart behavior. |
+| Bestsellers/brands | CatalogFacade.SearchAsync, CatalogQueries, CatalogSettings | Existing ranking and native homepage enable/count caps; no independent bestseller algorithm. | Native caps and empty results. |
+| Images | Web/Views/Shared/EditorTemplates/Media.cshtml; IMediaService; SystemAlbumProvider.Files | Native media uploader, explicitly public raster images in file/homepage (native untracked file album, no false entity media tracking). Skip unavailable/deleted/hidden/transient files. No arbitrary external URLs. | Media editor, actual file directory and URL, deletion and hidden images. |
+| Permissions and API | AdminController; Permissions.Configuration.Setting; StorefrontController; StorefrontScope; Swagger | Reuse native read/update permissions and antiforgery; public catalog permission and customer/store visibility. | GET/POST authorization, 401/403, guest/registered/ACL responses. |
+
+## Operator setup
+
+1. In native Media Manager create the folder file/homepage. Upload only public promotional raster images to this folder; it is intentionally not an entity-tracked album. Manage its lifecycle manually and do not remove active images.
+2. Open Admin > Settings > App homepage (/admin/HomepageAdmin/Configure). Load a specific store and configure up to eight fixed slots. Display order moves slots; equal orders use slot ID. Disable unused slots. Choose up to 12 catalog items or three banner images per section; a banner can link to an existing product or category, or have no destination.
+3. Save each store independently. Default configuration uses existing homepage categories/products, bestsellers and brands; disabling all sections intentionally returns an empty list. No global layout is written. A missing target or image suppresses the affected banner; empty sections are omitted. A removed or hidden curated product is omitted, preserving remaining order.
+4. App calls GET /api/storefront/v1/homepage. Each section has a stable slot id, type, title, products, categories, brands and banners; only one list is populated. Types: banners, categories, brands, featured_products, bestsellers, newest, curated_products. Render only supported types; banners use typed productId/categoryId, no redirect URL. Titles have FA/EN overrides and native localized type fallbacks; display them as plain text, never HTML. Image links can be relative to the trusted storefront origin. ProductDto prices remain indicative in working currency with native permissions.
+5. Native bundles, pricing, discounts and cart behavior are unchanged. A curated section is not a new bundle SKU or a discount rule. No personalized rankings, scheduled campaigns, or native MVC widgets are introduced.
+
+## Verification and release gate
+
+Pre-commit source review: fixed Razor access to layout constants for runtime compilation, reused the native category picker, normalized zero destination IDs to null, and extended generated Swagger checks. No build, test, migration or deployment executed. Validate native Razor media editor (including folder path and upload permissions), entity picker binding/order, eight-slot form roundtrip, per-store settings persistence and cache invalidation, concurrent admin saves (native last-writer behavior), no-store API, media privacy/URL generation and SQL Server scope/order with actual guest and registered roles. Run existing HomeCatalog and Swagger tests plus the new layout policy/contract tests. Confirm exact visual requirements with the frontend; no live Figma revalidation in this checkpoint. Draft pending these checks. Media files are not automatically tracked by settings; manual deletion hides the corresponding banner, and operators own media lifecycle.

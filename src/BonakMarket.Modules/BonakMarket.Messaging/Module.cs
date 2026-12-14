@@ -23,11 +23,13 @@ internal sealed class Module : ModuleBase, IConfigurable
         await ImportLanguageResourcesAsync();
         await TrySaveSettingsAsync<MessagingSettings>();
         await MessagingCleanupTask.EnsureRegisteredAsync(Services.Resolve<ITaskStore>());
+        await StockNotificationTask.EnsureRegisteredAsync(Services.Resolve<ITaskStore>());
         await base.InstallAsync(context);
     }
 
     public override async Task UninstallAsync()
     {
+        await Services.Resolve<ITaskStore>().TryDeleteTaskAsync<StockNotificationTask>();
         await Services.Resolve<ITaskStore>().TryDeleteTaskAsync<MessagingCleanupTask>();
         await base.UninstallAsync();
     }

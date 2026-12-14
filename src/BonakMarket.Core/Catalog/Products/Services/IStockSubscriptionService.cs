@@ -42,4 +42,8 @@ public partial interface IStockSubscriptionService
     /// <param name="product">Product entity.</param>
     /// <returns>Number of sent emails.</returns>
     Task<int> SendNotificationsToSubscribersAsync(Product product);
+
+    /// <summary>Selects one explicit stock notification channel in the given customer/store scope.</summary>
+    Task<(StockChannelSelectionStatus Status, BackInStockSubscription Subscription)> SetChannelAsync(
+        int productId, Customer customer, int storeId, StockNotificationChannel channel, CancellationToken ct = default);
 }

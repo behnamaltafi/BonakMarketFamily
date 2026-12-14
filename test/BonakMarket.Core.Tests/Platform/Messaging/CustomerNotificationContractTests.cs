@@ -59,6 +59,44 @@ public sealed class CustomerNotificationContractTests
         Assert.That(services.Single(x => x.ServiceType == typeof(CustomerNotificationFacade)).Lifetime, Is.EqualTo(ServiceLifetime.Scoped));
     }
 
+    [Test]
+    public void Product_notification_extends_contract_without_changing_order_json()
+    {
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(
+            new CustomerNotificationDto(1, "back_in_stock", "Available", "Check product", DateTime.UtcNow, null, null)
+            {
+                ProductId = 42
+            }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        Assert.That(json.RootElement.GetProperty("productId").GetInt32(), Is.EqualTo(42));
+        Assert.That(json.RootElement.GetProperty("orderId").ValueKind, Is.EqualTo(JsonValueKind.Null));
+    }
+
+    [Test]
+    public void Stock_channel_endpoints_require_private_permissions_and_no_client_owner()
+    {
+        var controller = typeof(StockNotificationChannelsController);
+        Assert.That(controller.GetCustomAttribute<RouteAttribute>().Template,
+            Is.EqualTo("api/storefront/v1/stock-subscriptions/{productId:int}/channel"));
+        Assert.That(controller.GetCustomAttributes<StorefrontPermissionAttribute>().Select(x => x.Permission),
+            Is.EquivalentTo(new[] { StorefrontPermissions.StockSubscriptions, StorefrontPermissions.Notifications, StorefrontPermissions.Orders }));
+        foreach (var method in controller.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+        {
+            Assert.That(method.IsDefined(typeof(PublicCatalogAttribute), true), Is.False);
+            Assert.That(method.IsDefined(typeof(AllowGuestCartAttribute), true), Is.False);
+            Assert.That(method.GetParameters().Any(p => p.Name is "customerId" or "storeId"), Is.False);
+        }
+    }
+
+    [TestCase("email", true)]
+    [TestCase("in_app", true)]
+    [TestCase("sms", true)]
+    [TestCase("push", false)]
+    [TestCase("SMS", false)]
+    [TestCase(null, false)]
+    public void Stock_channel_codes_are_explicit(string code, bool valid)
+        => Assert.That(StockNotificationChannelFacade.TryChannel(code, out _), Is.EqualTo(valid));
+
+    [TestCase(CustomerNotificationKind.BackInStock, "back_in_stock")]
     [TestCase(CustomerNotificationKind.OrderPlaced, "order_placed")]
     [TestCase(CustomerNotificationKind.PaymentConfirmed, "payment_confirmed")]
     [TestCase(CustomerNotificationKind.OrderShipped, "order_shipped")]

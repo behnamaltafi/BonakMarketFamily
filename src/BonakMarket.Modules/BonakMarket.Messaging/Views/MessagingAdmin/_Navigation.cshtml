@@ -10,8 +10,9 @@
     <a class="nav-link @(queue && inbox && !deadLetter ? "active" : "")" asp-action="Queue" asp-route-inbox="true" asp-route-deadLetter="false">@T("Plugins.Messaging.Inbox")</a>
     <a class="nav-link @(queue && !inbox && deadLetter ? "active" : "")" asp-action="Queue" asp-route-inbox="false" asp-route-deadLetter="true">@T("Plugins.Messaging.OutboxDeadLetter")</a>
     <a class="nav-link @(queue && inbox && deadLetter ? "active" : "")" asp-action="Queue" asp-route-inbox="true" asp-route-deadLetter="true">@T("Plugins.Messaging.InboxDeadLetter")</a>
-    @if (ViewBag.CanConfigure == true || action == "Configure")
+    @if (ViewBag.CanConfigure == true || action == "Configure" || action == "NotificationPolicy")
     {
         <a class="nav-link @(action == "Configure" ? "active" : "")" asp-action="Configure">@T("Plugins.Messaging.Configure")</a>
+        <a class="nav-link @(action == "NotificationPolicy" ? "active" : "")" asp-action="NotificationPolicy">@T("Plugins.Messaging.Notifications.Title")</a>
     }
 </nav>

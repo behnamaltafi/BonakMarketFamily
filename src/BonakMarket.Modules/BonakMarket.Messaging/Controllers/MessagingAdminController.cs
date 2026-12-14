@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using BonakMarket.Collections;
 using BonakMarket.Core;
 using BonakMarket.Core.Configuration;
+using BonakMarket.Core.Messaging;
 using BonakMarket.Core.Security;
 using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Models;
@@ -11,6 +12,7 @@ using BonakMarket.Messaging.Security;
 using BonakMarket.Messaging.Services;
 using BonakMarket.Web.Controllers;
 using BonakMarket.Web.Models.DataGrid;
+using BonakMarket.Web.Modelling.Settings;
 
 namespace BonakMarket.Messaging.Controllers;
 
@@ -148,6 +150,61 @@ public sealed class MessagingAdminController(
         await settings.SaveSettingsAsync(updated, 0);
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(Configure));
+    }
+
+    [HttpGet, LoadSetting, Permission(MessagingPermissions.Configure)]
+    public IActionResult NotificationPolicy(CustomerNotificationSettings policy, int storeScope)
+    {
+        return View(new CustomerNotificationConfigurationModel
+        {
+            ExpectedStoreScope = storeScope,
+            Enabled = policy.Enabled,
+            OrderPlaced = policy.OrderPlaced,
+            PaymentConfirmed = policy.PaymentConfirmed,
+            OrderShipped = policy.OrderShipped,
+            OrderDelivered = policy.OrderDelivered,
+            OrderCancelled = policy.OrderCancelled,
+            SmsEnabled = policy.SmsEnabled,
+            OrderPlacedSms = policy.OrderPlacedSms,
+            PaymentConfirmedSms = policy.PaymentConfirmedSms,
+            OrderShippedSms = policy.OrderShippedSms,
+            OrderDeliveredSms = policy.OrderDeliveredSms,
+            OrderCancelledSms = policy.OrderCancelledSms,
+            StockInApp = policy.StockInApp,
+            StockSms = policy.StockSms
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, SaveSetting, Permission(MessagingPermissions.Configure)]
+    public IActionResult NotificationPolicy(CustomerNotificationConfigurationModel model,
+        CustomerNotificationSettings policy, int storeScope)
+    {
+        if (model.ExpectedStoreScope != storeScope)
+        {
+            ModelState.AddModelError(string.Empty, T("Plugins.Messaging.Notifications.ScopeChanged").Value);
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        policy.Enabled = model.Enabled;
+        policy.OrderPlaced = model.OrderPlaced;
+        policy.PaymentConfirmed = model.PaymentConfirmed;
+        policy.OrderShipped = model.OrderShipped;
+        policy.OrderDelivered = model.OrderDelivered;
+        policy.OrderCancelled = model.OrderCancelled;
+        policy.SmsEnabled = model.SmsEnabled;
+        policy.OrderPlacedSms = model.OrderPlacedSms;
+        policy.PaymentConfirmedSms = model.PaymentConfirmedSms;
+        policy.OrderShippedSms = model.OrderShippedSms;
+        policy.OrderDeliveredSms = model.OrderDeliveredSms;
+        policy.OrderCancelledSms = model.OrderCancelledSms;
+        policy.StockInApp = model.StockInApp;
+        policy.StockSms = model.StockSms;
+        NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
+        return RedirectToAction(nameof(NotificationPolicy));
     }
 
     private static void NormalizeGridCommand(GridCommand command)

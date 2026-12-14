@@ -6,12 +6,19 @@ namespace BonakMarket.Core.Catalog.Products;
 /// <summary>
 /// Represents a back in stock subscription.
 /// </summary>
+[Index(nameof(Channel), nameof(QueuedOnUtc), nameof(StoreId), nameof(Id), Name = "IX_StockSubscription_Channel_Queue")]
 public partial class BackInStockSubscription : BaseEntity
 {
     /// <summary>
     /// Gets or sets the store identifier.
     /// </summary>
     public int StoreId { get; set; }
+
+    /// <summary>The selected channel; existing subscriptions retain native email delivery.</summary>
+    public StockNotificationChannel Channel { get; set; } = StockNotificationChannel.Email;
+
+    /// <summary>UTC time when a durable SMS delivery was staged, or null while awaiting stock.</summary>
+    public DateTime? QueuedOnUtc { get; set; }
 
     /// <summary>
 		/// Gets or sets the product identifier.

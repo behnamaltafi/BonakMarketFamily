@@ -3,7 +3,7 @@ using BonakMarket.Core.Identity;
 
 namespace BonakMarket.Core.Messaging;
 
-/// <summary>Reads and acknowledges private order notifications in an explicit customer/store scope.</summary>
+/// <summary>Reads and acknowledges private customer notifications in an explicit customer/store scope.</summary>
 public interface ICustomerNotificationService
 {
     /// <summary>Read-only, uncached notifications ordered newest first, with optional read-state filter.</summary>

@@ -59,4 +59,24 @@ public sealed class MessagingConfigurationModel : ModelBase
     [LocalizedDisplay("*CleanupBatchSize")]
     [Range(1, 500)]
     public int CleanupBatchSize { get; set; }
+    [LocalizedDisplay("*StockNotificationBatchSize")]
+    [Range(1, 500)]
+    public int StockNotificationBatchSize { get; set; } = 200;
+
+    [LocalizedDisplay("*ListNotificationBatchSize")]
+    [Range(1, 200)]
+    public int ListNotificationBatchSize { get; set; } = 50;
+
+    [LocalizedDisplay("*NotificationPassSeconds")]
+    [Range(5, 120)]
+    public int NotificationPassSeconds { get; set; } = 45;
+
+    [LocalizedDisplay("*ListNotificationDailyLimit")]
+    [Range(1, 100)]
+    public int ListNotificationDailyLimit { get; set; } = 10;
+
+    [LocalizedDisplay("*ListNotificationCooldownHours")]
+    [Range(1, 24)]
+    public int ListNotificationCooldownHours { get; set; } = 6;
 }
+

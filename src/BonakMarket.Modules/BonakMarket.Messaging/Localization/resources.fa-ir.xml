@@ -237,4 +237,11 @@
     <LocaleResource Name="Notifications.Fields.ListPriceDropInApp.Hint"><Value>فعال‌سازی مستقل در محدوده فروشگاه، با رعایت سیاست سراسری و انتخاب مشتری.</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.ListDiscountInApp"><Value>تخفیف کالای لیست خرید</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.ListDiscountInApp.Hint"><Value>فعال‌سازی مستقل در محدوده فروشگاه، با رعایت سیاست سراسری و انتخاب مشتری.</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationLimits"><Value>کنترل بار اعلان‌ها</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationLimitsHint"><Value>سقف و فاصله زمانی فقط برای اعلان‌های لیست خرید اعمال می‌شود. اعلان‌های سفارش و درخواست مستقیم موجودی سرکوب نمی‌شوند. بودجه زمانی، محدودیت شروع آیتم جدید است.</Value></LocaleResource>
+    <LocaleResource Name="Fields.StockNotificationBatchSize"><Value>اندازه دسته اعلان موجودی مستقیم</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationBatchSize"><Value>اندازه دسته اعلان لیست خرید</Value></LocaleResource>
+    <LocaleResource Name="Fields.NotificationPassSeconds"><Value>بودجه زمانی شروع پردازش اعلان (ثانیه)</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationDailyLimit"><Value>سقف اعلان لیست خرید هر مشتری در هر فروشگاه در ۲۴ ساعت</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationCooldownHours"><Value>فاصله اعلان مجدد کالای لیست خرید (ساعت)</Value></LocaleResource>
 </Language>

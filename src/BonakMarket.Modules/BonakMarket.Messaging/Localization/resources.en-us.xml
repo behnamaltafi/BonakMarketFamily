@@ -237,4 +237,11 @@
     <LocaleResource Name="Notifications.Fields.ListPriceDropInApp.Hint"><Value>Independent store switch subject to global policy and customer opt-in.</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.ListDiscountInApp"><Value>Saved-list discount</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.ListDiscountInApp.Hint"><Value>Independent store switch subject to global policy and customer opt-in.</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationLimits"><Value>Notification load controls</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationLimitsHint"><Value>Daily cap and cooldown apply only to saved-list alerts, not order or explicit stock requests. The time budget limits admission of new items.</Value></LocaleResource>
+    <LocaleResource Name="Fields.StockNotificationBatchSize"><Value>Direct stock batch size</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationBatchSize"><Value>Saved-list batch size</Value></LocaleResource>
+    <LocaleResource Name="Fields.NotificationPassSeconds"><Value>Notification pass admission budget (seconds)</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationDailyLimit"><Value>Saved-list alerts per customer/store per 24 hours</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationCooldownHours"><Value>Saved-list product cooldown (hours)</Value></LocaleResource>
 </Language>

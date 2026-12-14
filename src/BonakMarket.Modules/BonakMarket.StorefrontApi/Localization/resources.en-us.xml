@@ -28,4 +28,7 @@
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>Your order status has changed to cancelled.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>Order update</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>An update was recorded for your order.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_unsupported" AppendRootKey="false"><Value>These checkout options require the browser checkout.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_changed" AppendRootKey="false"><Value>The checkout options changed. Refresh them and select again.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_invalid" AppendRootKey="false"><Value>Select valid values for all required checkout options.</Value></LocaleResource>
 </Language>

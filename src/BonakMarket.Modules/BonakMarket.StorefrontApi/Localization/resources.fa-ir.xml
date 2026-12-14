@@ -28,4 +28,7 @@
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>وضعیت سفارش شما به لغوشده تغییر کرد.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>به‌روزرسانی سفارش</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>وضعیت جدیدی برای سفارش شما ثبت شد.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_unsupported" AppendRootKey="false"><Value>این گزینه‌های خرید باید از طریق صفحه پرداخت فروشگاه انتخاب شوند.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_changed" AppendRootKey="false"><Value>گزینه‌های خرید تغییر کرده‌اند. آن‌ها را دوباره دریافت و انتخاب کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_invalid" AppendRootKey="false"><Value>برای همه گزینه‌های الزامی خرید، مقدار معتبر انتخاب کنید.</Value></LocaleResource>
 </Language>

@@ -412,7 +412,7 @@ public class SwaggerContractTests
         Assert.That(markRead.Responses.Keys, Does.Contain("204").And.Contain("404").And.Not.Contain("200"));
         Assert.That(storefront.Paths["/api/storefront/v1/notifications/read-all"].Operations[OperationType.Put].Responses.Keys, Does.Contain("204").And.Not.Contain("200"));
         Assert.That(storefront.Components.Schemas["CustomerNotificationDto"].Properties.Keys,
-            Is.EquivalentTo(new[] { "id", "type", "title", "message", "createdOnUtc", "readOnUtc", "orderId" }));
+            Is.EquivalentTo(new[] { "id", "type", "title", "message", "createdOnUtc", "readOnUtc", "orderId", "productId" }));
         Assert.That(storefront.Components.Schemas["NotificationUnreadCountDto"].Properties.Keys, Does.Contain("unreadCount"));
         var cancel = storefront.Paths["/api/storefront/v1/orders/{id}/cancel"].Operations[OperationType.Post];
         Assert.That(cancel.RequestBody, Is.Null);

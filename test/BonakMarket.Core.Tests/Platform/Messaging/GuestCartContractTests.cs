@@ -62,7 +62,7 @@ public sealed class GuestCartContractTests
     public void GuestAccessIsLimitedToExplicitCartMethods()
     {
         var methods = typeof(CartController).GetMethods().Where(m => m.IsDefined(typeof(AllowGuestCartAttribute), true)).Select(m => m.Name);
-        Assert.That(methods, Is.EquivalentTo(new[] { "Get", "Items", "Add", "Update", "Delete", "Total", "ApplyCoupon", "RemoveCoupon" }));
+        Assert.That(methods, Is.EquivalentTo(new[] { "Get", "Items", "CrossSells", "Add", "Update", "Delete", "Total", "FreeShipping", "ApplyCoupon", "RemoveCoupon" }));
         Assert.That(typeof(CartController).GetMethod("CreateGuest").IsDefined(typeof(CreateGuestCartAttribute), true), Is.True);
         Assert.That(typeof(CartController).GetMethod("Merge").IsDefined(typeof(MergeGuestCartAttribute), true), Is.True);
         foreach (var type in new[] { typeof(CheckoutController), typeof(CheckoutSessionsController), typeof(WishlistController), typeof(OrdersController) })
@@ -70,6 +70,10 @@ public sealed class GuestCartContractTests
     }
 
     [TestCase("Get", 123, 1, true, 200)]
+    [TestCase("CrossSells", 123, 1, true, 200)]
+    [TestCase("CrossSells", 123, 2, true, 403)]
+    [TestCase("FreeShipping", 123, 1, true, 200)]
+    [TestCase("FreeShipping", 999, 1, true, 403)]
     [TestCase("Get", 999, 1, true, 403)]
     [TestCase("Get", 123, 2, true, 403)]
     [TestCase("Get", 123, 1, false, 401)]

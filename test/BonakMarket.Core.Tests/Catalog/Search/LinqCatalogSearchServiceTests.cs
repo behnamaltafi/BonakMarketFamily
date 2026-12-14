@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Autofac;
+using Microsoft.EntityFrameworkCore.Query;
 using Moq;
 using NUnit.Framework;
 using BonakMarket.Core.Catalog;
@@ -220,7 +221,7 @@ public class LinqCatalogSearchServiceTests : ServiceTestBase
     [TestCase("شير كم چرب ۹۰۰", SearchMode.Contains)]
     [TestCase("شیر کم‌چرب 900", SearchMode.ExactMatch)]
     [TestCase("شير كم چرب", SearchMode.StartsWith)]
-    public async Task LinqSearch_normalizes_simple_Persian_catalog_terms(string term, SearchMode mode)
+    public void LinqSearch_normalizes_simple_Persian_catalog_terms(string term, SearchMode mode)
     {
         var products = new List<Product>
         {
@@ -228,8 +229,18 @@ public class LinqCatalogSearchServiceTests : ServiceTestBase
             new SearchProduct(2) { Name = "ماست 900" }
         };
 
-        var result = await SearchAsync(new CatalogSearchQuery(["name"], term, mode), products);
-        Assert.That(result.HitsEntityIds, Is.EquivalentTo(new[] { 1 }));
+        // Run the native filter with LINQ to Objects to avoid EF InMemory expanding nested Replace calls.
+        var query = new CatalogSearchQuery(["name"], term, mode);
+        var matches = _linqCatalogSearchService.PrepareQuery(query, products.AsQueryable());
+
+        // The visitor also joins translations, so the inner source must use the same provider.
+        var expression = ReplacingExpressionVisitor.Replace(
+            DbContext.LocalizedProperties.AsQueryable().Expression,
+            Array.Empty<LocalizedProperty>().AsQueryable().Expression,
+            matches.Expression);
+        var results = matches.Provider.CreateQuery<Product>(expression);
+
+        Assert.That(results.Select(x => x.Id), Is.EquivalentTo(new[] { 1 }));
     }
 
     [Test]

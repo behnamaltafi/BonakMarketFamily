@@ -9,7 +9,8 @@ namespace BonakMarket.Core.Messaging;
 
 /// <summary>Stages order milestone records in the same native save, not an independent event callback.</summary>
 [Important]
-internal sealed class OrderNotificationHook(ISettingFactory settings) : AsyncDbSaveHook<Order>
+internal sealed class OrderNotificationHook(ISettingFactory settings,
+    IOrderSmsNotificationStager smsStager = null) : AsyncDbSaveHook<Order>
 {
     public override Task<HookResult> OnBeforeSaveAsync(IHookedEntity entry, CancellationToken cancelToken) =>
         Task.FromResult(HookResult.Ok);
@@ -43,13 +44,16 @@ internal sealed class OrderNotificationHook(ISettingFactory settings) : AsyncDbS
         }
 
         var global = await settings.LoadSettingsAsync<CustomerNotificationSettings>(0);
-        if (!CustomerNotificationPolicy.AllowsAny(global, global))
+        if (!CustomerNotificationPolicy.AllowsAny(global, global) &&
+            (smsStager == null || !OrderSmsNotificationPolicy.AllowsAny(global, global)))
         {
             return;
         }
 
         var store = await settings.LoadSettingsAsync<CustomerNotificationSettings>(order.StoreId);
-        if (!CustomerNotificationPolicy.AllowsAny(global, store))
+        bool allowInApp = CustomerNotificationPolicy.AllowsAny(global, store);
+        bool allowSms = smsStager != null && OrderSmsNotificationPolicy.AllowsAny(global, store);
+        if (!allowInApp && !allowSms)
         {
             return;
         }
@@ -73,16 +77,36 @@ internal sealed class OrderNotificationHook(ISettingFactory settings) : AsyncDbS
             current = ApplyModifiedValues(entry, previous, current);
         }
 
-        var kinds = OrderNotificationMilestones.Detect(current, previous)
-            .Where(kind => CustomerNotificationPolicy.Allows(global, store, kind)).ToArray();
-        if (kinds.Length == 0 || !await CustomerNotificationQueries.EligibleCustomers(db)
+        var detected = OrderNotificationMilestones.Detect(current, previous).ToArray();
+        var kinds = detected.Where(kind => CustomerNotificationPolicy.Allows(global, store, kind)).ToArray();
+        var smsKinds = allowSms
+            ? detected.Where(kind => OrderSmsNotificationPolicy.Allows(global, store, kind)).ToArray()
+            : Array.Empty<CustomerNotificationKind>();
+        if ((kinds.Length == 0 && smsKinds.Length == 0) || !await CustomerNotificationQueries.EligibleCustomers(db)
             .AsNoTracking().AsNoCaching().AnyAsync(x => x.Id == order.CustomerId, ct))
         {
             return;
         }
 
-        // Read the committed customer choice only for eligible milestones, before deduplication.
-        if (await CustomerNotificationPreferenceStorage.ReadOrderStatusAsync(db, order.CustomerId, order.StoreId, ct) != true)
+        if (smsKinds.Length > 0 &&
+            await CustomerNotificationPreferenceStorage.ReadOrderSmsAsync(db, order.CustomerId, order.StoreId, ct) == true)
+        {
+            bool paidPlacement = smsKinds.Contains(CustomerNotificationKind.OrderPlaced) &&
+                detected.Contains(CustomerNotificationKind.PaymentConfirmed);
+            foreach (var kind in smsKinds)
+            {
+                if (paidPlacement && kind == CustomerNotificationKind.PaymentConfirmed)
+                {
+                    continue;
+                }
+
+                smsStager.Stage(db, order, kind, paidPlacement && kind == CustomerNotificationKind.OrderPlaced);
+            }
+        }
+
+        // Read the committed in-app choice only for eligible milestones, before deduplication.
+        if (kinds.Length == 0 ||
+            await CustomerNotificationPreferenceStorage.ReadOrderStatusAsync(db, order.CustomerId, order.StoreId, ct) != true)
         {
             return;
         }

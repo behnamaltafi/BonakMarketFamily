@@ -13,6 +13,7 @@ internal static class MessagingMetrics
     private static readonly Histogram<double> Duration = Meter.CreateHistogram<double>("messaging.attempt.duration", "ms");
     private static readonly Counter<long> Cleanup = Meter.CreateCounter<long>("messaging.retention.rows");
     private static readonly Counter<long> TickFailures = Meter.CreateCounter<long>("messaging.worker.tick_failures");
+    private static readonly Counter<long> OrderSms = Meter.CreateCounter<long>("messaging.order_sms.outcomes");
 
     internal static void Claimed(bool inbox) =>
         Claims.Add(1, new KeyValuePair<string, object>("queue", inbox ? "inbox" : "outbox"));
@@ -31,6 +32,9 @@ internal static class MessagingMetrics
         Cleanup.Add(incoming, new KeyValuePair<string, object>("kind", "inbox"));
         Cleanup.Add(history, new KeyValuePair<string, object>("kind", "history"));
     }
+
+    internal static void OrderSmsOutcome(string outcome)
+        => OrderSms.Add(1, new KeyValuePair<string, object>("outcome", outcome));
 
     internal static void TickFailed() => TickFailures.Add(1);
 }

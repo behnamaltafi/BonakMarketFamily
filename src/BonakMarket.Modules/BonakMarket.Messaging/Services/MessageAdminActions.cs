@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
+using BonakMarket.Messaging.Contracts;
 using BonakMarket.Messaging.Domain;
 
 namespace BonakMarket.Messaging.Services;
@@ -71,7 +72,9 @@ public sealed class MessageAdminActions(SmartDbContext db)
         var query = db.Set<OutboxMessage>().Where(x => x.Id == id && x.RedactedOnUtc == null);
         query = retry
             ? query.Where(x => (x.Status == OutboxStatus.DeadLetter || x.Status == OutboxStatus.RetryScheduled) && x.AttemptCount < 1000)
-            : query.Where(x => x.Status == OutboxStatus.Pending || x.Status == OutboxStatus.RetryScheduled || x.Status == OutboxStatus.DeadLetter);
+            : query.Where(x => x.Status == OutboxStatus.Pending || x.Status == OutboxStatus.RetryScheduled ||
+                x.Status == OutboxStatus.DeadLetter || (x.Status == OutboxStatus.RequiresReview &&
+                    x.Destination == MessageDestinations.OrderSms && x.LockedUntilUtc <= DateTime.UtcNow));
         int updated = await query.ExecuteUpdateAsync(s => s
             .SetProperty(x => x.Status, retry ? OutboxStatus.Pending : OutboxStatus.Cancelled)
             .SetProperty(x => x.ManualAttemptsGranted, x => retry && x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted ? x.ManualAttemptsGranted + 1 : x.ManualAttemptsGranted)

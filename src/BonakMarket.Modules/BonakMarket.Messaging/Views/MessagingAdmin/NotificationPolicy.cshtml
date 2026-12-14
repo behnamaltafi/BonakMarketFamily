@@ -17,6 +17,11 @@
                 <div class="adminTitle"><smart-label asp-for="Enabled" /></div>
                 <div class="adminData"><setting-editor asp-for="Enabled" /></div>
             </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="SmsEnabled" /></div>
+                <div class="adminData"><setting-editor asp-for="SmsEnabled" /></div>
+            </div>
+            <p class="text-muted mt-2">@T("Plugins.Messaging.Notifications.SmsSetupHint")</p>
         </div>
     </div>
     <div class="card mb-3">
@@ -35,31 +40,46 @@
                     <tr>
                         <th scope="row"><smart-label asp-for="OrderPlaced" /></th>
                         <td><setting-editor asp-for="OrderPlaced" /></td>
-                        <td class="text-muted">@T("Plugins.Messaging.Notifications.NotConnected")</td>
+                        <td>
+                            <setting-editor asp-for="OrderPlacedSms" />
+                            <small class="d-block text-muted"><code>ORDERPLACED / ORDERPLACEDPAID</code></small>
+                        </td>
                         <td class="text-muted">@T("Plugins.Messaging.Notifications.NativeEmail")</td>
                     </tr>
                     <tr>
                         <th scope="row"><smart-label asp-for="PaymentConfirmed" /></th>
                         <td><setting-editor asp-for="PaymentConfirmed" /></td>
-                        <td class="text-muted">@T("Plugins.Messaging.Notifications.NotConnected")</td>
+                        <td>
+                            <setting-editor asp-for="PaymentConfirmedSms" />
+                            <small class="d-block text-muted"><code>ORDERPAYMENTCONFIRMED</code></small>
+                        </td>
                         <td class="text-muted">@T("Plugins.Messaging.Notifications.NativeEmail")</td>
                     </tr>
                     <tr>
                         <th scope="row"><smart-label asp-for="OrderShipped" /></th>
                         <td><setting-editor asp-for="OrderShipped" /></td>
-                        <td class="text-muted">@T("Plugins.Messaging.Notifications.NotConnected")</td>
+                        <td>
+                            <setting-editor asp-for="OrderShippedSms" />
+                            <small class="d-block text-muted"><code>ORDERSHIPPED</code></small>
+                        </td>
                         <td class="text-muted">@T("Plugins.Messaging.Notifications.NativeEmail")</td>
                     </tr>
                     <tr>
                         <th scope="row"><smart-label asp-for="OrderDelivered" /></th>
                         <td><setting-editor asp-for="OrderDelivered" /></td>
-                        <td class="text-muted">@T("Plugins.Messaging.Notifications.NotConnected")</td>
+                        <td>
+                            <setting-editor asp-for="OrderDeliveredSms" />
+                            <small class="d-block text-muted"><code>ORDERDELIVERED</code></small>
+                        </td>
                         <td class="text-muted">@T("Plugins.Messaging.Notifications.NativeEmail")</td>
                     </tr>
                     <tr>
                         <th scope="row"><smart-label asp-for="OrderCancelled" /></th>
                         <td><setting-editor asp-for="OrderCancelled" /></td>
-                        <td class="text-muted">@T("Plugins.Messaging.Notifications.NotConnected")</td>
+                        <td>
+                            <setting-editor asp-for="OrderCancelledSms" />
+                            <small class="d-block text-muted"><code>ORDERCANCELLED</code></small>
+                        </td>
                         <td class="text-muted">@T("Plugins.Messaging.Notifications.NativeEmail")</td>
                     </tr>
                 </tbody>

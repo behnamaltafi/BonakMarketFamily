@@ -9,14 +9,24 @@ namespace BonakMarket.Core.Messaging;
 internal static class CustomerNotificationPreferenceStorage
 {
     internal const string OrderStatusKey = "Notifications.OrderStatus.InApp";
+    internal const string OrderSmsKey = "Notifications.OrderStatus.Sms";
 
     internal static IQueryable<GenericAttribute> OrderStatus(SmartDbContext db, int customerId, int storeId)
-        => db.GenericAttributes.Where(x => x.EntityId == customerId && x.KeyGroup == nameof(Customer)
-            && x.StoreId == storeId && x.Key == OrderStatusKey);
+        => ForKey(db, customerId, storeId, OrderStatusKey);
 
-    internal static async Task<bool?> ReadOrderStatusAsync(SmartDbContext db, int customerId, int storeId, CancellationToken ct)
+    internal static IQueryable<GenericAttribute> ForKey(SmartDbContext db, int customerId, int storeId, string key)
+        => db.GenericAttributes.Where(x => x.EntityId == customerId && x.KeyGroup == nameof(Customer)
+            && x.StoreId == storeId && x.Key == key);
+
+    internal static Task<bool?> ReadOrderStatusAsync(SmartDbContext db, int customerId, int storeId, CancellationToken ct)
+        => ReadAsync(db, customerId, storeId, OrderStatusKey, ct);
+
+    internal static Task<bool?> ReadOrderSmsAsync(SmartDbContext db, int customerId, int storeId, CancellationToken ct)
+        => ReadAsync(db, customerId, storeId, OrderSmsKey, ct);
+
+    internal static async Task<bool?> ReadAsync(SmartDbContext db, int customerId, int storeId, string key, CancellationToken ct)
     {
-        var values = await OrderStatus(db, customerId, storeId).AsNoTracking().AsNoCaching()
+        var values = await ForKey(db, customerId, storeId, key).AsNoTracking().AsNoCaching()
             .Select(x => x.Value).Take(2).ToListAsync(ct);
         return ReadValue(values);
     }

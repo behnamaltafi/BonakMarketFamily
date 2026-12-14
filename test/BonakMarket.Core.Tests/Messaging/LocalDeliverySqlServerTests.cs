@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using BonakMarket.Core.Messaging;
+using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.MultiSms.Configuration;
 using BonakMarket.MultiSms.Domain;
 using BonakMarket.MultiSms.Services;
@@ -595,6 +596,53 @@ public sealed class LocalDeliverySqlServerTests
             .Select(x => x.Status).SingleAsync(), Is.EqualTo(OutboxStatus.Published));
         Assert.That(await db.Set<MessageHistory>().Where(x => x.LockId == claim.LockId)
             .Select(x => x.Outcome).SingleAsync(), Is.EqualTo("sms_accepted"));
+    }
+
+    [Test]
+    public async Task OrderSmsIntentUsesCallerContextAndRollsBackWithBusinessSave()
+    {
+        await using (var db = CreateContext())
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            var order = new Order { OrderGuid = Guid.NewGuid(), CustomerId = 42, StoreId = 1 };
+            var stager = new OrderSmsNotificationStager();
+            stager.Stage(db, order, CustomerNotificationKind.OrderPlaced, false);
+            stager.Stage(db, order, CustomerNotificationKind.OrderPlaced, false);
+            db.Set<MessagingTestRecord>().Add(new MessagingTestRecord { Name = "order" });
+            await db.SaveChangesAsync();
+            Assert.That(await db.Set<OutboxMessage>().CountAsync(), Is.EqualTo(1));
+            await transaction.RollbackAsync();
+        }
+
+        await using var check = CreateContext();
+        Assert.That(await check.Set<OutboxMessage>().CountAsync(), Is.Zero);
+        Assert.That(await check.Set<MessagingTestRecord>().CountAsync(), Is.Zero);
+    }
+
+    [Test]
+    public async Task DuplicateOrderSmsIntentsProduceOneCanonicalDelivery()
+    {
+        var intent = new OrderSmsIntent(Guid.NewGuid(), 42, 1, CustomerNotificationKind.OrderPlaced, true, DateTime.UtcNow);
+        await using (var db = CreateContext())
+        {
+            var handler = new OrderSmsIntentHandler(db, new OutboxPublisher(db));
+            await handler.HandleAsync(intent, intent.Envelope(false, Guid.NewGuid()), CancellationToken.None);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateContext())
+        {
+            var handler = new OrderSmsIntentHandler(db, new OutboxPublisher(db));
+            var duplicate = intent with { OccurredOnUtc = DateTime.UtcNow };
+            await handler.HandleAsync(duplicate, duplicate.Envelope(false, Guid.NewGuid()), CancellationToken.None);
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = CreateContext();
+        var row = await check.Set<OutboxMessage>().AsNoTracking().SingleAsync();
+        Assert.That(row.MessageId, Is.EqualTo(intent.DeliveryId()));
+        Assert.That(row.Destination, Is.EqualTo(MessageDestinations.OrderSms));
+        Assert.That(row.Status, Is.EqualTo(OutboxStatus.Pending));
     }
 
     private async Task<int> SeedPendingAsync(MessageEnvelope envelope)

@@ -29,7 +29,13 @@ public sealed class NotificationPreferencesController(CustomerNotificationPrefer
                 return Failure(403, "permission_denied");
             }
 
-            return Ok(new NotificationPreferencesDto([rule]));
+            var sms = await preferences.GetOrderSmsAsync(ct);
+            if (sms == null)
+            {
+                return Failure(403, "permission_denied");
+            }
+
+            return Ok(new NotificationPreferencesDto([rule, sms]));
         }
         catch (CustomerNotificationPreferenceConflictException)
         {
@@ -59,7 +65,9 @@ public sealed class NotificationPreferencesController(CustomerNotificationPrefer
 
         try
         {
-            var rule = await preferences.SetOrderStatusAsync(enabled, ct);
+            var rule = string.Equals(channel, "sms", StringComparison.Ordinal)
+                ? await preferences.SetOrderSmsAsync(enabled, ct)
+                : await preferences.SetOrderStatusAsync(enabled, ct);
             if (rule == null)
             {
                 return Failure(403, "permission_denied");

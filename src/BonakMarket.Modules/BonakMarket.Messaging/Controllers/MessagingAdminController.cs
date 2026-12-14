@@ -163,7 +163,13 @@ public sealed class MessagingAdminController(
             PaymentConfirmed = policy.PaymentConfirmed,
             OrderShipped = policy.OrderShipped,
             OrderDelivered = policy.OrderDelivered,
-            OrderCancelled = policy.OrderCancelled
+            OrderCancelled = policy.OrderCancelled,
+            SmsEnabled = policy.SmsEnabled,
+            OrderPlacedSms = policy.OrderPlacedSms,
+            PaymentConfirmedSms = policy.PaymentConfirmedSms,
+            OrderShippedSms = policy.OrderShippedSms,
+            OrderDeliveredSms = policy.OrderDeliveredSms,
+            OrderCancelledSms = policy.OrderCancelledSms
         });
     }
 
@@ -187,6 +193,12 @@ public sealed class MessagingAdminController(
         policy.OrderShipped = model.OrderShipped;
         policy.OrderDelivered = model.OrderDelivered;
         policy.OrderCancelled = model.OrderCancelled;
+        policy.SmsEnabled = model.SmsEnabled;
+        policy.OrderPlacedSms = model.OrderPlacedSms;
+        policy.PaymentConfirmedSms = model.PaymentConfirmedSms;
+        policy.OrderShippedSms = model.OrderShippedSms;
+        policy.OrderDeliveredSms = model.OrderDeliveredSms;
+        policy.OrderCancelledSms = model.OrderCancelledSms;
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(NotificationPolicy));
     }

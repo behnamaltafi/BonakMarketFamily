@@ -22,4 +22,22 @@ public sealed class CustomerNotificationSettings : ISettings
 
     /// <summary>Enables the in-app order cancellation milestone.</summary>
     public bool OrderCancelled { get; set; } = true;
+
+    /// <summary>Enables transactional SMS independently of the in-app preference.</summary>
+    public bool SmsEnabled { get; set; }
+
+    /// <summary>Enables placement SMS, including paid placement when applicable.</summary>
+    public bool OrderPlacedSms { get; set; }
+
+    /// <summary>Enables separate payment confirmation SMS.</summary>
+    public bool PaymentConfirmedSms { get; set; }
+
+    /// <summary>Enables whole-order shipping SMS.</summary>
+    public bool OrderShippedSms { get; set; }
+
+    /// <summary>Enables whole-order delivery SMS.</summary>
+    public bool OrderDeliveredSms { get; set; }
+
+    /// <summary>Enables order cancellation SMS, not refund confirmation.</summary>
+    public bool OrderCancelledSms { get; set; }
 }

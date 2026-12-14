@@ -11,4 +11,10 @@ public interface ICustomerNotificationPreferenceService
 
     /// <summary>Replaces the order in-app preference without modifying existing notification history.</summary>
     Task<CustomerNotificationPreference?> SetOrderStatusAsync(Customer customer, int storeId, bool enabled, CancellationToken ct = default);
+
+    /// <summary>Reads the independent transactional order SMS preference.</summary>
+    Task<CustomerNotificationPreference?> GetOrderSmsAsync(Customer customer, int storeId, CancellationToken ct = default);
+
+    /// <summary>Replaces the order SMS preference; does not enroll the customer in marketing.</summary>
+    Task<CustomerNotificationPreference?> SetOrderSmsAsync(Customer customer, int storeId, bool enabled, CancellationToken ct = default);
 }

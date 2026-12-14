@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,6 +20,9 @@ using BonakMarket.Data;
 using BonakMarket.Data.Hooks;
 using BonakMarket.Data.Providers;
 using BonakMarket.Engine;
+using BonakMarket.Messaging.Contracts;
+using BonakMarket.Messaging.Domain;
+using BonakMarket.Messaging.Services;
 
 namespace BonakMarket.Core.Tests.Platform.Messaging;
 
@@ -363,8 +367,137 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         }
     }
 
+    [Test]
+    public async Task Sms_is_independent_of_in_app_opt_out_and_coalesces_paid_placement()
+    {
+        var owner = new Customer { Id = _ownerId };
+        var policy = new CustomerNotificationSettings
+        {
+            SmsEnabled = true, OrderPlacedSms = true, PaymentConfirmedSms = true
+        };
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(It.IsAny<int>())).ReturnsAsync(policy);
+        var preferences = new CustomerNotificationPreferenceService(
+            new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object);
+
+        try
+        {
+            await preferences.SetOrderStatusAsync(owner, _storeId, false, Ct);
+            await preferences.SetOrderSmsAsync(owner, _storeId, true, Ct);
+
+            await using var db = CreateContext();
+            var order = NewOrder(_ownerId, _storeId);
+            order.PaymentStatus = PaymentStatus.Paid;
+            order.PaidDateUtc = DateTime.UtcNow;
+            db.Orders.Add(order);
+            var stager = new Mock<IOrderSmsNotificationStager>(MockBehavior.Strict);
+            stager.Setup(x => x.Stage(db, order, CustomerNotificationKind.OrderPlaced, true));
+            await StageAndSaveAsync(db, order, policy, policy, stager.Object);
+            stager.Verify(x => x.Stage(db, order, CustomerNotificationKind.OrderPlaced, true), Times.Once);
+            Assert.That(await db.CustomerNotifications.AnyAsync(x => x.OrderId == order.Id, Ct), Is.False);
+            Assert.That(await OrderSmsNotificationPolicy.GetDispatchOrderAsync(db, settings.Object,
+                order.OrderGuid, _ownerId, _storeId, CustomerNotificationKind.OrderPlaced, Ct), Is.Not.Null);
+
+            await preferences.SetOrderSmsAsync(owner, _storeId, false, Ct);
+            Assert.That((await preferences.GetOrderStatusAsync(owner, _storeId, Ct)).Enabled, Is.False);
+            Assert.That((await preferences.GetOrderSmsAsync(owner, _otherStoreId, Ct)).Enabled, Is.True);
+            Assert.That(await OrderSmsNotificationPolicy.GetDispatchOrderAsync(db, settings.Object,
+                order.OrderGuid, _ownerId, _storeId, CustomerNotificationKind.OrderPlaced, Ct), Is.Null);
+            var next = NewOrder(_ownerId, _storeId);
+            db.Orders.Add(next);
+            await StageAndSaveAsync(db, next, policy, policy, stager.Object);
+            stager.VerifyNoOtherCalls();
+        }
+        finally
+        {
+            await preferences.SetOrderStatusAsync(owner, _storeId, true, Ct);
+            await preferences.SetOrderSmsAsync(owner, _storeId, true, Ct);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task OrderSmsTransportFencesBeforeProviderAndNeverReclaimsUncertainOutcome(bool ambiguous)
+    {
+        var policy = new CustomerNotificationSettings { SmsEnabled = true, OrderPlacedSms = true };
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(It.IsAny<int>())).ReturnsAsync(policy);
+        var preferences = new CustomerNotificationPreferenceService(
+            new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object);
+        await preferences.SetOrderSmsAsync(new Customer { Id = _ownerId }, _storeId, true, Ct);
+
+        Guid orderGuid;
+        Guid deliveryId;
+        await using (var seed = CreateContext())
+        {
+            var order = NewOrder(_ownerId, _storeId);
+            seed.Orders.Add(order);
+            await StageAndSaveAsync(seed, order);
+            orderGuid = order.OrderGuid;
+            var intent = new OrderSmsIntent(orderGuid, _ownerId, _storeId,
+                CustomerNotificationKind.OrderPlaced, false, DateTime.UtcNow);
+            deliveryId = intent.DeliveryId();
+            new OutboxPublisher(seed).Enqueue(intent.Envelope(true, deliveryId), MessageDestinations.OrderSms);
+            await seed.SaveChangesAsync(Ct);
+        }
+
+        await using var db = CreateContext();
+        var claim = await new MessageClaimStore(db).ClaimOutboxAsync(
+            ProcessingOptions.From(new BonakMarket.Messaging.Configuration.MessagingSettings()), Ct);
+        Assert.That(claim, Is.Not.Null);
+        Assert.That(await db.Set<OutboxMessage>().Where(x => x.Id == claim.Id)
+            .Select(x => x.MessageId).SingleAsync(Ct), Is.EqualTo(deliveryId));
+
+        var profile = new Mock<IStorefrontSmsProfileService>(MockBehavior.Strict);
+        profile.Setup(x => x.GetVerifiedPhoneAsync(_ownerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("+989123456789");
+
+        var sender = new Mock<ISmsSender>(MockBehavior.Strict);
+        bool transactionFree = false;
+        bool fenced = false;
+        SmsSendRequest observed = null;
+        sender.Setup(x => x.SendAsync(It.IsAny<SmsSendRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(async (SmsSendRequest request, CancellationToken ct) =>
+            {
+                observed = request;
+                transactionFree = db.Database.CurrentTransaction == null &&
+                    System.Transactions.Transaction.Current == null;
+                await using var check = CreateContext();
+                fenced = await check.Set<OutboxMessage>().AnyAsync(x => x.Id == claim.Id &&
+                    x.Status == OutboxStatus.RequiresReview && x.LockId == claim.LockId, ct);
+                if (ambiguous)
+                {
+                    throw new TimeoutException();
+                }
+
+                return new SmsSendResult("Mock", "accepted");
+            });
+
+        var transport = new OrderSmsTransport(db, settings.Object,
+            new Lazy<IEnumerable<ISmsSender>>(() => new[] { sender.Object }),
+            new Lazy<IEnumerable<IStorefrontSmsProfileService>>(() => new[] { profile.Object }),
+            new OrderSmsDispatchFence(db));
+
+        Assert.That(await transport.DispatchAsync(claim.Id, claim.LockId, Ct), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(transactionFree, Is.True);
+            Assert.That(fenced, Is.True);
+            Assert.That(observed, Is.Not.Null);
+            Assert.That(observed?.PhoneNumber, Is.EqualTo("+989123456789"));
+            Assert.That(observed?.TemplateKey, Is.EqualTo("ORDERPLACED"));
+            Assert.That(observed?.Kind, Is.EqualTo(SmsMessageKind.General));
+        });
+        Assert.That(await transport.DispatchAsync(claim.Id, claim.LockId, Ct), Is.False);
+        sender.Verify(x => x.SendAsync(It.IsAny<SmsSendRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+
+        var row = await db.Set<OutboxMessage>().AsNoTracking().SingleAsync(x => x.Id == claim.Id, Ct);
+        Assert.That(row.Status, Is.EqualTo(ambiguous ? OutboxStatus.RequiresReview : OutboxStatus.Published));
+        Assert.That(await QueueQueries.DueOutbox(db, false).AnyAsync(x => x.Id == claim.Id, Ct), Is.False);
+    }
+
     private static async Task StageAndSaveAsync(SmartDbContext db, Order order, CustomerNotificationSettings global = null,
-        CustomerNotificationSettings store = null)
+        CustomerNotificationSettings store = null, IOrderSmsNotificationStager sms = null)
     {
         db.ChangeTracker.DetectChanges();
         // Test the production hook callback directly; registration is a separate application smoke test.
@@ -373,7 +506,7 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
             .ReturnsAsync(global ?? new CustomerNotificationSettings());
         factory.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(order.StoreId))
             .ReturnsAsync(store ?? new CustomerNotificationSettings());
-        await new OrderNotificationHook(factory.Object).OnBeforeSaveCompletedAsync([new HookedEntity(db.Entry(order))], Ct);
+        await new OrderNotificationHook(factory.Object, sms).OnBeforeSaveCompletedAsync([new HookedEntity(db.Entry(order))], Ct);
         await db.SaveChangesAsync(Ct);
     }
 
@@ -405,7 +538,10 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
     private static SmartDbContext CreateContext()
     {
         var builder = new DbContextOptionsBuilder<SmartDbContext>().UseDbFactory(factory =>
-            factory.AddModelAssembly(typeof(SmartDbContext).Assembly));
+        {
+            factory.AddModelAssembly(typeof(SmartDbContext).Assembly);
+            factory.AddModelAssembly(typeof(OutboxMessage).Assembly);
+        });
         return new SmartDbContext((DbContextOptions<SmartDbContext>)builder.Options);
     }
 }

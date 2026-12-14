@@ -48,4 +48,23 @@ public sealed class CustomerNotificationPolicyTests
         Assert.That(CustomerNotificationPolicy.AllowsAny(new(), disabled), Is.False);
         Assert.That(CustomerNotificationPolicy.Allows(new(), new(), (CustomerNotificationKind)999), Is.False);
     }
+    [Test]
+    public void Sms_is_disabled_by_default_and_independent_of_in_app_events()
+    {
+        var global = new CustomerNotificationSettings { SmsEnabled = true, OrderPlacedSms = true, OrderPlaced = false };
+        var store = new CustomerNotificationSettings { SmsEnabled = true, OrderPlacedSms = true, OrderPlaced = false };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(OrderSmsNotificationPolicy.AllowsAny(new(), new()), Is.False);
+            Assert.That(OrderSmsNotificationPolicy.Allows(global, store, CustomerNotificationKind.OrderPlaced), Is.True);
+            Assert.That(CustomerNotificationPolicy.Allows(global, store, CustomerNotificationKind.OrderPlaced), Is.False);
+            Assert.That(OrderSmsNotificationPolicy.Allows(global, store, CustomerNotificationKind.PaymentConfirmed), Is.False);
+            store.SmsEnabled = false;
+            Assert.That(OrderSmsNotificationPolicy.AllowsAny(global, store), Is.False);
+            store.SmsEnabled = true;
+            global.Enabled = false;
+            Assert.That(OrderSmsNotificationPolicy.AllowsAny(global, store), Is.False);
+        });
+    }
 }

@@ -3,6 +3,7 @@ using BonakMarket.Engine;
 using BonakMarket.Engine.Builders;
 using BonakMarket.Data;
 using BonakMarket.Core.Data;
+using BonakMarket.Core.Messaging;
 using BonakMarket.Messaging.Contracts;
 using BonakMarket.Messaging.Data;
 using BonakMarket.Messaging.Services;
@@ -22,6 +23,10 @@ internal sealed class Startup : StarterBase
         services.AddSingleton<MessageHandlerRegistry>();
         services.AddScoped<IInboxReceiver, InboxReceiver>();
         services.AddScoped<IMessageTransport, LocalMessageTransport>();
+        services.AddScoped<OrderSmsDispatchFence>();
+        services.AddScoped<IMessageTransport, OrderSmsTransport>();
+        services.AddMessageHandler<OrderSmsIntent, OrderSmsIntentHandler>(
+            OrderSmsIntent.IntentType, OrderSmsIntent.Version, "notifications.order-sms");
         services.AddScoped<InboxHandlerExecutor>();
         services.AddScoped<MessageClaimStore>();
         services.AddScoped<InboxProcessor>();
@@ -36,6 +41,7 @@ internal sealed class Startup : StarterBase
         if (appContext.IsInstalled && appContext.IsWebHost &&
             appContext.ModuleCatalog.HasModule("BonakMarket.Messaging"))
         {
+            services.AddScoped<IOrderSmsNotificationStager, OrderSmsNotificationStager>();
             services.AddHostedService<MessagingWorker>();
             services.AddHealthChecks().AddCheck<MessagingHealthCheck>("bonakmarket_messaging", tags: new[] { "messaging" });
         }

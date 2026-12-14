@@ -58,7 +58,8 @@ public sealed class CustomerNotificationPreferenceTests
             Assert.That(Valid(new NotificationPreferenceRequest { Enabled = false }), Is.True);
             Assert.That(Valid(new NotificationPreferenceRequest { Enabled = true }), Is.True);
             Assert.That(CustomerNotificationPreferenceFacade.Supports("order_status", "in_app"), Is.True);
-            Assert.That(CustomerNotificationPreferenceFacade.Supports("order_status", "sms"), Is.False);
+            Assert.That(CustomerNotificationPreferenceFacade.Supports("order_status", "sms"), Is.True);
+            Assert.That(CustomerNotificationPreferenceFacade.Supports("order_status", "email"), Is.False);
             Assert.That(CustomerNotificationPreferenceFacade.Supports("stock", "in_app"), Is.False);
         });
     }

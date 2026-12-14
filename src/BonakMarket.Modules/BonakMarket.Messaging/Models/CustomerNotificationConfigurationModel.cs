@@ -25,4 +25,23 @@ public sealed class CustomerNotificationConfigurationModel : ModelBase
 
     [LocalizedDisplay("*OrderCancelled")]
     public bool OrderCancelled { get; set; }
+
+    [LocalizedDisplay("*SmsEnabled")]
+    public bool SmsEnabled { get; set; }
+
+    [LocalizedDisplay("*OrderPlacedSms")]
+    public bool OrderPlacedSms { get; set; }
+
+    [LocalizedDisplay("*PaymentConfirmedSms")]
+    public bool PaymentConfirmedSms { get; set; }
+
+    [LocalizedDisplay("*OrderShippedSms")]
+    public bool OrderShippedSms { get; set; }
+
+    [LocalizedDisplay("*OrderDeliveredSms")]
+    public bool OrderDeliveredSms { get; set; }
+
+    [LocalizedDisplay("*OrderCancelledSms")]
+    public bool OrderCancelledSms { get; set; }
+
 }

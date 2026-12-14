@@ -117,7 +117,8 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
                 "RewardPointDto" =>
                     "Historical order currency for linked entries; working currency for unlinked entries.",
                 "PriceDto" or "CartLinePricingDto" or "ProductQuotePricingDto" or "CartSummaryDto" or
-                    "CartTotalDto" or "CartGiftCardDto" or "CheckoutShippingOptionDto" or "CheckoutReviewDto" or "CatalogPriceRangeDto" =>
+                    "CartTotalDto" or "CartGiftCardDto" or "CheckoutShippingOptionDto" or "CheckoutReviewDto" or "CatalogPriceRangeDto" or
+                    "FreeShippingProgressDto" =>
                     "Current working currency. Amounts are already converted by the server.",
                 _ => null
             };

@@ -56,6 +56,7 @@ internal static class StorefrontResponseExamples
 
         return name switch
         {
+            "FreeShippingProgressDto" => """{"thresholdEnabled":true,"shippingRequired":true,"currencyCode":"IRT","taxInclusive":true,"thresholdAmount":10000000,"subtotal":8000000,"remainingAmount":2000000,"thresholdExceeded":false,"countryApplicable":true,"isFreeShipping":false}""",
             "GuestCartCreatedDto" => """{"guestCartToken":"EXAMPLE_ONLY","expiresOnUtc":"2030-01-01T10:00:00Z"}""",
             "CartStateDto" => """{"revision":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","items":[],"summary":{"itemCount":0,"totalQuantity":0,"activeQuantity":0,"currencyCode":null,"subTotal":null,"subTotalDiscountAmount":null,"subTotalAfterDiscount":null,"orderDiscountAmount":null,"shippingAmount":null,"taxAmount":null,"taxInclusive":null,"giftCardAmount":null,"rewardPointsAmount":null,"redeemedRewardPoints":null,"creditBalanceAmount":null,"estimatedTotal":null,"payableTotal":null},"appliedCoupon":null,"appliedGiftCards":[],"useRewardPoints":false,"checkout":{"canStart":false,"shippingRequired":false,"blockers":["cart_empty","authentication_required"]},"warnings":[],"cartType":"guest"}""",
             "SavedListSummaryDto" => """{"id":12,"name":"Weekly purchase","itemCount":0,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z"}""",

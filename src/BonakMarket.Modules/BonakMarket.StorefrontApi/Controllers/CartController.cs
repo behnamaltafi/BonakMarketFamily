@@ -79,6 +79,13 @@ public sealed class CartController(CartFacade cart, GuestCartService guests) : S
         return total == null ? Error(422, "cart_validation_failed") : Ok(total);
     }
 
+    /// <summary>Reads the active cart's native free-shipping threshold and current exemption status.</summary>
+    [HttpGet("free-shipping"), AllowGuestCart]
+    [StorefrontPermission(Permissions.Catalog.DisplayPrice)]
+    [ProducesResponseType(typeof(FreeShippingProgressDto), 200)]
+    public async Task<ActionResult<FreeShippingProgressDto>> FreeShipping(CancellationToken ct) =>
+        Ok(await cart.FreeShippingProgressAsync(ct));
+
     [HttpPost("coupon"), AllowGuestCart]
     [ProducesResponseType(typeof(CartStateDto), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 422)]

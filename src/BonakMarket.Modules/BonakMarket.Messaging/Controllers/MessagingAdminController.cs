@@ -123,7 +123,9 @@ public sealed class MessagingAdminController(
             ListNotificationBatchSize = value.ListNotificationBatchSize,
             NotificationPassSeconds = value.NotificationPassSeconds,
             ListNotificationDailyLimit = value.ListNotificationDailyLimit,
-            ListNotificationCooldownHours = value.ListNotificationCooldownHours
+            ListNotificationCooldownHours = value.ListNotificationCooldownHours,
+            ListNotificationCleanupEnabled = value.ListNotificationCleanupEnabled,
+            ListNotificationRetentionDays = value.ListNotificationRetentionDays
         });
     }
 
@@ -157,6 +159,8 @@ public sealed class MessagingAdminController(
         updated.NotificationPassSeconds = model.NotificationPassSeconds;
         updated.ListNotificationDailyLimit = model.ListNotificationDailyLimit;
         updated.ListNotificationCooldownHours = model.ListNotificationCooldownHours;
+        updated.ListNotificationCleanupEnabled = model.ListNotificationCleanupEnabled;
+        updated.ListNotificationRetentionDays = model.ListNotificationRetentionDays;
         await settings.SaveSettingsAsync(updated, 0);
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(Configure));

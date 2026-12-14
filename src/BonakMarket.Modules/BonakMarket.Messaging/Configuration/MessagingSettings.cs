@@ -30,5 +30,10 @@ public sealed class MessagingSettings : ISettings
     public int ListNotificationDailyLimit { get; set; } = 10;
     /// <summary>Minimum interval between alerts of the same product and event family.</summary>
     public int ListNotificationCooldownHours { get; set; } = 6;
+    /// <summary>Allows removal of old read saved-list history only; disabled by default.</summary>
+    public bool ListNotificationCleanupEnabled { get; set; }
+    /// <summary>Minimum age of both creation and read timestamps for saved-list cleanup.</summary>
+    public int ListNotificationRetentionDays { get; set; } = 180;
 }
+
 

@@ -106,6 +106,15 @@
                 <div class="adminData"><editor asp-for="ListNotificationCooldownHours" /><span asp-validation-for="ListNotificationCooldownHours"></span></div>
             </div>
             <p class="text-muted">@T("Plugins.Messaging.Ui.NotificationLimitsHint")</p>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListNotificationCleanupEnabled" /></div>
+                <div class="adminData"><editor asp-for="ListNotificationCleanupEnabled" /></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListNotificationRetentionDays" /></div>
+                <div class="adminData"><editor asp-for="ListNotificationRetentionDays" /><span asp-validation-for="ListNotificationRetentionDays"></span></div>
+            </div>
+            <p class="text-muted">@T("Plugins.Messaging.Ui.ListNotificationRetentionHint")</p>
         </div>
     </div>
     <button class="btn btn-primary" type="submit"><icon name="check" /> @T("Admin.Common.Save")</button>

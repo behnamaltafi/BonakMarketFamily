@@ -244,4 +244,7 @@
     <LocaleResource Name="Fields.NotificationPassSeconds"><Value>بودجه زمانی شروع پردازش اعلان (ثانیه)</Value></LocaleResource>
     <LocaleResource Name="Fields.ListNotificationDailyLimit"><Value>سقف اعلان لیست خرید هر مشتری در هر فروشگاه در ۲۴ ساعت</Value></LocaleResource>
     <LocaleResource Name="Fields.ListNotificationCooldownHours"><Value>فاصله اعلان مجدد کالای لیست خرید (ساعت)</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationCleanupEnabled"><Value>حذف اعلان‌های خوانده‌شده قدیمی لیست خرید</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationRetentionDays"><Value>مدت نگهداری اعلان خوانده‌شده لیست خرید (روز)</Value></LocaleResource>
+    <LocaleResource Name="Ui.ListNotificationRetentionHint"><Value>پیش‌فرض غیرفعال است؛ فقط اعلان‌های خوانده‌شده لیست خرید با گذشت مدت نگهداری از ثبت و خواندن حذف می‌شوند. اعلان‌های سفارش، موجودی مستقیم و خوانده‌نشده محفوظ می‌مانند.</Value></LocaleResource>
 </Language>

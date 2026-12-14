@@ -244,4 +244,7 @@
     <LocaleResource Name="Fields.NotificationPassSeconds"><Value>Notification pass admission budget (seconds)</Value></LocaleResource>
     <LocaleResource Name="Fields.ListNotificationDailyLimit"><Value>Saved-list alerts per customer/store per 24 hours</Value></LocaleResource>
     <LocaleResource Name="Fields.ListNotificationCooldownHours"><Value>Saved-list product cooldown (hours)</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationCleanupEnabled"><Value>Delete old read saved-list notifications</Value></LocaleResource>
+    <LocaleResource Name="Fields.ListNotificationRetentionDays"><Value>Saved-list read notification retention (days)</Value></LocaleResource>
+    <LocaleResource Name="Ui.ListNotificationRetentionHint"><Value>Off by default; only read saved-list alerts older than the retention period in both creation and read time are deleted. Order, direct stock and unread alerts are preserved.</Value></LocaleResource>
 </Language>

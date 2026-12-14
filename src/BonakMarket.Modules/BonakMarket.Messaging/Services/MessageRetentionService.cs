@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
+using BonakMarket.Data.Caching;
 using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Domain;
 
@@ -37,6 +38,31 @@ public sealed class MessageRetentionService(SmartDbContext db)
         int deleted = await history.Where(x => historyIds.Contains(x.Id)).ExecuteDeleteAsync(ct);
 
         return new RetentionResult(outgoing, incoming, deleted);
+    }
+
+    // Saved-list history is not an outbox tombstone. Only old, read records from
+    // superseded observation revisions can be removed. Never affect other kinds.
+    internal async Task<int> CleanupSavedListHistoryAsync(MessagingSettings settings, CancellationToken ct)
+    {
+        if (!settings.CleanupEnabled || !settings.ListNotificationCleanupEnabled)
+            return 0;
+
+        if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer" ||
+            db.Database.CurrentTransaction != null || db.ChangeTracker.HasChanges() ||
+            System.Transactions.Transaction.Current != null)
+            throw new InvalidOperationException("Notification retention requires an independent SQL Server operation.");
+
+        int batch = Math.Clamp(settings.CleanupBatchSize, 1, 500);
+        var cutoff = DateTime.UtcNow.AddDays(-Math.Clamp(settings.ListNotificationRetentionDays, 30, 3650));
+        var expired = ShoppingListNotificationThrottle.History(db.CustomerNotifications.AsNoTracking().AsNoCaching())
+            .Where(x => x.CreatedOnUtc < cutoff && x.ReadOnUtc.HasValue && x.ReadOnUtc < cutoff &&
+                !db.ShoppingListObservations.Any(o => o.ShoppingListItemId == x.ShoppingListItemId &&
+                    o.Revision == x.ShoppingListObservationRevision));
+        var ids = await expired.OrderBy(x => x.Id).Select(x => x.Id).Take(batch).ToArrayAsync(ct);
+        if (ids.Length == 0)
+            return 0;
+        // Repeat the full predicate in the DELETE; avoid removing a newly changed record.
+        return await expired.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync(ct);
     }
 
     private async Task<int> RedactOutboxAsync(DateTime completed, DateTime cancelled, DateTime now, int batch, CancellationToken ct)

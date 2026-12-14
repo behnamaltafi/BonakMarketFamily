@@ -78,5 +78,12 @@ public sealed class MessagingConfigurationModel : ModelBase
     [LocalizedDisplay("*ListNotificationCooldownHours")]
     [Range(1, 24)]
     public int ListNotificationCooldownHours { get; set; } = 6;
+    [LocalizedDisplay("*ListNotificationCleanupEnabled")]
+    public bool ListNotificationCleanupEnabled { get; set; }
+
+    [LocalizedDisplay("*ListNotificationRetentionDays")]
+    [Range(30, 3650)]
+    public int ListNotificationRetentionDays { get; set; } = 180;
 }
+
 

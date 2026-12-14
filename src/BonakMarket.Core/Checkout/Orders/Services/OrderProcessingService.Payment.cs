@@ -11,6 +11,11 @@ public partial class OrderProcessingService : IOrderProcessingService
     public virtual async Task MarkAsAuthorizedAsync(Order order)
     {
         Guard.NotNull(order);
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
+        if (OrderLifecycleLock.IsSupported(_db) && order.OrderStatus == OrderStatus.Cancelled)
+        {
+            throw new PaymentException(T("Order.LifecycleConflict"));
+        }
 
         order.PaymentStatusId = (int)PaymentStatus.Authorized;
 
@@ -23,6 +28,7 @@ public partial class OrderProcessingService : IOrderProcessingService
     public virtual async Task MarkOrderAsPaidAsync(Order order)
     {
         Guard.NotNull(order);
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
 
         if (!order.CanMarkOrderAsPaid())
         {
@@ -59,6 +65,7 @@ public partial class OrderProcessingService : IOrderProcessingService
     public virtual async Task CaptureAsync(Order order)
     {
         Guard.NotNull(order);
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
 
         if (!await CanCaptureAsync(order))
         {

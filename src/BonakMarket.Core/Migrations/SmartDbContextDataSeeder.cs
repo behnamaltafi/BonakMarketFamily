@@ -1444,6 +1444,10 @@ public class SmartDbContextDataSeeder : IDataSeeder<SmartDbContext>
             .Value("The order could not be completed due to an unexpected error. Customer ID: {0}.")
             .Value("fa", "به دلیل خطای غیرمنتظره، تکمیل سفارش ممکن نشد. شناسه مشتری: {0}.");
 
+        builder.AddOrUpdate("Order.LifecycleConflict")
+            .Value("The order has changed or another operation is in progress. Refresh the order and try again.")
+            .Value("fa", "سفارش تغییر کرده یا عملیات دیگری در حال انجام است. سفارش را دوباره دریافت کنید و سپس تلاش کنید.");
+
         builder.AddOrUpdate("Order.AlreadyExists")
             .Value("The order has already been created. Customer ID: {0}.")
             .Value("fa", "سفارش قبلاً ایجاد شده است. شناسه مشتری: {0}.");

@@ -246,7 +246,9 @@ public partial class OrderProcessingService : IOrderProcessingService
     {
         Guard.NotNull(order);
 
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
         await LoadNavigationProperties(order, true);
+        await OrderLifecycleLock.EnsureItemsCurrentAsync(_db, order, T("Order.LifecycleConflict"));
 
         if (!order.CanCancelOrder())
         {
@@ -280,6 +282,8 @@ public partial class OrderProcessingService : IOrderProcessingService
 
     public virtual async Task CompleteOrderAsync(Order order)
     {
+        Guard.NotNull(order);
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
         await LoadNavigationProperties(order, true);
 
         if (!order.CanCompleteOrder())
@@ -317,10 +321,12 @@ public partial class OrderProcessingService : IOrderProcessingService
     public virtual async Task DeleteOrderAsync(Order order)
     {
         Guard.NotNull(order);
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
 
         if (order.OrderStatus != OrderStatus.Cancelled)
         {
             await LoadNavigationProperties(order, true);
+            await OrderLifecycleLock.EnsureItemsCurrentAsync(_db, order, T("Order.LifecycleConflict"));
 
             ApplyRewardPoints(order, true);
 
@@ -443,6 +449,8 @@ public partial class OrderProcessingService : IOrderProcessingService
         Guard.NotNull(shipment.Order);
 
         var order = shipment.Order;
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
+        await EnsureShippingLifecycleAsync(order, shipment);
 
         if (shipment.ShippedDateUtc.HasValue)
         {
@@ -479,6 +487,8 @@ public partial class OrderProcessingService : IOrderProcessingService
         Guard.NotNull(shipment.Order);
 
         var order = shipment.Order;
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
+        await EnsureShippingLifecycleAsync(order, shipment);
 
         shipment.DeliveryDateUtc = DateTime.UtcNow;
 
@@ -582,7 +592,8 @@ public partial class OrderProcessingService : IOrderProcessingService
         Dictionary<int, int> quantities)
     {
         Guard.NotNull(order);
-
+        await using var lifecycle = await AcquireCurrentOrderAsync(order);
+        await EnsureShippingLifecycleAsync(order);
         await LoadNavigationProperties(order, true, true);
 
         Shipment shipment = null;
@@ -668,8 +679,9 @@ public partial class OrderProcessingService : IOrderProcessingService
     {
         Guard.NotNull(orderItem);
         Guard.NotNull(orderItem.Order);
-
+        await using var lifecycle = await AcquireCurrentOrderAsync(orderItem.Order);
         await LoadNavigationProperties(orderItem.Order, true, true);
+        await OrderLifecycleLock.EnsureItemsCurrentAsync(_db, orderItem.Order, T("Order.LifecycleConflict"));
 
         var oi = orderItem;
         var order = oi.Order;
@@ -1005,6 +1017,43 @@ public partial class OrderProcessingService : IOrderProcessingService
         }
 
         return result;
+    }
+
+    private async Task<IAsyncDisposable> AcquireCurrentOrderAsync(Order order)
+    {
+        var lease = await OrderLifecycleLock.AcquireAsync(_db, order.Id, message: T("Order.LifecycleConflict"));
+        try
+        {
+            await OrderLifecycleLock.EnsureCurrentAsync(_db, order, T("Order.LifecycleConflict"));
+            return lease;
+        }
+        catch
+        {
+            await lease.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task EnsureShippingLifecycleAsync(Order order, Shipment shipment = null)
+    {
+        if (!OrderLifecycleLock.IsSupported(_db))
+        {
+            return;
+        }
+
+        if (order.OrderStatus == OrderStatus.Cancelled)
+        {
+            throw new InvalidOperationException(T("Order.LifecycleConflict"));
+        }
+
+        await LoadNavigationProperties(order, false, true);
+        await OrderLifecycleLock.EnsureItemsCurrentAsync(_db, order, T("Order.LifecycleConflict"));
+        await OrderLifecycleLock.EnsureShipmentsCurrentAsync(_db, order, T("Order.LifecycleConflict"));
+
+        if (shipment != null)
+        {
+            await OrderLifecycleLock.EnsureShipmentCurrentAsync(_db, shipment, T("Order.LifecycleConflict"));
+        }
     }
 
     private async Task LoadNavigationProperties(Order order, bool includeCustomer = false, bool includeShipments = false)

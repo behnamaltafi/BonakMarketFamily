@@ -43,4 +43,7 @@
   <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_subscription_conflict" AppendRootKey="false"><Value>وضعیت درخواست تغییر کرده یا نامشخص است. ابتدا صفحه را دوباره بارگذاری کنید.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.email_required_for_stock_notification" AppendRootKey="false"><Value>برای دریافت اعلان ایمیلی، ایمیل معتبر لازم است.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_verified_phone_required" AppendRootKey="false"><Value>برای دریافت پیامک، شماره موبایل تأییدشده لازم است.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_unsupported" AppendRootKey="false"><Value>این گزینه‌های خرید باید از طریق صفحه پرداخت فروشگاه انتخاب شوند.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_changed" AppendRootKey="false"><Value>گزینه‌های خرید تغییر کرده‌اند. آن‌ها را دوباره دریافت و انتخاب کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_invalid" AppendRootKey="false"><Value>برای همه گزینه‌های الزامی خرید، مقدار معتبر انتخاب کنید.</Value></LocaleResource>
 </Language>

@@ -22,7 +22,7 @@ public class CheckoutSessionContractTests
         var type = typeof(CheckoutSessionsController);
         Assert.That(type.GetMethod(nameof(CheckoutSessionsController.Start)).ReturnType,
             Is.EqualTo(typeof(Task<ActionResult<CheckoutSessionDto>>)));
-        foreach (var method in new[] { "Start", "Current", "Get", "SetAddresses", "ShippingOptions", "SetShipping", "DeliverySlots", "SetDeliverySlot", "ClearDeliverySlot", "PaymentMethods", "SetPayment" })
+        foreach (var method in new[] { "Start", "Current", "Get", "SetAddresses", "ShippingOptions", "SetShipping", "DeliverySlots", "SetDeliverySlot", "ClearDeliverySlot", "PaymentMethods", "SetPayment", "Attributes", "SetAttributes" })
             Assert.That(type.GetMethod(method).IsDefined(typeof(PublicCatalogAttribute), true), Is.False, method);
     }
 

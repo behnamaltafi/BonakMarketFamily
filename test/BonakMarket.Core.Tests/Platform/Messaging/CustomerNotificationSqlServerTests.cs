@@ -235,6 +235,68 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
     }
 
     [Test]
+    public async Task Order_lifecycle_lock_serializes_sessions_and_rejects_stale_operator_state()
+    {
+        int orderId;
+        await using (var seed = CreateContext())
+        {
+            var order = NewOrder(_ownerId, _storeId);
+            seed.Orders.Add(order);
+            await StageAndSaveAsync(seed, order);
+            orderId = order.Id;
+        }
+
+        await using var native = CreateContext();
+        await using var storefront = CreateContext();
+        var stale = await native.Orders.SingleAsync(x => x.Id == orderId, Ct);
+
+        var lease = await OrderLifecycleLock.AcquireAsync(storefront, orderId, Ct);
+        try
+        {
+            await using var tx = await storefront.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, Ct);
+            await using (await OrderLifecycleLock.AcquireAsync(storefront, orderId, Ct))
+            {
+                var current = await storefront.Orders.SingleAsync(x => x.Id == orderId, Ct);
+                await OrderLifecycleLock.EnsureCurrentAsync(storefront, current, "stale");
+                current.OrderStatus = OrderStatus.Cancelled;
+                await StageAndSaveAsync(storefront, current);
+            }
+
+            // The competing native writer must not enter until the outer lease is released.
+            var pending = OrderLifecycleLock.AcquireAsync(native, orderId, Ct);
+            await Task.Delay(150, Ct);
+            Assert.That(pending.IsCompleted, Is.False);
+            await tx.CommitAsync(Ct);
+            await lease.DisposeAsync();
+            await using var competingLease = await pending.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.ThrowsAsync<InvalidOperationException>(() =>
+                OrderLifecycleLock.EnsureCurrentAsync(native, stale, "stale"));
+        }
+        finally
+        {
+            await lease.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public async Task Transaction_owned_order_lock_remains_held_until_transaction_finishes()
+    {
+        await using var first = CreateContext();
+        await using var second = CreateContext();
+        int resourceId = 2147483000;
+        await using var transaction = await first.Database.BeginTransactionAsync(Ct);
+        await using (await OrderLifecycleLock.AcquireAsync(first, resourceId, Ct))
+        {
+        }
+
+        var pending = OrderLifecycleLock.AcquireAsync(second, resourceId, Ct);
+        await Task.Delay(150, Ct);
+        Assert.That(pending.IsCompleted, Is.False);
+        await transaction.RollbackAsync(Ct);
+        await using var lease = await pending.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Test]
     public async Task Disabled_policy_suppresses_new_milestones_without_removing_existing_history()
     {
         await using var db = CreateContext();

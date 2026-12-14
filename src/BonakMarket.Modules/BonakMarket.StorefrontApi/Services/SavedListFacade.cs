@@ -27,6 +27,18 @@ public sealed class SavedListFacade(IShoppingListService lists, StorefrontReques
         return new(Map(detail.Summary), NativePaging.Map(detail.Items, items));
     }
 
+    /// <summary>Reads alert preferences without exposing another customer's list.</summary>
+    public async Task<SavedListNotificationPreferencesDto> GetNotificationPreferencesAsync(int id, CancellationToken ct) =>
+        MapPreferences(await lists.GetNotificationPreferencesAsync(request.Customer, request.StoreId, id, ct));
+
+    /// <summary>Replaces the three opt-in settings for the owned list.</summary>
+    public async Task<SavedListNotificationPreferencesDto> SetNotificationPreferencesAsync(int id, SavedListNotificationPreferencesRequest input, CancellationToken ct) =>
+        MapPreferences(await lists.SetNotificationPreferencesAsync(request.Customer, request.StoreId, id,
+            new(input.BackInStock.Value, input.PriceDrop.Value, input.Discount.Value), ct));
+
+    private static SavedListNotificationPreferencesDto MapPreferences(ShoppingListNotificationPreferences preferences) =>
+        new(preferences.BackInStock, preferences.PriceDrop, preferences.Discount);
+
     /// <summary>Creates a private list.</summary>
     public async Task<SavedListSummaryDto> CreateAsync(SavedListNameRequest input, CancellationToken ct) =>
         Map(await lists.CreateAsync(request.Customer, request.StoreId, input.Name, ct));

@@ -63,3 +63,25 @@ Copy operations take no request body. They do not remove the saved list or its s
 - Before merge, verify SQL Server upgrade and concurrent inserts, real native cart integration (including quantity and required products), partial copy recovery, catalog ACL and price permission, and existing checkout regressions.
 - Each commit was reviewed for ownership, dependency direction, native reuse, approved scope, existing API compatibility and changed paths. Line endings were normalized to CRLF in the edited files; local git ls-files --eol, compilation, tests and actual deployment were not executed through the connector.
 
+## Phase 4A — per-list notification preferences
+
+GET and PUT /api/storefront/v1/saved-lists/{listId}/notifications return
+`{"backInStock":false,"priceDrop":false,"discount":false}` by default.
+PUT requires all three explicit boolean values. Replaying the same values does not
+change UpdatedOnUtc. Ownership, current store, permissions and serializable writes
+reuse ShoppingListService. The existing list DTOs and wishlist APIs are unchanged.
+
+The additive FluentMigrator migration adds three opt-in columns to ShoppingList;
+existing records default to false. No new notification channel, subscription table,
+price calculator or stock logic is introduced. Test source covers validation,
+routing, ownership, store isolation and idempotent replacement.
+
+**Release boundary:** this commit persists preferences only. It does not generate
+alerts. Keep the feature unadvertised until native in-app notification delivery,
+per-customer/store pricing and observation/deduplication are implemented and
+verified. Native BackInStockSubscription is a product-level email subscription,
+not a list-level in-app subscription; do not silently create email subscriptions.
+CustomerNotification currently requires an order relation, so extending it safely
+requires preserving order deduplication and ownership while adding list subjects.
+Do not use raw Product.Price as the personalized price source. Build, tests and
+migration execution remain pending by request.

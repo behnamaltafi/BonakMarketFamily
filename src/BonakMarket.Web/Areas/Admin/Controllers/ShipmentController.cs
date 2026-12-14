@@ -259,6 +259,10 @@ public class ShipmentController : AdminController
 
         if (ModelState.IsValid)
         {
+            await using var lifecycle = await OrderLifecycleLock.AcquireAsync(_db, shipment.OrderId, message: T("Order.LifecycleConflict"));
+            await OrderLifecycleLock.EnsureCurrentAsync(_db, shipment.Order, T("Order.LifecycleConflict"));
+            await OrderLifecycleLock.EnsureShipmentCurrentAsync(_db, shipment, T("Order.LifecycleConflict"));
+
             shipment.GenericAttributes.Set("Carrier", model.Carrier);
             shipment.TrackingNumber = model.TrackingNumber;
             shipment.TrackingUrl = model.TrackingUrl;
@@ -291,6 +295,10 @@ public class ShipmentController : AdminController
         {
             return NotFound();
         }
+
+        await using var lifecycle = await OrderLifecycleLock.AcquireAsync(_db, shipment.OrderId, message: T("Order.LifecycleConflict"));
+        await OrderLifecycleLock.EnsureCurrentAsync(_db, shipment.Order, T("Order.LifecycleConflict"));
+        await OrderLifecycleLock.EnsureShipmentCurrentAsync(_db, shipment, T("Order.LifecycleConflict"));
 
         var orderId = shipment.OrderId;
         var orderNumber = shipment.Order.GetOrderNumber();

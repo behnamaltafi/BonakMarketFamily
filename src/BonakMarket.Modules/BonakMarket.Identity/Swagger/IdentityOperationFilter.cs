@@ -1,3 +1,4 @@
+using BonakMarket.Identity.CustomerApi;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -127,6 +128,7 @@ internal sealed class IdentityOperationFilter : IOperationFilter
                     }
                 }
             };
+            CustomerErrorDocumentation.Describe(entry.Value.Content["application/problem+json"].Schema);
         }
     }
 

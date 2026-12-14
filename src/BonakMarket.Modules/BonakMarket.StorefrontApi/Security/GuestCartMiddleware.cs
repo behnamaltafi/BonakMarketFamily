@@ -9,6 +9,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Security;
 using BonakMarket.Core.Stores;
+using BonakMarket.Identity.CustomerApi;
 using BonakMarket.StorefrontApi.Domain;
 
 namespace BonakMarket.StorefrontApi.Security;
@@ -115,6 +116,7 @@ public sealed class GuestCartMiddleware(RequestDelegate next)
             http.Response.Headers.WWWAuthenticate = code == "authentication_required" ? "Bearer" : "GuestCart";
         var problem = new ProblemDetails { Status = status, Title = code };
         problem.Extensions["code"] = code;
+        problem.Extensions["message"] = CustomerErrorMessages.Get(code, CustomerErrorMessages.UsePersian(http.Request));
         problem.Extensions["traceId"] = System.Diagnostics.Activity.Current?.Id ?? http.TraceIdentifier;
         await http.Response.WriteAsJsonAsync(problem, options: (System.Text.Json.JsonSerializerOptions)null,
             contentType: "application/problem+json", cancellationToken: http.RequestAborted);

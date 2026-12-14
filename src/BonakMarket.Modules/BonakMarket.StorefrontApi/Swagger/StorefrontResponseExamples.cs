@@ -1,3 +1,4 @@
+using BonakMarket.Identity.CustomerApi;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 
@@ -23,7 +24,10 @@ internal static class StorefrontResponseExamples
                 // Use the existing operation schema as the sole shared component. Identity and
                 // integration documents are generated separately and never pass through here.
                 if (!document.Components.Schemas.ContainsKey(ProblemSchemaId))
+                {
+                    CustomerErrorDocumentation.Describe(problem.Schema);
                     document.Components.Schemas.Add(ProblemSchemaId, problem.Schema);
+                }
 
                 problem.Schema = new OpenApiSchema
                 {
@@ -34,6 +38,7 @@ internal static class StorefrontResponseExamples
                     ["status"] = new OpenApiInteger(status),
                     ["code"] = codes[0],
                     ["title"] = codes[0],
+                    ["message"] = new OpenApiString(CustomerErrorMessages.Get(((OpenApiString)codes[0]).Value, false)),
                     ["traceId"] = new OpenApiString("example-trace-id")
                 };
             }

@@ -5,6 +5,11 @@
     <OutDir>$(OutputPath)</OutDir>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The modules load private OpenAPI assemblies. Share the contract without linking their runtimes. -->
+    <Compile Include="..\BonakMarket.Identity\CustomerApi\CustomerErrorMessages.cs;..\BonakMarket.Identity\CustomerApi\CustomerErrorDocumentation.cs"
+             Link="CustomerApi\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\BonakMarket.Identity\Localization\resources.en-us.xml;..\BonakMarket.Identity\Localization\resources.fa-ir.xml"
+                      WithCulture="false" LogicalName="CustomerApi.%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.OpenApi" Version="1.6.31" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
   </ItemGroup>

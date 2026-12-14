@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using BonakMarket.Identity.CustomerApi;
 using BonakMarket.Identity.Models;
 
 namespace BonakMarket.Identity.Filters;
@@ -99,8 +100,7 @@ internal static class CustomerApiProblemFactory
 
         problem.Status = status;
         problem.Title ??= code;
-        problem.Extensions["code"] = code;
-        problem.Extensions["traceId"] = GetTraceId(http);
+        AddMetadata(problem, http, code);
         return ToResult(problem);
     }
 
@@ -110,9 +110,18 @@ internal static class CustomerApiProblemFactory
     internal static ProblemDetails Create(HttpContext http, int status, string code)
     {
         var problem = new ProblemDetails { Status = status, Title = code };
+        AddMetadata(problem, http, code);
+        return problem;
+    }
+
+    private static void AddMetadata(ProblemDetails problem, HttpContext http, string code)
+    {
+        bool persian = CustomerErrorMessages.UsePersian(http.Request);
         problem.Extensions["code"] = code;
         problem.Extensions["traceId"] = GetTraceId(http);
-        return problem;
+        problem.Extensions["message"] = CustomerErrorMessages.Get(code, persian);
+        if (problem.Status is 400 or 403 or 409 or 422)
+            CustomerFieldErrors.Add(problem, http, code, persian);
     }
 
     private static ObjectResult ToResult(ProblemDetails problem)

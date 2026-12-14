@@ -5,6 +5,8 @@
     <OutDir>$(OutputPath)</OutDir>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Localization\resources.en-us.xml;Localization\resources.fa-ir.xml"
+                      WithCulture="false" LogicalName="CustomerApi.%(Filename)%(Extension)" />
     <ProjectReference Include="..\BonakMarket.Messaging\BonakMarket.Messaging.csproj" Private="false" />
   </ItemGroup>
   <ItemGroup>

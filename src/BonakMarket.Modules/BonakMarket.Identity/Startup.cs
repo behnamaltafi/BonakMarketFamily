@@ -54,8 +54,7 @@ internal sealed class Startup : StarterBase
                     // No AllowCredentials: customer auth is Bearer, never an ambient cookie.
                 });
             });
-        services.Configure<MvcOptions>(options => options.Filters.Add(new CustomerApiProblemFilter()));
-        services.AddExceptionHandler<CustomerExceptionHandler>();
+        services.AddCustomerApiErrors();
         services.AddScoped<IUserValidator<Customer>, PhoneUsernameValidator>();
         if (appContext.IsInstalled)
             services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, VerifiedPhoneCookie.Configure);

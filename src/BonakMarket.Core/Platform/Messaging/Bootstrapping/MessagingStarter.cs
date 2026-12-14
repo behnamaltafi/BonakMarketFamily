@@ -12,6 +12,7 @@ internal sealed class MessagingStarter : StarterBase
     {
         builder.RegisterType<CustomerFeedbackService>().InstancePerLifetimeScope();
         builder.RegisterType<CustomerNotificationService>().As<ICustomerNotificationService>().InstancePerLifetimeScope();
+        builder.RegisterType<CustomerNotificationPreferenceService>().As<ICustomerNotificationPreferenceService>().InstancePerLifetimeScope();
         builder.RegisterType<EmailAccountService>().As<IEmailAccountService>().InstancePerLifetimeScope();
         builder.RegisterType<QueuedEmailService>().As<IQueuedEmailService>().InstancePerLifetimeScope();
         builder.RegisterType<QueuedEmailRateLimiter>().As<IEmailRateLimiter>().SingleInstance();

@@ -28,4 +28,8 @@
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>Your order status has changed to cancelled.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>Order update</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>An update was recorded for your order.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.permission_denied" AppendRootKey="false"><Value>You cannot manage notification preferences in this store.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_conflict" AppendRootKey="false"><Value>The notification preference could not be read or updated safely. Reload and try again; contact support if the issue persists.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_not_found" AppendRootKey="false"><Value>This notification category or channel is not available.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_enabled_required" AppendRootKey="false"><Value>Specify whether the notification preference is enabled or disabled.</Value></LocaleResource>
 </Language>

@@ -81,6 +81,12 @@ internal sealed class OrderNotificationHook(ISettingFactory settings) : AsyncDbS
             return;
         }
 
+        // Read the committed customer choice only for eligible milestones, before deduplication.
+        if (await CustomerNotificationPreferenceStorage.ReadOrderStatusAsync(db, order.CustomerId, order.StoreId, ct) != true)
+        {
+            return;
+        }
+
         var existing = inserted ? new HashSet<CustomerNotificationKind>() :
             (await db.CustomerNotifications.AsNoTracking().AsNoCaching()
                 .Where(x => x.OrderId == order.Id && kinds.Contains(x.Kind))

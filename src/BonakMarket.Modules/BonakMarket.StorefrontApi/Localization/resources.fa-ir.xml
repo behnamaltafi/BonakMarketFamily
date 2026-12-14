@@ -28,4 +28,8 @@
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>وضعیت سفارش شما به لغوشده تغییر کرد.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>به‌روزرسانی سفارش</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>وضعیت جدیدی برای سفارش شما ثبت شد.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.permission_denied" AppendRootKey="false"><Value>شما مجاز به مدیریت تنظیمات اعلان در این فروشگاه نیستید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_conflict" AppendRootKey="false"><Value>خواندن یا ذخیره ایمن تنظیمات اعلان امکان‌پذیر نبود. صفحه را دوباره بارگذاری کنید و در صورت تداوم مشکل با پشتیبانی تماس بگیرید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_not_found" AppendRootKey="false"><Value>این دسته یا کانال اعلان در دسترس نیست.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_enabled_required" AppendRootKey="false"><Value>فعال یا غیرفعال بودن اعلان را مشخص کنید.</Value></LocaleResource>
 </Language>

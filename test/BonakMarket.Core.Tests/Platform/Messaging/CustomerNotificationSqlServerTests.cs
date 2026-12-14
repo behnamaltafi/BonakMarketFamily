@@ -254,6 +254,115 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         }));
     }
 
+    [Test]
+    public async Task Customer_preference_is_scoped_and_suppresses_only_future_milestones()
+    {
+        var owner = new Customer { Id = _ownerId };
+        var other = new Customer { Id = _otherId };
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(It.IsAny<int>()))
+            .ReturnsAsync(new CustomerNotificationSettings());
+        var preferences = new CustomerNotificationPreferenceService(
+            new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object);
+        await preferences.SetOrderStatusAsync(owner, _storeId, true, Ct);
+        try
+        {
+            await using var db = CreateContext();
+            var order = NewOrder(_ownerId, _storeId);
+            db.Orders.Add(order);
+            await StageAndSaveAsync(db, order);
+
+            await preferences.SetOrderStatusAsync(owner, _storeId, false, Ct);
+            await preferences.SetOrderStatusAsync(owner, _storeId, false, Ct);
+            Assert.That((await preferences.GetOrderStatusAsync(owner, _storeId, Ct)).Enabled, Is.False);
+            Assert.That((await preferences.GetOrderStatusAsync(owner, _otherStoreId, Ct)).Enabled, Is.True);
+            Assert.That((await preferences.GetOrderStatusAsync(other, _storeId, Ct)).Enabled, Is.True);
+            Assert.That(await CustomerNotificationPreferenceStorage.OrderStatus(db, _ownerId, _storeId).CountAsync(Ct),
+                Is.EqualTo(1));
+
+            order.PaymentStatus = PaymentStatus.Paid;
+            order.PaidDateUtc = DateTime.UtcNow;
+            await StageAndSaveAsync(db, order);
+
+            await preferences.SetOrderStatusAsync(owner, _storeId, true, Ct);
+            order.ShippingStatus = ShippingStatus.Shipped;
+            await StageAndSaveAsync(db, order);
+
+            var kinds = await db.CustomerNotifications.AsNoTracking().Where(x => x.OrderId == order.Id)
+                .Select(x => x.Kind).ToListAsync(Ct);
+            Assert.That(kinds, Is.EquivalentTo(new[]
+            {
+                CustomerNotificationKind.OrderPlaced, CustomerNotificationKind.OrderShipped
+            }));
+        }
+        finally
+        {
+            await preferences.SetOrderStatusAsync(owner, _storeId, true, Ct);
+        }
+    }
+
+    [Test]
+    public async Task Customer_choice_is_preserved_when_admin_disables_delivery()
+    {
+        var owner = new Customer { Id = _ownerId };
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(0))
+            .ReturnsAsync(new CustomerNotificationSettings { Enabled = false });
+        var preferences = new CustomerNotificationPreferenceService(
+            new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object);
+        var result = await preferences.SetOrderStatusAsync(owner, _storeId, true, Ct);
+        Assert.That(result.Enabled, Is.True);
+        Assert.That(result.AllowedByStorePolicy, Is.False);
+    }
+
+    [Test]
+    public async Task Concurrent_first_opt_out_writes_do_not_create_duplicate_attributes()
+    {
+        var customer = new Customer { Id = _otherId };
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(It.IsAny<int>()))
+            .ReturnsAsync(new CustomerNotificationSettings());
+        var preferences = new CustomerNotificationPreferenceService(
+            new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object);
+
+        await using var verify = CreateContext();
+        Assert.That(await CustomerNotificationPreferenceStorage.OrderStatus(verify, _otherId, _otherStoreId).AnyAsync(Ct),
+            Is.False);
+
+        try
+        {
+            async Task<bool> AttemptAsync()
+            {
+                try
+                {
+                    return (await preferences.SetOrderStatusAsync(customer, _otherStoreId, false, Ct)) != null;
+                }
+                catch (CustomerNotificationPreferenceConflictException)
+                {
+                    return false;
+                }
+                catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 1205 })
+                {
+                    return false;
+                }
+                catch (SqlException ex) when (ex.Number == 1205)
+                {
+                    return false;
+                }
+            }
+
+            var results = await Task.WhenAll(AttemptAsync(), AttemptAsync());
+            Assert.That(results.Any(x => x), Is.True);
+            Assert.That(await CustomerNotificationPreferenceStorage.OrderStatus(verify, _otherId, _otherStoreId)
+                .CountAsync(Ct), Is.EqualTo(1));
+            Assert.That((await preferences.GetOrderStatusAsync(customer, _otherStoreId, Ct)).Enabled, Is.False);
+        }
+        finally
+        {
+            await preferences.SetOrderStatusAsync(customer, _otherStoreId, true, Ct);
+        }
+    }
+
     private static async Task StageAndSaveAsync(SmartDbContext db, Order order, CustomerNotificationSettings global = null,
         CustomerNotificationSettings store = null)
     {

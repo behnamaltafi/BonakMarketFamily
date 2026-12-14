@@ -180,7 +180,7 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
         }
 
         var now = DateTime.UtcNow;
-        var kinds = ShoppingListObservationTransitions.Advance(state, sample, enabled, now.Add(Interval), policyRevision);
+        var kinds = ShoppingListObservationTransitions.Advance(state, sample, enabled, NextDueUtc(now), policyRevision);
         foreach (var kind in kinds)
         {
             db.CustomerNotifications.Add(new CustomerNotification
@@ -195,6 +195,11 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
         await tx.CommitAsync(ct);
         return true;
     }
+
+    // Align with the native default cron boundary; now + 30 minutes would
+    // miss the next run because this row is processed after the cron tick.
+    internal static DateTime NextDueUtc(DateTime now) =>
+        new(now.Ticks - now.Ticks % Interval.Ticks + Interval.Ticks, DateTimeKind.Utc);
 
     private static ShoppingListNotificationPreferences Requested(ShoppingList list) =>
         new(list.NotifyBackInStock, list.NotifyPriceDrop, list.NotifyDiscount);

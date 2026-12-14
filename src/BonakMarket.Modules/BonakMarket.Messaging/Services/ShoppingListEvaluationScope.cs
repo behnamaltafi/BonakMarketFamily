@@ -31,7 +31,8 @@ public sealed class ShoppingListEvaluationScope(ILifetimeScopeAccessor accessor)
             builder.RegisterInstance(work).As<IWorkContext>();
             builder.RegisterType<ShoppingListHttpContextAccessor>().As<IHttpContextAccessor>().InstancePerLifetimeScope();
             builder.RegisterType<RequestCache>().As<IRequestCache>().InstancePerLifetimeScope();
-            builder.RegisterType<SettingFactory>().As<ISettingFactory>().InstancePerLifetimeScope();
+            builder.RegisterType<SettingFactory>().AsSelf().InstancePerLifetimeScope();
+            builder.RegisterType<ShoppingListReadOnlySettings>().As<ISettingFactory>().InstancePerLifetimeScope();
             builder.RegisterInstance(DbQuerySettings.Default).AsSelf();
         });
 

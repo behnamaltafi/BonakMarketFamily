@@ -6,6 +6,7 @@ using BonakMarket.Core.Catalog.Pricing;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Checkout.ShoppingLists;
+using BonakMarket.Core.Common.Configuration;
 using BonakMarket.Core.Common.Services;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
@@ -109,8 +110,9 @@ public sealed class ShoppingListObservationEvaluator(ShoppingListEvaluationScope
         }
 
         var tax = price.Tax.Value;
+        var currencySettings = scope.Resolve<CurrencySettings>();
         string basis = ShoppingListSelection.Fingerprint(FormattableString.Invariant(
-            $"{currency.Id}|{currency.CurrencyCode}|{currency.RoundNumDecimals}|{options.IsGrossPrice}|{options.TaxInclusive}|{tax.Rate.Rate:G29}|{tax.Rate.TaxCategoryId}|{item.Quantity}|{item.SelectionKey}|{product.QuantityUnitId}"));
+            $"{currency.Id}|{currency.CurrencyCode}|{currency.RoundNumDecimals}|{currency.RoundOrderItemsEnabled}|{currency.RoundNetPrices}|{currency.RoundUnitPrices}|{currencySettings.RoundOrderItemsEnabled}|{currencySettings.RoundNetPrices}|{currencySettings.RoundUnitPrices}|{options.IsGrossPrice}|{options.TaxInclusive}|{tax.Rate.Rate:G29}|{tax.Rate.TaxCategoryId}|{item.Quantity}|{item.SelectionKey}|{product.QuantityUnitId}"));
         // The persisted amount uses the observation column's precision.
         return new(true, decimal.Round(price.FinalPrice.Amount, 8), discounted, basis);
     }
@@ -124,8 +126,9 @@ public sealed class ShoppingListObservationEvaluator(ShoppingListEvaluationScope
             return false;
 
         var min = product.GetMinOrderQuantity();
+        var allowed = product.ParseAllowedQuantities();
         return quantity >= min && quantity <= Math.Max(min, product.GetMaxOrderQuantity()) &&
-            (product.ParseAllowedQuantities() is var allowed && (allowed.Length == 0 || allowed.Contains(quantity)));
+            (allowed.Length == 0 || allowed.Contains(quantity));
     }
 
     private static async Task<ProductVariantAttributeSelection> MaterializeAsync(IProductAttributeMaterializer attributes,

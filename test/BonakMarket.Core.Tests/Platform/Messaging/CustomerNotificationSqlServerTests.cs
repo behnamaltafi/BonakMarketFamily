@@ -12,6 +12,7 @@ using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Checkout.Shipping;
+using BonakMarket.Core.Checkout.ShoppingLists;
 using BonakMarket.Core.Common;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
@@ -711,6 +712,101 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         Assert.That(fenced, Is.EqualTo(!cancel));
         Assert.That(await db.Set<OutboxMessage>().Where(x => x.Id == claim.Id).Select(x => x.Status).SingleAsync(Ct),
             Is.EqualTo(cancel ? OutboxStatus.Cancelled : OutboxStatus.Published));
+    }
+
+    [Test]
+    public async Task Saved_list_disposition_is_atomic_silent_on_first_observation_and_rejects_stale_replay()
+    {
+        var enabled = new ShoppingListNotificationPreferences(true, true, true);
+        var policy = new CustomerNotificationSettings
+        {
+            ListStockInApp = true, ListPriceDropInApp = true, ListDiscountInApp = true
+        };
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(It.IsAny<int>())).ReturnsAsync(policy);
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(x => x.AuthorizeAsync(It.IsAny<string>(), It.IsAny<Customer>(), false)).ReturnsAsync(true);
+        var processor = new ShoppingListNotificationBatchProcessor(
+            new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object, null, permissions.Object);
+
+        int itemId;
+        await using (var seed = CreateContext())
+        {
+            var now = DateTime.UtcNow;
+            var product = NewStockProduct();
+            var name = Guid.NewGuid().ToString("N");
+            var list = new ShoppingList
+            {
+                CustomerId = _ownerId, StoreId = _storeId, Name = name, NameKey = ShoppingListSelection.NameKey(name),
+                NotifyBackInStock = true, NotifyPriceDrop = true, NotifyDiscount = true,
+                CreatedOnUtc = now, UpdatedOnUtc = now
+            };
+            seed.Products.Add(product);
+            seed.ShoppingLists.Add(list);
+            await seed.SaveChangesAsync(Ct);
+            var selection = ShoppingListSelection.Encode([]);
+            var item = new ShoppingListItem
+            {
+                ShoppingListId = list.Id, ProductId = product.Id, Quantity = 1,
+                VariantSelection = selection, SelectionKey = ShoppingListSelection.Fingerprint(selection),
+                CreatedOnUtc = now, UpdatedOnUtc = now
+            };
+            seed.ShoppingListItems.Add(item);
+            await seed.SaveChangesAsync(Ct);
+            itemId = item.Id;
+        }
+
+        await using var db = CreateContext();
+        async Task<ShoppingListNotificationCandidate> Due() => await ShoppingListNotificationBatchProcessor.Due(
+            db, DateTime.UtcNow.AddHours(1), [_storeId], [_storeId], [_storeId])
+            .SingleAsync(x => x.Item.Id == itemId, Ct);
+
+        var initial = await Due();
+        Assert.That(initial.Revision, Is.Null);
+        Assert.That(await processor.PersistAsync(db, initial, enabled, string.Empty, new(false, null, null, null), Ct), Is.True);
+        db.ChangeTracker.Clear();
+        Assert.That(await db.CustomerNotifications.AnyAsync(x => x.ShoppingListItemId == itemId, Ct), Is.False);
+        Assert.That(await processor.PersistAsync(db, initial, enabled, string.Empty, new(true, 100m, false, "basis"), Ct), Is.False);
+        db.ChangeTracker.Clear();
+
+        var stock = await Due();
+        Assert.That(await processor.PersistAsync(db, stock, enabled, string.Empty, new(true, 100m, false, "basis"), Ct), Is.True);
+        db.ChangeTracker.Clear();
+        var discount = await Due();
+        Assert.That(await processor.PersistAsync(db, discount, enabled, string.Empty, new(true, 80m, true, "basis"), Ct), Is.True);
+        db.ChangeTracker.Clear();
+        Assert.That(await processor.PersistAsync(db, discount, enabled, string.Empty, new(true, 80m, true, "basis"), Ct), Is.False);
+        db.ChangeTracker.Clear();
+
+        var rows = await db.CustomerNotifications.AsNoTracking().Where(x => x.ShoppingListItemId == itemId).ToListAsync(Ct);
+        Assert.That(rows.Select(x => x.Kind), Is.EquivalentTo(new[]
+        {
+            CustomerNotificationKind.ShoppingListBackInStock, CustomerNotificationKind.ShoppingListDiscount
+        }));
+        Assert.That(rows.All(x => x.CustomerId == _ownerId && x.StoreId == _storeId && x.OrderId == null &&
+            x.StockSubscriptionId == null && x.ShoppingListObservationRevision.HasValue), Is.True);
+        var state = await db.ShoppingListObservations.AsNoTracking().SingleAsync(x => x.ShoppingListItemId == itemId, Ct);
+        Assert.That(state.UnitPrice, Is.EqualTo(80m));
+        Assert.That(rows.Single(x => x.Kind == CustomerNotificationKind.ShoppingListDiscount).ShoppingListObservationRevision,
+            Is.EqualTo(state.Revision));
+
+        var stale = await Due();
+        await db.ShoppingLists.Where(x => x.Id == stale.List.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.NotifyPriceDrop, false)
+                .SetProperty(x => x.UpdatedOnUtc, DateTime.UtcNow.AddSeconds(1)), Ct);
+        Assert.That(await processor.PersistAsync(db, stale, enabled, string.Empty, new(true, 20m, true, "basis"), Ct), Is.False);
+        Assert.That(await db.CustomerNotifications.CountAsync(x => x.ShoppingListItemId == itemId, Ct), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Saved_list_disabled_policy_does_not_open_database_context()
+    {
+        var factory = new Mock<IDbContextFactory<SmartDbContext>>(MockBehavior.Strict);
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(0)).ReturnsAsync(new CustomerNotificationSettings());
+        var processor = new ShoppingListNotificationBatchProcessor(factory.Object, settings.Object, null, Mock.Of<IPermissionService>());
+        Assert.That(await processor.RunAsync(Ct), Is.Zero);
+        factory.VerifyNoOtherCalls();
     }
 
     private static Product NewStockProduct() => new()

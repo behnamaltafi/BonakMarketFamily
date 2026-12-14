@@ -1012,6 +1012,9 @@ public class OrderController : AdminController
             return NotFound();
         }
 
+        await using var lifecycle = await OrderLifecycleLock.AcquireAsync(_db, order.Id, message: T("Order.LifecycleConflict"));
+        await OrderLifecycleLock.EnsureCurrentAsync(_db, order, T("Order.LifecycleConflict"));
+
         order.OrderSubtotalInclTax = model.OrderSubtotalInclTax;
         order.OrderSubtotalExclTax = model.OrderSubtotalExclTax;
         order.OrderSubTotalDiscountInclTax = model.OrderSubTotalDiscountInclTax;
@@ -1085,6 +1088,10 @@ public class OrderController : AdminController
         {
             return NotFound();
         }
+
+        // Keep the lock across both the native inventory/totals update and the later row deletion.
+        await using var lifecycle = await OrderLifecycleLock.AcquireAsync(_db, orderItem.OrderId, message: T("Order.LifecycleConflict"));
+        await OrderLifecycleLock.EnsureCurrentAsync(_db, orderItem.Order, T("Order.LifecycleConflict"));
 
         if (orderItem.Product.IsGiftCard &&
             await _db.GiftCards.AnyAsync(x => x.PurchasedWithOrderItemId == orderItem.Id))
@@ -1645,6 +1652,9 @@ public class OrderController : AdminController
                 && product.DisplayDeliveryTimeAccordingToStock(_catalogSettings)
         };
 
+        // Keep the lock across the initial insert and any native inventory/totals update.
+        await using var lifecycle = await OrderLifecycleLock.AcquireAsync(_db, order.Id, message: T("Order.LifecycleConflict"));
+        await OrderLifecycleLock.EnsureCurrentAsync(_db, order, T("Order.LifecycleConflict"));
         order.OrderItems.Add(orderItem);
 
         if (product.IsGiftCard)

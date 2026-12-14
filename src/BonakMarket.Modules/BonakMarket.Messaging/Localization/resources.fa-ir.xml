@@ -247,4 +247,20 @@
     <LocaleResource Name="Fields.ListNotificationCleanupEnabled"><Value>حذف اعلان‌های خوانده‌شده قدیمی لیست خرید</Value></LocaleResource>
     <LocaleResource Name="Fields.ListNotificationRetentionDays"><Value>مدت نگهداری اعلان خوانده‌شده لیست خرید (روز)</Value></LocaleResource>
     <LocaleResource Name="Ui.ListNotificationRetentionHint"><Value>پیش‌فرض غیرفعال است؛ فقط اعلان‌های خوانده‌شده لیست خرید با گذشت مدت نگهداری از ثبت و خواندن حذف می‌شوند. اعلان‌های سفارش، موجودی مستقیم و خوانده‌نشده محفوظ می‌مانند.</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTasks"><Value>وظایف زمان‌بندی‌شده اعلان</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTask"><Value>وظیفه</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskState"><Value>وضعیت زمان‌بندی</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskStarted"><Value>آخرین شروع (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskFinished"><Value>آخرین پایان (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskNext"><Value>اجرای بعدی (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskHint"><Value>وضعیت اجرای زمان‌بندی بومی؛ اجرای موفق ممکن است شامل خطای برخی رکوردها یا غیرفعال بودن سیاست اعلان باشد. جزئیات در شاخص‌ها و لاگ‌ها قابل بررسی است.</Value></LocaleResource>
+    <LocaleResource Name="NotificationTask.DirectStock"><Value>اعلان موجودی مستقیم</Value></LocaleResource>
+    <LocaleResource Name="NotificationTask.SavedList"><Value>اعلان لیست خرید</Value></LocaleResource>
+    <LocaleResource Name="NotificationTask.Cleanup"><Value>پاک‌سازی پیام‌ها</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.missing"><Value>ثبت نشده</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.running"><Value>در حال اجرا</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.disabled"><Value>غیرفعال</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.pending"><Value>هنوز اجرا نشده</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.succeeded"><Value>آخرین اجرا موفق</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.failed"><Value>آخرین اجرا ناموفق</Value></LocaleResource>
 </Language>

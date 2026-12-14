@@ -247,4 +247,20 @@
     <LocaleResource Name="Fields.ListNotificationCleanupEnabled"><Value>Delete old read saved-list notifications</Value></LocaleResource>
     <LocaleResource Name="Fields.ListNotificationRetentionDays"><Value>Saved-list read notification retention (days)</Value></LocaleResource>
     <LocaleResource Name="Ui.ListNotificationRetentionHint"><Value>Off by default; only read saved-list alerts older than the retention period in both creation and read time are deleted. Order, direct stock and unread alerts are preserved.</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTasks"><Value>Scheduled notification tasks</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTask"><Value>Task</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskState"><Value>Scheduler state</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskStarted"><Value>Last start (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskFinished"><Value>Last finish (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskNext"><Value>Next run (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Ui.NotificationTaskHint"><Value>Native scheduler execution state; a successful pass can include row-level failures or disabled notification policies. See operational metrics and task logs for details.</Value></LocaleResource>
+    <LocaleResource Name="NotificationTask.DirectStock"><Value>Direct stock notifications</Value></LocaleResource>
+    <LocaleResource Name="NotificationTask.SavedList"><Value>Saved-list notifications</Value></LocaleResource>
+    <LocaleResource Name="NotificationTask.Cleanup"><Value>Messaging retention</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.missing"><Value>Not registered</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.running"><Value>Running</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.disabled"><Value>Disabled</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.pending"><Value>Not run yet</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.succeeded"><Value>Last pass succeeded</Value></LocaleResource>
+    <LocaleResource Name="NotificationTaskState.failed"><Value>Last pass unsuccessful</Value></LocaleResource>
 </Language>

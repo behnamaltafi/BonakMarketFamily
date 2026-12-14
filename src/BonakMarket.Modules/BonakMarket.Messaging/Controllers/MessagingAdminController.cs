@@ -21,7 +21,7 @@ public sealed class MessagingAdminController(
     IWorkContext workContext, IPermissionService permissions, MessagingWorkerHealth health) : AdminController
 {
     [HttpGet, Permission(MessagingPermissions.Read)]
-    public async Task<IActionResult> Index(CancellationToken ct)
+    public async Task<IActionResult> Index(CancellationToken ct, [FromServices] NotificationTaskStatusReader taskStatus)
     {
         ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
         var model = await queries.DashboardAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), ct);
@@ -29,6 +29,7 @@ public sealed class MessagingAdminController(
         model.WorkerState = snapshot.State;
         model.LastWorkerActivityUtc = snapshot.LastActivityUtc;
         model.LastSuccessfulTickUtc = snapshot.LastSuccessfulTickUtc;
+        model.NotificationTasks = await taskStatus.ReadAsync(ct);
         return View(model);
     }
 

@@ -85,10 +85,28 @@ public sealed class OrderCancellationService(SmartDbContext db, StorefrontReques
             throw new InvalidOperationException("Cancellation requires a clean order unit of work.");
         }
 
+        // Do not acquire a lifecycle lock for an order outside the current customer/store scope.
+        // Ownership is rechecked in the transaction after acquiring the native lock.
+        if (!await Owned().AsNoTracking().AnyAsync(x => x.Id == id, ct))
+        {
+            return OrderCancellationResult.NotFound;
+        }
+
+        IAsyncDisposable lifecycle;
+        try
+        {
+            lifecycle = await OrderLifecycleLock.AcquireAsync(db, id, ct);
+        }
+        catch (TimeoutException)
+        {
+            // No mutation has been attempted. Preserve the existing unavailable response.
+            return OrderCancellationResult.Unavailable;
+        }
+
+        await using var lifecycleLease = lifecycle;
         bool releaseDelivery;
         // Hold the persisted order and eligibility reads through native SaveChanges calls.
-        // SQL Server may abort one of two competing transactions; never replay a native mutation automatically.
-        // Native MVC/admin writers do not share this boundary. See the release gate in README.order-cancellation.md.
+        // Native operator lifecycle operations use the same lock. Do not retry on uncertain commit.
         await using (var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
         {
             try

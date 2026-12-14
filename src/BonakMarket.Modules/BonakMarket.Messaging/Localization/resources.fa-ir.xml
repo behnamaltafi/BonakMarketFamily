@@ -186,7 +186,7 @@
     <LocaleResource Name="Notifications.NotConnected"><Value>هنوز متصل نشده</Value></LocaleResource>
     <LocaleResource Name="Notifications.NativeEmail"><Value>مدیریت جداگانه</Value></LocaleResource>
     <LocaleResource Name="Notifications.FutureEvents"><Value>اعلان‌های محصول و لیست خرید</Value></LocaleResource>
-    <LocaleResource Name="Notifications.FutureHint"><Value>اعلان موجودی، تغییر قیمت و تخفیف لیست خرید هنوز در این فاز متصل نشده‌اند.</Value></LocaleResource>
+    <LocaleResource Name="Notifications.FutureHint"><Value>این تنظیمات فقط برای لیست‌هایی است که مشتری اعلان آن‌ها را فعال کرده است. فقط اعلان داخل برنامه؛ بدون پیامک. تا تأیید پردازشگر زمان‌بندی‌شده غیرفعال بمانند.</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.ExpectedStoreScope"><Value>محدوده فروشگاه</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.ExpectedStoreScope.Hint"><Value>محدوده فروشگاه هنگام باز کردن فرم.</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.Enabled"><Value>فعال‌سازی تولید اعلان</Value></LocaleResource>
@@ -230,4 +230,11 @@
     <LocaleResource Name="Notifications.Fields.StockSms.Hint"><Value>درخواست‌های صریح یک‌باره پیامک موجودی با شماره تأییدشده مجاز باشد؛ مستقل از پیامک سفارش.</Value></LocaleResource>
     <LocaleResource Name="Notifications.StockSetupHint"><Value>قالب غیر OTP با کلید BACKINSTOCK و پارامترهای ProductName و ProductId را تنظیم کنید. تا بررسی کامل، کانال‌های جدید خاموش بمانند. وظیفه بومی اعلان موجودی به‌صورت پیش‌فرض هر ۱۵ دقیقه و در دسته‌های محدود اجرا می‌شود. اشتراک‌های ایمیلی قبلی جداگانه مدیریت می‌شوند.</Value></LocaleResource>
     <LocaleResource Name="Notifications.Diagnostics.sms_invalid_product_name"><Value>نام کالا برای استفاده در قالب پیامک معتبر نیست.</Value></LocaleResource>
+    <LocaleResource Name="Notifications.ListEvents"><Value>اعلان‌های لیست خرید</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListStockInApp"><Value>موجود شدن کالای لیست خرید</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListStockInApp.Hint"><Value>فعال‌سازی مستقل در محدوده فروشگاه، با رعایت سیاست سراسری و انتخاب مشتری.</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListPriceDropInApp"><Value>کاهش قیمت کالای لیست خرید</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListPriceDropInApp.Hint"><Value>فعال‌سازی مستقل در محدوده فروشگاه، با رعایت سیاست سراسری و انتخاب مشتری.</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListDiscountInApp"><Value>تخفیف کالای لیست خرید</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListDiscountInApp.Hint"><Value>فعال‌سازی مستقل در محدوده فروشگاه، با رعایت سیاست سراسری و انتخاب مشتری.</Value></LocaleResource>
 </Language>

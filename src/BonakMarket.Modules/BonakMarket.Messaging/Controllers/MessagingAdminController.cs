@@ -171,7 +171,10 @@ public sealed class MessagingAdminController(
             OrderDeliveredSms = policy.OrderDeliveredSms,
             OrderCancelledSms = policy.OrderCancelledSms,
             StockInApp = policy.StockInApp,
-            StockSms = policy.StockSms
+            StockSms = policy.StockSms,
+            ListStockInApp = policy.ListStockInApp,
+            ListPriceDropInApp = policy.ListPriceDropInApp,
+            ListDiscountInApp = policy.ListDiscountInApp
         });
     }
 
@@ -203,6 +206,9 @@ public sealed class MessagingAdminController(
         policy.OrderCancelledSms = model.OrderCancelledSms;
         policy.StockInApp = model.StockInApp;
         policy.StockSms = model.StockSms;
+        policy.ListStockInApp = model.ListStockInApp;
+        policy.ListPriceDropInApp = model.ListPriceDropInApp;
+        policy.ListDiscountInApp = model.ListDiscountInApp;
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(NotificationPolicy));
     }

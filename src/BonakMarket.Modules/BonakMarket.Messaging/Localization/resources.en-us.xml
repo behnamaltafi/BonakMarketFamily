@@ -186,7 +186,7 @@
     <LocaleResource Name="Notifications.NotConnected"><Value>Not connected yet</Value></LocaleResource>
     <LocaleResource Name="Notifications.NativeEmail"><Value>Managed separately</Value></LocaleResource>
     <LocaleResource Name="Notifications.FutureEvents"><Value>Product and list alerts</Value></LocaleResource>
-    <LocaleResource Name="Notifications.FutureHint"><Value>Saved-list stock, price changes and discount alerts are not connected in this phase.</Value></LocaleResource>
+    <LocaleResource Name="Notifications.FutureHint"><Value>These switches apply only to opted-in lists. In-app only; no SMS. Keep disabled until the scheduled evaluator has been verified.</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.ExpectedStoreScope"><Value>Store scope</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.ExpectedStoreScope.Hint"><Value>Scope displayed when the form was opened.</Value></LocaleResource>
     <LocaleResource Name="Notifications.Fields.Enabled"><Value>Enable notification generation</Value></LocaleResource>
@@ -230,4 +230,11 @@
     <LocaleResource Name="Notifications.Fields.StockSms.Hint"><Value>Allow explicit one-shot stock SMS requests with verified phone. Independent of order SMS.</Value></LocaleResource>
     <LocaleResource Name="Notifications.StockSetupHint"><Value>Configure BACKINSTOCK as a non-OTP template with ProductName and ProductId; keep new channels off until verified. The native stock task runs in bounded passes every 15 minutes by default. Existing native email subscriptions are managed separately.</Value></LocaleResource>
     <LocaleResource Name="Notifications.Diagnostics.sms_invalid_product_name"><Value>The product name cannot be used in the SMS template.</Value></LocaleResource>
+    <LocaleResource Name="Notifications.ListEvents"><Value>Saved-list alerts</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListStockInApp"><Value>Saved-list availability</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListStockInApp.Hint"><Value>Independent store switch subject to global policy and customer opt-in.</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListPriceDropInApp"><Value>Saved-list price decrease</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListPriceDropInApp.Hint"><Value>Independent store switch subject to global policy and customer opt-in.</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListDiscountInApp"><Value>Saved-list discount</Value></LocaleResource>
+    <LocaleResource Name="Notifications.Fields.ListDiscountInApp.Hint"><Value>Independent store switch subject to global policy and customer opt-in.</Value></LocaleResource>
 </Language>

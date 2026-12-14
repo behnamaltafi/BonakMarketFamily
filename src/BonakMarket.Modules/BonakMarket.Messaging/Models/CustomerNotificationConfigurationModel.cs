@@ -49,4 +49,13 @@ public sealed class CustomerNotificationConfigurationModel : ModelBase
 
     [LocalizedDisplay("*StockSms")]
     public bool StockSms { get; set; }
+    [LocalizedDisplay("*ListStockInApp")]
+    public bool ListStockInApp { get; set; }
+
+    [LocalizedDisplay("*ListPriceDropInApp")]
+    public bool ListPriceDropInApp { get; set; }
+
+    [LocalizedDisplay("*ListDiscountInApp")]
+    public bool ListDiscountInApp { get; set; }
 }
+

@@ -16,7 +16,8 @@ namespace BonakMarket.Messaging.Services;
 
 // Read-only projection of an exact saved selection through native cart validation
 // and pricing. Unsupported configurations return unknown, never a zero price.
-internal sealed class ShoppingListObservationEvaluator(ShoppingListEvaluationScope evaluation)
+/// <summary>Evaluates native sellability and comparable prices of saved selections without writes.</summary>
+public sealed class ShoppingListObservationEvaluator(ShoppingListEvaluationScope evaluation)
 {
     private static readonly ShoppingListObservationSample Unknown = new(null, null, null, null);
 

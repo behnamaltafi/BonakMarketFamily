@@ -36,6 +36,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<StockNotificationBatchProcessor>();
         services.AddScoped<ShoppingListEvaluationScope>();
         services.AddScoped<ShoppingListObservationEvaluator>();
+        services.AddScoped<ShoppingListNotificationBatchProcessor>();
         services.AddScoped<IMessageTransport, StockSmsTransport>();
         services.AddScoped<OutboxDispatcher>();
         services.AddSingleton<MessageRetryPolicy>();

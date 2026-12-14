@@ -17,7 +17,8 @@ namespace BonakMarket.Messaging.Services;
 
 // Native ambient resolution is necessary for EntityWithAttributes and SmartDbContext.QuerySettings.
 // Restore it after each sequential evaluation; never reuse an evaluator scope for a second item.
-internal sealed class ShoppingListEvaluationScope(ILifetimeScopeAccessor accessor)
+/// <summary>Isolates one native commerce evaluation from the scheduler request scope.</summary>
+public sealed class ShoppingListEvaluationScope(ILifetimeScopeAccessor accessor)
 {
     internal async Task<T> RunAsync<T>(int customerId, int storeId,
         Func<ILifetimeScope, SmartDbContext, Customer, Task<T>> evaluate, CancellationToken ct)

@@ -11,6 +11,7 @@ using BonakMarket.StorefrontApi.Controllers;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
 using BonakMarket.StorefrontApi.Services;
+using BonakMarket.StorefrontApi;
 
 namespace BonakMarket.Core.Tests.Platform.Messaging;
 

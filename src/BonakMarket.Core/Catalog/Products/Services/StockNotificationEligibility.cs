@@ -1,6 +1,7 @@
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Messaging;
+using BonakMarket.Core.Seo;
 using BonakMarket.Domain;
 
 namespace BonakMarket.Core.Catalog.Products;

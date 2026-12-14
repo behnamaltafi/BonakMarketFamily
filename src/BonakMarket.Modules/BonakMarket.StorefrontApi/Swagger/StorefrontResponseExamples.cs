@@ -16,7 +16,9 @@ internal static class StorefrontResponseExamples
         foreach (var response in operation.Responses)
         {
             if (response.Value.Content.TryGetValue("application/problem+json", out var problem) &&
-                int.TryParse(response.Key, out int status))
+                int.TryParse(response.Key, out int status) && status is >= 400 and < 600 &&
+                response.Value.Extensions.TryGetValue(StorefrontErrorResponses.Extension, out var extension) &&
+                extension is OpenApiArray { Count: > 0 } codes)
             {
                 // Use the existing operation schema as the sole shared component. Identity and
                 // integration documents are generated separately and never pass through here.
@@ -30,8 +32,8 @@ internal static class StorefrontResponseExamples
                 problem.Example = new OpenApiObject
                 {
                     ["status"] = new OpenApiInteger(status),
-                    ["code"] = new OpenApiString(ErrorCode(status)),
-                    ["title"] = new OpenApiString(ErrorCode(status)),
+                    ["code"] = codes[0],
+                    ["title"] = codes[0],
                     ["traceId"] = new OpenApiString("example-trace-id")
                 };
             }
@@ -85,17 +87,4 @@ internal static class StorefrontResponseExamples
             _ => null
         };
     }
-
-    private static string ErrorCode(int status) => status switch
-    {
-        400 => "invalid_request",
-        401 => "authentication_required",
-        403 => "permission_denied",
-        404 => "not_found",
-        409 => "conflict",
-        422 => "validation_failed",
-        429 => "rate_limited",
-        503 => "service_unavailable",
-        _ => "request_failed"
-    };
 }

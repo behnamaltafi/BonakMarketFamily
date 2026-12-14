@@ -44,6 +44,7 @@ public static class IdentitySwaggerConfiguration
             o.DocInclusionPredicate((name, api) => Includes(name, api, previous));
             o.DocumentFilter<IdentityDocumentFilter>();
             o.OperationFilter<IdentityOperationFilter>();
+            o.SchemaFilter<IdentitySchemaFilter>();
         });
         return services;
     }

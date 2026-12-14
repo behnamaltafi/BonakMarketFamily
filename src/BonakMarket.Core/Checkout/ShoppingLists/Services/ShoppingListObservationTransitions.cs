@@ -5,11 +5,21 @@ public static class ShoppingListObservationTransitions
 {
     /// <summary>Applies an observation and returns eligible transitions. Persist the returned events and new revision atomically.</summary>
     public static IReadOnlyList<ShoppingListAlertKind> Advance(ShoppingListObservation state,
-        ShoppingListObservationSample sample, ShoppingListNotificationPreferences enabled, DateTime nextCheckUtc)
+        ShoppingListObservationSample sample, ShoppingListNotificationPreferences enabled, DateTime nextCheckUtc,
+        string policyRevision = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(sample);
         ArgumentNullException.ThrowIfNull(enabled);
+
+        if (!string.Equals(state.PolicyRevision, policyRevision, StringComparison.Ordinal))
+        {
+            state.Available = null;
+            state.UnitPrice = null;
+            state.Discounted = null;
+            state.PriceBasis = null;
+        }
+        state.PolicyRevision = policyRevision;
 
         bool? available = enabled.BackInStock ? sample.Available : null;
         bool hasPrice = sample.UnitPrice is >= 0 && !string.IsNullOrEmpty(sample.PriceBasis);

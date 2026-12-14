@@ -16,6 +16,8 @@ public sealed class ShoppingListObservation : BaseEntity
     public bool? Discounted { get; set; }
     /// <summary>Fingerprint of the comparison basis, including currency, tax and selection context.</summary>
     public string PriceBasis { get; set; }
+    /// <summary>Admin policy epoch at the last observation; changed epochs establish silent baselines.</summary>
+    public string PolicyRevision { get; set; }
     /// <summary>Earliest UTC time to evaluate this selection again.</summary>
     public DateTime NextCheckUtc { get; set; }
     /// <summary>Application-generated optimistic concurrency token for atomic observation updates.</summary>

@@ -54,5 +54,9 @@ public sealed class CustomerNotificationSettings : ISettings
 
     /// <summary>Allows saved-list discount in-app notifications.</summary>
     public bool ListDiscountInApp { get; set; }
+    /// <summary>Server-generated global epoch for saved-list policy edits.</summary>
+    [GlobalSetting]
+    public string ListPolicyRevision { get; set; } = string.Empty;
 }
+
 

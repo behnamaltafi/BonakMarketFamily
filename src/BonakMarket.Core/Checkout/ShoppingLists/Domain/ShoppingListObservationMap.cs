@@ -15,6 +15,7 @@ internal sealed class ShoppingListObservationMap : IEntityTypeConfiguration<Shop
             .HasDatabaseName("IX_ShoppingListObservation_Due");
         builder.Property(x => x.UnitPrice).HasPrecision(28, 8);
         builder.Property(x => x.PriceBasis).HasMaxLength(ShoppingListLimits.FingerprintLength).IsUnicode(false);
+        builder.Property(x => x.PolicyRevision).HasMaxLength(32).IsUnicode(false);
         builder.Property(x => x.Revision).IsConcurrencyToken();
     }
 }

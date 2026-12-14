@@ -209,6 +209,8 @@ public sealed class MessagingAdminController(
         policy.ListStockInApp = model.ListStockInApp;
         policy.ListPriceDropInApp = model.ListPriceDropInApp;
         policy.ListDiscountInApp = model.ListDiscountInApp;
+        // Native GlobalSetting persistence saves the epoch with the policy and scope overrides.
+        policy.ListPolicyRevision = Guid.NewGuid().ToString("N");
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(NotificationPolicy));
     }

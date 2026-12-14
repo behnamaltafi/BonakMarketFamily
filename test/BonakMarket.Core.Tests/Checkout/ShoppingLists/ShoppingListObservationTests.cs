@@ -60,6 +60,18 @@ public sealed class ShoppingListObservationTests
             Is.EqualTo(new[] { ShoppingListAlertKind.PriceDrop }));
     }
 
+    [Test]
+    public void Admin_policy_change_creates_silent_baseline_even_if_both_policies_are_enabled()
+    {
+        var state = new ShoppingListObservation();
+        ShoppingListObservationTransitions.Advance(state, new(false, 100m, false, "basis"), All, Due, "first");
+        Assert.That(ShoppingListObservationTransitions.Advance(state, new(true, 50m, true, "basis"),
+            All, Due, "second"), Is.Empty);
+        Assert.That(state.PolicyRevision, Is.EqualTo("second"));
+        Assert.That(ShoppingListObservationTransitions.Advance(state, new(true, 40m, true, "basis"),
+            All, Due, "second"), Is.EqualTo(new[] { ShoppingListAlertKind.PriceDrop }));
+    }
+
     private static System.Collections.Generic.IReadOnlyList<ShoppingListAlertKind> Advance(
         ShoppingListObservation state, ShoppingListObservationSample sample) =>
         ShoppingListObservationTransitions.Advance(state, sample, All, Due);

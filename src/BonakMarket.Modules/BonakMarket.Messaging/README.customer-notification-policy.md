@@ -82,3 +82,13 @@ Alternatives rejected: direct SMS calls inside the order save, parallel notifica
 ## Checkpoint review
 
 This change is a single new implementation note, not runtime implementation. It records the inspected source, boundaries, compatibility risks and planned verification. It does not modify Core, Web, schema, API, existing PRs or CI/CD. No build, tests or database migrations executed.
+
+## Phase 2 — administrator policy (bounded implementation)
+
+Approved scope: Core policy settings/evaluator, existing order hook, Messaging backend editor, no schema/API change or SMS dispatch. The settings are persisted through native Setting entries; global and per-store event flags default true to preserve existing generation. Global flags are a hard ceiling: an override can narrow but not re-enable a globally disabled event. The native StoreScope component, LoadSetting/SaveSetting filters and setting-editor override switches preserve per-property inheritance. The existing messaging.configure permission and antiforgery protect the editor. A stale posted scope is rejected.
+
+The hook checks relevant changes and the global/store policy before persisted milestone queries and filters detected milestones before customer/deduplication queries. Existing order history, ownership, uniqueness, email, OTP and business workflows are not changed. Policy reads use ISettingFactory's cache and existing SettingService invalidation; no external calls or extra SaveChanges in the hook. Settings are applied to subsequent saves after cache invalidation, not to an already executing hook. There is no replay/backfill.
+
+The editor shows SMS as not connected and email as native-managed; product routes remain unavailable. Do not use the OTP-specific availability service as a general notification SMS readiness check. New channel delivery, customer preferences, product alerts, retention and limits are later phases. The policy is not a switch for native email or all queue processing.
+
+Review targets: CustomerNotificationPolicyTests, CustomerNotificationSqlServerTests, existing milestone/contract tests, native settings save/inheritance, cross-store/global switch, permission and antiforgery, localized UI and cache invalidation on the deployed topology. No build/test/migration executed. Native settings query failures retain the existing hook's failure semantics; test order saves under settings/cache failure and concurrent settings changes before release.

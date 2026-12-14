@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
+using Moq;
+using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Checkout.Shipping;
@@ -226,11 +228,43 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         Assert.That(await service.Query(owner, _storeId).AnyAsync(x => x.OrderId == order.Id, Ct), Is.False);
     }
 
-    private static async Task StageAndSaveAsync(SmartDbContext db, Order order)
+    [Test]
+    public async Task Disabled_policy_suppresses_new_milestones_without_removing_existing_history()
+    {
+        await using var db = CreateContext();
+        var order = NewOrder(_ownerId, _storeId);
+        db.Orders.Add(order);
+        await StageAndSaveAsync(db, order);
+
+        order.PaymentStatus = PaymentStatus.Paid;
+        order.PaidDateUtc = DateTime.UtcNow;
+        await StageAndSaveAsync(db, order, store: new CustomerNotificationSettings { PaymentConfirmed = false });
+
+        order.ShippingStatus = ShippingStatus.Shipped;
+        await StageAndSaveAsync(db, order, new CustomerNotificationSettings { Enabled = false });
+
+        order.ShippingStatus = ShippingStatus.Delivered;
+        await StageAndSaveAsync(db, order);
+
+        var kinds = await db.CustomerNotifications.AsNoTracking().Where(x => x.OrderId == order.Id)
+            .Select(x => x.Kind).ToListAsync(Ct);
+        Assert.That(kinds, Is.EquivalentTo(new[]
+        {
+            CustomerNotificationKind.OrderPlaced, CustomerNotificationKind.OrderDelivered
+        }));
+    }
+
+    private static async Task StageAndSaveAsync(SmartDbContext db, Order order, CustomerNotificationSettings global = null,
+        CustomerNotificationSettings store = null)
     {
         db.ChangeTracker.DetectChanges();
         // Test the production hook callback directly; registration is a separate application smoke test.
-        await new OrderNotificationHook().OnBeforeSaveCompletedAsync([new HookedEntity(db.Entry(order))], Ct);
+        var factory = new Mock<ISettingFactory>(MockBehavior.Strict);
+        factory.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(0))
+            .ReturnsAsync(global ?? new CustomerNotificationSettings());
+        factory.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(order.StoreId))
+            .ReturnsAsync(store ?? new CustomerNotificationSettings());
+        await new OrderNotificationHook(factory.Object).OnBeforeSaveCompletedAsync([new HookedEntity(db.Entry(order))], Ct);
         await db.SaveChangesAsync(Ct);
     }
 

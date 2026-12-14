@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using BonakMarket.Core.Checkout.Orders;
+using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Data;
 using BonakMarket.Data.Caching;
 using BonakMarket.Data.Hooks;
@@ -8,7 +9,7 @@ namespace BonakMarket.Core.Messaging;
 
 /// <summary>Stages order milestone records in the same native save, not an independent event callback.</summary>
 [Important]
-internal sealed class OrderNotificationHook : AsyncDbSaveHook<Order>
+internal sealed class OrderNotificationHook(ISettingFactory settings) : AsyncDbSaveHook<Order>
 {
     public override Task<HookResult> OnBeforeSaveAsync(IHookedEntity entry, CancellationToken cancelToken) =>
         Task.FromResult(HookResult.Ok);
@@ -28,7 +29,7 @@ internal sealed class OrderNotificationHook : AsyncDbSaveHook<Order>
         }
     }
 
-    private static async Task StageAsync(SmartDbContext db, Order order, EntityEntry entry, CancellationToken ct)
+    private async Task StageAsync(SmartDbContext db, Order order, EntityEntry entry, CancellationToken ct)
     {
         if (order.Deleted || order.CustomerId <= 0 || order.StoreId <= 0 || order.OrderGuid == Guid.Empty)
         {
@@ -37,6 +38,18 @@ internal sealed class OrderNotificationHook : AsyncDbSaveHook<Order>
 
         bool inserted = entry.State == EfState.Added;
         if (!inserted && !HasMilestoneChange(entry))
+        {
+            return;
+        }
+
+        var global = await settings.LoadSettingsAsync<CustomerNotificationSettings>(0);
+        if (!CustomerNotificationPolicy.AllowsAny(global, global))
+        {
+            return;
+        }
+
+        var store = await settings.LoadSettingsAsync<CustomerNotificationSettings>(order.StoreId);
+        if (!CustomerNotificationPolicy.AllowsAny(global, store))
         {
             return;
         }
@@ -60,7 +73,8 @@ internal sealed class OrderNotificationHook : AsyncDbSaveHook<Order>
             current = ApplyModifiedValues(entry, previous, current);
         }
 
-        var kinds = OrderNotificationMilestones.Detect(current, previous).ToArray();
+        var kinds = OrderNotificationMilestones.Detect(current, previous)
+            .Where(kind => CustomerNotificationPolicy.Allows(global, store, kind)).ToArray();
         if (kinds.Length == 0 || !await CustomerNotificationQueries.EligibleCustomers(db)
             .AsNoTracking().AsNoCaching().AnyAsync(x => x.Id == order.CustomerId, ct))
         {

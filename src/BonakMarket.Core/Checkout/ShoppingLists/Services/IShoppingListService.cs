@@ -12,6 +12,11 @@ public interface IShoppingListService
     Task<IPagedList<ShoppingListSummary>> ListAsync(Customer customer, int storeId, int pageIndex, int pageSize, CancellationToken ct = default);
     /// <summary>Loads an owned list and its paginated selections.</summary>
     Task<ShoppingListDetails> GetAsync(Customer customer, int storeId, int listId, int pageIndex, int pageSize, CancellationToken ct = default);
+    /// <summary>Reads the alert preferences of an owned list.</summary>
+    Task<ShoppingListNotificationPreferences> GetNotificationPreferencesAsync(Customer customer, int storeId, int listId, CancellationToken ct = default);
+    /// <summary>Replaces the alert preferences of an owned list.</summary>
+    Task<ShoppingListNotificationPreferences> SetNotificationPreferencesAsync(Customer customer, int storeId, int listId,
+        ShoppingListNotificationPreferences preferences, CancellationToken ct = default);
     /// <summary>Creates a new, empty list.</summary>
     Task<ShoppingListSummary> CreateAsync(Customer customer, int storeId, string name, CancellationToken ct = default);
     /// <summary>Renames an existing list.</summary>

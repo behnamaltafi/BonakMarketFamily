@@ -177,7 +177,7 @@ public class SwaggerContractTests
             "/checkout/sessions/{id}/confirm", "/checkout/sessions/{id}/confirmation",
             "/products/{productId}/reviews", "/orders/{id}/browser-actions", "/orders/{id}/payment-status", "/cart/gift-cards",
             "/products/{productId}/share", "/wishlist/share", "/saved-lists", "/saved-lists/{listId}",
-            "/saved-lists/{listId}/items", "/saved-lists/{listId}/items/{itemId}",
+            "/saved-lists/{listId}/notifications", "/saved-lists/{listId}/items", "/saved-lists/{listId}/items/{itemId}",
             "/saved-lists/{listId}/items/{itemId}/cart", "/saved-lists/{listId}/cart" })
         {
             var key = "/api/storefront/v1" + path;

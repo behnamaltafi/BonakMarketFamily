@@ -156,6 +156,24 @@ public sealed class ShoppingListSqlServerTests : ServiceTestBase
         var otherList = await _lists.CreateAsync(_other, _storeId, "Weekly", Ct);
         var storeList = await _lists.CreateAsync(_owner, _otherStoreId, "Weekly", Ct);
 
+        var disabled = new ShoppingListNotificationPreferences(false, false, false);
+        var enabled = new ShoppingListNotificationPreferences(true, true, false);
+        Assert.That(await _lists.GetNotificationPreferencesAsync(_owner, _storeId, list.Id, Ct), Is.EqualTo(disabled));
+        Assert.That(await _lists.SetNotificationPreferencesAsync(_owner, _storeId, list.Id, enabled, Ct), Is.EqualTo(enabled));
+        Assert.That(await _lists.GetNotificationPreferencesAsync(_owner, _storeId, list.Id, Ct), Is.EqualTo(enabled));
+        var updated = (await _lists.GetAsync(_owner, _storeId, list.Id, 0, 20, Ct)).Summary.UpdatedOnUtc;
+        await _lists.SetNotificationPreferencesAsync(_owner, _storeId, list.Id, enabled, Ct);
+        Assert.That((await _lists.GetAsync(_owner, _storeId, list.Id, 0, 20, Ct)).Summary.UpdatedOnUtc, Is.EqualTo(updated));
+        Assert.That(await _lists.GetNotificationPreferencesAsync(_other, _storeId, otherList.Id, Ct), Is.EqualTo(disabled));
+        Assert.That(await _lists.GetNotificationPreferencesAsync(_owner, _otherStoreId, storeList.Id, Ct), Is.EqualTo(disabled));
+        Assert.That(Assert.ThrowsAsync<ShoppingListException>(() =>
+            _lists.GetNotificationPreferencesAsync(_other, _storeId, list.Id, Ct)).Error, Is.EqualTo(ShoppingListError.NotFound));
+        Assert.That(Assert.ThrowsAsync<ShoppingListException>(() =>
+            _lists.SetNotificationPreferencesAsync(_owner, _otherStoreId, list.Id, disabled, Ct)).Error, Is.EqualTo(ShoppingListError.NotFound));
+        Assert.That(await _lists.GetNotificationPreferencesAsync(_owner, _storeId, list.Id, Ct), Is.EqualTo(enabled));
+        await _lists.SetNotificationPreferencesAsync(_owner, _storeId, list.Id, disabled, Ct);
+        Assert.That(await _lists.GetNotificationPreferencesAsync(_owner, _storeId, list.Id, Ct), Is.EqualTo(disabled));
+
         var duplicate = Assert.ThrowsAsync<ShoppingListException>(() => _lists.CreateAsync(_owner, _storeId, " weekly ", Ct));
         Assert.That(duplicate.Error, Is.EqualTo(ShoppingListError.DuplicateName));
 

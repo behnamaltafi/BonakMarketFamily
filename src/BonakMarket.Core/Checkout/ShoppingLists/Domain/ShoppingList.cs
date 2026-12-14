@@ -11,6 +11,12 @@ public sealed class ShoppingList : BaseEntity
     public string Name { get; set; }
     /// <summary>Canonical name fingerprint for uniqueness.</summary>
     public string NameKey { get; set; }
+    /// <summary>Opt in to availability alerts for saved selections.</summary>
+    public bool NotifyBackInStock { get; set; }
+    /// <summary>Opt in to price-decrease alerts for saved selections.</summary>
+    public bool NotifyPriceDrop { get; set; }
+    /// <summary>Opt in to new-discount alerts for saved selections.</summary>
+    public bool NotifyDiscount { get; set; }
     /// <summary>Creation time in UTC.</summary>
     public DateTime CreatedOnUtc { get; set; }
     /// <summary>Last modification time in UTC.</summary>

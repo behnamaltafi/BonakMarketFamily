@@ -24,6 +24,17 @@ public sealed class SavedListsController(SavedListFacade lists, CartFacade cart)
     public async Task<ActionResult<SavedListDetailDto>> Get(int listId, [FromQuery] PageRequest page, CancellationToken ct) =>
         Ok(await lists.GetAsync(listId, page, ct));
 
+    /// <summary>Reads the current alert preferences of an owned list.</summary>
+    [HttpGet("{listId:int}/notifications")]
+    public async Task<ActionResult<SavedListNotificationPreferencesDto>> GetNotificationPreferences(int listId, CancellationToken ct) =>
+        Ok(await lists.GetNotificationPreferencesAsync(listId, ct));
+
+    /// <summary>Replaces all alert preferences of an owned list.</summary>
+    [HttpPut("{listId:int}/notifications")]
+    public async Task<ActionResult<SavedListNotificationPreferencesDto>> SetNotificationPreferences(int listId,
+        [FromBody] SavedListNotificationPreferencesRequest input, CancellationToken ct) =>
+        Ok(await lists.SetNotificationPreferencesAsync(listId, input, ct));
+
     /// <summary>Creates an empty, private purchase plan.</summary>
     [HttpPost]
     [ProducesResponseType(typeof(SavedListSummaryDto), 201)]

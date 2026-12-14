@@ -52,6 +52,19 @@ public sealed class SavedListContractTests
             Is.EqualTo(typeof(Task<ActionResult<SavedListCopyResultDto>>)));
     }
 
+    [Test]
+    public void Notification_preferences_require_all_three_explicit_values()
+    {
+        Assert.That(Valid(new SavedListNotificationPreferencesRequest()), Is.False);
+        Assert.That(Valid(new SavedListNotificationPreferencesRequest { BackInStock = true, PriceDrop = false }), Is.False);
+        Assert.That(Valid(new SavedListNotificationPreferencesRequest
+            { BackInStock = false, PriceDrop = false, Discount = false }), Is.True);
+        Assert.That(typeof(SavedListsController).GetMethod(nameof(SavedListsController.GetNotificationPreferences))
+            .GetCustomAttribute<HttpGetAttribute>().Template, Is.EqualTo("{listId:int}/notifications"));
+        Assert.That(typeof(SavedListsController).GetMethod(nameof(SavedListsController.SetNotificationPreferences))
+            .GetCustomAttribute<HttpPutAttribute>().Template, Is.EqualTo("{listId:int}/notifications"));
+    }
+
     [TestCase(0, false)]
     [TestCase(1, true)]
     [TestCase(1000, true)]

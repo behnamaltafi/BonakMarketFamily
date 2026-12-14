@@ -41,6 +41,40 @@ public sealed class ShoppingListService(IDbContextFactory<SmartDbContext> factor
     }
 
     /// <inheritdoc/>
+    public async Task<ShoppingListNotificationPreferences> GetNotificationPreferencesAsync(Customer customer, int storeId,
+        int listId, CancellationToken ct = default)
+    {
+        await AuthorizeAsync(customer, storeId);
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return await Owned(db, customer, storeId).AsNoTracking()
+            .Where(x => x.Id == listId)
+            .Select(x => new ShoppingListNotificationPreferences(x.NotifyBackInStock, x.NotifyPriceDrop, x.NotifyDiscount))
+            .SingleOrDefaultAsync(ct) ?? throw Missing();
+    }
+
+    /// <inheritdoc/>
+    public Task<ShoppingListNotificationPreferences> SetNotificationPreferencesAsync(Customer customer, int storeId, int listId,
+        ShoppingListNotificationPreferences preferences, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        return WriteAsync(customer, storeId, async db =>
+        {
+            var list = await FindOwnedAsync(db, customer, storeId, listId, ct);
+            if (list.NotifyBackInStock != preferences.BackInStock ||
+                list.NotifyPriceDrop != preferences.PriceDrop || list.NotifyDiscount != preferences.Discount)
+            {
+                list.NotifyBackInStock = preferences.BackInStock;
+                list.NotifyPriceDrop = preferences.PriceDrop;
+                list.NotifyDiscount = preferences.Discount;
+                list.UpdatedOnUtc = DateTime.UtcNow;
+                await db.SaveChangesAsync(ct);
+            }
+
+            return preferences;
+        }, ct);
+    }
+
+    /// <inheritdoc/>
     public Task<ShoppingListSummary> CreateAsync(Customer customer, int storeId, string name, CancellationToken ct = default)
     {
         name = ShoppingListSelection.NormalizeName(name);

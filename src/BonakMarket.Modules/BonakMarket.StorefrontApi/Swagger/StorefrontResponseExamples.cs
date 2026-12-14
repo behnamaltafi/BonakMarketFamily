@@ -58,6 +58,7 @@ internal static class StorefrontResponseExamples
         {
             "GuestCartCreatedDto" => """{"guestCartToken":"EXAMPLE_ONLY","expiresOnUtc":"2030-01-01T10:00:00Z"}""",
             "CartStateDto" => """{"revision":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","items":[],"summary":{"itemCount":0,"totalQuantity":0,"activeQuantity":0,"currencyCode":null,"subTotal":null,"subTotalDiscountAmount":null,"subTotalAfterDiscount":null,"orderDiscountAmount":null,"shippingAmount":null,"taxAmount":null,"taxInclusive":null,"giftCardAmount":null,"rewardPointsAmount":null,"redeemedRewardPoints":null,"creditBalanceAmount":null,"estimatedTotal":null,"payableTotal":null},"appliedCoupon":null,"appliedGiftCards":[],"useRewardPoints":false,"checkout":{"canStart":false,"shippingRequired":false,"blockers":["cart_empty","authentication_required"]},"warnings":[],"cartType":"guest"}""",
+            "SavedListNotificationPreferencesDto" => """{"backInStock":true,"priceDrop":true,"discount":false}""",
             "SavedListSummaryDto" => """{"id":12,"name":"Weekly purchase","itemCount":0,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z"}""",
             "SavedListDetailDto" => """{"list":{"id":12,"name":"Weekly purchase","itemCount":0,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z"},"items":""" + EmptyPage + "}",
             "SavedListItemDto" => """{"id":15,"productId":37,"quantity":2,"variants":[],"product":null,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z"}""",

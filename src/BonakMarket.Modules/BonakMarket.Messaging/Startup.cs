@@ -23,7 +23,7 @@ internal sealed class Startup : StarterBase
         services.AddSingleton<MessageHandlerRegistry>();
         services.AddScoped<IInboxReceiver, InboxReceiver>();
         services.AddScoped<IMessageTransport, LocalMessageTransport>();
-        services.AddScoped<OrderSmsDispatchFence>();
+        services.AddScoped<SmsDispatchFence>();
         services.AddScoped<IMessageTransport, OrderSmsTransport>();
         services.AddMessageHandler<OrderSmsIntent, OrderSmsIntentHandler>(
             OrderSmsIntent.IntentType, OrderSmsIntent.Version, "notifications.order-sms");
@@ -33,6 +33,8 @@ internal sealed class Startup : StarterBase
         services.AddScoped<MessageAdminQueries>();
         services.AddScoped<MessageAdminActions>();
         services.AddScoped<MessageRetentionService>();
+        services.AddScoped<StockNotificationBatchProcessor>();
+        services.AddScoped<IMessageTransport, StockSmsTransport>();
         services.AddScoped<OutboxDispatcher>();
         services.AddSingleton<MessageRetryPolicy>();
         services.AddSingleton<MessagingReadiness>();

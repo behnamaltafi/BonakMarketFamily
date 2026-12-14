@@ -16,7 +16,7 @@ namespace BonakMarket.Messaging.Services;
 // dispatch must not require MultiSms or Identity to be installed.
 internal sealed class OrderSmsTransport(SmartDbContext db, ISettingFactory settings,
     Lazy<IEnumerable<ISmsSender>> senders, Lazy<IEnumerable<IStorefrontSmsProfileService>> profiles,
-    OrderSmsDispatchFence fence) : IMessageTransport
+    SmsDispatchFence fence) : IMessageTransport
 {
     internal static readonly TimeSpan MaximumAge = TimeSpan.FromHours(24);
 
@@ -92,29 +92,8 @@ internal sealed class OrderSmsTransport(SmartDbContext db, ISettingFactory setti
 
         // No open database transaction at this point. A timeout, cancellation,
         // crash or unrecorded acceptance cannot cause automatic/manual resend.
-        try
-        {
-            var result = await sender.SendAsync(request, cancellationToken);
-            if (result == null || string.IsNullOrWhiteSpace(result.Provider) ||
-                string.IsNullOrWhiteSpace(result.MessageId))
-            {
-                MessagingMetrics.OrderSmsOutcome("requires_review");
-                return true;
-            }
-
-            using var finalize = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            bool accepted = await fence.AcceptAsync(id, lockId, finalize.Token);
-            MessagingMetrics.OrderSmsOutcome(accepted ? "accepted" : "requires_review");
-            return true;
-        }
-        catch (Exception ex)
-        {
-            // The fence is a committed disposition even if history or finalization
-            // failed. Never log recipient, payload, or provider exception text.
-            Logger.LogWarning("Order SMS requires reconciliation. Row={RowId}; ErrorType={ErrorType}", id, ex.GetType().Name);
-            MessagingMetrics.OrderSmsOutcome("requires_review");
-            return true;
-        }
+        return await SmsTransportDelivery.SendAsync(sender, request, fence, id, lockId,
+            Destination, Logger, cancellationToken);
     }
 
     private async Task<bool> SuppressAsync(int id, Guid owner, string code, CancellationToken ct)

@@ -88,7 +88,21 @@
     </div>
     <div class="card mb-3">
         <div class="card-header"><h5 class="mb-0">@T("Plugins.Messaging.Notifications.FutureEvents")</h5></div>
-        <div class="card-body text-muted">@T("Plugins.Messaging.Notifications.FutureHint")</div>
+        <div class="card-body adminContent">
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="StockInApp" /></div>
+                <div class="adminData"><setting-editor asp-for="StockInApp" /></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="StockSms" /></div>
+                <div class="adminData">
+                    <setting-editor asp-for="StockSms" />
+                    <small class="d-block text-muted"><code>BACKINSTOCK</code></small>
+                </div>
+            </div>
+            <p class="text-muted">@T("Plugins.Messaging.Notifications.StockSetupHint")</p>
+            <p class="text-muted">@T("Plugins.Messaging.Notifications.FutureHint")</p>
+        </div>
     </div>
     <button class="btn btn-primary" type="submit"><icon name="check" /> @T("Admin.Common.Save")</button>
 </form>

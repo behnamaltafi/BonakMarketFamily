@@ -12,7 +12,8 @@ public sealed class CustomerNotificationPolicyTests
     {
         foreach (var kind in Enum.GetValues<CustomerNotificationKind>())
         {
-            Assert.That(CustomerNotificationPolicy.Allows(new(), new(), kind), Is.True);
+            Assert.That(CustomerNotificationPolicy.Allows(new(), new(), kind),
+                Is.EqualTo(kind != CustomerNotificationKind.BackInStock));
         }
     }
 

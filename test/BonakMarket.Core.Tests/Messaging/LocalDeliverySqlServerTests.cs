@@ -557,7 +557,7 @@ public sealed class LocalDeliverySqlServerTests
         {
             claim = await new MessageClaimStore(db).ClaimOutboxAsync(
                 ProcessingOptions.From(new MessagingSettings()), CancellationToken.None);
-            Assert.That(await new OrderSmsDispatchFence(db).BeginAsync(claim.Id, claim.LockId,
+            Assert.That(await new SmsDispatchFence(db).BeginAsync(claim.Id, claim.LockId,
                 CancellationToken.None), Is.True);
         }
 
@@ -566,14 +566,14 @@ public sealed class LocalDeliverySqlServerTests
         Assert.That(await QueueQueries.DueOutbox(check, false).AnyAsync(), Is.False);
         Assert.That(await new MessageAdminActions(check).ChangeAsync(false, true, [claim.Id], 42,
             "Do not resend uncertain SMS", CancellationToken.None), Is.Zero);
-        Assert.That(await new OrderSmsDispatchFence(check).BeginAsync(claim.Id, claim.LockId,
+        Assert.That(await new SmsDispatchFence(check).BeginAsync(claim.Id, claim.LockId,
             CancellationToken.None), Is.False);
-        Assert.That(await new OrderSmsDispatchFence(check).AcceptAsync(claim.Id, Guid.NewGuid(),
+        Assert.That(await new SmsDispatchFence(check).AcceptAsync(claim.Id, Guid.NewGuid(),
             CancellationToken.None), Is.False);
         Assert.That(await check.Set<OutboxMessage>().Where(x => x.Id == claim.Id)
             .Select(x => x.Status).SingleAsync(), Is.EqualTo(OutboxStatus.RequiresReview));
         Assert.That(await check.Set<MessageHistory>().Where(x => x.LockId == claim.LockId)
-            .Select(x => x.Outcome).SingleAsync(), Is.EqualTo(OrderSmsDispatchFence.ReviewOutcome));
+            .Select(x => x.Outcome).SingleAsync(), Is.EqualTo(SmsDispatchFence.ReviewOutcome));
     }
 
     [Test]
@@ -588,7 +588,7 @@ public sealed class LocalDeliverySqlServerTests
         await using var db = CreateContext();
         var claim = await new MessageClaimStore(db).ClaimOutboxAsync(
             ProcessingOptions.From(new MessagingSettings()), CancellationToken.None);
-        var fence = new OrderSmsDispatchFence(db);
+        var fence = new SmsDispatchFence(db);
         Assert.That(await fence.BeginAsync(claim.Id, claim.LockId, CancellationToken.None), Is.True);
         Assert.That(await fence.AcceptAsync(claim.Id, claim.LockId, CancellationToken.None), Is.True);
         Assert.That(await fence.AcceptAsync(claim.Id, claim.LockId, CancellationToken.None), Is.False);

@@ -7,4 +7,7 @@ public static class MessageDestinations
 
     /// <summary>External customer order SMS; never handled in a local inbox transaction.</summary>
     public const string OrderSms = "order-sms";
+
+    /// <summary>External one-shot stock SMS destination.</summary>
+    public const string StockSms = "stock-sms";
 }

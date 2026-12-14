@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using BonakMarket.Messaging.Contracts;
 
 namespace BonakMarket.Messaging.Monitoring;
 
@@ -14,6 +15,7 @@ internal static class MessagingMetrics
     private static readonly Counter<long> Cleanup = Meter.CreateCounter<long>("messaging.retention.rows");
     private static readonly Counter<long> TickFailures = Meter.CreateCounter<long>("messaging.worker.tick_failures");
     private static readonly Counter<long> OrderSms = Meter.CreateCounter<long>("messaging.order_sms.outcomes");
+    private static readonly Counter<long> StockSms = Meter.CreateCounter<long>("messaging.stock_sms.outcomes");
 
     internal static void Claimed(bool inbox) =>
         Claims.Add(1, new KeyValuePair<string, object>("queue", inbox ? "inbox" : "outbox"));
@@ -35,6 +37,18 @@ internal static class MessagingMetrics
 
     internal static void OrderSmsOutcome(string outcome)
         => OrderSms.Add(1, new KeyValuePair<string, object>("outcome", outcome));
+
+    internal static void SmsOutcome(string destination, string outcome)
+    {
+        if (destination == MessageDestinations.StockSms)
+        {
+            StockSms.Add(1, new KeyValuePair<string, object>("outcome", outcome));
+        }
+        else
+        {
+            OrderSmsOutcome(outcome);
+        }
+    }
 
     internal static void TickFailed() => TickFailures.Add(1);
 }

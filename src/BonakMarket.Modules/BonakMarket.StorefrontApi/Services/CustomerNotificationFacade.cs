@@ -33,6 +33,6 @@ public sealed class CustomerNotificationFacade(ICustomerNotificationService noti
         string key = "Plugins.StorefrontApi.Notifications." + code;
         return new(notification.Id, code, localization.GetResource(key + ".Title"),
             localization.GetResource(key + ".Message"), notification.CreatedOnUtc,
-            notification.ReadOnUtc, notification.OrderId);
+            notification.ReadOnUtc, notification.OrderId) { ProductId = notification.ProductId };
     }
 }

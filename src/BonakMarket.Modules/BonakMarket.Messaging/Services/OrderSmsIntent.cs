@@ -16,7 +16,7 @@ internal sealed record OrderSmsIntent(Guid OrderGuid, int CustomerId, int StoreI
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     internal bool IsValid => OrderGuid != Guid.Empty && CustomerId > 0 && StoreId > 0 &&
-        Enum.IsDefined(Kind) && (!PaidAtPlacement || Kind == CustomerNotificationKind.OrderPlaced) &&
+        Enum.IsDefined(Kind) && Kind != CustomerNotificationKind.BackInStock && (!PaidAtPlacement || Kind == CustomerNotificationKind.OrderPlaced) &&
         OccurredOnUtc.Kind == DateTimeKind.Utc && OccurredOnUtc != default;
 
     // Stable per recipient/store/order/milestone/channel; do not change v1 encoding.

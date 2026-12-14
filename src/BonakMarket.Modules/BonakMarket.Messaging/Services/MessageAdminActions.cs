@@ -74,7 +74,8 @@ public sealed class MessageAdminActions(SmartDbContext db)
             ? query.Where(x => (x.Status == OutboxStatus.DeadLetter || x.Status == OutboxStatus.RetryScheduled) && x.AttemptCount < 1000)
             : query.Where(x => x.Status == OutboxStatus.Pending || x.Status == OutboxStatus.RetryScheduled ||
                 x.Status == OutboxStatus.DeadLetter || (x.Status == OutboxStatus.RequiresReview &&
-                    x.Destination == MessageDestinations.OrderSms && x.LockedUntilUtc <= DateTime.UtcNow));
+                    (x.Destination == MessageDestinations.OrderSms || x.Destination == MessageDestinations.StockSms) &&
+                    x.LockedUntilUtc <= DateTime.UtcNow));
         int updated = await query.ExecuteUpdateAsync(s => s
             .SetProperty(x => x.Status, retry ? OutboxStatus.Pending : OutboxStatus.Cancelled)
             .SetProperty(x => x.ManualAttemptsGranted, x => retry && x.AttemptCount >= x.MaxAttempts + x.ManualAttemptsGranted ? x.ManualAttemptsGranted + 1 : x.ManualAttemptsGranted)
@@ -82,6 +83,25 @@ public sealed class MessageAdminActions(SmartDbContext db)
             .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null)
             .SetProperty(x => x.LockId, (Guid?)null)
             .SetProperty(x => x.LockedUntilUtc, (DateTime?)null), ct);
-        return updated == 1 ? await db.Set<OutboxMessage>().Where(x => x.Id == id).Select(x => (int?)x.AttemptCount).SingleAsync(ct) : null;
+        if (updated != 1)
+        {
+            return null;
+        }
+
+        var row = await db.Set<OutboxMessage>().Where(x => x.Id == id)
+            .Select(x => new { x.AttemptCount, x.Destination }).SingleAsync(ct);
+        if (!retry && row.Destination == MessageDestinations.StockSms)
+        {
+            // Explicit operator cancellation is terminal; never re-enqueue the
+            // same request on the next stock pass.
+            var message = await db.Set<OutboxMessage>().AsNoTracking().SingleAsync(x => x.Id == id, ct);
+            var intent = StockSmsIntent.Read(message);
+            if (intent != null)
+            {
+                await intent.Match(db).ExecuteDeleteAsync(ct);
+            }
+        }
+
+        return row.AttemptCount;
     }
 }

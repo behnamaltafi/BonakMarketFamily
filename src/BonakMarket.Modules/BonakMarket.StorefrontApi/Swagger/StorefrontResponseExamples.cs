@@ -73,6 +73,8 @@ internal static class StorefrontResponseExamples
             "FeedbackDetailDto" => """{"feedback":{"id":12,"subject":"Delivery question","type":5,"status":1,"orderId":37,"revision":1,"createdOnUtc":"2030-01-01T10:00:00Z","updatedOnUtc":"2030-01-01T10:00:00Z","closedOnUtc":null},"messages":{"items":[{"id":15,"isStaff":false,"message":"When will my order arrive?","createdOnUtc":"2030-01-01T10:00:00Z"}],"page":1,"pageSize":20,"totalCount":1,"totalPages":1,"hasNextPage":false,"hasPreviousPage":false}}""",
             "NotificationUnreadCountDto" => """{"unreadCount":2}""",
             "NotificationPreferencesDto" => """{"items":[{"category":"order_status","channel":"in_app","enabled":true,"allowedByStorePolicy":true}]}""",
+            "StockNotificationChannelStateDto" => """{"productId":37,"subscription":{"id":12,"productId":37,"channel":"in_app","createdOnUtc":"2030-01-01T10:00:00Z","queued":false},"availableChannels":["email","in_app","sms"]}""",
+            "StockSubscriptionChannelDto" => """{"id":12,"productId":37,"channel":"sms","createdOnUtc":"2030-01-01T10:00:00Z","queued":false}""",
             "NotificationPreferenceDto" => """{"category":"order_status","channel":"in_app","enabled":false,"allowedByStorePolicy":true}""",
             "OrderCancellationDto" => """{"orderId":37,"orderStatus":{"id":40,"code":"cancelled","title":"Cancelled"}}""",
             "ReturnCreatedDto" => """{"orderId":37,"returnIds":[15],"items":[{"id":15,"orderItemId":42,"quantity":1,"reasonForReturn":"Example reason","requestedAction":"Example action","customerComments":null,"statusId":0,"createdOnUtc":"2030-01-01T05:00:00Z","status":{"id":0,"code":"pending","title":"Pending"},"orderId":37,"productId":37}],"warnings":[]}""",

@@ -3,18 +3,22 @@ using BonakMarket.Data.Hooks;
 
 namespace BonakMarket.Core.Messaging;
 
-/// <summary>A private, durable notification of an order milestone.</summary>
+/// <summary>A private, durable notification of an order or product milestone.</summary>
 [Hookable(false)]
 public sealed class CustomerNotification : BaseEntity
 {
-    /// <summary>Customer who owned the order when the milestone was recorded.</summary>
+    /// <summary>Customer who owned the order or product subscription when the milestone was recorded.</summary>
     public int CustomerId { get; set; }
     /// <summary>Store in which the milestone was recorded.</summary>
     public int StoreId { get; set; }
-    /// <summary>Native order identifier.</summary>
-    public int OrderId { get; set; }
+    /// <summary>Native order identifier for order milestones; null for product notifications.</summary>
+    public int? OrderId { get; set; }
     /// <summary>Native order associated with the notification.</summary>
     public Order Order { get; set; }
+    /// <summary>Native product identifier for product notifications.</summary>
+    public int? ProductId { get; set; }
+    /// <summary>Consumed stock subscription identity, retained for one-shot deduplication.</summary>
+    public int? StockSubscriptionId { get; set; }
     /// <summary>Immutable milestone type.</summary>
     public CustomerNotificationKind Kind { get; set; }
     /// <summary>UTC time at which the milestone was recorded.</summary>

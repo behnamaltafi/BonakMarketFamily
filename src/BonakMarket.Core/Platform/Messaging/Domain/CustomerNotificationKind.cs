@@ -12,5 +12,7 @@ public enum CustomerNotificationKind
     /// <summary>The entire order was marked delivered.</summary>
     OrderDelivered = 4,
     /// <summary>The order status was changed to cancelled.</summary>
-    OrderCancelled = 5
+    OrderCancelled = 5,
+    /// <summary>A requested product was observed back in stock.</summary>
+    BackInStock = 6
 }

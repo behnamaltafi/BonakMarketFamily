@@ -44,4 +44,9 @@ public sealed class CustomerNotificationConfigurationModel : ModelBase
     [LocalizedDisplay("*OrderCancelledSms")]
     public bool OrderCancelledSms { get; set; }
 
+    [LocalizedDisplay("*StockInApp")]
+    public bool StockInApp { get; set; }
+
+    [LocalizedDisplay("*StockSms")]
+    public bool StockSms { get; set; }
 }

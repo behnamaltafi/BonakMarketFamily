@@ -32,4 +32,15 @@
   <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_conflict" AppendRootKey="false"><Value>خواندن یا ذخیره ایمن تنظیمات اعلان امکان‌پذیر نبود. صفحه را دوباره بارگذاری کنید و در صورت تداوم مشکل با پشتیبانی تماس بگیرید.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_not_found" AppendRootKey="false"><Value>این دسته یا کانال اعلان در دسترس نیست.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_enabled_required" AppendRootKey="false"><Value>فعال یا غیرفعال بودن اعلان را مشخص کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.back_in_stock.Title" AppendRootKey="false"><Value>کالا دوباره موجود شد</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.back_in_stock.Message" AppendRootKey="false"><Value>کالایی که درخواست اطلاع‌رسانی آن را ثبت کرده بودید دوباره موجود شده است. موجودی فعلی را در صفحه کالا بررسی کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_subscriptions_disabled" AppendRootKey="false"><Value>درخواست اطلاع‌رسانی موجودی غیرفعال است.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_channel_invalid" AppendRootKey="false"><Value>یکی از کانال‌های ایمیل، داخل برنامه یا پیامک را انتخاب کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_channel_unavailable" AppendRootKey="false"><Value>کانال انتخاب‌شده در این فروشگاه در دسترس نیست.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.product_not_found" AppendRootKey="false"><Value>کالای مورد نظر در دسترس نیست.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.subscription_not_allowed" AppendRootKey="false"><Value>ثبت درخواست اطلاع‌رسانی برای این کالا مجاز نیست.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_subscription_limit" AppendRootKey="false"><Value>به حداکثر تعداد درخواست‌های اطلاع‌رسانی موجودی رسیده‌اید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_subscription_conflict" AppendRootKey="false"><Value>وضعیت درخواست تغییر کرده یا نامشخص است. ابتدا صفحه را دوباره بارگذاری کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.email_required_for_stock_notification" AppendRootKey="false"><Value>برای دریافت اعلان ایمیلی، ایمیل معتبر لازم است.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_verified_phone_required" AppendRootKey="false"><Value>برای دریافت پیامک، شماره موبایل تأییدشده لازم است.</Value></LocaleResource>
 </Language>

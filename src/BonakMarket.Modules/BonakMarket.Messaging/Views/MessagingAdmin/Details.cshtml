@@ -5,7 +5,8 @@
     bool inbox = Model.IsInbox;
     var canRetry = ViewBag.CanRetry == true && (Model.Message.Status == 2 || Model.Message.Status == 4);
     bool smsReview = !inbox && Model.Message.Status == 6 &&
-        Model.Message.Route == BonakMarket.Messaging.Contracts.MessageDestinations.OrderSms;
+        (Model.Message.Route == BonakMarket.Messaging.Contracts.MessageDestinations.OrderSms ||
+         Model.Message.Route == BonakMarket.Messaging.Contracts.MessageDestinations.StockSms);
     var canCancel = ViewBag.CanCancel == true && (Model.Message.Status == 0 || Model.Message.Status == 2 ||
         Model.Message.Status == 4 || smsReview);
     var statusBadge = Model.Message.Status switch

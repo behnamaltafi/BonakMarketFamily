@@ -8,21 +8,29 @@ namespace BonakMarket.Messaging.Services;
 // An external provider cannot participate in the database transaction. Commit the
 // no-retry fence before making the call. A crash after the fence needs review,
 // even when the provider may never have received a request.
-internal sealed class OrderSmsDispatchFence(SmartDbContext db)
+internal sealed class SmsDispatchFence(SmartDbContext db)
 {
     internal const string UnknownOutcome = "sms_outcome_unknown";
     internal const string ReviewOutcome = "sms_requires_review";
 
-    internal async Task<bool> BeginAsync(int id, Guid owner, CancellationToken ct)
+    internal async Task<bool> BeginAsync(int id, Guid owner, CancellationToken ct,
+        string destination = MessageDestinations.OrderSms, Func<CancellationToken, Task<bool>> consume = null)
     {
         DeliveryScope.EnsureClean(db);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        int changed = await Owned(id, owner).ExecuteUpdateAsync(s => s
+        int changed = await Owned(id, owner, destination).ExecuteUpdateAsync(s => s
             .SetProperty(x => x.Status, OutboxStatus.RequiresReview)
             .SetProperty(x => x.LastError, UnknownOutcome)
             .SetProperty(x => x.NextRetryOnUtc, (DateTime?)null), ct);
         if (changed != 1)
         {
+            return false;
+        }
+
+        if (consume != null && !await consume(ct))
+        {
+            // Disposing the uncommitted transaction restores the Processing
+            // claim; the caller can then safely record a suppressed disposition.
             return false;
         }
 
@@ -35,12 +43,13 @@ internal sealed class OrderSmsDispatchFence(SmartDbContext db)
         return true;
     }
 
-    internal async Task<bool> AcceptAsync(int id, Guid owner, CancellationToken ct)
+    internal async Task<bool> AcceptAsync(int id, Guid owner, CancellationToken ct,
+        string destination = MessageDestinations.OrderSms)
     {
         DeliveryScope.EnsureClean(db);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         int changed = await db.Set<OutboxMessage>().Where(x => x.Id == id &&
-            x.Destination == MessageDestinations.OrderSms && x.RedactedOnUtc == null &&
+            x.Destination == destination && x.RedactedOnUtc == null &&
             x.Status == OutboxStatus.RequiresReview && x.LockId == owner &&
             x.LastError == UnknownOutcome)
             .ExecuteUpdateAsync(s => s
@@ -72,11 +81,12 @@ internal sealed class OrderSmsDispatchFence(SmartDbContext db)
         return true;
     }
 
-    internal async Task<bool> SuppressAsync(int id, Guid owner, string code, CancellationToken ct)
+    internal async Task<bool> SuppressAsync(int id, Guid owner, string code, CancellationToken ct,
+        string destination = MessageDestinations.OrderSms, Func<CancellationToken, Task> settle = null)
     {
         DeliveryScope.EnsureClean(db);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        int changed = await Owned(id, owner).ExecuteUpdateAsync(s => s
+        int changed = await Owned(id, owner, destination).ExecuteUpdateAsync(s => s
             .SetProperty(x => x.Status, OutboxStatus.Cancelled)
             .SetProperty(x => x.CancelledOnUtc, (DateTime?)DateTime.UtcNow)
             .SetProperty(x => x.LastError, code)
@@ -88,6 +98,11 @@ internal sealed class OrderSmsDispatchFence(SmartDbContext db)
             return false;
         }
 
+        if (settle != null)
+        {
+            await settle(ct);
+        }
+
         if (await MessageHistoryStore.FinishAsync(db, false, id, owner, "sms_suppressed", code, ct) != 1)
         {
             throw new InvalidOperationException("Missing SMS attempt journal.");
@@ -97,8 +112,8 @@ internal sealed class OrderSmsDispatchFence(SmartDbContext db)
         return true;
     }
 
-    private IQueryable<OutboxMessage> Owned(int id, Guid owner)
-        => db.Set<OutboxMessage>().Where(x => x.Id == id && x.Destination == MessageDestinations.OrderSms &&
+    private IQueryable<OutboxMessage> Owned(int id, Guid owner, string destination)
+        => db.Set<OutboxMessage>().Where(x => x.Id == id && x.Destination == destination &&
             x.RedactedOnUtc == null && x.Status == OutboxStatus.Processing && x.LockId == owner &&
             x.LockedUntilUtc > DateTime.UtcNow);
 }

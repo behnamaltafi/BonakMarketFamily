@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using Moq;
 using BonakMarket.Core.Configuration;
+using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Checkout.Shipping;
@@ -197,7 +198,8 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         await StageAndSaveAsync(db, order);
 
         var rows = await db.CustomerNotifications.AsNoTracking().Where(x => x.OrderId == order.Id).ToListAsync(Ct);
-        Assert.That(rows.Select(x => x.Kind), Is.EquivalentTo(Enum.GetValues<CustomerNotificationKind>()));
+        Assert.That(rows.Select(x => x.Kind), Is.EquivalentTo(Enum.GetValues<CustomerNotificationKind>()
+            .Where(x => x != CustomerNotificationKind.BackInStock)));
 
         var other = NewOrder(_otherId, _storeId);
         var otherStore = NewOrder(_ownerId, _otherStoreId);
@@ -476,7 +478,7 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         var transport = new OrderSmsTransport(db, settings.Object,
             new Lazy<IEnumerable<ISmsSender>>(() => new[] { sender.Object }),
             new Lazy<IEnumerable<IStorefrontSmsProfileService>>(() => new[] { profile.Object }),
-            new OrderSmsDispatchFence(db));
+            new SmsDispatchFence(db));
 
         Assert.That(await transport.DispatchAsync(claim.Id, claim.LockId, Ct), Is.True);
         Assert.Multiple(() =>
@@ -495,6 +497,112 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         Assert.That(row.Status, Is.EqualTo(ambiguous ? OutboxStatus.RequiresReview : OutboxStatus.Published));
         Assert.That(await QueueQueries.DueOutbox(db, false).AnyAsync(x => x.Id == claim.Id, Ct), Is.False);
     }
+
+    [Test]
+    public async Task Available_stock_creates_one_private_notification_per_explicit_subscription()
+    {
+        var policy = new CustomerNotificationSettings { StockInApp = true, StockSms = true };
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(It.IsAny<int>())).ReturnsAsync(policy);
+        var processor = new StockNotificationBatchProcessor(
+            new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object);
+        await using var db = CreateContext();
+        var product = NewStockProduct();
+        db.Products.Add(product);
+        await db.SaveChangesAsync(Ct);
+        var a = new BackInStockSubscription { ProductId = product.Id, CustomerId = _ownerId,
+            StoreId = _storeId, Channel = StockNotificationChannel.InApp, CreatedOnUtc = DateTime.UtcNow };
+        var b = new BackInStockSubscription { ProductId = product.Id, CustomerId = _otherId,
+            StoreId = _storeId, Channel = StockNotificationChannel.InApp, CreatedOnUtc = DateTime.UtcNow };
+        var email = new BackInStockSubscription { ProductId = product.Id, CustomerId = _ownerId,
+            StoreId = _otherStoreId, CreatedOnUtc = DateTime.UtcNow };
+        db.BackInStockSubscriptions.AddRange(a, b, email);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        Assert.That(await processor.ProcessAsync(db, a.Id, Ct), Is.True);
+        db.ChangeTracker.Clear();
+        Assert.That(await processor.ProcessAsync(db, a.Id, Ct), Is.False);
+        Assert.That(await processor.ProcessAsync(db, b.Id, Ct), Is.True);
+        db.ChangeTracker.Clear();
+        Assert.That(await processor.ProcessAsync(db, email.Id, Ct), Is.False);
+        Assert.That(await db.BackInStockSubscriptions.AnyAsync(x => x.Id == email.Id, Ct), Is.True);
+        var records = await db.CustomerNotifications.AsNoTracking().Where(x => x.ProductId == product.Id).ToListAsync(Ct);
+        Assert.That(records.Count, Is.EqualTo(2));
+        Assert.That(records.All(x => x.OrderId == null && x.Kind == CustomerNotificationKind.BackInStock), Is.True);
+        Assert.That(records.Select(x => x.StockSubscriptionId), Is.EquivalentTo(new int?[] { a.Id, b.Id }));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Stock_sms_staging_is_idempotent_and_cancellation_prevents_send(bool cancel)
+    {
+        var policy = new CustomerNotificationSettings { StockSms = true };
+        var settings = new Mock<ISettingFactory>(MockBehavior.Strict);
+        settings.Setup(x => x.LoadSettingsAsync<CustomerNotificationSettings>(It.IsAny<int>())).ReturnsAsync(policy);
+        var processor = new StockNotificationBatchProcessor(
+            new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object);
+        await using var db = CreateContext();
+        var product = NewStockProduct();
+        db.Products.Add(product);
+        await db.SaveChangesAsync(Ct);
+        var subscription = new BackInStockSubscription { ProductId = product.Id, CustomerId = _ownerId,
+            StoreId = _storeId, Channel = StockNotificationChannel.Sms, CreatedOnUtc = DateTime.UtcNow };
+        db.BackInStockSubscriptions.Add(subscription);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        Assert.That(await processor.ProcessAsync(db, subscription.Id, Ct), Is.True);
+        db.ChangeTracker.Clear();
+        Assert.That(await processor.ProcessAsync(db, subscription.Id, Ct), Is.False);
+        var queued = await db.BackInStockSubscriptions.AsNoTracking().SingleAsync(x => x.Id == subscription.Id, Ct);
+        var intent = new StockSmsIntent(subscription.Id, _ownerId, _storeId, product.Id,
+            DateTime.SpecifyKind(queued.QueuedOnUtc.Value, DateTimeKind.Utc));
+        var claim = await new MessageClaimStore(db).ClaimOutboxAsync(
+            ProcessingOptions.From(new BonakMarket.Messaging.Configuration.MessagingSettings()), Ct);
+        Assert.That(claim, Is.Not.Null);
+        Assert.That(await db.Set<OutboxMessage>().Where(x => x.Id == claim.Id)
+            .Select(x => x.MessageId).SingleAsync(Ct), Is.EqualTo(intent.DeliveryId()));
+
+        if (cancel)
+        {
+            await db.BackInStockSubscriptions.Where(x => x.Id == subscription.Id).ExecuteDeleteAsync(Ct);
+        }
+
+        var profile = new Mock<IStorefrontSmsProfileService>(MockBehavior.Strict);
+        profile.Setup(x => x.GetVerifiedPhoneAsync(_ownerId, It.IsAny<CancellationToken>())).ReturnsAsync("+989123456789");
+        var sender = new Mock<ISmsSender>(MockBehavior.Strict);
+        bool fenced = false;
+        sender.Setup(x => x.SendAsync(It.IsAny<SmsSendRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(async (SmsSendRequest request, CancellationToken ct) =>
+            {
+                await using var check = CreateContext();
+                fenced = db.Database.CurrentTransaction == null &&
+                    !await check.BackInStockSubscriptions.AnyAsync(x => x.Id == subscription.Id, ct) &&
+                    await check.Set<OutboxMessage>().AnyAsync(x => x.Id == claim.Id &&
+                        x.Status == OutboxStatus.RequiresReview, ct);
+                return new SmsSendResult("Mock", "accepted");
+            });
+        var transport = new StockSmsTransport(db, settings.Object,
+            new Lazy<IEnumerable<ISmsSender>>(() => new[] { sender.Object }),
+            new Lazy<IEnumerable<IStorefrontSmsProfileService>>(() => new[] { profile.Object }),
+            new SmsDispatchFence(db));
+        Assert.That(await transport.DispatchAsync(claim.Id, claim.LockId, Ct), Is.True);
+        Assert.That(await transport.DispatchAsync(claim.Id, claim.LockId, Ct), Is.False);
+        sender.Verify(x => x.SendAsync(It.IsAny<SmsSendRequest>(), It.IsAny<CancellationToken>()),
+            cancel ? Times.Never() : Times.Once());
+        Assert.That(fenced, Is.EqualTo(!cancel));
+        Assert.That(await db.Set<OutboxMessage>().Where(x => x.Id == claim.Id).Select(x => x.Status).SingleAsync(Ct),
+            Is.EqualTo(cancel ? OutboxStatus.Cancelled : OutboxStatus.Published));
+    }
+
+    private static Product NewStockProduct() => new()
+    {
+        Name = "Stock notification product", Published = true, Visibility = ProductVisibility.Full,
+        ManageInventoryMethod = ManageInventoryMethod.ManageStock, BackorderMode = BackorderMode.NoBackorders,
+        AllowBackInStockSubscriptions = true, StockQuantity = 5,
+        CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow
+    };
 
     private static async Task StageAndSaveAsync(SmartDbContext db, Order order, CustomerNotificationSettings global = null,
         CustomerNotificationSettings store = null, IOrderSmsNotificationStager sms = null)

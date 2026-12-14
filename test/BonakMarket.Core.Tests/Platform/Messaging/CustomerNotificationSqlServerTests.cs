@@ -596,6 +596,60 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         Assert.That(records.Select(x => x.StockSubscriptionId), Is.EquivalentTo(new int?[] { a.Id, b.Id }));
     }
 
+    [Test]
+    public async Task Saved_list_history_is_private_and_price_permission_applies_to_all_read_operations()
+    {
+        await using var db = CreateContext();
+        var product = NewStockProduct();
+        db.Products.Add(product);
+        await db.SaveChangesAsync(Ct);
+
+        var revision = Guid.NewGuid();
+        var stock = new CustomerNotification
+        {
+            CustomerId = _ownerId, StoreId = _storeId, ProductId = product.Id,
+            ShoppingListId = 101, ShoppingListItemId = 102, ShoppingListObservationRevision = revision,
+            Kind = CustomerNotificationKind.ShoppingListBackInStock, CreatedOnUtc = DateTime.UtcNow
+        };
+        var price = new CustomerNotification
+        {
+            CustomerId = _ownerId, StoreId = _storeId, ProductId = product.Id,
+            ShoppingListId = 101, ShoppingListItemId = 102, ShoppingListObservationRevision = revision,
+            Kind = CustomerNotificationKind.ShoppingListPriceDrop, CreatedOnUtc = DateTime.UtcNow
+        };
+        db.CustomerNotifications.AddRange(stock, price);
+        await db.SaveChangesAsync(Ct);
+
+        var owner = await db.Customers.SingleAsync(x => x.Id == _ownerId, Ct);
+        var other = await db.Customers.SingleAsync(x => x.Id == _otherId, Ct);
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(x => x.Authorize(Permissions.Cart.AccessWishlist, It.IsAny<Customer>(), false)).Returns(true);
+        permissions.Setup(x => x.AuthorizeAsync(Permissions.Cart.AccessWishlist, It.IsAny<Customer>(), false)).ReturnsAsync(true);
+        var service = new CustomerNotificationService(db, permissions.Object);
+
+        Assert.That(await service.Query(owner, _storeId).AnyAsync(x => x.Id == stock.Id, Ct), Is.True);
+        Assert.That(await service.Query(owner, _storeId).AnyAsync(x => x.Id == price.Id, Ct), Is.False);
+        Assert.That(await service.Query(other, _storeId).AnyAsync(x => x.Id == stock.Id, Ct), Is.False);
+        Assert.That(await service.Query(owner, _otherStoreId).AnyAsync(x => x.Id == stock.Id, Ct), Is.False);
+        Assert.That(await service.MarkReadAsync(owner, _storeId, price.Id, Ct), Is.False);
+
+        int unread = await service.UnreadCountAsync(owner, _storeId, Ct);
+        permissions.Setup(x => x.Authorize(Permissions.Catalog.DisplayPrice, It.IsAny<Customer>(), false)).Returns(true);
+        permissions.Setup(x => x.AuthorizeAsync(Permissions.Catalog.DisplayPrice, It.IsAny<Customer>(), false)).ReturnsAsync(true);
+        Assert.That(await service.UnreadCountAsync(owner, _storeId, Ct), Is.EqualTo(unread + 1));
+        Assert.That(await service.Query(owner, _storeId).AnyAsync(x => x.Id == price.Id, Ct), Is.True);
+        Assert.That(await service.MarkReadAsync(owner, _storeId, price.Id, Ct), Is.True);
+
+        permissions.Setup(x => x.AuthorizeAsync(Permissions.Catalog.DisplayPrice, It.IsAny<Customer>(), false)).ReturnsAsync(false);
+        await db.CustomerNotifications.Where(x => x.Id == price.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ReadOnUtc, (DateTime?)null), Ct);
+        await service.MarkAllReadAsync(owner, _storeId, Ct);
+        Assert.That(await db.CustomerNotifications.AsNoTracking().Where(x => x.Id == price.Id)
+            .Select(x => x.ReadOnUtc).SingleAsync(Ct), Is.Null);
+        Assert.That(await db.CustomerNotifications.AsNoTracking().Where(x => x.Id == stock.Id)
+            .Select(x => x.ReadOnUtc).SingleAsync(Ct), Is.Not.Null);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task Stock_sms_staging_is_idempotent_and_cancellation_prevents_send(bool cancel)

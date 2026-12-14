@@ -1,6 +1,6 @@
 namespace BonakMarket.Core.Messaging;
 
-/// <summary>Stable persisted order milestone identifiers. Values must not be reassigned.</summary>
+/// <summary>Stable persisted customer notification identifiers. Values must not be reassigned.</summary>
 public enum CustomerNotificationKind
 {
     /// <summary>A new order was recorded.</summary>

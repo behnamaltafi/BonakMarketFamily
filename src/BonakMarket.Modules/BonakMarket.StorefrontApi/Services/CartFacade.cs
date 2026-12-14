@@ -97,6 +97,9 @@ public sealed class CartFacade(SmartDbContext db, IShoppingCartService cart,
 
     public Task<CartTotalDto> TotalAsync(CancellationToken ct = default) => reader.TotalAsync(ct);
 
+    /// <summary>Reads native free-shipping progress without changing the cart or checkout state.</summary>
+    public Task<FreeShippingProgressDto> FreeShippingProgressAsync(CancellationToken ct) => reader.FreeShippingProgressAsync(ct);
+
     public Task<bool> ApplyGiftCardAsync(string code, CancellationToken ct) => adjustments.ApplyGiftCardAsync(code, ct);
 
     public Task<bool> RemoveGiftCardAsync(int id, CancellationToken ct) => adjustments.RemoveGiftCardAsync(id, ct);

@@ -20,6 +20,7 @@ internal static class StorefrontOperationDocumentation
         ["PUT cart/items/{id}"] = ("Update cart item", "Use the cart line ID, not the product ID. Supply quantity, active, or both."),
         ["DELETE cart/items/{id}"] = ("Remove cart item", "Removes the owned cart line and returns the complete cart."),
         ["GET cart/total"] = ("Read compact cart estimate", "Legacy estimate. Use GET cart; this is not a payable quote."),
+        ["GET cart/free-shipping"] = ("Read free-shipping progress", "Read-only active cart progress in the working currency. Uses the native discounted subtotal and configured tax basis. The threshold is exclusive: remainingAmount can be zero at equality while thresholdExceeded is false. countryApplicable is null for an unknown restricted-country address; false means the threshold does not apply. isFreeShipping is the native exemption decision for the persisted shipping address, not a selected-provider quote or a provisional checkout address. Null amounts mean not applicable or unavailable. Refresh after cart or address changes."),
         ["POST cart/coupon"] = ("Apply coupon", "Validates the coupon through native cart rules and returns the updated cart."),
         ["DELETE cart/coupon"] = ("Remove coupon", "Returns the cart without the applied discount coupon."),
         ["POST cart/items/{id}/wishlist"] = ("Transfer cart line to wishlist", "Returns both snapshots. The native move/copy policy determines sourceRemoved."),

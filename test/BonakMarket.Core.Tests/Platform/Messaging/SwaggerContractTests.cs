@@ -312,6 +312,15 @@ public class SwaggerContractTests
         Assert.That(crossSells.Security.SelectMany(s => s.Keys).Select(k => k.Reference.Id),
             Is.EquivalentTo(new[] { "Bearer", "GuestCartToken" }));
         Assert.That(crossSells.Parameters.Select(x => x.Name), Does.Contain("limit").IgnoreCase);
+        var progress = storefront.Paths["/api/storefront/v1/cart/free-shipping"].Operations[OperationType.Get];
+        Assert.That(progress.Security.Any(x => x.Count == 0), Is.False);
+        Assert.That(progress.Security.SelectMany(s => s.Keys).Select(k => k.Reference.Id),
+            Is.EquivalentTo(new[] { "Bearer", "GuestCartToken" }));
+        Assert.That(progress.RequestBody, Is.Null);
+        Assert.That(progress.Responses.Keys, Does.Contain("200").And.Contain("403"));
+        Assert.That(storefront.Components.Schemas["FreeShippingProgressDto"].Properties.Keys,
+            Is.EquivalentTo(new[] { "thresholdEnabled", "shippingRequired", "currencyCode", "taxInclusive",
+                "thresholdAmount", "subtotal", "remainingAmount", "thresholdExceeded", "countryApplicable", "isFreeShipping" }));
         var quote = storefront.Paths["/api/storefront/v1/products/{id}/quote"].Operations[OperationType.Post];
         Assert.That(quote.Security.Any(x => x.Count == 0), Is.True);
         Assert.That(quote.Responses["200"].Content, Is.Not.Empty);

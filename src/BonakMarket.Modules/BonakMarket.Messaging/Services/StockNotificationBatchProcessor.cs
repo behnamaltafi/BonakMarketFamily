@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -8,6 +9,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Messaging;
 using BonakMarket.Data.Caching;
 using BonakMarket.Messaging.Contracts;
+using BonakMarket.Messaging.Configuration;
 
 namespace BonakMarket.Messaging.Services;
 
@@ -16,8 +18,6 @@ namespace BonakMarket.Messaging.Services;
 /// <summary>Processes eligible stock subscriptions in an independent bounded SQL Server unit of work.</summary>
 public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbContext> factory, ISettingFactory settings)
 {
-    internal const int BatchSize = 200;
-
     public ILogger Logger { get; set; } = NullLogger.Instance;
 
     internal async Task<int> RunAsync(CancellationToken ct)
@@ -30,6 +30,9 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
             return 0;
         }
 
+        var options = NotificationProcessingOptions.From(await settings.LoadSettingsAsync<MessagingSettings>(0));
+        var started = Stopwatch.StartNew();
+        var budget = TimeSpan.FromSeconds(options.PassSeconds);
         await using var db = await factory.CreateDbContextAsync(ct);
         if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer")
         {
@@ -42,6 +45,9 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
         var smsStores = new List<int>();
         foreach (int id in storeIds)
         {
+            ct.ThrowIfCancellationRequested();
+            if (started.Elapsed >= budget)
+                return 0;
             var store = await settings.LoadSettingsAsync<CustomerNotificationSettings>(id);
             if (inApp && StockNotificationPolicy.Allows(global, store, StockNotificationChannel.InApp))
             {
@@ -64,12 +70,14 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
             .Where(x => x.QueuedOnUtc == null &&
                 ((x.Channel == StockNotificationChannel.InApp && inAppStores.Contains(x.StoreId)) ||
                  (x.Channel == StockNotificationChannel.Sms && smsStores.Contains(x.StoreId))))
-            .OrderBy(x => x.Id).Select(x => x.Id).Take(BatchSize).ToArrayAsync(ct);
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(options.StockBatchSize).ToArrayAsync(ct);
 
         int processed = 0;
         foreach (int id in ids)
         {
             ct.ThrowIfCancellationRequested();
+            if (started.Elapsed >= budget)
+                break;
             try
             {
                 if (await ProcessAsync(db, id, ct))

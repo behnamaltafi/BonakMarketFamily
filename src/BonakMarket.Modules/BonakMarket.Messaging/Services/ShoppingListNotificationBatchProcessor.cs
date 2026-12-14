@@ -11,6 +11,7 @@ using BonakMarket.Core.Identity;
 using BonakMarket.Core.Messaging;
 using BonakMarket.Core.Security;
 using BonakMarket.Data.Caching;
+using BonakMarket.Messaging.Configuration;
 
 namespace BonakMarket.Messaging.Services;
 
@@ -18,9 +19,7 @@ namespace BonakMarket.Messaging.Services;
 public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<SmartDbContext> factory,
     ISettingFactory settings, ShoppingListObservationEvaluator evaluator, IPermissionService permissions)
 {
-    internal const int BatchSize = 50;
     internal static readonly TimeSpan Interval = TimeSpan.FromMinutes(30);
-    internal static readonly TimeSpan TimeBudget = TimeSpan.FromSeconds(45);
     private static readonly ShoppingListNotificationPreferences All = new(true, true, true);
     private static readonly ShoppingListObservationSample Unknown = new(null, null, null, null);
     private const string PolicyRevisionKey = "customernotificationsettings.listpolicyrevision";
@@ -34,6 +33,8 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
         if (!ShoppingListNotificationPolicy.Any(ShoppingListNotificationPolicy.Effective(global, global, All)))
             return 0;
 
+        var options = NotificationProcessingOptions.From(await settings.LoadSettingsAsync<MessagingSettings>(0));
+        var timeBudget = TimeSpan.FromSeconds(options.PassSeconds);
         await using var db = await factory.CreateDbContextAsync(ct);
         if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer")
             return 0;
@@ -45,7 +46,7 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
         foreach (var storeId in stores)
         {
             ct.ThrowIfCancellationRequested();
-            if (started.Elapsed >= TimeBudget)
+            if (started.Elapsed >= timeBudget)
                 return 0;
             var store = await settings.LoadSettingsAsync<CustomerNotificationSettings>(storeId);
             var allowed = ShoppingListNotificationPolicy.Effective(global, store, All);
@@ -58,12 +59,12 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
         var stockStores = policies.Where(x => x.Value.BackInStock).Select(x => x.Key).ToArray();
         var priceStores = policies.Where(x => x.Value.PriceDrop).Select(x => x.Key).ToArray();
         var discountStores = policies.Where(x => x.Value.Discount).Select(x => x.Key).ToArray();
-        var candidates = await Due(db, DateTime.UtcNow, stockStores, priceStores, discountStores).Take(BatchSize).ToArrayAsync(ct);
+        var candidates = await Due(db, DateTime.UtcNow, stockStores, priceStores, discountStores).Take(options.ListBatchSize).ToArrayAsync(ct);
         int processed = 0;
         foreach (var candidate in candidates)
         {
             ct.ThrowIfCancellationRequested();
-            if (started.Elapsed >= TimeBudget)
+            if (started.Elapsed >= timeBudget)
                 break;
 
             var policy = policies[candidate.List.StoreId];
@@ -86,7 +87,7 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
             try
             {
                 ct.ThrowIfCancellationRequested();
-                if (await PersistAsync(db, candidate, allowed, global.ListPolicyRevision, sample, ct))
+                if (await PersistAsync(db, candidate, allowed, global.ListPolicyRevision, sample, ct, options))
                     processed++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -123,7 +124,8 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
     }
 
     internal async Task<bool> PersistAsync(SmartDbContext db, ShoppingListNotificationCandidate candidate,
-        ShoppingListNotificationPreferences evaluated, string policyRevision, ShoppingListObservationSample sample, CancellationToken ct)
+        ShoppingListNotificationPreferences evaluated, string policyRevision, ShoppingListObservationSample sample, CancellationToken ct,
+        NotificationProcessingOptions options = null)
     {
         DeliveryScope.EnsureClean(db);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -181,7 +183,10 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
 
         var now = DateTime.UtcNow;
         var kinds = ShoppingListObservationTransitions.Advance(state, sample, enabled, NextDueUtc(now), policyRevision);
-        foreach (var kind in kinds)
+        options ??= NotificationProcessingOptions.From(new MessagingSettings());
+        var allowedKinds = await ShoppingListNotificationThrottle.AllowAsync(db, list.CustomerId, list.StoreId,
+            item.ProductId, now, kinds, options, ct);
+        foreach (var kind in allowedKinds)
         {
             db.CustomerNotifications.Add(new CustomerNotification
             {
@@ -191,7 +196,7 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
             });
         }
 
-        await DeliveryScope.SaveStagedAsync(db, 1 + kinds.Count, ct);
+        await DeliveryScope.SaveStagedAsync(db, 1 + allowedKinds.Count, ct);
         await tx.CommitAsync(ct);
         return true;
     }

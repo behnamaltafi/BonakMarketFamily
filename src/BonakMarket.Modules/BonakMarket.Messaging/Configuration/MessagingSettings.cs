@@ -20,4 +20,15 @@ public sealed class MessagingSettings : ISettings
     public int CancelledRetentionDays { get; set; } = 90;
     public int AttemptHistoryRetentionDays { get; set; } = 90;
     public int CleanupBatchSize { get; set; } = 100;
+    /// <summary>Maximum direct stock subscriptions per scheduled pass.</summary>
+    public int StockNotificationBatchSize { get; set; } = 200;
+    /// <summary>Maximum saved selections per scheduled pass.</summary>
+    public int ListNotificationBatchSize { get; set; } = 50;
+    /// <summary>Cooperative admission budget in seconds for each notification pass.</summary>
+    public int NotificationPassSeconds { get; set; } = 45;
+    /// <summary>Maximum saved-list alerts per customer and store in a rolling day.</summary>
+    public int ListNotificationDailyLimit { get; set; } = 10;
+    /// <summary>Minimum interval between alerts of the same product and event family.</summary>
+    public int ListNotificationCooldownHours { get; set; } = 6;
 }
+

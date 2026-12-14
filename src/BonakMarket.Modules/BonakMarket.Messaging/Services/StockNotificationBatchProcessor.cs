@@ -10,6 +10,7 @@ using BonakMarket.Core.Messaging;
 using BonakMarket.Data.Caching;
 using BonakMarket.Messaging.Contracts;
 using BonakMarket.Messaging.Configuration;
+using BonakMarket.Messaging.Monitoring;
 
 namespace BonakMarket.Messaging.Services;
 
@@ -72,22 +73,31 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
                  (x.Channel == StockNotificationChannel.Sms && smsStores.Contains(x.StoreId))))
             .OrderBy(x => x.Id).Select(x => x.Id).Take(options.StockBatchSize).ToArrayAsync(ct);
 
+        MessagingMetrics.NotificationRow("direct_stock", "selected", ids.Length);
         int processed = 0;
+        int attempted = 0;
         foreach (int id in ids)
         {
             ct.ThrowIfCancellationRequested();
             if (started.Elapsed >= budget)
                 break;
+            attempted++;
             try
             {
                 if (await ProcessAsync(db, id, ct))
                 {
                     processed++;
+                    MessagingMetrics.NotificationRow("direct_stock", "disposed");
+                }
+                else
+                {
+                    MessagingMetrics.NotificationRow("direct_stock", "stale");
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // A failed row rolls back; a later scheduled pass can retry it.
+                MessagingMetrics.NotificationRow("direct_stock", "disposition_failed");
                 Logger.LogWarning("Stock subscription processing failed. Row={RowId}; ErrorType={ErrorType}",
                     id, ex.GetType().Name);
             }
@@ -97,6 +107,7 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
             }
         }
 
+        MessagingMetrics.NotificationRow("direct_stock", "deferred_budget", ids.Length - attempted);
         return processed;
     }
 

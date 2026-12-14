@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using BonakMarket.Messaging.Monitoring;
 using Microsoft.Extensions.Logging.Abstractions;
 using BonakMarket.Messaging.Services;
 using BonakMarket.Scheduling;
@@ -14,8 +16,27 @@ public sealed class ShoppingListNotificationTask(ShoppingListNotificationBatchPr
     /// <inheritdoc/>
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
-        int count = await processor.RunAsync(cancelToken);
-        Logger.LogInformation("Saved-list notification dispositions: {Count}", count);
+        var started = Stopwatch.StartNew();
+        string outcome = "completed";
+        try
+        {
+            int count = await processor.RunAsync(cancelToken);
+            Logger.LogInformation("Notification task completed: {Count} dispositions", count);
+        }
+        catch (OperationCanceledException)
+        {
+            outcome = "cancelled";
+            throw;
+        }
+        catch
+        {
+            outcome = "failed";
+            throw;
+        }
+        finally
+        {
+            MessagingMetrics.NotificationPass("saved_list", outcome, started.Elapsed.TotalMilliseconds);
+        }
     }
 
     internal static async Task EnsureRegisteredAsync(ITaskStore store)

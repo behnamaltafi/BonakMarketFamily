@@ -12,6 +12,7 @@ using BonakMarket.Core.Messaging;
 using BonakMarket.Core.Security;
 using BonakMarket.Data.Caching;
 using BonakMarket.Messaging.Configuration;
+using BonakMarket.Messaging.Monitoring;
 
 namespace BonakMarket.Messaging.Services;
 
@@ -60,12 +61,17 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
         var priceStores = policies.Where(x => x.Value.PriceDrop).Select(x => x.Key).ToArray();
         var discountStores = policies.Where(x => x.Value.Discount).Select(x => x.Key).ToArray();
         var candidates = await Due(db, DateTime.UtcNow, stockStores, priceStores, discountStores).Take(options.ListBatchSize).ToArrayAsync(ct);
+        MessagingMetrics.NotificationRow("saved_list", "selected", candidates.Length);
+        if (candidates.Length > 0)
+            MessagingMetrics.NotificationOldestDue("saved_list", (DateTime.UtcNow - candidates[0].DueUtc).TotalSeconds);
         int processed = 0;
+        int attempted = 0;
         foreach (var candidate in candidates)
         {
             ct.ThrowIfCancellationRequested();
             if (started.Elapsed >= timeBudget)
                 break;
+            attempted++;
 
             var policy = policies[candidate.List.StoreId];
             var requested = Requested(candidate.List);
@@ -80,6 +86,7 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // Defer this selection, clearing unverifiable baselines; it must not starve other due rows.
+                MessagingMetrics.NotificationRow("saved_list", "evaluation_failed");
                 Logger.LogWarning("Saved-list evaluation failed. Item={ItemId}; ErrorType={ErrorType}",
                     candidate.Item.Id, ex.GetType().Name);
             }
@@ -89,9 +96,12 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
                 ct.ThrowIfCancellationRequested();
                 if (await PersistAsync(db, candidate, allowed, global.ListPolicyRevision, sample, ct, options))
                     processed++;
+                else
+                    MessagingMetrics.NotificationRow("saved_list", "stale");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                MessagingMetrics.NotificationRow("saved_list", "disposition_failed");
                 Logger.LogWarning("Saved-list disposition failed. Item={ItemId}; ErrorType={ErrorType}",
                     candidate.Item.Id, ex.GetType().Name);
             }
@@ -100,6 +110,7 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
                 db.ChangeTracker.Clear();
             }
         }
+        MessagingMetrics.NotificationRow("saved_list", "deferred_budget", candidates.Length - attempted);
         return processed;
     }
 
@@ -198,6 +209,9 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
 
         await DeliveryScope.SaveStagedAsync(db, 1 + allowedKinds.Count, ct);
         await tx.CommitAsync(ct);
+        MessagingMetrics.NotificationRow("saved_list", "observed");
+        MessagingMetrics.NotificationRow("saved_list", "created", allowedKinds.Count);
+        MessagingMetrics.NotificationRow("saved_list", "suppressed", kinds.Count - allowedKinds.Count);
         return true;
     }
 

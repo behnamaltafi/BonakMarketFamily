@@ -542,6 +542,61 @@ public sealed class LocalDeliverySqlServerTests
         Assert.That(await check.Set<SmsSendAttempt>().CountAsync(x => x.SmsMessageId == message.Id), Is.EqualTo(1));
     }
 
+    [Test]
+    public async Task ExternalSmsFencePreventsAutomaticAndManualRetryAfterCrash()
+    {
+        await using (var seed = CreateContext())
+        {
+            new OutboxPublisher(seed).Enqueue(CreateEnvelope(), MessageDestinations.OrderSms);
+            await seed.SaveChangesAsync();
+        }
+
+        QueueClaim claim;
+        await using (var db = CreateContext())
+        {
+            claim = await new MessageClaimStore(db).ClaimOutboxAsync(
+                ProcessingOptions.From(new MessagingSettings()), CancellationToken.None);
+            Assert.That(await new OrderSmsDispatchFence(db).BeginAsync(claim.Id, claim.LockId,
+                CancellationToken.None), Is.True);
+        }
+
+        await using var check = CreateContext();
+        await ExpireOutboxAsync(check, claim.Id);
+        Assert.That(await QueueQueries.DueOutbox(check, false).AnyAsync(), Is.False);
+        Assert.That(await new MessageAdminActions(check).ChangeAsync(false, true, [claim.Id], 42,
+            "Do not resend uncertain SMS", CancellationToken.None), Is.Zero);
+        Assert.That(await new OrderSmsDispatchFence(check).BeginAsync(claim.Id, claim.LockId,
+            CancellationToken.None), Is.False);
+        Assert.That(await new OrderSmsDispatchFence(check).AcceptAsync(claim.Id, Guid.NewGuid(),
+            CancellationToken.None), Is.False);
+        Assert.That(await check.Set<OutboxMessage>().Where(x => x.Id == claim.Id)
+            .Select(x => x.Status).SingleAsync(), Is.EqualTo(OutboxStatus.RequiresReview));
+        Assert.That(await check.Set<MessageHistory>().Where(x => x.LockId == claim.LockId)
+            .Select(x => x.Outcome).SingleAsync(), Is.EqualTo(OrderSmsDispatchFence.ReviewOutcome));
+    }
+
+    [Test]
+    public async Task ExternalSmsFenceRecordsAcceptanceWithoutClaimingDelivery()
+    {
+        await using (var seed = CreateContext())
+        {
+            new OutboxPublisher(seed).Enqueue(CreateEnvelope(), MessageDestinations.OrderSms);
+            await seed.SaveChangesAsync();
+        }
+
+        await using var db = CreateContext();
+        var claim = await new MessageClaimStore(db).ClaimOutboxAsync(
+            ProcessingOptions.From(new MessagingSettings()), CancellationToken.None);
+        var fence = new OrderSmsDispatchFence(db);
+        Assert.That(await fence.BeginAsync(claim.Id, claim.LockId, CancellationToken.None), Is.True);
+        Assert.That(await fence.AcceptAsync(claim.Id, claim.LockId, CancellationToken.None), Is.True);
+        Assert.That(await fence.AcceptAsync(claim.Id, claim.LockId, CancellationToken.None), Is.False);
+        Assert.That(await db.Set<OutboxMessage>().Where(x => x.Id == claim.Id)
+            .Select(x => x.Status).SingleAsync(), Is.EqualTo(OutboxStatus.Published));
+        Assert.That(await db.Set<MessageHistory>().Where(x => x.LockId == claim.LockId)
+            .Select(x => x.Outcome).SingleAsync(), Is.EqualTo("sms_accepted"));
+    }
+
     private async Task<int> SeedPendingAsync(MessageEnvelope envelope)
     {
         await using var db = CreateContext();

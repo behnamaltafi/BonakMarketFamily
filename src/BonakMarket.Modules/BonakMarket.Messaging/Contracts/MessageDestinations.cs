@@ -4,4 +4,7 @@ namespace BonakMarket.Messaging.Contracts;
 public static class MessageDestinations
 {
     public const string Local = "local";
+
+    /// <summary>External customer order SMS; never handled in a local inbox transaction.</summary>
+    public const string OrderSms = "order-sms";
 }

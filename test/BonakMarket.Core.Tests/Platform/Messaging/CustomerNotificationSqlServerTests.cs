@@ -1,4 +1,5 @@
 using System;
+using System.Data;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -23,6 +24,7 @@ using BonakMarket.Data;
 using BonakMarket.Data.Hooks;
 using BonakMarket.Data.Providers;
 using BonakMarket.Engine;
+using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Contracts;
 using BonakMarket.Messaging.Domain;
 using BonakMarket.Messaging.Services;
@@ -807,6 +809,82 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         var processor = new ShoppingListNotificationBatchProcessor(factory.Object, settings.Object, null, Mock.Of<IPermissionService>());
         Assert.That(await processor.RunAsync(Ct), Is.Zero);
         factory.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task Saved_list_limits_use_durable_history_and_keep_direct_stock_independent()
+    {
+        await using var db = CreateContext();
+        var now = DateTime.UtcNow;
+        var product = NewStockProduct();
+        db.Products.Add(product);
+        await db.SaveChangesAsync(Ct);
+
+        // These history subjects are immutable snapshots, not foreign keys.
+        var direct = new CustomerNotification
+        {
+            CustomerId = _otherId, StoreId = _otherStoreId, ProductId = product.Id,
+            Kind = CustomerNotificationKind.BackInStock, CreatedOnUtc = now
+        };
+        var firstList = new CustomerNotification
+        {
+            CustomerId = _otherId, StoreId = _otherStoreId, ProductId = product.Id,
+            ShoppingListId = 1001, ShoppingListItemId = 1002, ShoppingListObservationRevision = Guid.NewGuid(),
+            Kind = CustomerNotificationKind.ShoppingListPriceDrop, CreatedOnUtc = now
+        };
+        db.CustomerNotifications.AddRange(direct, firstList);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var options = new NotificationProcessingOptions(200, 50, 45, 100, 6);
+        ShoppingListAlertKind[] proposed = [ShoppingListAlertKind.BackInStock, ShoppingListAlertKind.Discount];
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, Ct);
+        var allowed = await ShoppingListNotificationThrottle.AllowAsync(db, _otherId, _otherStoreId,
+            product.Id, now, proposed, options, Ct);
+        Assert.That(allowed, Is.EqualTo(new[] { ShoppingListAlertKind.BackInStock }));
+        Assert.That(await ShoppingListNotificationThrottle.AllowAsync(db, _ownerId, _otherStoreId,
+            product.Id, now, proposed, options, Ct), Is.EqualTo(proposed));
+        Assert.That(await ShoppingListNotificationThrottle.AllowAsync(db, _otherId, _storeId,
+            product.Id, now, proposed, options, Ct), Is.EqualTo(proposed));
+        Assert.That(await ShoppingListNotificationThrottle.AllowAsync(db, _otherId, _otherStoreId,
+            product.Id, now.AddHours(7), proposed, options, Ct), Is.EqualTo(proposed));
+        Assert.That(await ShoppingListNotificationThrottle.AllowAsync(db, _otherId, _otherStoreId,
+            product.Id, now, proposed, options with { DailyLimit = 1 }, Ct), Is.Empty);
+        await tx.CommitAsync(Ct);
+    }
+
+    [Test]
+    public async Task Saved_list_cleanup_is_opt_in_and_preserves_unread_recent_and_direct_history()
+    {
+        await using var db = CreateContext();
+        var product = NewStockProduct();
+        db.Products.Add(product);
+        await db.SaveChangesAsync(Ct);
+        var now = DateTime.UtcNow;
+        CustomerNotification Row(CustomerNotificationKind kind, DateTime created, DateTime? read) => new()
+        {
+            CustomerId = _ownerId, StoreId = _storeId, ProductId = product.Id,
+            ShoppingListId = kind == CustomerNotificationKind.BackInStock ? null : 2001,
+            ShoppingListItemId = kind == CustomerNotificationKind.BackInStock ? null : 2002,
+            ShoppingListObservationRevision = kind == CustomerNotificationKind.BackInStock ? null : Guid.NewGuid(),
+            Kind = kind, CreatedOnUtc = created, ReadOnUtc = read
+        };
+        var old = Row(CustomerNotificationKind.ShoppingListPriceDrop, now.AddDays(-200), now.AddDays(-190));
+        var unread = Row(CustomerNotificationKind.ShoppingListDiscount, now.AddDays(-200), null);
+        var recentlyRead = Row(CustomerNotificationKind.ShoppingListPriceDrop, now.AddDays(-200), now.AddDays(-1));
+        var direct = Row(CustomerNotificationKind.BackInStock, now.AddDays(-200), now.AddDays(-190));
+        db.CustomerNotifications.AddRange(old, unread, recentlyRead, direct);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        var retention = new MessageRetentionService(db);
+        var settings = new MessagingSettings { CleanupBatchSize = 500 };
+        Assert.That(await retention.CleanupSavedListHistoryAsync(settings, Ct), Is.Zero);
+        settings.ListNotificationCleanupEnabled = true;
+        Assert.That(await retention.CleanupSavedListHistoryAsync(settings, Ct), Is.GreaterThanOrEqualTo(1));
+        var remaining = await db.CustomerNotifications.AsNoTracking().Where(x => x.ProductId == product.Id)
+            .Select(x => x.Id).ToArrayAsync(Ct);
+        Assert.That(remaining, Is.EquivalentTo(new[] { unread.Id, recentlyRead.Id, direct.Id }));
     }
 
     private static Product NewStockProduct() => new()

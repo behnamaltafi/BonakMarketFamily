@@ -40,4 +40,10 @@ public sealed class CustomerNotificationSettings : ISettings
 
     /// <summary>Enables order cancellation SMS, not refund confirmation.</summary>
     public bool OrderCancelledSms { get; set; }
+
+    /// <summary>Allows explicit back-in-stock in-app requests.</summary>
+    public bool StockInApp { get; set; }
+
+    /// <summary>Allows explicit back-in-stock SMS requests independently of transactional SMS.</summary>
+    public bool StockSms { get; set; }
 }

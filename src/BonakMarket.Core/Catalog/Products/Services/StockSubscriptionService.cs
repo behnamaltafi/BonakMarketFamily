@@ -149,7 +149,9 @@ public partial class StockSubscriptionService : IStockSubscriptionService
         Guard.NotNull(product, nameof(product));
 
         var numberOfMessages = 0;
-        var subscriptionQuery = _db.BackInStockSubscriptions.ApplyStandardFilter(product.Id, null, null);
+        var subscriptionQuery = _db.BackInStockSubscriptions
+            .Where(x => x.Channel == StockNotificationChannel.Email)
+            .ApplyStandardFilter(product.Id, null, null);
         var pager = new FastPager<BackInStockSubscription>(subscriptionQuery);
 
         while ((await pager.ReadNextPageAsync<BackInStockSubscription>()).Out(out var subscriptions))

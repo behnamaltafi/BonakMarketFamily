@@ -16,6 +16,7 @@ using BonakMarket.Core.Common;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Messaging;
+using BonakMarket.Core.Security;
 using BonakMarket.Core.Stores;
 using BonakMarket.Data;
 using BonakMarket.Data.Hooks;
@@ -199,7 +200,7 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
 
         var rows = await db.CustomerNotifications.AsNoTracking().Where(x => x.OrderId == order.Id).ToListAsync(Ct);
         Assert.That(rows.Select(x => x.Kind), Is.EquivalentTo(Enum.GetValues<CustomerNotificationKind>()
-            .Where(x => x != CustomerNotificationKind.BackInStock)));
+            .Where(x => (int)x >= (int)CustomerNotificationKind.OrderPlaced && (int)x <= (int)CustomerNotificationKind.OrderCancelled)));
 
         var other = NewOrder(_otherId, _storeId);
         var otherStore = NewOrder(_ownerId, _otherStoreId);
@@ -210,7 +211,7 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
 
         var owner = await db.Customers.SingleAsync(x => x.Id == _ownerId, Ct);
         var otherCustomer = await db.Customers.SingleAsync(x => x.Id == _otherId, Ct);
-        var service = new CustomerNotificationService(db);
+        var service = new CustomerNotificationService(db, Mock.Of<IPermissionService>());
         var notification = rows.First();
         Assert.That(await service.MarkReadAsync(otherCustomer, _storeId, notification.Id, Ct), Is.False);
         Assert.That(await service.MarkReadAsync(owner, _otherStoreId, notification.Id, Ct), Is.False);

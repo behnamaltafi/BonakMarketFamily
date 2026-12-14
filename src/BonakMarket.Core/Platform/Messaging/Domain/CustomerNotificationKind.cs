@@ -14,5 +14,11 @@ public enum CustomerNotificationKind
     /// <summary>The order status was changed to cancelled.</summary>
     OrderCancelled = 5,
     /// <summary>A requested product was observed back in stock.</summary>
-    BackInStock = 6
+    BackInStock = 6,
+    /// <summary>A saved selection became available for its requested quantity.</summary>
+    ShoppingListBackInStock = 7,
+    /// <summary>A comparable saved selection unit price decreased.</summary>
+    ShoppingListPriceDrop = 8,
+    /// <summary>A new effective item discount became applicable to a saved selection.</summary>
+    ShoppingListDiscount = 9
 }

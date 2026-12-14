@@ -46,4 +46,10 @@
   <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_unsupported" AppendRootKey="false"><Value>These checkout options require the browser checkout.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_changed" AppendRootKey="false"><Value>The checkout options changed. Refresh them and select again.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_invalid" AppendRootKey="false"><Value>Select valid values for all required checkout options.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_back_in_stock.Title" AppendRootKey="false"><Value>Saved product available</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_back_in_stock.Message" AppendRootKey="false"><Value>A saved selection was observed available for the requested quantity. Check current availability in your list.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_price_drop.Title" AppendRootKey="false"><Value>Saved product price decreased</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_price_drop.Message" AppendRootKey="false"><Value>A comparable price for a saved selection decreased. Check your current price before ordering.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_discount.Title" AppendRootKey="false"><Value>New saved product discount</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_discount.Message" AppendRootKey="false"><Value>A discount became applicable to a saved selection. Check your current price and conditions.</Value></LocaleResource>
 </Language>

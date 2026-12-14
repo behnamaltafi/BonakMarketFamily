@@ -10,6 +10,10 @@ internal sealed record CheckoutDraft(Guid Id, int Revision, string CartRevision,
     CheckoutPaymentOptionDto? Payment = null, string? PreparedCartFingerprint = null,
     int? DeliverySlotId = null, int? DeliveryReservationId = null, int? DeliveryReservationVersion = null)
 {
+    // Null preserves the existing browser fallback for drafts without an explicit selection.
+    public CheckoutAttributeChoice[]? AttributeChoices { get; init; }
+    public string? AttributeConfigurationRevision { get; init; }
+
     public static CheckoutDraft Create(string cartRevision, DateTime now) =>
         new(Guid.NewGuid(), 1, cartRevision, now.AddMinutes(30));
 

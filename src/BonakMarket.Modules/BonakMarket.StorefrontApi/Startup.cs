@@ -42,6 +42,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<CheckoutAddressChecks>();
         services.AddScoped<CheckoutSessionState>();
         services.AddScoped<CheckoutOptions>();
+        services.AddScoped<CheckoutAttributeOptions>();
         services.AddScoped<CheckoutDeliveryService>();
         services.AddScoped<OfflineCheckoutEligibility>();
         services.AddScoped<GuestCartService>();

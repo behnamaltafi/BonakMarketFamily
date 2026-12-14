@@ -359,6 +359,17 @@ public class SwaggerContractTests
         var page = storefront.Components.Schemas["ProductDtoPageDto"];
         Assert.That(page.Required, Is.SupersetOf(new[] { "items", "page", "pageSize", "totalCount", "totalPages", "hasNextPage", "hasPreviousPage" }));
         Assert.That(storefront.Components.Schemas["ProductDto"].Required, Does.Contain("name").And.Contain("allowedQuantities"));
+        var attributes = storefront.Paths["/api/storefront/v1/checkout/sessions/{id}/attributes"].Operations;
+        foreach (var verb in new[] { OperationType.Get, OperationType.Put })
+        {
+            var operation = attributes[verb];
+            Assert.That(operation.Security.Any(s => s.Count == 0), Is.False);
+            Assert.That(operation.Security.SelectMany(s => s.Keys).Select(k => k.Reference.Id), Is.EquivalentTo(new[] { "Bearer" }));
+            Assert.That(operation.Responses.Keys, Does.Contain("200").And.Contain("409"));
+        }
+        Assert.That(attributes[OperationType.Get].RequestBody, Is.Null);
+        Assert.That(storefront.Components.Schemas["CheckoutAttributesDto"].Properties.Keys,
+            Is.EquivalentTo(new[] { "revision", "configurationRevision", "isComplete", "attributes" }));
         Assert.That(storefront.Components.Schemas["CheckoutSessionDto"].Properties["status"].Enum, Is.Not.Empty);
         foreach (var name in new[] { "CheckoutSessionDto", "CheckoutConfirmationDto", "StorefrontPaymentDto" })
             Assert.That(storefront.Components.Schemas[name].Properties["nextAction"].Enum, Is.Not.Empty, name);

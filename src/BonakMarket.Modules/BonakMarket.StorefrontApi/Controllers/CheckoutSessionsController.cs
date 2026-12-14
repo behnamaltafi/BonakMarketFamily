@@ -34,7 +34,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
     ICurrencyService currencies, ILogger<CheckoutSessionsController> logger,
     CheckoutDraftStore drafts, CheckoutSessionState sessionState, CheckoutOptions checkoutOptions,
     CheckoutAddressChecks addressChecks, OfflineCheckoutEligibility offlineEligibility,
-    CheckoutAttemptStore attempts, CheckoutDeliveryService deliveryScheduling, ILocalizationService? localization = null) : StorefrontController
+    CheckoutAttemptStore attempts, CheckoutDeliveryService deliveryScheduling, CheckoutAttributeOptions checkoutAttributes,
+    ILocalizationService? localization = null) : StorefrontController
 {
     private const int RevisionConflict = 409;
     private bool NativeCheckoutEnabled => db.DataProvider.ProviderType == DbSystemType.SqlServer;
@@ -262,6 +263,62 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         return options?.Count(x => CheckoutOptions.MatchesSelectedShipping(draft.Shipping, x.Id, x.Provider, x.Rate)) == 1;
     }
 
+    /// <summary>Reads supported native checkout options, including an admin-configured paper invoice choice.</summary>
+    [HttpGet("{id:guid}/attributes")]
+    public async Task<ActionResult<CheckoutAttributesDto>> Attributes(Guid id, CancellationToken ct)
+    {
+        var loaded = await LoadCurrent(id, null, ct);
+        if (loaded.Error != null) return loaded.Error;
+        var options = await checkoutAttributes.ReadAsync(loaded.Native!, loaded.Draft!);
+        return options == null ? AttributeError(409, "checkout_attributes_unsupported") : Ok(options);
+    }
+
+    /// <summary>Replaces provisional selections using current native IDs and both revisions.</summary>
+    [HttpPut("{id:guid}/attributes")]
+    public async Task<ActionResult<CheckoutAttributesDto>> SetAttributes(Guid id, [FromBody] CheckoutAttributesRequest input, CancellationToken ct)
+    {
+        await using var handle = await drafts.AcquireAsync(ct);
+        await request.Customer.GenericAttributes.ReloadAsync();
+        var loaded = await LoadCurrent(id, input.Revision, ct);
+        if (loaded.Error != null) return loaded.Error;
+        var draft = loaded.Draft!;
+        var attempt = await attempts.ReadAsync(ct);
+        if (attempt?.SessionId == id || await attempts.OrderExistsAsync(id, ct))
+            return RecoveryRequired(id);
+        if (await attempts.RequiresReconciliationAsync(attempt, ct))
+            return RecoveryRequired(attempt!.SessionId);
+
+        var options = await checkoutAttributes.ReadAsync(loaded.Native!, draft);
+        if (options == null) return AttributeError(409, "checkout_attributes_unsupported");
+        if (options.ConfigurationRevision != input.ConfigurationRevision)
+            return AttributeError(409, "checkout_attributes_changed");
+        if (!CheckoutAttributeOptions.ValidChoices(options.Attributes, input.Choices))
+            return AttributeError(422, "checkout_attributes_invalid");
+
+        if (draft.AttributeConfigurationRevision == input.ConfigurationRevision &&
+            CheckoutAttributeOptions.SameChoices(draft.AttributeChoices, input.Choices))
+            return Ok(options);
+
+        // Invalidate downstream choices and release any provisional delivery hold.
+        if (!await deliveryScheduling.ReleaseAsync(draft, ct)) return Error(409, "delivery_reservation_conflict");
+        var next = draft.WithAddresses(draft.BillingAddressId, draft.ShippingAddressId,
+            draft.BillingFingerprint, draft.ShippingFingerprint) with
+        {
+            AttributeChoices = input.Choices.OrderBy(x => x.AttributeId).ThenBy(x => x.ValueId).ToArray(),
+            AttributeConfigurationRevision = input.ConfigurationRevision
+        };
+        next = next.Advance();
+        await drafts.SaveAsync(next, ct);
+        return Ok(CheckoutAttributeOptions.ProjectSelections(options, next));
+    }
+
+    private ObjectResult AttributeError(int status, string code)
+    {
+        var problem = new ProblemDetails { Status = status, Title = localization?.GetResource("Plugins.StorefrontApi.Errors." + code) ?? code };
+        problem.Extensions["code"] = code;
+        return new ObjectResult(problem) { StatusCode = status, ContentTypes = { "application/problem+json" } };
+    }
+
     [HttpGet("{id:guid}/payment-methods")]
     public async Task<ActionResult<IReadOnlyList<CheckoutPaymentOptionDto>>> PaymentMethods(Guid id, CancellationToken ct)
     {
@@ -335,6 +392,13 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
             if (matches.Count != 1) return Error(409, "shipping_rate_changed");
             selected = matches[0];
         }
+        CheckoutAttributeSelection? attributeSelection = null;
+        if (draft.AttributeChoices != null)
+        {
+            attributeSelection = await checkoutAttributes.CreateSelectionAsync(native, draft);
+            if (attributeSelection == null) return AttributeError(409, "checkout_attributes_changed");
+        }
+
         // Attach only previously validated customer-owned addresses through the tracked context.
         var customer = request.Customer;
         customer.BillingAddress = billing == null ? null : await db.Set<Address>().FirstAsync(x => x.Id == billing.Id, ct);
@@ -344,6 +408,8 @@ public sealed class CheckoutSessionsController(SmartDbContext db, StorefrontRequ
         ga.OfferedShippingOptions = selected == null ? null : new List<ShippingOption> { selected };
         ga.SelectedPaymentMethod = draft.Payment.SystemName;
         ga.CheckoutOrderData = null;
+        if (attributeSelection != null)
+            ga.CheckoutAttributes = attributeSelection;
         var next = (draft with { PreparedCartFingerprint = await sessionState.RawCartFingerprint(ct) }).Advance();
         await drafts.SaveAsync(next, ct);
         return Ok(new CheckoutReviewPreparedDto(next.Id, next.Revision));

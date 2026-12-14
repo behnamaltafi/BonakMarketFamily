@@ -1,5 +1,4 @@
 #nullable enable
-using BonakMarket.Core.Checkout.Attributes;
 using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Checkout.Orders;
 using BonakMarket.Core.Checkout.Orders.Handlers;
@@ -11,7 +10,7 @@ using BonakMarket.StorefrontApi.Security;
 namespace BonakMarket.StorefrontApi.Services;
 
 public sealed class OfflineCheckoutEligibility(StorefrontRequestContext request, ShoppingCartSettings cartSettings,
-    ICheckoutFactory checkoutFactory, ICheckoutAttributeMaterializer checkoutAttributes, IPaymentService payments)
+    ICheckoutFactory checkoutFactory, CheckoutAttributeOptions checkoutAttributes, IPaymentService payments)
 {
     internal async Task<bool> SupportsAsync(ShoppingCart native, CheckoutDraft draft)
     {
@@ -26,7 +25,7 @@ public sealed class OfflineCheckoutEligibility(StorefrontRequestContext request,
             typeof(PaymentMethodHandler), typeof(ConfirmHandler) };
         if (!checkoutFactory.GetCheckoutSteps().Select(x => x.Handler.Metadata.HandlerType).SequenceEqual(handlers))
             return false;
-        if ((await checkoutAttributes.GetCheckoutAttributesAsync(native, request.StoreId)).Count > 0) return false;
+        if (!await checkoutAttributes.SupportsDraftAsync(native, draft)) return false;
         if (draft.Payment == null) return false;
         var provider = await payments.LoadPaymentProviderBySystemNameAsync(draft.Payment.SystemName, true, request.StoreId);
         return provider != null && !provider.Value.RequiresInteraction && !provider.Value.RequiresConfirmation &&

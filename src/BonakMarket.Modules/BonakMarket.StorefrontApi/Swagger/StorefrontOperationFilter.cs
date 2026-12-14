@@ -177,6 +177,12 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             operation.Summary = "Abandon current checkout";
             operation.Description = "Requires current revision. Releases only the provisional delivery hold; never abandons an unresolved durable placement or cancels an order. Returns 204.";
         }
+        else if (route.StartsWith("checkout/sessions/") && route.EndsWith("/attributes"))
+        {
+            operation.Description = method == "GET"
+                ? "Reads native zero-price, zero-weight list options before review. A paper invoice is configured in native checkout attributes. Use configurationRevision and revision from the response. Unsupported controls or rule-based options require browser checkout."
+                : "Replace all supported choices before review, including the explicit yes/no invoice choice. Send both revisions and only returned attribute/value IDs. A changed selection clears shipping, payment and any delivery hold; retrieve the session and use its current revision. A stale configuration returns 409.";
+        }
         else if (route.StartsWith("checkout/sessions/") && route.EndsWith("/review"))
         {
             operation.Summary = method == "POST" ? "Prepare native review" : "Read fresh checkout review";

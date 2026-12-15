@@ -17,13 +17,12 @@ internal static class CustomerFieldErrors
     internal static void Add(ProblemDetails problem, HttpContext http, string code, bool persian)
     {
         var action = http.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
-        bool storefront = http.Request.Path.StartsWithSegments("/api/storefront/v1");
         if (problem is ValidationProblemDetails validation && validation.Errors.Count > 0)
         {
             var issues = new List<CustomerFieldError>();
             foreach (var (key, errors) in validation.Errors)
             {
-                string field = FieldPath(key, action, storefront, out var property);
+                string field = FieldPath(key, action, out var property);
                 foreach (string error in errors)
                 {
                     string fieldCode = ValidationCode(key, error, property);
@@ -58,12 +57,12 @@ internal static class CustomerFieldErrors
             return;
 
         // A saved selection can fail validation without any corresponding input on the current action.
-        string fieldName = FieldPath(target, action, storefront, out _);
+        string fieldName = FieldPath(target, action, out _);
         if (fieldName != "$")
             problem.Extensions["fieldErrors"] = new[] { new CustomerFieldError(fieldName, code, CustomerErrorMessages.Get(code, persian)) };
     }
 
-    private static string FieldPath(string key, ControllerActionDescriptor action, bool storefront, out PropertyInfo property)
+    private static string FieldPath(string key, ControllerActionDescriptor action, out PropertyInfo property)
     {
         property = null;
         if (string.IsNullOrEmpty(key) || key == "$")
@@ -72,7 +71,7 @@ internal static class CustomerFieldErrors
         string path = key.StartsWith("$.", StringComparison.Ordinal) ? key[2..] : key;
         string[] parts = path.Split('.');
         if (action == null)
-            return string.Join(".", storefront ? parts.Select(JsonNamingPolicy.CamelCase.ConvertName) : parts);
+            return string.Join(".", parts.Select(JsonNamingPolicy.CamelCase.ConvertName));
 
         foreach (var parameter in action.Parameters)
         {
@@ -88,7 +87,7 @@ internal static class CustomerFieldErrors
                 return bindingName;
 
             var segments = prefixed && parts.Length > 1 ? parts[1..] : parts;
-            string field = ResolvePath(parameter.ParameterType, segments, storefront, out property);
+            string field = ResolvePath(parameter.ParameterType, segments, out property);
             if (field != null)
                 return field;
         }
@@ -97,7 +96,7 @@ internal static class CustomerFieldErrors
         return "$";
     }
 
-    private static string ResolvePath(Type type, string[] segments, bool storefront, out PropertyInfo property)
+    private static string ResolvePath(Type type, string[] segments, out PropertyInfo property)
     {
         property = null;
         var names = new string[segments.Length];
@@ -114,7 +113,7 @@ internal static class CustomerFieldErrors
                 return null;
 
             names[i] = property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ??
-                (storefront ? JsonNamingPolicy.CamelCase.ConvertName(property.Name) : property.Name);
+                JsonNamingPolicy.CamelCase.ConvertName(property.Name);
             type = property.PropertyType;
             if (bracket >= 0)
             {

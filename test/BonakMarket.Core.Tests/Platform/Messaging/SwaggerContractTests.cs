@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using System.Collections.Generic;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -24,6 +25,9 @@ using NUnit.Framework;
 using BonakMarket.Identity.Controllers;
 using BonakMarket.Identity.Models;
 using BonakMarket.Identity.Swagger;
+using BonakMarket.Identity.Serialization;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.Extensions.Options;
 using BonakMarket.Json;
 using BonakMarket.StorefrontApi.Controllers;
 using BonakMarket.StorefrontApi.Swagger;
@@ -131,6 +135,48 @@ public class SwaggerContractTests
         Assert.That(fileContext.Result, Is.SameAs(file));
     }
 
+    [Test]
+    public void Identity_result_filter_changes_only_canonical_success_dto_names()
+    {
+        using var provider = CreateSwaggerProvider(useHostJson: true);
+        var mvc = provider.GetRequiredService<IOptions<MvcOptions>>().Value;
+        var filter = (IResultFilter)mvc.Filters.OfType<ServiceFilterAttribute>()
+            .Single(x => x.ServiceType.Name == "IdentityJsonResponseFilter").CreateInstance(provider);
+        var host = provider.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
+        Assert.That(host.PropertyNamingPolicy, Is.Null);
+        Assert.That(host.PropertyNameCaseInsensitive, Is.False);
+
+        var http = new DefaultHttpContext();
+        http.Request.Path = "/api/identity/v1/me/profile";
+        var descriptor = new ControllerActionDescriptor { ControllerTypeInfo = typeof(ProfileApiController).GetTypeInfo() };
+        var action = new ActionContext(http, new RouteData(), descriptor);
+        var dto = new CustomerProfileDto(1, "user", "First", null, null, null, false, null,
+            new GuildDto(7, "guild", "Guild", true), Array.Empty<string>());
+        var result = new OkObjectResult(dto);
+        filter.OnResultExecuting(new ResultExecutingContext(action, new List<IFilterMetadata>(), result, new object()));
+        var formatter = result.Formatters.OfType<SystemTextJsonOutputFormatter>().Single();
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result.Value, formatter.SerializerOptions));
+        Assert.That(json.RootElement.GetProperty("firstName").GetString(), Is.EqualTo("First"));
+        Assert.That(json.RootElement.TryGetProperty("FirstName", out _), Is.False);
+        Assert.That(json.RootElement.GetProperty("guild").GetProperty("isActive").GetBoolean(), Is.True);
+        Assert.That(json.RootElement.TryGetProperty("lastName", out _), Is.False);
+        Assert.That(json.RootElement.TryGetProperty("profileRequired", out _), Is.True);
+
+        var error = new BadRequestObjectResult(new ProblemDetails { Status = 400 });
+        filter.OnResultExecuting(new ResultExecutingContext(action, new List<IFilterMetadata>(), error, new object()));
+        Assert.That(error.Formatters, Is.Empty);
+
+        var empty = new NoContentResult();
+        var emptyContext = new ResultExecutingContext(action, new List<IFilterMetadata>(), empty, new object());
+        filter.OnResultExecuting(emptyContext);
+        Assert.That(emptyContext.Result, Is.SameAs(empty));
+
+        http.Request.Path = "/sms-login/account/profile";
+        var legacy = new OkObjectResult(dto);
+        filter.OnResultExecuting(new ResultExecutingContext(action, new List<IFilterMetadata>(), legacy, new object()));
+        Assert.That(legacy.Formatters, Is.Empty);
+    }
+
     private static ServiceProvider CreateSwaggerProvider(bool useHostJson = false)
     {
         var services = new ServiceCollection();
@@ -157,6 +203,7 @@ public class SwaggerContractTests
                 [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Basic" } }] = Array.Empty<string>()
             });
         });
+        services.AddIdentityJson();
         services.AddIdentitySwagger();
         services.AddStorefrontSwagger();
 
@@ -240,18 +287,23 @@ public class SwaggerContractTests
 
         var identity = swagger.GetSwagger("identity");
         var address = identity.Components.Schemas["AddressUpdateRequest"];
-        Assert.That(identity.Components.Schemas["MobileSmsSignInResponse"].Required, Does.Contain("AccessToken"));
+        Assert.That(identity.Components.Schemas["MobileSmsSignInResponse"].Required, Does.Contain("accessToken"));
         Assert.That(identity.Components.Schemas["IdentityTokenResponse"].Required, Does.Contain("accessToken"));
-        Assert.That(address.Required, Is.EquivalentTo(new[] { "FirstName", "LastName", "StateProvinceId" }));
+        Assert.That(address.Required, Is.EquivalentTo(new[] { "firstName", "lastName", "stateProvinceId" }));
         Assert.That(address.Required.All(name => !address.Properties[name].Nullable), Is.True);
-        Assert.That(address.Properties["FirstName"].MinLength, Is.EqualTo(1));
-        Assert.That(address.Properties["LastName"].MinLength, Is.EqualTo(1));
-        Assert.That(address.Properties["StateProvinceId"].Minimum, Is.EqualTo(1));
-        Assert.That(address.Properties["CityId"].Nullable, Is.True);
-        var guildAlternatives = identity.Components.Schemas["CustomerProfileDto"].Properties["Guild"].OneOf;
+        Assert.That(address.Properties["firstName"].MinLength, Is.EqualTo(1));
+        Assert.That(address.Properties["lastName"].MinLength, Is.EqualTo(1));
+        Assert.That(address.Properties["stateProvinceId"].Minimum, Is.EqualTo(1));
+        Assert.That(address.Properties["cityId"].Nullable, Is.True);
+        var guildAlternatives = identity.Components.Schemas["CustomerProfileDto"].Properties["guild"].OneOf;
         Assert.That(guildAlternatives.Any(x => x.Reference?.Id == "GuildDto"), Is.True);
         Assert.That(guildAlternatives.Any(x => x.Nullable && x.Enum.Single() is OpenApiNull), Is.True);
         Assert.That(identity.Paths["/api/identity/v1/auth/logout"].Operations[OperationType.Post].RequestBody.Required, Is.False);
+        foreach (var schema in identity.Components.Schemas.Values)
+        {
+            Assert.That(schema.Properties.Keys.All(name => name == JsonNamingPolicy.CamelCase.ConvertName(name)), Is.True);
+            Assert.That(schema.Required, Is.SubsetOf(schema.Properties.Keys));
+        }
     }
 
     [Test]

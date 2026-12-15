@@ -11,10 +11,16 @@ read code rather than interpreting title/detail. An example:
 ```json
 {"status":422,"title":"cart_validation_failed","code":"cart_validation_failed","traceId":"...","warnings":["..."]}
 ```
-Successful responses and legacy /api/sms-login aliases keep their previous bodies.
+Successful canonical DTO responses use camelCase; non-canonical MVC and integration routes retain their own contracts.
 The filter handles MVC action and short-circuit results; unhandled exceptions, unmatched routes and reverse-proxy
 errors are outside this contract until their runtime behavior is verified. Do not retry mutations automatically.
 On a 401 from an access-token request, coordinate refresh once; on invalid_refresh_token return to login.
+
+## Identity JSON casing migration (P2)
+
+Identity v1 and Storefront v1 now use camelCase JSON DTO responses. Identity accepts both PascalCase and camelCase request bodies; use camelCase for new clients. Existing Identity response names such as AccessToken, ProfileRequired, FirstName, Items and StateProvinceId become accessToken, profileRequired, firstName, items and stateProvinceId. Refresh already uses camelCase and is unchanged. The change covers nested DTOs, OTP, profile, phone security, guilds, addresses and public locations.
+
+This is a breaking response-casing change for existing PascalCase consumers. Update their response mappings and regenerate any existing client types from the updated Identity Swagger before deploying. Coordinate the frontend and backend release; do not emit duplicate PascalCase/camelCase fields. Preserve response values, null omission, dictionary keys, HTTP statuses, routes, tokens, existing errors dictionary and localization. The additive fieldErrors field uses canonical camelCase paths; header names stay as documented. MVC, admin and OData keep native formatting. No new SDK or generator is part of this change.
 
 ## Pagination
 Paged canonical responses have items, page, pageSize, totalCount, totalPages, hasNextPage, hasPreviousPage.

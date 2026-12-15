@@ -54,10 +54,10 @@ public sealed class CustomerApiFieldErrorTests
             "variants[2].valueId", "out_of_range");
     }
 
-    /// <summary>Identity keeps its wire casing and distinguishes fields from account-level issues.</summary>
-    [TestCase("nationalCode", "invalid_national_code", "NationalCode", "invalid_national_code")]
+    /// <summary>Identity uses camelCase wire names and distinguishes fields from account-level issues.</summary>
+    [TestCase("nationalCode", "invalid_national_code", "nationalCode", "invalid_national_code")]
     [TestCase("username", "username_must_match_verified_phone", "$", "username_must_match_verified_phone")]
-    [TestCase("email", "private validator text", "Email", "invalid_value")]
+    [TestCase("email", "private validator text", "email", "invalid_value")]
     public void Profile_issues_map_to_the_existing_request(string key, string error, string field, string code)
     {
         var problem = new ValidationProblemDetails(new Dictionary<string, string[]> { [key] = [error] }) { Status = 422 };

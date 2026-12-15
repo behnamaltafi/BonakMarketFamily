@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BonakMarket.Identity.CustomerApi;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
@@ -30,6 +31,10 @@ internal sealed class IdentityOperationFilter : IOperationFilter
             route.StartsWith("me/") ? "Profile" : "Authentication" } };
         operation.OperationId = "Identity_" + method + "_" + route.Replace('/', '_');
         operation.Security = new List<OpenApiSecurityRequirement>();
+        foreach (var parameter in operation.Parameters.Where(x => x.In == ParameterLocation.Query))
+        {
+            parameter.Name = JsonNamingPolicy.CamelCase.ConvertName(parameter.Name);
+        }
         if (privateAccount || logout)
         {
             operation.Security.Add(Requirement("Bearer"));
@@ -47,7 +52,7 @@ internal sealed class IdentityOperationFilter : IOperationFilter
         }
         else if (logout)
         {
-            operation.Description = "Send a valid Bearer access token with no body, OR omit Authorization and send the current RefreshToken in the JSON body. Never send both. Revokes only the current API session; MVC cookies are unaffected.";
+            operation.Description = "Send a valid Bearer access token with no body, OR omit Authorization and send the current refreshToken in the JSON body. Never send both. Revokes only the current API session; MVC cookies are unaffected.";
         }
         else if (refresh)
         {

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using BonakMarket.Identity.Models;
 using Microsoft.OpenApi.Any;
@@ -7,7 +8,7 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace BonakMarket.Identity.Swagger;
 
-/// <summary>Describes the existing Identity JSON property names and optional profile and address data.</summary>
+/// <summary>Describes Identity JSON camelCase property names and optional profile and address data.</summary>
 internal sealed class IdentitySchemaFilter : ISchemaFilter
 {
     public void Apply(OpenApiSchema schema, SchemaFilterContext context)
@@ -28,12 +29,22 @@ internal sealed class IdentitySchemaFilter : ISchemaFilter
         var nullability = new NullabilityInfoContext();
         foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
         {
-            string key = property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? property.Name;
-            string name = schema.Properties.Keys.FirstOrDefault(x => string.Equals(x, key, StringComparison.OrdinalIgnoreCase));
+            string key = property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ??
+                JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+            string name = schema.Properties.Keys.FirstOrDefault(x =>
+                string.Equals(x, property.Name, StringComparison.OrdinalIgnoreCase) || x == key);
             if (name == null)
                 continue;
 
             var value = schema.Properties[name];
+            if (name != key)
+            {
+                schema.Properties.Remove(name);
+                schema.Properties.Add(key, value);
+                if (schema.Required.Remove(name))
+                    schema.Required.Add(key);
+                name = key;
+            }
             var state = nullability.Create(property).ReadState;
             // CustomerAddressService.SaveAsync enforces these fields independently of store settings.
             if (address && property.Name is nameof(AddressUpdateRequest.FirstName) or nameof(AddressUpdateRequest.LastName))

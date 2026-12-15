@@ -17,6 +17,7 @@ using BonakMarket.Core.Security;
 using BonakMarket.Core.Stores;
 using BonakMarket.Engine.Modularity;
 using BonakMarket.Identity.Controllers;
+using BonakMarket.Identity.Configuration;
 using BonakMarket.Identity.Filters;
 using BonakMarket.Identity.Security;
 using BonakMarket.Identity.Serialization;
@@ -108,6 +109,9 @@ public sealed class CustomerApiHttpContractTests
         otp.Setup(x => x.IsEnabledAsync()).ReturnsAsync(true);
         otp.Setup(x => x.RequestMobileChallengeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OtpFlowException("otp_resend_too_soon", 37));
+        otp.Setup(x => x.RequestMobileChallengeAsync("+989121234567", It.IsAny<CancellationToken>()))
+            .ReturnsAsync("test-challenge");
+        otp.Setup(x => x.GetOtpSettingsAsync()).ReturnsAsync(new CustomerIdentitySettings());
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(x => x.AuthorizeAsync(It.IsAny<string>(), customer, false)).ReturnsAsync(true);
         var notifications = new Mock<ICustomerNotificationService>();
@@ -147,6 +151,18 @@ public sealed class CustomerApiHttpContractTests
         Assert.That(count.GetProperty("unreadCount").GetInt32(), Is.EqualTo(3));
     }
 
+    /// <summary>Checks the actual OTP success response and both request spellings under native host JSON settings.</summary>
+    [TestCase("""{"Phone":"09121234567"}""")]
+    [TestCase("""{"phone":"09121234567"}""")]
+    public async Task Otp_challenge_uses_camel_case_for_both_input_spellings(string input)
+    {
+        var body = await SendAsync("/api/identity/v1/auth/sms/request", 200, json: input);
+        Assert.That(body.EnumerateObject().Select(x => x.Name),
+            Is.EquivalentTo(new[] { "challengeId", "expiresIn", "resendAfter", "maskedPhone" }));
+        Assert.That(body.GetProperty("challengeId").GetString(), Is.EqualTo("test-challenge"));
+        Assert.That(body.GetProperty("expiresIn").GetInt32(), Is.EqualTo(300));
+    }
+
     /// <summary>Verifies action, authorization filter, bearer and guest middleware error responses.</summary>
     [Test]
     public async Task Authentication_failures_preserve_their_specific_codes()
@@ -168,7 +184,7 @@ public sealed class CustomerApiHttpContractTests
         var problem = await SendAsync("/api/identity/v1/auth/sms/request", 400, "invalid_phone",
             json: """{"Phone":"invalid"}""", language: language, acceptLanguage: acceptLanguage);
         var field = problem.GetProperty("fieldErrors").EnumerateArray().Single();
-        Assert.That(field.GetProperty("field").GetString(), Is.EqualTo("Phone"));
+        Assert.That(field.GetProperty("field").GetString(), Is.EqualTo("phone"));
         Assert.That(field.GetProperty("code").GetString(), Is.EqualTo("invalid_phone"));
         Assert.That(field.GetProperty("message").GetString(), Is.EqualTo(problem.GetProperty("message").GetString()));
     }
@@ -208,7 +224,7 @@ public sealed class CustomerApiHttpContractTests
     }
 
     /// <summary>Checks body and query binding, original errors, stable field codes and translated messages.</summary>
-    [TestCase(Refresh, "RefreshToken", "required")]
+    [TestCase(Refresh, "refreshToken", "required")]
     [TestCase(Notifications + "?page=0", "page", "out_of_range")]
     public async Task Validation_uses_wire_names_and_stable_codes_in_both_languages(string path, string field, string code)
     {

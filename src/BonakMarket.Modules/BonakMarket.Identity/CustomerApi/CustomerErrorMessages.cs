@@ -25,20 +25,38 @@ internal static class CustomerErrorMessages
 
     internal static bool UsePersian(HttpRequest request)
     {
-        // Respect quality weights and consider only the languages supported by the customer API.
-        if (StringWithQualityHeaderValue.TryParseList(request.Headers.AcceptLanguage, out var languages))
+        bool fallback = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa";
+        if (!StringWithQualityHeaderValue.TryParseList(request.Headers.AcceptLanguage, out var languages))
+            return fallback;
+
+        // A specific language takes precedence over a wildcard, including an explicit exclusion (q=0).
+        double? fa = null, en = null, wildcard = null;
+        bool? first = null;
+        foreach (var language in languages.OrderByDescending(x => x.Quality ?? 1))
         {
-            foreach (var language in languages.Where(x => x.Quality != 0).OrderByDescending(x => x.Quality ?? 1))
+            string tag = language.Value.Value;
+            if (tag.Equals("fa", StringComparison.OrdinalIgnoreCase) || tag.StartsWith("fa-", StringComparison.OrdinalIgnoreCase))
             {
-                string tag = language.Value.Value;
-                if (tag.Equals("fa", StringComparison.OrdinalIgnoreCase) || tag.StartsWith("fa-", StringComparison.OrdinalIgnoreCase))
-                    return true;
-                if (tag.Equals("en", StringComparison.OrdinalIgnoreCase) || tag.StartsWith("en-", StringComparison.OrdinalIgnoreCase))
-                    return false;
+                fa ??= language.Quality ?? 1;
+                first ??= true;
+            }
+            else if (tag.Equals("en", StringComparison.OrdinalIgnoreCase) || tag.StartsWith("en-", StringComparison.OrdinalIgnoreCase))
+            {
+                en ??= language.Quality ?? 1;
+                first ??= false;
+            }
+            else if (tag == "*")
+            {
+                wildcard ??= language.Quality ?? 1;
             }
         }
 
-        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa";
+        double persianQuality = fa ?? wildcard ?? (en == 0 ? 1 : 0);
+        double englishQuality = en ?? wildcard ?? (fa == 0 ? 1 : 0);
+        if (persianQuality != englishQuality)
+            return persianQuality > englishQuality;
+
+        return persianQuality > 0 && first.HasValue ? first.Value : fallback;
     }
 
     private static FrozenDictionary<string, string> Read(string culture)

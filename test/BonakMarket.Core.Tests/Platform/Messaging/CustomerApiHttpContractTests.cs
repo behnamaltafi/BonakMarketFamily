@@ -153,6 +153,22 @@ public sealed class CustomerApiHttpContractTests
         await SendAsync("/api/storefront/v1/cart", 401, "guest_cart_token_required", language: "fa");
     }
 
+    /// <summary>Specific language preferences govern both top-level and field messages.</summary>
+    [TestCase("en-US;q=0.3, fa-IR;q=0.9", "fa")]
+    [TestCase("fa;q=0, *;q=1", "en")]
+    [TestCase("en;q=0", "fa")]
+    [TestCase("fa;q=0", "en")]
+    [TestCase("fr, en-GB", "en")]
+    public async Task Language_preferences_apply_to_business_field_errors(string acceptLanguage, string language)
+    {
+        var problem = await SendAsync("/api/identity/v1/auth/sms/request", 400, "invalid_phone",
+            json: """{"Phone":"invalid"}""", language: language, acceptLanguage: acceptLanguage);
+        var field = problem.GetProperty("fieldErrors").EnumerateArray().Single();
+        Assert.That(field.GetProperty("field").GetString(), Is.EqualTo("Phone"));
+        Assert.That(field.GetProperty("code").GetString(), Is.EqualTo("invalid_phone"));
+        Assert.That(field.GetProperty("message").GetString(), Is.EqualTo(problem.GetProperty("message").GetString()));
+    }
+
     /// <summary>Quota responses keep the documented delay in both the HTTP header and JSON.</summary>
     [Test]
     public async Task Sms_limit_preserves_retry_metadata()
@@ -198,14 +214,14 @@ public sealed class CustomerApiHttpContractTests
     }
 
     private async Task<JsonElement> SendAsync(string path, int status, string code = null,
-        string bearer = null, string json = null, string language = "en")
+        string bearer = null, string json = null, string language = "en", string acceptLanguage = null)
     {
         using var request = new HttpRequestMessage(json == null ? HttpMethod.Get : HttpMethod.Post, path);
         if (json != null)
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         if (bearer != null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-        request.Headers.AcceptLanguage.ParseAdd(language);
+        request.Headers.AcceptLanguage.ParseAdd(acceptLanguage ?? language);
         using var response = await _client.SendAsync(request);
         Assert.That((int)response.StatusCode, Is.EqualTo(status), path);
         string mediaType = status >= 400 ? "application/problem+json" : "application/json";

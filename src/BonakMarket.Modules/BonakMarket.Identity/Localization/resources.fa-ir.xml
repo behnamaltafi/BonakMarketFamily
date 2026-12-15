@@ -277,6 +277,7 @@
     <LocaleResource Name="ApiErrors.subscription_not_found"><Value>این اعلان موجودی پیدا نشد.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.unsupported_required_attribute"><Value>انتخاب یکی از ویژگی‌های الزامی کالا در این بخش ممکن نیست.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.username_conflict"><Value>این نام کاربری قابل استفاده نیست.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.username_must_match_verified_phone"><Value>نام کاربری باید با شمارهٔ همراه تأییدشدهٔ شما یکسان باشد.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.validation_failed"><Value>لطفاً اطلاعات واردشده را بررسی کنید.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.wishlist_empty"><Value>فهرست علاقه‌مندی‌های شما خالی است.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.wishlist_sharing_disabled"><Value>اشتراک‌گذاری فهرست علاقه‌مندی‌ها غیرفعال است.</Value></LocaleResource>

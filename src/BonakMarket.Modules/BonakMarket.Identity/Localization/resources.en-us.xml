@@ -277,6 +277,7 @@
     <LocaleResource Name="ApiErrors.subscription_not_found"><Value>We couldn’t find this stock alert.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.unsupported_required_attribute"><Value>A required product option cannot be selected here.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.username_conflict"><Value>This username is unavailable.</Value></LocaleResource>
+    <LocaleResource Name="ApiErrors.username_must_match_verified_phone"><Value>Your username must match your verified phone number.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.validation_failed"><Value>Please check the information you entered.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.wishlist_empty"><Value>Your wishlist is empty.</Value></LocaleResource>
     <LocaleResource Name="ApiErrors.wishlist_sharing_disabled"><Value>Wishlist sharing is disabled.</Value></LocaleResource>

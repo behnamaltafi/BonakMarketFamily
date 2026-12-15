@@ -259,6 +259,22 @@ public class SwaggerContractTests
         var identity = swagger.GetSwagger("identity");
         var storefront = swagger.GetSwagger("storefront");
 
+        var catalog = (OpenApiObject)identity.Extensions["x-error-catalog"];
+        var storefrontCatalog = (OpenApiObject)storefront.Extensions["x-error-catalog"];
+        Assert.That(storefrontCatalog.Keys, Is.EquivalentTo(catalog.Keys));
+        Assert.That(swagger.GetSwagger("catalog1").Extensions.ContainsKey("x-error-catalog"), Is.False);
+        foreach (var (code, entry) in catalog)
+        {
+            var messages = (OpenApiObject)entry;
+            string english = ((OpenApiString)messages["en"]).Value;
+            string persian = ((OpenApiString)messages["fa"]).Value;
+            Assert.That(english, Is.Not.Null.And.Not.Empty, code);
+            Assert.That(persian, Is.Not.Null.And.Not.Empty.And.Not.EqualTo(english), code);
+            var storefrontMessages = (OpenApiObject)storefrontCatalog[code];
+            Assert.That(((OpenApiString)storefrontMessages["fa"]).Value, Is.EqualTo(persian), code);
+            Assert.That(((OpenApiString)storefrontMessages["en"]).Value, Is.EqualTo(english), code);
+        }
+
         static string[] Codes(OpenApiResponse response) =>
             ((OpenApiArray)response.Extensions["x-error-codes"]).Cast<OpenApiString>().Select(x => x.Value).ToArray();
 
@@ -277,10 +293,16 @@ public class SwaggerContractTests
 
                 var codes = Codes(response);
                 Assert.That(codes, Is.Not.Empty.And.Unique, path.Key);
+                Assert.That(codes, Is.SubsetOf(catalog.Keys), path.Key);
                 Assert.That(codes.All(x => response.Description.Contains(x)), Is.True, path.Key);
                 var problem = response.Content["application/problem+json"];
                 if (problem.Example is OpenApiObject example)
-                    Assert.That(codes, Does.Contain(((OpenApiString)example["code"]).Value), path.Key);
+                {
+                    string exampleCode = ((OpenApiString)example["code"]).Value;
+                    Assert.That(codes, Does.Contain(exampleCode), path.Key);
+                    var messages = (OpenApiObject)catalog[exampleCode];
+                    Assert.That(((OpenApiString)example["message"]).Value, Is.EqualTo(((OpenApiString)messages["en"]).Value), path.Key);
+                }
             }
         }
 

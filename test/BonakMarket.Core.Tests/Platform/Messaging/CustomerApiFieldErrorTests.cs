@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Text.Json;
+using BonakMarket.Identity.Filters;
+using BonakMarket.Identity.Models;
+using BonakMarket.StorefrontApi.Models;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using NUnit.Framework;
+
+namespace BonakMarket.Core.Tests.Platform.Messaging;
+
+/// <summary>Checks the additive form contract against customer DTOs and their native validators.</summary>
+[TestFixture]
+public sealed class CustomerApiFieldErrorTests
+{
+    /// <summary>Product filter errors retain their legacy text and add camelCase field paths.</summary>
+    [Test]
+    public void Price_validation_preserves_both_legacy_fields()
+    {
+        var request = new ProductSearchRequest { MinPrice = 10, MaxPrice = 5 };
+        var result = request.Validate(new ValidationContext(request)).Single();
+        var errors = result.MemberNames.ToDictionary(x => x, _ => new[] { result.ErrorMessage });
+        var problem = new ValidationProblemDetails(errors) { Status = 400 };
+        var http = Context<ProductSearchRequest>("/api/storefront/v1/products", BindingSource.Query);
+        var normalized = Normalize(http, problem);
+        Assert.That(normalized, Is.SameAs(problem));
+        Assert.That(problem.Errors.Keys, Is.EquivalentTo(new[] { "MinPrice", "MaxPrice" }));
+        Assert.That(problem.Errors["MinPrice"].Single(), Is.EqualTo(result.ErrorMessage));
+        var fields = JsonSerializer.SerializeToElement(problem.Extensions["fieldErrors"]).EnumerateArray().ToArray();
+        Assert.That(fields.Select(x => x.GetProperty("field").GetString()), Is.EquivalentTo(new[] { "minPrice", "maxPrice" }));
+        Assert.That(fields.All(x => x.GetProperty("code").GetString() == "invalid_price_range"), Is.True);
+    }
+
+    /// <summary>Indexed inputs use the validation attributes of the nested property.</summary>
+    [Test]
+    public void Nested_choice_retains_index_and_range_code()
+    {
+        var choice = new VariantChoice { ValueId = 0 };
+        var results = new List<ValidationResult>();
+        Validator.TryValidateProperty(choice.ValueId,
+            new ValidationContext(choice) { MemberName = nameof(choice.ValueId) }, results);
+        var problem = new ValidationProblemDetails(new Dictionary<string, string[]>
+        {
+            ["input.Variants[2].ValueId"] = [results.Single().ErrorMessage]
+        }) { Status = 400 };
+        AssertField(Normalize(Context<AddCartItem>("/api/storefront/v1/cart/items"), problem),
+            "variants[2].valueId", "out_of_range");
+    }
+
+    /// <summary>Identity keeps its wire casing and distinguishes fields from account-level issues.</summary>
+    [TestCase("nationalCode", "invalid_national_code", "NationalCode", "invalid_national_code")]
+    [TestCase("username", "username_must_match_verified_phone", "$", "username_must_match_verified_phone")]
+    [TestCase("email", "private validator text", "Email", "invalid_value")]
+    public void Profile_issues_map_to_the_existing_request(string key, string error, string field, string code)
+    {
+        var problem = new ValidationProblemDetails(new Dictionary<string, string[]> { [key] = [error] }) { Status = 422 };
+        AssertField(Normalize(Context<ProfileUpdateRequest>("/api/identity/v1/me/profile"), problem), field, code);
+        Assert.That(problem.Errors[key].Single(), Is.EqualTo(error));
+    }
+
+    /// <summary>Business codes are mapped only to fields that the action accepts.</summary>
+    [Test]
+    public void Business_errors_respect_the_action_input()
+    {
+        var channel = Context<StockSubscriptionChannelRequest>("/api/storefront/v1/stock-subscriptions/5/channel");
+        AssertField(Normalize(channel, new ProblemDetails { Status = 403, Title = "stock_channel_unavailable" }),
+            "channel", "stock_channel_unavailable");
+        var attributes = Context<CheckoutAttributesRequest>("/api/storefront/v1/checkout/sessions/1/attributes");
+        AssertField(Normalize(attributes, new ProblemDetails { Status = 422, Title = "checkout_attributes_invalid" }),
+            "choices", "checkout_attributes_invalid");
+        var copy = Context<int>("/api/storefront/v1/saved-lists/1/items/2/cart", BindingSource.Path);
+        var result = Normalize(copy, new ProblemDetails { Status = 400, Title = "invalid_variants" });
+        Assert.That(result.Extensions.ContainsKey("fieldErrors"), Is.False);
+    }
+
+    private static DefaultHttpContext Context<T>(string path, BindingSource source = null)
+    {
+        var http = new DefaultHttpContext();
+        http.Request.Path = path;
+        var action = new ControllerActionDescriptor
+        {
+            Parameters = new List<ParameterDescriptor>
+            {
+                new() { Name = "input", ParameterType = typeof(T), BindingInfo = new BindingInfo { BindingSource = source ?? BindingSource.Body } }
+            }
+        };
+        http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(action), path));
+        return http;
+    }
+
+    private static ProblemDetails Normalize(HttpContext http, ProblemDetails problem)
+    {
+        var result = (ObjectResult)CustomerApiProblemFilter.Normalize(new ObjectResult(problem) { StatusCode = problem.Status }, http);
+        return (ProblemDetails)result.Value;
+    }
+
+    private static void AssertField(ProblemDetails problem, string expectedField, string expectedCode)
+    {
+        var field = JsonSerializer.SerializeToElement(problem.Extensions["fieldErrors"]).EnumerateArray().Single();
+        Assert.That(field.GetProperty("field").GetString(), Is.EqualTo(expectedField));
+        Assert.That(field.GetProperty("code").GetString(), Is.EqualTo(expectedCode));
+        Assert.That(field.GetProperty("message").GetString(), Is.Not.Empty.And.Not.Contains("private validator text"));
+    }
+}

@@ -75,7 +75,7 @@ internal sealed class IdentityOperationFilter : IOperationFilter
                 }
             }
             if (route == "me/profile" && method == "PUT")
-                AddResponse(operation, "422", "Profile validation failed. Field errors include account_ineligible, guild_required, guild_invalid, invalid_national_code, field_too_long and username_conflict.");
+                AddResponse(operation, "422", "Profile validation failed. Field errors include account_ineligible, guild_required, guild_invalid, invalid_national_code, field_too_long, username_conflict and username_must_match_verified_phone.");
         }
         if (route == "me/addresses/settings")
             AddResponse(operation, "409", "Address country configuration is missing.");

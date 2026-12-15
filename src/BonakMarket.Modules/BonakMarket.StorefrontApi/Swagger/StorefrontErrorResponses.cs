@@ -36,6 +36,17 @@ internal sealed class StorefrontErrorResponses(OpenApiOperation operation)
             }
         }
 
+        if (action.IsDefined(typeof(CreateGuestCartAttribute), true))
+        {
+            var response = operation.Responses["429"];
+            response.Headers ??= new Dictionary<string, OpenApiHeader>();
+            response.Headers["Retry-After"] = new OpenApiHeader
+            {
+                Description = "Seconds until another guest cart creation attempt.",
+                Schema = new OpenApiSchema { Type = "integer", Minimum = 0 }
+            };
+        }
+
         foreach (var (key, response) in operation.Responses)
         {
             if (!int.TryParse(key, out int status) || status is < 400 or >= 600)
@@ -98,14 +109,6 @@ internal sealed class StorefrontErrorResponses(OpenApiOperation operation)
         }
         if (create || guest || catalog)
             Add(429, "guest_cart_rate_limited");
-        if (create)
-        {
-            operation.Responses["429"].Headers["Retry-After"] = new OpenApiHeader
-            {
-                Description = "Seconds until another guest cart creation attempt.",
-                Schema = new OpenApiSchema { Type = "integer", Minimum = 0 }
-            };
-        }
 
         // GuestCartMiddleware also locks authenticated cart, wishlist, checkout and order mutations.
         if (catalog || guest || merge || (!create && method != "GET" && section is "cart" or "wishlist" or "checkout" or "orders"))

@@ -248,6 +248,9 @@ public class SwaggerContractTests
         Assert.That(address.Properties["LastName"].MinLength, Is.EqualTo(1));
         Assert.That(address.Properties["StateProvinceId"].Minimum, Is.EqualTo(1));
         Assert.That(address.Properties["CityId"].Nullable, Is.True);
+        var guildAlternatives = identity.Components.Schemas["CustomerProfileDto"].Properties["Guild"].OneOf;
+        Assert.That(guildAlternatives.Any(x => x.Reference?.Id == "GuildDto"), Is.True);
+        Assert.That(guildAlternatives.Any(x => x.Nullable && x.Enum.Single() is OpenApiNull), Is.True);
         Assert.That(identity.Paths["/api/identity/v1/auth/logout"].Operations[OperationType.Post].RequestBody.Required, Is.False);
     }
 

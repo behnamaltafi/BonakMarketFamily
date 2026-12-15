@@ -40,6 +40,7 @@ internal static class CustomerFieldErrors
         string target = code switch
         {
             "invalid_phone" => "Phone",
+            "invalid_idempotency_key" => "Idempotency-Key",
             "invalid_code" or "otp_expired" => "Code",
             "checkout_attributes_invalid" => "choices",
             "invalid_return_items" or "return_quantity_exceeded" => "items",
@@ -79,9 +80,12 @@ internal static class CustomerFieldErrors
             if (source == BindingSource.Services || parameter.ParameterType == typeof(CancellationToken))
                 continue;
 
-            bool prefixed = parameter.Name.Equals(parts[0], StringComparison.OrdinalIgnoreCase);
-            if (prefixed && parts.Length == 1 && source != BindingSource.Body && !parameter.ParameterType.IsClass)
-                return parameter.Name;
+            string bindingName = parameter.BindingInfo?.BinderModelName ?? parameter.Name;
+            bool prefixed = parameter.Name.Equals(parts[0], StringComparison.OrdinalIgnoreCase) ||
+                bindingName.Equals(parts[0], StringComparison.OrdinalIgnoreCase);
+            if (prefixed && parts.Length == 1 && source != BindingSource.Body &&
+                (parameter.ParameterType == typeof(string) || !parameter.ParameterType.IsClass))
+                return bindingName;
 
             var segments = prefixed && parts.Length > 1 ? parts[1..] : parts;
             string field = ResolvePath(parameter.ParameterType, segments, storefront, out property);
@@ -102,7 +106,10 @@ internal static class CustomerFieldErrors
             string segment = segments[i];
             int bracket = segment.IndexOf('[');
             string member = bracket < 0 ? segment : segment[..bracket];
-            property = type.GetProperty(member, BindingFlags.Instance | BindingFlags.Public | BindingFlags.IgnoreCase);
+            var properties = type.GetProperties(BindingFlags.Instance | BindingFlags.Public);
+            property = properties.FirstOrDefault(x => string.Equals(
+                x.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name, member, StringComparison.OrdinalIgnoreCase))
+                ?? type.GetProperty(member, BindingFlags.Instance | BindingFlags.Public | BindingFlags.IgnoreCase);
             if (property == null)
                 return null;
 

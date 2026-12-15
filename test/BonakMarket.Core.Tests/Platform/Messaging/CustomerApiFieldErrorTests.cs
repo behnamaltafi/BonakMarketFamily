@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BonakMarket.Identity.Filters;
 using BonakMarket.Identity.Models;
 using BonakMarket.StorefrontApi.Models;
@@ -77,6 +78,30 @@ public sealed class CustomerApiFieldErrorTests
         var copy = Context<int>("/api/storefront/v1/saved-lists/1/items/2/cart", BindingSource.Path);
         var result = Normalize(copy, new ProblemDetails { Status = 400, Title = "invalid_variants" });
         Assert.That(result.Extensions.ContainsKey("fieldErrors"), Is.False);
+    }
+
+    /// <summary>Scalar binding aliases and explicit JSON names are the actual public field paths.</summary>
+    [Test]
+    public void Field_paths_respect_binding_and_json_aliases()
+    {
+        var header = Context<string>("/api/storefront/v1/checkout/sessions/1/confirm", BindingSource.Header);
+        var parameter = header.GetEndpoint().Metadata.GetMetadata<ControllerActionDescriptor>().Parameters.Single();
+        parameter.BindingInfo.BinderModelName = "Idempotency-Key";
+        AssertField(Normalize(header, new ProblemDetails { Status = 400, Title = "invalid_idempotency_key" }),
+            "Idempotency-Key", "invalid_idempotency_key");
+
+        var body = Context<AliasedRequest>("/api/storefront/v1/test");
+        var problem = new ValidationProblemDetails(new Dictionary<string, string[]>
+        {
+            ["$.external_name"] = ["Invalid value."]
+        }) { Status = 400 };
+        AssertField(Normalize(body, problem), "external_name", "invalid_format");
+    }
+
+    private sealed class AliasedRequest
+    {
+        [JsonPropertyName("external_name")]
+        public string Name { get; set; }
     }
 
     private static DefaultHttpContext Context<T>(string path, BindingSource source = null)

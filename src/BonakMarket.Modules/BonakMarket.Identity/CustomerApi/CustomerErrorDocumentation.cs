@@ -19,7 +19,7 @@ internal static class CustomerErrorDocumentation
         }
 
         document.Extensions["x-error-catalog"] = catalog;
-        document.Info.Description += " Send Accept-Language: fa or en for localized errors. " +
+        document.Info.Description += " Send Accept-Language: fa or en for localized errors (Persian by default). " +
             "Use code for decisions, message for display and fieldErrors for forms. " +
             "The root x-error-catalog maps each known code to en and fa messages. " +
             "See x-error-codes on individual responses and allow for new codes.";
@@ -31,7 +31,7 @@ internal static class CustomerErrorDocumentation
         problem.Properties["message"] = new OpenApiSchema
         {
             Type = "string",
-            Description = "Display text selected by Accept-Language (fa or en), defaulting to the current UI language or English."
+            Description = "Display text selected by Accept-Language (fa or en), defaulting to Persian."
         };
         problem.Properties["fieldErrors"] = new OpenApiSchema
         {

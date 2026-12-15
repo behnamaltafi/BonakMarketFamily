@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Globalization;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Net.Http.Headers;
@@ -25,7 +24,7 @@ internal static class CustomerErrorMessages
 
     internal static bool UsePersian(HttpRequest request)
     {
-        bool fallback = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa";
+        const bool fallback = true; // Persian is the customer API default, including before WorkContext is initialized.
         if (!StringWithQualityHeaderValue.TryParseList(request.Headers.AcceptLanguage, out var languages))
             return fallback;
 

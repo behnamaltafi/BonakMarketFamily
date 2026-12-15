@@ -134,10 +134,11 @@ public sealed class CustomerApiHttpContractTests
     }
 
     /// <summary>Both serializers must retain the successful response shape.</summary>
-    [Test]
-    public async Task Successful_responses_match_their_published_schemas()
+    [TestCase("""{"RefreshToken":"valid"}""")]
+    [TestCase("""{"refreshToken":"valid"}""")]
+    public async Task Successful_responses_match_their_published_schemas(string input)
     {
-        var token = await SendAsync(Refresh, 200, json: """{"RefreshToken":"valid"}""");
+        var token = await SendAsync(Refresh, 200, json: input);
         Assert.That(token.GetProperty("expiresIn").GetInt32(), Is.EqualTo(600));
         var count = await SendAsync(Notifications + "/unread-count", 200, bearer: "verified");
         Assert.That(count.GetProperty("unreadCount").GetInt32(), Is.EqualTo(3));
@@ -167,6 +168,21 @@ public sealed class CustomerApiHttpContractTests
         Assert.That(field.GetProperty("field").GetString(), Is.EqualTo("Phone"));
         Assert.That(field.GetProperty("code").GetString(), Is.EqualTo("invalid_phone"));
         Assert.That(field.GetProperty("message").GetString(), Is.EqualTo(problem.GetProperty("message").GetString()));
+    }
+
+    /// <summary>Clients that omit Accept-Language still receive a Persian display message.</summary>
+    [Test]
+    public async Task Missing_language_defaults_to_persian()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Refresh)
+        {
+            Content = new StringContent("""{"RefreshToken":"invalid"}""", Encoding.UTF8, "application/json")
+        };
+        using var response = await _client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var message = _identity.GetProperty("x-error-catalog").GetProperty("invalid_refresh_token").GetProperty("fa");
+        Assert.That(problem.GetProperty("message").GetString(), Is.EqualTo(message.GetString()));
     }
 
     /// <summary>Quota responses keep the documented delay in both the HTTP header and JSON.</summary>

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using BonakMarket.Identity.Models;
+using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -52,9 +53,20 @@ internal sealed class IdentitySchemaFilter : ISchemaFilter
                 schema.Required.Add(name);
                 value.Nullable = false;
             }
-            else if (state == NullabilityState.Nullable && value.Reference == null && !schema.Required.Contains(name))
+            else if (state == NullabilityState.Nullable && !schema.Required.Contains(name))
             {
-                value.Nullable = true;
+                if (value.Reference == null)
+                {
+                    value.Nullable = true;
+                }
+                else
+                {
+                    // A nullable sibling of $ref is ignored in OpenAPI 3.0.
+                    schema.Properties[name] = new OpenApiSchema
+                    {
+                        OneOf = [value, new OpenApiSchema { Type = "object", Nullable = true, Enum = [new OpenApiNull()] }]
+                    };
+                }
             }
         }
     }

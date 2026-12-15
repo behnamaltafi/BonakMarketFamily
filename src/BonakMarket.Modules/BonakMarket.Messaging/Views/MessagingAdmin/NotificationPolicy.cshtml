@@ -101,6 +101,23 @@
                 </div>
             </div>
             <p class="text-muted">@T("Plugins.Messaging.Notifications.StockSetupHint")</p>
+        </div>
+    </div>
+    <div class="card mb-3">
+        <div class="card-header"><h5 class="mb-0">@T("Plugins.Messaging.Notifications.ListEvents")</h5></div>
+        <div class="card-body adminContent">
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListStockInApp" /></div>
+                <div class="adminData"><setting-editor asp-for="ListStockInApp" /></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListPriceDropInApp" /></div>
+                <div class="adminData"><setting-editor asp-for="ListPriceDropInApp" /></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListDiscountInApp" /></div>
+                <div class="adminData"><setting-editor asp-for="ListDiscountInApp" /></div>
+            </div>
             <p class="text-muted">@T("Plugins.Messaging.Notifications.FutureHint")</p>
         </div>
     </div>

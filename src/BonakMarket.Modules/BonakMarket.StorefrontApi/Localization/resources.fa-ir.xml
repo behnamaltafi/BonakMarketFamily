@@ -46,4 +46,10 @@
   <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_unsupported" AppendRootKey="false"><Value>این گزینه‌های خرید باید از طریق صفحه پرداخت فروشگاه انتخاب شوند.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_changed" AppendRootKey="false"><Value>گزینه‌های خرید تغییر کرده‌اند. آن‌ها را دوباره دریافت و انتخاب کنید.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_invalid" AppendRootKey="false"><Value>برای همه گزینه‌های الزامی خرید، مقدار معتبر انتخاب کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_back_in_stock.Title" AppendRootKey="false"><Value>کالای لیست خرید موجود شد</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_back_in_stock.Message" AppendRootKey="false"><Value>کالایی از لیست خرید شما به تعداد درخواستی موجود شده بود. موجودی فعلی را در لیست بررسی کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_price_drop.Title" AppendRootKey="false"><Value>کاهش قیمت کالای لیست خرید</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_price_drop.Message" AppendRootKey="false"><Value>قیمت قابل مقایسه یکی از کالاهای لیست خرید شما کاهش یافته بود. پیش از سفارش قیمت فعلی را بررسی کنید.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_discount.Title" AppendRootKey="false"><Value>تخفیف جدید کالای لیست خرید</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.shopping_list_discount.Message" AppendRootKey="false"><Value>تخفیفی برای یکی از کالاهای لیست خرید شما قابل اعمال شده بود. قیمت و شرایط فعلی را بررسی کنید.</Value></LocaleResource>
 </Language>

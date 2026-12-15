@@ -96,6 +96,22 @@ public sealed class CustomerNotificationContractTests
     public void Stock_channel_codes_are_explicit(string code, bool valid)
         => Assert.That(StockNotificationChannelFacade.TryChannel(code, out _), Is.EqualTo(valid));
 
+    [Test]
+    public void List_notification_has_additive_subject_fields()
+    {
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(
+            new CustomerNotificationDto(1, "shopping_list_price_drop", "Price", "Check list", DateTime.UtcNow, null, null)
+            {
+                ProductId = 42, ShoppingListId = 12, ShoppingListItemId = 33
+            }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        Assert.That(json.RootElement.GetProperty("shoppingListId").GetInt32(), Is.EqualTo(12));
+        Assert.That(json.RootElement.GetProperty("shoppingListItemId").GetInt32(), Is.EqualTo(33));
+        Assert.That(json.RootElement.GetProperty("productId").GetInt32(), Is.EqualTo(42));
+    }
+
+    [TestCase(CustomerNotificationKind.ShoppingListBackInStock, "shopping_list_back_in_stock")]
+    [TestCase(CustomerNotificationKind.ShoppingListPriceDrop, "shopping_list_price_drop")]
+    [TestCase(CustomerNotificationKind.ShoppingListDiscount, "shopping_list_discount")]
     [TestCase(CustomerNotificationKind.BackInStock, "back_in_stock")]
     [TestCase(CustomerNotificationKind.OrderPlaced, "order_placed")]
     [TestCase(CustomerNotificationKind.PaymentConfirmed, "payment_confirmed")]

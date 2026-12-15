@@ -46,4 +46,17 @@ public sealed class CustomerNotificationSettings : ISettings
 
     /// <summary>Allows explicit back-in-stock SMS requests independently of transactional SMS.</summary>
     public bool StockSms { get; set; }
+    /// <summary>Allows saved-list availability in-app notifications.</summary>
+    public bool ListStockInApp { get; set; }
+
+    /// <summary>Allows saved-list price decrease in-app notifications.</summary>
+    public bool ListPriceDropInApp { get; set; }
+
+    /// <summary>Allows saved-list discount in-app notifications.</summary>
+    public bool ListDiscountInApp { get; set; }
+    /// <summary>Server-generated global epoch for saved-list policy edits.</summary>
+    [GlobalSetting]
+    public string ListPolicyRevision { get; set; } = string.Empty;
 }
+
+

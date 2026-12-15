@@ -15,10 +15,14 @@ public sealed class MessagingCleanupTask(ISettingFactory settings, MessageRetent
 
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
-        var result = await retention.RunAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), cancelToken);
+        var policy = await settings.LoadSettingsAsync<MessagingSettings>(0);
+        var result = await retention.RunAsync(policy, cancelToken);
         MessagingMetrics.Retention(result.OutboxRedacted, result.InboxRedacted, result.HistoryDeleted);
         Logger.LogInformation("Messaging retention: outbox {Outbox}, inbox {Inbox}, history {History}",
             result.OutboxRedacted, result.InboxRedacted, result.HistoryDeleted);
+        int deleted = await retention.CleanupSavedListHistoryAsync(policy, cancelToken);
+        MessagingMetrics.NotificationRow("saved_list", "retention_deleted", deleted);
+        Logger.LogInformation("Saved-list notification retention: {Count} rows", deleted);
     }
 
     internal static async Task EnsureRegisteredAsync(ITaskStore store)

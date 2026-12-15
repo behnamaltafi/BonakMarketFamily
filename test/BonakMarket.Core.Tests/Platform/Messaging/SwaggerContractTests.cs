@@ -265,7 +265,16 @@ public class SwaggerContractTests
         Assert.That(schemas["ConfirmCheckoutRequest"].Properties["acceptTerms"].Enum.Cast<OpenApiBoolean>()
             .Select(x => x.Value), Is.EqualTo(new[] { true }));
         Assert.That(schemas["CustomerNotificationDto"].Properties["type"].Enum.Cast<OpenApiString>()
-            .Select(x => x.Value), Does.Contain("back_in_stock").And.Contain("unknown"));
+            .Select(x => x.Value), Is.EquivalentTo(new[] { "order_placed", "payment_confirmed", "order_shipped",
+                "order_delivered", "order_cancelled", "back_in_stock", "shopping_list_back_in_stock",
+                "shopping_list_price_drop", "shopping_list_discount", "unknown" }));
+        foreach (var name in new[] { "productId", "shoppingListId", "shoppingListItemId" })
+        {
+            var notification = schemas["CustomerNotificationDto"];
+            Assert.That(notification.Properties[name].Type, Is.EqualTo("integer"));
+            Assert.That(notification.Properties[name].Nullable, Is.False);
+            Assert.That(notification.Required, Does.Not.Contain(name));
+        }
         Assert.That(schemas["FeedbackSummaryDto"].Properties["status"].Enum.Cast<OpenApiInteger>()
             .Select(x => x.Value), Is.EquivalentTo(new[] { 1, 2, 3 }));
         Assert.That(schemas["StockSubscriptionChannelRequest"].Properties["channel"].Enum.Cast<OpenApiString>()
@@ -649,7 +658,7 @@ public class SwaggerContractTests
         Assert.That(markRead.Responses.Keys, Does.Contain("204").And.Contain("404").And.Not.Contain("200"));
         Assert.That(storefront.Paths["/api/storefront/v1/notifications/read-all"].Operations[OperationType.Put].Responses.Keys, Does.Contain("204").And.Not.Contain("200"));
         Assert.That(storefront.Components.Schemas["CustomerNotificationDto"].Properties.Keys,
-            Is.EquivalentTo(new[] { "id", "type", "title", "message", "createdOnUtc", "readOnUtc", "orderId", "productId" }));
+            Is.EquivalentTo(new[] { "id", "type", "title", "message", "createdOnUtc", "readOnUtc", "orderId", "productId", "shoppingListId", "shoppingListItemId" }));
         Assert.That(storefront.Components.Schemas["NotificationUnreadCountDto"].Properties.Keys, Does.Contain("unreadCount"));
         var cancel = storefront.Paths["/api/storefront/v1/orders/{id}/cancel"].Operations[OperationType.Post];
         Assert.That(cancel.RequestBody, Is.Null);

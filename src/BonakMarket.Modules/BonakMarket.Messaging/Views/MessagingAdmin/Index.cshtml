@@ -29,6 +29,35 @@
         </div>
     </div>
 </div>
+<div class="card mb-4">
+    <div class="card-header"><h5 class="mb-0">@T("Plugins.Messaging.Ui.NotificationTasks")</h5></div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">@T("Plugins.Messaging.Ui.NotificationTask")</th>
+                    <th scope="col">@T("Plugins.Messaging.Ui.NotificationTaskState")</th>
+                    <th scope="col">@T("Plugins.Messaging.Ui.NotificationTaskStarted")</th>
+                    <th scope="col">@T("Plugins.Messaging.Ui.NotificationTaskFinished")</th>
+                    <th scope="col">@T("Plugins.Messaging.Ui.NotificationTaskNext")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var task in Model.NotificationTasks)
+                {
+                    <tr>
+                        <th scope="row">@T("Plugins.Messaging.NotificationTask." + task.NameKey)</th>
+                        <td>@T("Plugins.Messaging.NotificationTaskState." + task.State)</td>
+                        <td dir="ltr">@(task.LastStartedUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</td>
+                        <td dir="ltr">@(task.LastFinishedUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</td>
+                        <td dir="ltr">@(task.NextRunUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-body text-muted">@T("Plugins.Messaging.Ui.NotificationTaskHint")</div>
+</div>
 <h5 class="mb-3">@T("Plugins.Messaging.Ui.QueueOverview")</h5>
 <div class="row">
     <div class="col-sm-6 col-lg-3 mb-3">

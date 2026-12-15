@@ -21,6 +21,10 @@ Identity v1 and Storefront v1 now use camelCase JSON DTO responses. Identity acc
 
 This is a breaking response-casing change for existing PascalCase consumers. Update their response mappings and regenerate any existing client types from the updated Identity Swagger before deploying. Coordinate the frontend and backend release; do not emit duplicate PascalCase/camelCase fields. Preserve response values, null omission, dictionary keys, HTTP statuses, routes, tokens and localization. The fieldErrors array uses canonical camelCase paths; header names stay as documented. MVC, admin and OData keep native formatting. No new SDK or generator is part of this change.
 
+## Saved-list notifications
+
+The existing saved-list notification preferences endpoints use backInStock, priceDrop and discount (all three required on PUT). In-app alerts require both administrator policy and customer list opt-in. The existing notifications feed adds shopping_list_back_in_stock, shopping_list_price_drop and shopping_list_discount types and optional camelCase productId, shoppingListId and shoppingListItemId; orderId is null for product/list events. First observations are silent; processing is asynchronous. All API errors follow the same canonical ProblemDetails contract above. No new routes or separate error handler.
+
 ## Pagination
 Paged canonical responses have items, page, pageSize, totalCount, totalPages, hasNextPage, hasPreviousPage.
 Page starts at 1; maximum page is 10000, page size 1–100. Address default remains 50; Storefront default remains 20.

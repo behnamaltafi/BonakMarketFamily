@@ -78,6 +78,11 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
                     SetValues(value, Enum.GetValues<CustomerNotificationKind>().Select(NotificationKindMapping.Code)
                         .Append("unknown").Distinct().ToArray());
                     break;
+                case (nameof(CustomerNotificationDto), "productId" or "shoppingListId" or "shoppingListItemId"):
+                    // Conditional DTO members are omitted when absent, not serialized as null.
+                    schema.Required.Remove(name);
+                    value.Nullable = false;
+                    break;
                 case (nameof(ConfirmCheckoutRequest), "expectedOrderTotal"):
                     value.Minimum = 0;
                     break;

@@ -1,16 +1,22 @@
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
+using BonakMarket.Core.Security;
 using BonakMarket.Data.Caching;
 
 namespace BonakMarket.Core.Messaging;
 
 /// <inheritdoc/>
-public sealed class CustomerNotificationService(SmartDbContext db) : ICustomerNotificationService
+public sealed class CustomerNotificationService(SmartDbContext db, IPermissionService permissions) : ICustomerNotificationService
 {
     /// <inheritdoc/>
     public IQueryable<CustomerNotification> Query(Customer customer, int storeId, bool? isRead = null)
     {
-        var query = Owned(customer, storeId).AsNoTracking().AsNoCaching();
+        ValidateScope(customer, storeId);
+        // Query returns IQueryable synchronously; use the native synchronous authorization API.
+        bool allowList = permissions.Authorize(Permissions.Cart.AccessWishlist, customer);
+        bool allowPrice = allowList && permissions.Authorize(Permissions.Catalog.DisplayPrice, customer);
+        var query = CustomerNotificationQueries.Owned(db, customer.Id, storeId, allowList, allowPrice)
+            .AsNoTracking().AsNoCaching();
         if (isRead.HasValue)
         {
             query = query.Where(x => x.ReadOnUtc.HasValue == isRead.Value);
@@ -20,13 +26,13 @@ public sealed class CustomerNotificationService(SmartDbContext db) : ICustomerNo
     }
 
     /// <inheritdoc/>
-    public Task<int> UnreadCountAsync(Customer customer, int storeId, CancellationToken ct = default) =>
-        Owned(customer, storeId).AsNoTracking().AsNoCaching().CountAsync(x => !x.ReadOnUtc.HasValue, ct);
+    public async Task<int> UnreadCountAsync(Customer customer, int storeId, CancellationToken ct = default) =>
+        await (await OwnedAsync(customer, storeId)).AsNoTracking().AsNoCaching().CountAsync(x => !x.ReadOnUtc.HasValue, ct);
 
     /// <inheritdoc/>
     public async Task<bool> MarkReadAsync(Customer customer, int storeId, int id, CancellationToken ct = default)
     {
-        var owned = Owned(customer, storeId).Where(x => x.Id == id);
+        var owned = (await OwnedAsync(customer, storeId)).Where(x => x.Id == id);
         var now = DateTime.UtcNow;
         int changed = await owned.Where(x => !x.ReadOnUtc.HasValue)
             .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ReadOnUtc, (DateTime?)now), ct);
@@ -37,15 +43,22 @@ public sealed class CustomerNotificationService(SmartDbContext db) : ICustomerNo
     public async Task MarkAllReadAsync(Customer customer, int storeId, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        await Owned(customer, storeId).Where(x => !x.ReadOnUtc.HasValue)
+        await (await OwnedAsync(customer, storeId)).Where(x => !x.ReadOnUtc.HasValue)
             .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ReadOnUtc, (DateTime?)now), ct);
     }
 
-    private IQueryable<CustomerNotification> Owned(Customer customer, int storeId)
+    private async Task<IQueryable<CustomerNotification>> OwnedAsync(Customer customer, int storeId)
+    {
+        ValidateScope(customer, storeId);
+        bool allowList = await permissions.AuthorizeAsync(Permissions.Cart.AccessWishlist, customer);
+        bool allowPrice = allowList && await permissions.AuthorizeAsync(Permissions.Catalog.DisplayPrice, customer);
+        return CustomerNotificationQueries.Owned(db, customer.Id, storeId, allowList, allowPrice);
+    }
+
+    private static void ValidateScope(Customer customer, int storeId)
     {
         ArgumentNullException.ThrowIfNull(customer);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customer.Id);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
-        return CustomerNotificationQueries.Owned(db, customer.Id, storeId);
     }
 }

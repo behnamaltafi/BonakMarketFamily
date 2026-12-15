@@ -56,6 +56,8 @@ internal static class StorefrontResponseExamples
     private static string Example(OpenApiSchema schema)
     {
         var name = schema?.Reference?.Id;
+        if (name == "CustomerNotificationDtoPageDto")
+            return """{"items":[{"id":12,"type":"shopping_list_price_drop","title":"Price drop","message":"Check your saved list.","createdOnUtc":"2030-01-01T10:00:00Z","readOnUtc":null,"orderId":null,"productId":37,"shoppingListId":12,"shoppingListItemId":33}],"page":1,"pageSize":20,"totalCount":1,"totalPages":1,"hasNextPage":false,"hasPreviousPage":false}""";
         if (name?.EndsWith("PageDto", StringComparison.Ordinal) == true)
             return EmptyPage;
         if (schema?.Type == "array")

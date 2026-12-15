@@ -21,7 +21,7 @@ public sealed class MessagingAdminController(
     IWorkContext workContext, IPermissionService permissions, MessagingWorkerHealth health) : AdminController
 {
     [HttpGet, Permission(MessagingPermissions.Read)]
-    public async Task<IActionResult> Index(CancellationToken ct)
+    public async Task<IActionResult> Index(CancellationToken ct, [FromServices] NotificationTaskStatusReader taskStatus)
     {
         ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
         var model = await queries.DashboardAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), ct);
@@ -29,6 +29,7 @@ public sealed class MessagingAdminController(
         model.WorkerState = snapshot.State;
         model.LastWorkerActivityUtc = snapshot.LastActivityUtc;
         model.LastSuccessfulTickUtc = snapshot.LastSuccessfulTickUtc;
+        model.NotificationTasks = await taskStatus.ReadAsync(ct);
         return View(model);
     }
 
@@ -118,7 +119,14 @@ public sealed class MessagingAdminController(
             CompletedRetentionDays = value.CompletedRetentionDays,
             CancelledRetentionDays = value.CancelledRetentionDays,
             AttemptHistoryRetentionDays = value.AttemptHistoryRetentionDays,
-            CleanupBatchSize = value.CleanupBatchSize
+            CleanupBatchSize = value.CleanupBatchSize,
+            StockNotificationBatchSize = value.StockNotificationBatchSize,
+            ListNotificationBatchSize = value.ListNotificationBatchSize,
+            NotificationPassSeconds = value.NotificationPassSeconds,
+            ListNotificationDailyLimit = value.ListNotificationDailyLimit,
+            ListNotificationCooldownHours = value.ListNotificationCooldownHours,
+            ListNotificationCleanupEnabled = value.ListNotificationCleanupEnabled,
+            ListNotificationRetentionDays = value.ListNotificationRetentionDays
         });
     }
 
@@ -147,6 +155,13 @@ public sealed class MessagingAdminController(
         updated.CancelledRetentionDays = model.CancelledRetentionDays;
         updated.AttemptHistoryRetentionDays = model.AttemptHistoryRetentionDays;
         updated.CleanupBatchSize = model.CleanupBatchSize;
+        updated.StockNotificationBatchSize = model.StockNotificationBatchSize;
+        updated.ListNotificationBatchSize = model.ListNotificationBatchSize;
+        updated.NotificationPassSeconds = model.NotificationPassSeconds;
+        updated.ListNotificationDailyLimit = model.ListNotificationDailyLimit;
+        updated.ListNotificationCooldownHours = model.ListNotificationCooldownHours;
+        updated.ListNotificationCleanupEnabled = model.ListNotificationCleanupEnabled;
+        updated.ListNotificationRetentionDays = model.ListNotificationRetentionDays;
         await settings.SaveSettingsAsync(updated, 0);
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(Configure));
@@ -171,7 +186,10 @@ public sealed class MessagingAdminController(
             OrderDeliveredSms = policy.OrderDeliveredSms,
             OrderCancelledSms = policy.OrderCancelledSms,
             StockInApp = policy.StockInApp,
-            StockSms = policy.StockSms
+            StockSms = policy.StockSms,
+            ListStockInApp = policy.ListStockInApp,
+            ListPriceDropInApp = policy.ListPriceDropInApp,
+            ListDiscountInApp = policy.ListDiscountInApp
         });
     }
 
@@ -203,6 +221,11 @@ public sealed class MessagingAdminController(
         policy.OrderCancelledSms = model.OrderCancelledSms;
         policy.StockInApp = model.StockInApp;
         policy.StockSms = model.StockSms;
+        policy.ListStockInApp = model.ListStockInApp;
+        policy.ListPriceDropInApp = model.ListPriceDropInApp;
+        policy.ListDiscountInApp = model.ListDiscountInApp;
+        // Native GlobalSetting persistence saves the epoch with the policy and scope overrides.
+        policy.ListPolicyRevision = Guid.NewGuid().ToString("N");
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(NotificationPolicy));
     }

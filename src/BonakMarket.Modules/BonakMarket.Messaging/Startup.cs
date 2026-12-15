@@ -31,9 +31,13 @@ internal sealed class Startup : StarterBase
         services.AddScoped<MessageClaimStore>();
         services.AddScoped<InboxProcessor>();
         services.AddScoped<MessageAdminQueries>();
+        services.AddScoped<NotificationTaskStatusReader>();
         services.AddScoped<MessageAdminActions>();
         services.AddScoped<MessageRetentionService>();
         services.AddScoped<StockNotificationBatchProcessor>();
+        services.AddScoped<ShoppingListEvaluationScope>();
+        services.AddScoped<ShoppingListObservationEvaluator>();
+        services.AddScoped<ShoppingListNotificationBatchProcessor>();
         services.AddScoped<IMessageTransport, StockSmsTransport>();
         services.AddScoped<OutboxDispatcher>();
         services.AddSingleton<MessageRetryPolicy>();

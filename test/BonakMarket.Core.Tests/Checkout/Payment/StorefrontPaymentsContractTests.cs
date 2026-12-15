@@ -59,7 +59,7 @@ public class StorefrontPaymentsContractTests
     }
 
     [Test]
-    public void Storefront_payment_endpoints_are_registered_without_provisional_settlement()
+    public void Storefront_payment_endpoints_and_settlement_are_scoped()
     {
         var services = new ServiceCollection();
         new BonakMarket.PaymentGateway.Startup().ConfigureServices(services, null);
@@ -69,6 +69,7 @@ public class StorefrontPaymentsContractTests
             Is.EqualTo(ServiceLifetime.Scoped));
         Assert.That(services.Single(x => x.ServiceType == typeof(OnlinePaymentEndpointWorker)).Lifetime,
             Is.EqualTo(ServiceLifetime.Scoped));
-        Assert.That(services.Any(x => x.ServiceType == typeof(OnlinePaymentSettlementService)), Is.False);
+        Assert.That(services.Single(x => x.ServiceType == typeof(OnlinePaymentSettlementService)).Lifetime,
+            Is.EqualTo(ServiceLifetime.Scoped));
     }
 }

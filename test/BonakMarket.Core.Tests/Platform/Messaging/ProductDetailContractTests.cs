@@ -21,6 +21,38 @@ public class ProductDetailContractTests
         => Assert.That(typeof(ProductDto).IsAssignableFrom(typeof(ProductDetailDto)), Is.True);
 
     [Test]
+    public void Detail_mapping_preserves_summary_and_native_detail_fields()
+    {
+        var product = new Product { Id = 42, FullDescription = "<p>Detail</p>", IsShippingEnabled = true, AvailableForPreOrder = true };
+        var summary = new ProductDto
+        {
+            Id = 42, Name = "Product", Sku = "SKU", ThumbnailUrl = "thumb", OriginalImageUrl = "original",
+            MinimumQuantity = 2, MaximumQuantity = 12, QuantityStep = 2, AllowedQuantities = new[] { 2, 4, 12 },
+            CanAddToCart = true, ReviewCount = 4, AverageRating = 4.5m
+        };
+        var images = new[] { new ProductImageDto(1, "picture") };
+        var specifications = new[] { new ProductSpecificationDto(2, "Size", 3, "Large") };
+        var actions = new ProductCapabilitiesDto(true, true, false);
+
+        var detail = ProductCatalogMapper.MapDetail(product, summary, images, specifications, actions);
+
+        Assert.That(detail.ProductId, Is.EqualTo(summary.ProductId));
+        Assert.That(detail.Name, Is.EqualTo(summary.Name));
+        Assert.That(detail.Sku, Is.EqualTo(summary.Sku));
+        Assert.That(detail.ThumbnailUrl, Is.EqualTo(summary.ThumbnailUrl));
+        Assert.That(detail.OriginalImageUrl, Is.EqualTo(summary.OriginalImageUrl));
+        Assert.That(detail.AllowedQuantities, Is.SameAs(summary.AllowedQuantities));
+        Assert.That(detail.ReviewCount, Is.EqualTo(summary.ReviewCount));
+        Assert.That(detail.AverageRating, Is.EqualTo(summary.AverageRating));
+        Assert.That(detail.FullDescriptionHtml, Is.EqualTo(product.FullDescription));
+        Assert.That(detail.RequiresShipping, Is.True);
+        Assert.That(detail.IsPreOrder, Is.True);
+        Assert.That(detail.Images, Is.SameAs(images));
+        Assert.That(detail.Specifications, Is.SameAs(specifications));
+        Assert.That(detail.AllowedActions, Is.SameAs(actions));
+    }
+
+    [Test]
     public void Quote_is_public_catalog_and_does_not_accept_customer_or_raw_attributes()
     {
         var action = typeof(CatalogController).GetMethod(nameof(CatalogController.Quote));

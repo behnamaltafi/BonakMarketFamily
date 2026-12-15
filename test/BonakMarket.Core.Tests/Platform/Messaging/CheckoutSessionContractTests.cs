@@ -22,7 +22,7 @@ public class CheckoutSessionContractTests
         var type = typeof(CheckoutSessionsController);
         Assert.That(type.GetMethod(nameof(CheckoutSessionsController.Start)).ReturnType,
             Is.EqualTo(typeof(Task<ActionResult<CheckoutSessionDto>>)));
-        foreach (var method in new[] { "Start", "Current", "Get", "SetAddresses", "ShippingOptions", "SetShipping", "DeliverySlots", "SetDeliverySlot", "ClearDeliverySlot", "PaymentMethods", "SetPayment" })
+        foreach (var method in new[] { "Start", "Current", "Get", "SetAddresses", "ShippingOptions", "SetShipping", "DeliverySlots", "SetDeliverySlot", "ClearDeliverySlot", "PaymentMethods", "SetPayment", "Attributes", "SetAttributes" })
             Assert.That(type.GetMethod(method).IsDefined(typeof(PublicCatalogAttribute), true), Is.False, method);
     }
 
@@ -83,6 +83,18 @@ public class CheckoutSessionContractTests
     public void Payment_selection_does_not_accept_customer_or_payment_credentials()
         => Assert.That(typeof(CheckoutPaymentSelectionRequest).GetProperties().Select(x => x.Name),
             Is.EquivalentTo(new[] { "Revision", "SystemName" }));
+
+    [TestCase(1, "provider", 100, true)]
+    [TestCase(1, "PROVIDER", 100, true)]
+    [TestCase(2, "provider", 100, false)]
+    [TestCase(1, "other", 100, false)]
+    [TestCase(1, "provider", 101, false)]
+    [TestCase(1, null, 100, false)]
+    public void Selected_shipping_matches_only_the_native_identity_and_rate(int id, string provider, int rate, bool expected)
+    {
+        var selected = new CheckoutShippingOptionDto(1, "Provider", "Name", "Description", 100m);
+        Assert.That(CheckoutOptions.MatchesSelectedShipping(selected, id, provider, rate), Is.EqualTo(expected));
+    }
 
     [Test]
     public void Shipping_rate_is_a_required_precondition()

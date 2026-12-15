@@ -1,6 +1,6 @@
 namespace BonakMarket.PaymentGateway.Providers.PardakhtNovin;
 
-/// <summary>Provisional bank observation; never sufficient to settle a native order.</summary>
+/// <summary>Bank observation; finality additionally requires the adapter's amount-binding policy.</summary>
 internal sealed class PardakhtNovinConfirmationResult(int? bankStatus, string referenceId = null,
     long? reportedAmount = null, bool matchesRequest = false)
 {

@@ -89,3 +89,7 @@ use its stored rate; unlinked primary amounts use current working currency. ODat
 contracts and ERP source previews are unchanged. Update generated clients/Swagger and clear old
 development checkout drafts before testing; never clear unresolved payment attempts automatically.
 Run targeted contract, serialization, SQL translation and actual provider integration tests before merge.
+
+## Refactor source review — current payment and ERP boundaries
+
+The earlier phase-5 section describes its original implementation stage. The current branch contains online payment and ERP sales/receipt adapters. Their existence is not evidence of live provider verification or production readiness. Online checkout and durable PaymentAttempt creation share the exact positive whole-rial Int64 rule (Core/Common/Domain/RialPaymentAmount.cs); the three supported wire adapters require the persisted rial amount. A reported provider result is not sufficient by itself to settle a native order. ERP receipt conversion is separate: an explicitly configured IRR/IRT unit, exact divisibility by ten for IRT, and a maximum of 999999999999 in the target unit. An unrepresentable receipt is rejected, not rounded. Catalog price normalization and customer display may legitimately use fractional decimal amounts. Do not substitute current rates for historical order rates. No monetary persistence, currency configuration, provider activation or migration change is part of this refactor. The added source tests have not been executed.

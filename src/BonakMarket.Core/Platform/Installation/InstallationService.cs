@@ -539,14 +539,16 @@ public partial class InstallationService : IInstallationService
         cookies.Append(LanguageCookieName, languageCode, options);
     }
 
+    private static IEnumerable<SeedCulture> DiscoverSupportedCultures(IFileSystem seedRoot)
+        => SeedDataSource.DiscoverCultures(seedRoot).Where(x => !CultureHelper.IsGermanCulture(x.Culture));
+
     public virtual IEnumerable<InstallationAppLanguageMetadata> GetAppLanguages()
     {
         if (_appLanguages == null)
         {
             var seedRoot = new LocalFileSystem(PathUtility.Join(_appContext.AppDataRoot.Root, SeedDataSource.AppDataFolder));
 
-            _appLanguages = SeedDataSource.DiscoverCultures(seedRoot)
-                .Where(x => !CultureHelper.IsGermanCulture(x.Culture))
+            _appLanguages = DiscoverSupportedCultures(seedRoot)
                 .Select(x => new InstallationAppLanguageMetadata
                 {
                     Culture = x.Culture,
@@ -576,7 +578,7 @@ public partial class InstallationService : IInstallationService
             // The language code is the unique SEO code from "culture.json", e.g. "de".
             var seedRoot = new LocalFileSystem(PathUtility.Join(_appContext.AppDataRoot.Root, SeedDataSource.AppDataFolder));
 
-            foreach (var culture in SeedDataSource.DiscoverCultures(seedRoot).Where(x => !CultureHelper.IsGermanCulture(x.Culture)))
+            foreach (var culture in DiscoverSupportedCultures(seedRoot))
             {
                 var file = seedRoot.GetFile(PathUtility.Join(SeedDataSource.CulturesFolder, culture.Culture, InstallationResourcesFileName));
                 if (!file.Exists)

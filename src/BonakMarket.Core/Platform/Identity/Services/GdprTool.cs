@@ -118,6 +118,26 @@ public partial class GdprTool : IGdprTool
                 model["BackInStockSubscriptions"] = await backInStockSubscriptions.SelectAwait(x => _messageModelProvider.CreateModelPartAsync(x, true, "CustomerId")).ToListAsync();
             }
 
+            // Customer notification facts, without rendered messages or delivery diagnostics.
+            var notifications = await _db.CustomerNotifications.AsNoTracking()
+                .Where(x => x.CustomerId == customer.Id).OrderBy(x => x.Id)
+                .Select(x => new { x.Id, x.StoreId, x.OrderId, x.Kind, x.CreatedOnUtc, x.ReadOnUtc })
+                .ToListAsync();
+            if (notifications.Count != 0)
+            {
+                model["CustomerNotifications"] = notifications;
+            }
+
+            var feedback = await _db.CustomerFeedbacks.AsNoTracking()
+                .Where(x => x.CustomerId == customer.Id).OrderBy(x => x.Id)
+                .Select(x => new { x.Id, x.StoreId, x.OrderId, x.Subject, x.Type, x.Status, x.CreatedOnUtc, x.UpdatedOnUtc, x.ClosedOnUtc,
+                    Messages = x.Messages.OrderBy(m => m.Id).Select(m => new { m.Id, m.IsStaff, m.Message, m.CreatedOnUtc }).ToList() })
+                .ToListAsync();
+            if (feedback.Count != 0)
+            {
+                model["CustomerFeedback"] = feedback;
+            }
+
             // INFO: we're not going to export: 
             // - Activity log
             // It doesn't feel right and GDPR rules are not very clear about this. Let's wait and see :-)
@@ -214,6 +234,14 @@ public partial class GdprTool : IGdprTool
 
         // SAVE!!!
         await _db.SaveChangesAsync();
+
+        // Delete private notification history after the customer has been anonymized.
+        await _db.CustomerNotifications.Where(x => x.CustomerId == customer.Id).ExecuteDeleteAsync();
+
+        // Delete owned feedback and remove staff identity from retained conversations.
+        await _db.CustomerFeedbacks.Where(x => x.CustomerId == customer.Id).ExecuteDeleteAsync();
+        await _db.CustomerFeedbackMessages.Where(x => x.SenderId == customer.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.SenderId, (int?)null));
 
         // Now it is safe to delete shopping cart & wishlist
         await _db.ShoppingCartItems

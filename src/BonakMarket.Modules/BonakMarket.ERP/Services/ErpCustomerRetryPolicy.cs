@@ -1,9 +1,14 @@
+using BonakMarket.ERP.Domain;
+
 namespace BonakMarket.ERP.Services;
 
 /// <summary>Bounded read-only retry policy. Business and configuration failures require intervention.</summary>
 internal static class ErpCustomerRetryPolicy
 {
     internal const int MaxAttempts = 6; // Initial attempt plus five automatic retries.
+
+    internal static bool RequiresReconciliation(ErpCustomerSyncStatus status)
+        => status is ErpCustomerSyncStatus.RequiresReview or ErpCustomerSyncStatus.PendingCreation;
     internal static bool IsTransient(string code) => code is
         "timeout" or "transport_error" or "http_408" or "http_429" or
         "http_500" or "http_502" or "http_503" or "http_504";

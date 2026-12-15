@@ -1,4 +1,6 @@
-﻿using BonakMarket.Core.Data;
+﻿using System.Data;
+using BonakMarket.Core.Configuration;
+using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Localization;
 using BonakMarket.Core.Messaging;
@@ -14,19 +16,25 @@ public partial class StockSubscriptionService : IStockSubscriptionService
     private readonly IWorkContext _workContext;
     private readonly IStoreContext _storeContext;
     private readonly CatalogSettings _catalogSettings;
+    private readonly ISettingFactory _settings;
+    private readonly Lazy<IEnumerable<IStorefrontSmsProfileService>> _smsProfiles;
 
     public StockSubscriptionService(
         SmartDbContext db,
         IMessageFactory messageFactory,
         IWorkContext workContext,
         IStoreContext storeContext,
-        CatalogSettings catalogSettings)
+        CatalogSettings catalogSettings,
+        ISettingFactory settings = null,
+        Lazy<IEnumerable<IStorefrontSmsProfileService>> smsProfiles = null)
     {
         _db = db;
         _messageFactory = messageFactory;
         _workContext = workContext;
         _storeContext = storeContext;
         _catalogSettings = catalogSettings;
+        _settings = settings;
+        _smsProfiles = smsProfiles;
     }
 
     public Localizer T { get; set; } = NullLocalizer.Instance;
@@ -57,12 +65,16 @@ public partial class StockSubscriptionService : IStockSubscriptionService
         var success = false;
         string message = null;
 
+        // Serialize the legacy check-and-insert with explicit channel selection.
+        // Preserve caller-owned transactions and non-SQL Server legacy behavior.
+        await using var tx = _db.Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer" &&
+            _db.Database.CurrentTransaction == null && System.Transactions.Transaction.Current == null
+            ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable)
+            : null;
+
         if (customer.IsRegistered())
         {
-            if (product.ManageInventoryMethod == ManageInventoryMethod.ManageStock &&
-                product.BackorderMode == BackorderMode.NoBackorders &&
-                product.AllowBackInStockSubscriptions &&
-                product.StockQuantity <= 0)
+            if (StockNotificationEligibility.CanSubscribe(product))
             {
                 // Product is out of stock.
                 var subscription = await GetSubscriptionAsync(product, customer, storeId.Value);
@@ -117,6 +129,11 @@ public partial class StockSubscriptionService : IStockSubscriptionService
             message = T("BackInStockSubscriptions.OnlyRegistered");
         }
 
+        if (tx != null)
+        {
+            await tx.CommitAsync();
+        }
+
         return (success, message);
     }
 
@@ -149,7 +166,9 @@ public partial class StockSubscriptionService : IStockSubscriptionService
         Guard.NotNull(product, nameof(product));
 
         var numberOfMessages = 0;
-        var subscriptionQuery = _db.BackInStockSubscriptions.ApplyStandardFilter(product.Id, null, null);
+        var subscriptionQuery = _db.BackInStockSubscriptions
+            .Where(x => x.Channel == StockNotificationChannel.Email)
+            .ApplyStandardFilter(product.Id, null, null);
         var pager = new FastPager<BackInStockSubscription>(subscriptionQuery);
 
         while ((await pager.ReadNextPageAsync<BackInStockSubscription>()).Out(out var subscriptions))

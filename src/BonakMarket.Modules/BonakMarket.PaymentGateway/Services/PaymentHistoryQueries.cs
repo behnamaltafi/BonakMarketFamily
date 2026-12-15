@@ -16,11 +16,8 @@ namespace BonakMarket.PaymentGateway.Services;
 public sealed class PaymentHistoryQueries(SmartDbContext db)
 {
     internal Task<PaymentDetailsModel> DetailsAsync(int storeId, Guid paymentId, CancellationToken ct)
-        => db.Set<PaymentAttempt>().AsNoTracking()
-            .Where(x => x.StoreId == storeId && x.PublicId == paymentId &&
-                (x.ProviderSystemName == PardakhtNovinProvider.SystemName ||
-                 x.ProviderSystemName == ZarinpalProvider.SystemName ||
-                 x.ProviderSystemName == BehpardakhtProvider.SystemName))
+        => PaymentGatewayCatalog.FilterAttempts(db.Set<PaymentAttempt>().AsNoTracking())
+            .Where(x => x.StoreId == storeId && x.PublicId == paymentId)
             .Select(x => new PaymentDetailsModel
             {
                 PaymentId = x.PublicId,
@@ -49,15 +46,8 @@ public sealed class PaymentHistoryQueries(SmartDbContext db)
             throw new ArgumentException("Unsupported provider filter.", nameof(provider));
         }
 
-        var attempts = db.Set<PaymentAttempt>().AsNoTracking().Where(x => x.StoreId == storeId &&
-            (x.ProviderSystemName == PardakhtNovinProvider.SystemName ||
-                x.ProviderSystemName == ZarinpalProvider.SystemName ||
-                x.ProviderSystemName == BehpardakhtProvider.SystemName));
-        if (provider != "all")
-        {
-            string systemName = PaymentGatewayCatalog.SystemName(provider);
-            attempts = attempts.Where(x => x.ProviderSystemName == systemName);
-        }
+        var attempts = PaymentGatewayCatalog.FilterAttempts(db.Set<PaymentAttempt>().AsNoTracking(), provider)
+            .Where(x => x.StoreId == storeId);
 
         if (filter != null)
         {

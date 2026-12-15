@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
+using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Domain;
 using BonakMarket.Messaging.Models;
 
@@ -37,7 +38,7 @@ public sealed class MessageAdminQueries(SmartDbContext db)
     {
         var query = Rows(inbox);
         if (deadLetter)
-            query = query.Where(x => x.Status == 4 || x.Status == 6);
+            query = query.Where(x => x.Status == (int)InboxStatus.DeadLetter || x.Status == (int)InboxStatus.RequiresReview);
         if (filter.Status.HasValue)
             query = query.Where(x => x.Status == filter.Status.Value);
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -59,27 +60,39 @@ public sealed class MessageAdminQueries(SmartDbContext db)
         return query;
     }
 
-    public async Task<MessageDashboardModel> DashboardAsync(CancellationToken ct)
+    public async Task<MessageDashboardModel> DashboardAsync(MessagingSettings settings, CancellationToken ct)
     {
+        var options = ProcessingOptions.From(settings);
         var outgoing = Rows(false);
         var incoming = Rows(true);
+        // Both queue enums share the persisted status codes used by this combined projection.
         var combined = outgoing.Concat(incoming);
         var counts = await combined.GroupBy(x => x.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(ct);
         int Count(int status) => counts.FirstOrDefault(x => x.Status == status)?.Count ?? 0;
-        var waiting = combined.Where(x => x.Status == 0 || x.Status == 2);
+        var waiting = combined.Where(x => x.Status == (int)InboxStatus.Received || x.Status == (int)InboxStatus.RetryScheduled);
         return new MessageDashboardModel
         {
-            OutboxWaiting = await outgoing.CountAsync(x => x.Status == 0 || x.Status == 2, ct),
-            InboxWaiting = await incoming.CountAsync(x => x.Status == 0 || x.Status == 2, ct),
-            Processing = Count(1), DeadLetter = Count(4), RequiresReview = Count(6),
-            CompletedLastDay = await combined.CountAsync(x => x.Status == 3 && x.CompletedOnUtc >= DateTime.UtcNow.AddDays(-1), ct),
+            OutboxWaiting = await outgoing.CountAsync(x => x.Status == (int)InboxStatus.Received || x.Status == (int)InboxStatus.RetryScheduled, ct),
+            InboxWaiting = await incoming.CountAsync(x => x.Status == (int)InboxStatus.Received || x.Status == (int)InboxStatus.RetryScheduled, ct),
+            Processing = Count((int)InboxStatus.Processing), DeadLetter = Count((int)InboxStatus.DeadLetter), RequiresReview = Count((int)InboxStatus.RequiresReview),
+            CompletedLastDay = await combined.CountAsync(x => x.Status == (int)InboxStatus.Processed && x.CompletedOnUtc >= DateTime.UtcNow.AddDays(-1), ct),
             OldestWaitingUtc = await waiting.MinAsync(x => (DateTime?)x.CreatedOnUtc, ct),
             ExpiredLeases = await db.Set<OutboxMessage>().CountAsync(x => x.Status == OutboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow, ct)
                 + await db.Set<InboxMessage>().CountAsync(x => x.Status == InboxStatus.Processing && x.LockedUntilUtc <= DateTime.UtcNow, ct),
-            DueMessages = await QueueQueries.DueOutbox(db, false).CountAsync(ct)
-                + await QueueQueries.DueInbox(db, false).CountAsync(ct),
+            DueMessages = await CountDueAsync(options, ct),
             RedactedMessages = await combined.CountAsync(x => x.RedactedOnUtc.HasValue, ct)
         };
+    }
+
+    internal async Task<int> CountDueAsync(ProcessingOptions options, CancellationToken ct)
+    {
+        int outgoing = options.OutboxEnabled
+            ? await QueueQueries.DueOutbox(db, options.PartitionOrdering, options.AutomaticRetry).CountAsync(ct)
+            : 0;
+        int incoming = options.InboxEnabled
+            ? await QueueQueries.DueInbox(db, options.PartitionOrdering, options.AutomaticRetry).CountAsync(ct)
+            : 0;
+        return outgoing + incoming;
     }
 
     public async Task<MessageDetailsModel> DetailsAsync(bool inbox, int id, int page, CancellationToken ct)

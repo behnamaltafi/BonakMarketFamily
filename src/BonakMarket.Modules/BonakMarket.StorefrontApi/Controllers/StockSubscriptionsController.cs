@@ -14,8 +14,7 @@ namespace BonakMarket.StorefrontApi.Controllers;
 public sealed class StockSubscriptionsController(SmartDbContext db, StorefrontRequestContext request,
     IStockSubscriptionService subscriptions, CustomerSettings settings) : StorefrontController
 {
-    private IQueryable<BackInStockSubscription> Owned() => db.BackInStockSubscriptions.Where(x =>
-        x.CustomerId == request.Customer.Id && x.StoreId == request.StoreId);
+    private IQueryable<BackInStockSubscription> Owned() => StorefrontScope.StockSubscriptions(db, request.Customer, request.StoreId);
 
     [HttpGet]
     public async Task<ActionResult<PageDto<StockSubscriptionDto>>> Get([FromQuery] StockSubscriptionSearchRequest page, CancellationToken ct)

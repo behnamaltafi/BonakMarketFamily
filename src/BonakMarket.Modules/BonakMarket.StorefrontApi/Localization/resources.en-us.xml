@@ -14,4 +14,36 @@
   <LocaleResource Name="Plugins.StorefrontApi.InvalidSpecification" AppendRootKey="false"><Value>Select an existing product specification.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.InvalidQuantityUnit" AppendRootKey="false"><Value>Select an existing quantity unit.</Value></LocaleResource>
   <LocaleResource Name="Plugins.StorefrontApi.PackageSpecificationRequired" AppendRootKey="false"><Value>Select the package-size specification before enabling the package sale unit.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.Permissions.DisplayName.Storefront.Feedback" AppendRootKey="false"><Value>Customer feedback</Value></LocaleResource>
+  <LocaleResource Name="Plugins.Permissions.DisplayName.Storefront.Notifications" AppendRootKey="false"><Value>Customer notifications</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Title" AppendRootKey="false"><Value>Order placed</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_placed.Message" AppendRootKey="false"><Value>Your order has been recorded.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.payment_confirmed.Title" AppendRootKey="false"><Value>Payment confirmed</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.payment_confirmed.Message" AppendRootKey="false"><Value>Your order payment is recorded as paid.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_shipped.Title" AppendRootKey="false"><Value>Order shipped</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_shipped.Message" AppendRootKey="false"><Value>Your entire order has been marked shipped.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_delivered.Title" AppendRootKey="false"><Value>Order delivered</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_delivered.Message" AppendRootKey="false"><Value>Your order has been marked delivered.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Title" AppendRootKey="false"><Value>Order cancelled</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.order_cancelled.Message" AppendRootKey="false"><Value>Your order status has changed to cancelled.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Title" AppendRootKey="false"><Value>Order update</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.unknown.Message" AppendRootKey="false"><Value>An update was recorded for your order.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.permission_denied" AppendRootKey="false"><Value>You cannot manage notification preferences in this store.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_conflict" AppendRootKey="false"><Value>The notification preference could not be read or updated safely. Reload and try again; contact support if the issue persists.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_not_found" AppendRootKey="false"><Value>This notification category or channel is not available.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.NotificationPreferences.notification_preference_enabled_required" AppendRootKey="false"><Value>Specify whether the notification preference is enabled or disabled.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.back_in_stock.Title" AppendRootKey="false"><Value>Product back in stock</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Notifications.back_in_stock.Message" AppendRootKey="false"><Value>A product you requested was observed back in stock. Check the product for current availability.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_subscriptions_disabled" AppendRootKey="false"><Value>Stock subscriptions are disabled.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_channel_invalid" AppendRootKey="false"><Value>Select email, in_app or sms.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_channel_unavailable" AppendRootKey="false"><Value>The selected channel is unavailable in this store.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.product_not_found" AppendRootKey="false"><Value>The product is unavailable.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.subscription_not_allowed" AppendRootKey="false"><Value>The product is not eligible for a stock notification request.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_subscription_limit" AppendRootKey="false"><Value>The maximum number of stock subscriptions has been reached.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_subscription_conflict" AppendRootKey="false"><Value>The subscription changed or is ambiguous. Reload before retrying.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.email_required_for_stock_notification" AppendRootKey="false"><Value>A valid email address is required.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.StockNotificationChannels.stock_verified_phone_required" AppendRootKey="false"><Value>A verified mobile phone is required.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_unsupported" AppendRootKey="false"><Value>These checkout options require the browser checkout.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_changed" AppendRootKey="false"><Value>The checkout options changed. Refresh them and select again.</Value></LocaleResource>
+  <LocaleResource Name="Plugins.StorefrontApi.Errors.checkout_attributes_invalid" AppendRootKey="false"><Value>Select valid values for all required checkout options.</Value></LocaleResource>
 </Language>

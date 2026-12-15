@@ -62,44 +62,7 @@ public sealed partial class MultiSmsController : AdminController
     [HttpPost, SaveSetting(false)]
     public IActionResult Configure(ConfigurationModel model, SmsGatewaySettings settings)
     {
-        var candidate = new SmsGatewaySettings
-        {
-            DeliveryRoutingConfigured = true,
-            Enabled = model.Enabled,
-            MockEnabled = _environment.IsDevelopment() && model.MockEnabled,
-            HistoryEnabled = model.HistoryEnabled,
-            HistoryRetentionDays = model.HistoryRetentionDays,
-            ShowOtpCodeInHistory = model.ShowOtpCodeInHistory,
-            StoreNonOtpMessageBody = model.StoreNonOtpMessageBody,
-            FreeTextPrimary = model.FreeTextPrimary?.Trim(),
-            FreeTextFallback1 = model.FreeTextFallback1?.Trim(),
-            FreeTextFallback2 = model.FreeTextFallback2?.Trim(),
-            FreeTextFailover = model.FreeTextFailover,
-            TemplatePrimary = model.TemplatePrimary?.Trim(),
-            TemplateFallback1 = model.TemplateFallback1?.Trim(),
-            TemplateFallback2 = model.TemplateFallback2?.Trim(),
-            TemplateFailover = model.TemplateFailover,
-            KavenegarFreeTextEnabled = model.KavenegarFreeTextEnabled,
-            KavenegarTemplateEnabled = model.KavenegarTemplateEnabled,
-            MelipayamakFreeTextEnabled = model.MelipayamakFreeTextEnabled,
-            MelipayamakTemplateEnabled = model.MelipayamakTemplateEnabled,
-            MelipayamakAuthMode = model.MelipayamakAuthMode?.Trim(),
-            SmsIrFreeTextEnabled = model.SmsIrFreeTextEnabled,
-            SmsIrTemplateEnabled = model.SmsIrTemplateEnabled,
-            KavenegarEnabled = model.KavenegarEnabled,
-            KavenegarSender = model.KavenegarSender?.Trim(),
-            SmsIrEnabled = model.SmsIrEnabled,
-            SmsIrLineNumber = model.SmsIrLineNumber,
-            MelipayamakEnabled = model.MelipayamakEnabled,
-            MelipayamakSender = model.MelipayamakSender?.Trim(),
-            MelipayamakUsername = model.MelipayamakUsername?.Trim(),
-        };
-
-        // Old routing settings are deliberately not migrated. Require fresh secrets on first save.
-        candidate.EncryptedKavenegarApiKey = ReadSecret(model.NewKavenegarApiKey, model.ClearKavenegarApiKey, settings.DeliveryRoutingConfigured ? settings.EncryptedKavenegarApiKey : null);
-        candidate.EncryptedMelipayamakPassword = ReadSecret(model.NewMelipayamakPassword, model.ClearMelipayamakPassword, settings.DeliveryRoutingConfigured ? settings.EncryptedMelipayamakPassword : null);
-        candidate.EncryptedSmsIrApiKey = ReadSecret(model.NewSmsIrApiKey, model.ClearSmsIrApiKey, settings.DeliveryRoutingConfigured ? settings.EncryptedSmsIrApiKey : null);
-        candidate.EncryptedMelipayamakApiToken = ReadSecret(model.NewMelipayamakApiToken, model.ClearMelipayamakApiToken, settings.DeliveryRoutingConfigured ? settings.EncryptedMelipayamakApiToken : null);
+        var candidate = CreateCandidate(model, settings);
 
         if (candidate.HistoryRetentionDays is < 1 or > 3650)
             ModelState.AddModelError(nameof(model.HistoryRetentionDays), "Retention must be between 1 and 3650 days.");
@@ -115,65 +78,11 @@ public sealed partial class MultiSmsController : AdminController
 
         if (!ModelState.IsValid)
         {
-            model.NewKavenegarApiKey = null;
-            ModelState.Remove(nameof(model.NewKavenegarApiKey));
-            model.HasKavenegarApiKey = settings.DeliveryRoutingConfigured && !string.IsNullOrWhiteSpace(settings.EncryptedKavenegarApiKey);
-            model.NewMelipayamakPassword = null;
-            ModelState.Remove(nameof(model.NewMelipayamakPassword));
-            model.HasMelipayamakPassword = settings.DeliveryRoutingConfigured && !string.IsNullOrWhiteSpace(settings.EncryptedMelipayamakPassword);
-            model.NewSmsIrApiKey = null;
-            ModelState.Remove(nameof(model.NewSmsIrApiKey));
-            model.HasSmsIrApiKey = settings.DeliveryRoutingConfigured && !string.IsNullOrWhiteSpace(settings.EncryptedSmsIrApiKey);
-            model.NewMelipayamakApiToken = null;
-            ModelState.Remove(nameof(model.NewMelipayamakApiToken));
-            model.HasMelipayamakApiToken = settings.DeliveryRoutingConfigured && !string.IsNullOrWhiteSpace(settings.EncryptedMelipayamakApiToken);
-            model.DeliveryRoutingConfigured = settings.DeliveryRoutingConfigured;
-            model.TemplateReadyProviders = GetReadyProviders(settings, true);
-            model.TemplateProviderIssues = GetProviderIssues(settings, true);
-            model.FreeTextProviderIssues = GetProviderIssues(settings, false);
-            model.FreeTextReadyProviders = GetReadyProviders(settings, false);
-            model.AvailableProviders = _providerNames;
-            model.DevelopmentMode = _environment.IsDevelopment();
+            RestoreSavedConfiguration(model, settings);
             return View(model);
         }
 
-        settings.DeliveryRoutingConfigured = true;
-        settings.Enabled = candidate.Enabled;
-        settings.MockEnabled = candidate.MockEnabled;
-        settings.HistoryEnabled = candidate.HistoryEnabled;
-        settings.HistoryRetentionDays = candidate.HistoryRetentionDays;
-        settings.ShowOtpCodeInHistory = candidate.ShowOtpCodeInHistory;
-        settings.StoreNonOtpMessageBody = candidate.StoreNonOtpMessageBody;
-        settings.FreeTextPrimary = candidate.FreeTextPrimary;
-        settings.FreeTextFallback1 = candidate.FreeTextFallback1;
-        settings.FreeTextFallback2 = candidate.FreeTextFallback2;
-        settings.FreeTextFailover = candidate.FreeTextFailover;
-        settings.TemplatePrimary = candidate.TemplatePrimary;
-        settings.TemplateFallback1 = candidate.TemplateFallback1;
-        settings.TemplateFallback2 = candidate.TemplateFallback2;
-        settings.TemplateFailover = candidate.TemplateFailover;
-        settings.KavenegarFreeTextEnabled = candidate.KavenegarFreeTextEnabled;
-        settings.KavenegarTemplateEnabled = candidate.KavenegarTemplateEnabled;
-        settings.MelipayamakFreeTextEnabled = candidate.MelipayamakFreeTextEnabled;
-        settings.MelipayamakTemplateEnabled = candidate.MelipayamakTemplateEnabled;
-        settings.MelipayamakAuthMode = candidate.MelipayamakAuthMode;
-        settings.SmsIrFreeTextEnabled = candidate.SmsIrFreeTextEnabled;
-        settings.SmsIrTemplateEnabled = candidate.SmsIrTemplateEnabled;
-        settings.KavenegarEnabled = candidate.KavenegarEnabled;
-        settings.KavenegarSender = candidate.KavenegarSender;
-        settings.SmsIrEnabled = candidate.SmsIrEnabled;
-        settings.SmsIrLineNumber = candidate.SmsIrLineNumber;
-        settings.MelipayamakEnabled = candidate.MelipayamakEnabled;
-        settings.MelipayamakSender = candidate.MelipayamakSender;
-        settings.MelipayamakUsername = candidate.MelipayamakUsername;
-        settings.EncryptedKavenegarApiKey = candidate.EncryptedKavenegarApiKey;
-        settings.EncryptedMelipayamakPassword = candidate.EncryptedMelipayamakPassword;
-        settings.EncryptedSmsIrApiKey = candidate.EncryptedSmsIrApiKey;
-        settings.EncryptedMelipayamakApiToken = candidate.EncryptedMelipayamakApiToken;
-        // Clear obsolete routing values; no implicit migration or fallback.
-        settings.PrimaryProvider = null;
-        settings.FallbackProvider = null;
-        settings.EnableFailover = false;
+        ApplyCandidate(settings, candidate);
 
         NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
         return RedirectToAction(nameof(Configure));
@@ -274,6 +183,114 @@ public sealed partial class MultiSmsController : AdminController
         }
 
         return View(_inbox.Snapshot());
+    }
+
+    private SmsGatewaySettings CreateCandidate(ConfigurationModel model, SmsGatewaySettings settings)
+    {
+        var candidate = new SmsGatewaySettings
+        {
+            DeliveryRoutingConfigured = true,
+            Enabled = model.Enabled,
+            MockEnabled = _environment.IsDevelopment() && model.MockEnabled,
+            HistoryEnabled = model.HistoryEnabled,
+            HistoryRetentionDays = model.HistoryRetentionDays,
+            ShowOtpCodeInHistory = model.ShowOtpCodeInHistory,
+            StoreNonOtpMessageBody = model.StoreNonOtpMessageBody,
+            FreeTextPrimary = model.FreeTextPrimary?.Trim(),
+            FreeTextFallback1 = model.FreeTextFallback1?.Trim(),
+            FreeTextFallback2 = model.FreeTextFallback2?.Trim(),
+            FreeTextFailover = model.FreeTextFailover,
+            TemplatePrimary = model.TemplatePrimary?.Trim(),
+            TemplateFallback1 = model.TemplateFallback1?.Trim(),
+            TemplateFallback2 = model.TemplateFallback2?.Trim(),
+            TemplateFailover = model.TemplateFailover,
+            KavenegarFreeTextEnabled = model.KavenegarFreeTextEnabled,
+            KavenegarTemplateEnabled = model.KavenegarTemplateEnabled,
+            MelipayamakFreeTextEnabled = model.MelipayamakFreeTextEnabled,
+            MelipayamakTemplateEnabled = model.MelipayamakTemplateEnabled,
+            MelipayamakAuthMode = model.MelipayamakAuthMode?.Trim(),
+            SmsIrFreeTextEnabled = model.SmsIrFreeTextEnabled,
+            SmsIrTemplateEnabled = model.SmsIrTemplateEnabled,
+            KavenegarEnabled = model.KavenegarEnabled,
+            KavenegarSender = model.KavenegarSender?.Trim(),
+            SmsIrEnabled = model.SmsIrEnabled,
+            SmsIrLineNumber = model.SmsIrLineNumber,
+            MelipayamakEnabled = model.MelipayamakEnabled,
+            MelipayamakSender = model.MelipayamakSender?.Trim(),
+            MelipayamakUsername = model.MelipayamakUsername?.Trim(),
+        };
+
+        // Old routing settings are deliberately not migrated. Require fresh secrets on first save.
+        candidate.EncryptedKavenegarApiKey = ReadSecret(model.NewKavenegarApiKey, model.ClearKavenegarApiKey, settings.DeliveryRoutingConfigured ? settings.EncryptedKavenegarApiKey : null);
+        candidate.EncryptedMelipayamakPassword = ReadSecret(model.NewMelipayamakPassword, model.ClearMelipayamakPassword, settings.DeliveryRoutingConfigured ? settings.EncryptedMelipayamakPassword : null);
+        candidate.EncryptedSmsIrApiKey = ReadSecret(model.NewSmsIrApiKey, model.ClearSmsIrApiKey, settings.DeliveryRoutingConfigured ? settings.EncryptedSmsIrApiKey : null);
+        candidate.EncryptedMelipayamakApiToken = ReadSecret(model.NewMelipayamakApiToken, model.ClearMelipayamakApiToken, settings.DeliveryRoutingConfigured ? settings.EncryptedMelipayamakApiToken : null);
+
+        return candidate;
+    }
+
+    private void RestoreSavedConfiguration(ConfigurationModel model, SmsGatewaySettings settings)
+    {
+        model.NewKavenegarApiKey = null;
+        ModelState.Remove(nameof(model.NewKavenegarApiKey));
+        model.HasKavenegarApiKey = settings.DeliveryRoutingConfigured && !string.IsNullOrWhiteSpace(settings.EncryptedKavenegarApiKey);
+        model.NewMelipayamakPassword = null;
+        ModelState.Remove(nameof(model.NewMelipayamakPassword));
+        model.HasMelipayamakPassword = settings.DeliveryRoutingConfigured && !string.IsNullOrWhiteSpace(settings.EncryptedMelipayamakPassword);
+        model.NewSmsIrApiKey = null;
+        ModelState.Remove(nameof(model.NewSmsIrApiKey));
+        model.HasSmsIrApiKey = settings.DeliveryRoutingConfigured && !string.IsNullOrWhiteSpace(settings.EncryptedSmsIrApiKey);
+        model.NewMelipayamakApiToken = null;
+        ModelState.Remove(nameof(model.NewMelipayamakApiToken));
+        model.HasMelipayamakApiToken = settings.DeliveryRoutingConfigured && !string.IsNullOrWhiteSpace(settings.EncryptedMelipayamakApiToken);
+        model.DeliveryRoutingConfigured = settings.DeliveryRoutingConfigured;
+        model.TemplateReadyProviders = GetReadyProviders(settings, true);
+        model.TemplateProviderIssues = GetProviderIssues(settings, true);
+        model.FreeTextProviderIssues = GetProviderIssues(settings, false);
+        model.FreeTextReadyProviders = GetReadyProviders(settings, false);
+        model.AvailableProviders = _providerNames;
+        model.DevelopmentMode = _environment.IsDevelopment();
+    }
+
+    private static void ApplyCandidate(SmsGatewaySettings settings, SmsGatewaySettings candidate)
+    {
+        settings.DeliveryRoutingConfigured = true;
+        settings.Enabled = candidate.Enabled;
+        settings.MockEnabled = candidate.MockEnabled;
+        settings.HistoryEnabled = candidate.HistoryEnabled;
+        settings.HistoryRetentionDays = candidate.HistoryRetentionDays;
+        settings.ShowOtpCodeInHistory = candidate.ShowOtpCodeInHistory;
+        settings.StoreNonOtpMessageBody = candidate.StoreNonOtpMessageBody;
+        settings.FreeTextPrimary = candidate.FreeTextPrimary;
+        settings.FreeTextFallback1 = candidate.FreeTextFallback1;
+        settings.FreeTextFallback2 = candidate.FreeTextFallback2;
+        settings.FreeTextFailover = candidate.FreeTextFailover;
+        settings.TemplatePrimary = candidate.TemplatePrimary;
+        settings.TemplateFallback1 = candidate.TemplateFallback1;
+        settings.TemplateFallback2 = candidate.TemplateFallback2;
+        settings.TemplateFailover = candidate.TemplateFailover;
+        settings.KavenegarFreeTextEnabled = candidate.KavenegarFreeTextEnabled;
+        settings.KavenegarTemplateEnabled = candidate.KavenegarTemplateEnabled;
+        settings.MelipayamakFreeTextEnabled = candidate.MelipayamakFreeTextEnabled;
+        settings.MelipayamakTemplateEnabled = candidate.MelipayamakTemplateEnabled;
+        settings.MelipayamakAuthMode = candidate.MelipayamakAuthMode;
+        settings.SmsIrFreeTextEnabled = candidate.SmsIrFreeTextEnabled;
+        settings.SmsIrTemplateEnabled = candidate.SmsIrTemplateEnabled;
+        settings.KavenegarEnabled = candidate.KavenegarEnabled;
+        settings.KavenegarSender = candidate.KavenegarSender;
+        settings.SmsIrEnabled = candidate.SmsIrEnabled;
+        settings.SmsIrLineNumber = candidate.SmsIrLineNumber;
+        settings.MelipayamakEnabled = candidate.MelipayamakEnabled;
+        settings.MelipayamakSender = candidate.MelipayamakSender;
+        settings.MelipayamakUsername = candidate.MelipayamakUsername;
+        settings.EncryptedKavenegarApiKey = candidate.EncryptedKavenegarApiKey;
+        settings.EncryptedMelipayamakPassword = candidate.EncryptedMelipayamakPassword;
+        settings.EncryptedSmsIrApiKey = candidate.EncryptedSmsIrApiKey;
+        settings.EncryptedMelipayamakApiToken = candidate.EncryptedMelipayamakApiToken;
+        // Clear obsolete routing values; no implicit migration or fallback.
+        settings.PrimaryProvider = null;
+        settings.FallbackProvider = null;
+        settings.EnableFailover = false;
     }
 
     private string ReadSecret(string value, bool clear, string existing)

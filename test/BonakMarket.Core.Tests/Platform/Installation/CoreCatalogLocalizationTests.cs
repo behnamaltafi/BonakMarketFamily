@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -21,6 +22,8 @@ public class CoreCatalogLocalizationTests
         var faResources = persian.Descendants("LocaleResource")
             .ToDictionary(x => (string)x.Attribute("Name"), x => x.Element("Value").Value);
 
+        Assert.That(enResources.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(enResources.Count));
+        Assert.That(faResources.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(faResources.Count));
         Assert.That(faResources.Keys, Is.EquivalentTo(enResources.Keys));
 
         foreach (var (key, value) in enResources)

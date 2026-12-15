@@ -10,11 +10,38 @@
     <div class="options">
         <a asp-action="History" asp-route-provider="@Model.Provider" class="btn btn-secondary">@T("Plugins.PaymentGateway.History.Title")</a>
         <a asp-controller="Order" asp-action="Edit" asp-route-id="@Model.OrderId" asp-area="Admin" class="btn btn-outline-primary">@T("Plugins.PaymentGateway.History.OpenOrder")</a>
+        @if (Model.Provider == PaymentGatewayCatalog.Behpardakht)
+        {
+            <a asp-action="Refunds" asp-route-paymentId="@Model.PaymentId" class="btn btn-outline-primary">@T("Plugins.PaymentGateway.Refund.Title")</a>
+        }
     </div>
 </div>
 <partial name="_Navigation" />
 @await Component.InvokeAsync("StoreScope")
 <p class="alert alert-info">@T("Plugins.PaymentGateway.History.MetadataOnly")</p>
+@if (Model.Provider == PaymentGatewayCatalog.PardakhtNovin && Model.HoldsReservation)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <form asp-action="Inquiry" method="post" asp-antiforgery="true">
+                <input type="hidden" name="paymentId" value="@Model.PaymentId" />
+                <button type="submit" class="btn btn-outline-primary">@T("Plugins.PaymentGateway.Inquiry.Title")</button>
+            </form>
+            <p class="text-muted mt-2 mb-0">@T("Plugins.PaymentGateway.Inquiry.NotFinal")</p>
+            @if (ViewBag.InquiryAttempted == true)
+            {
+                <dl class="row mt-3 mb-0">
+                    <dt class="col-sm-5">@T("Plugins.PaymentGateway.Reconciliation.ConfirmationResponseStatus")</dt>
+                    <dd class="col-sm-7">@(ViewBag.InquiryStatus?.ToString() ?? "—")</dd>
+                    <dt class="col-sm-5">@T("Plugins.PaymentGateway.Reconciliation.ConfirmationReportedAmount")</dt>
+                    <dd class="col-sm-7">@(ViewBag.InquiryAmount?.ToString("N0") ?? "—")</dd>
+                    <dt class="col-sm-5">@T("Plugins.PaymentGateway.Inquiry.AmountMatch")</dt>
+                    <dd class="col-sm-7">@(ViewBag.InquiryMatches == true ? T("Common.Yes").Value : T("Plugins.PaymentGateway.Inquiry.Unproven").Value)</dd>
+                </dl>
+            }
+        </div>
+    </div>
+}
 <div class="row">
     <div class="col-lg-7 mb-3">
         <div class="card h-100">

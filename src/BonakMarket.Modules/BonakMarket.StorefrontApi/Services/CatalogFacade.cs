@@ -209,31 +209,8 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
             await permissions.AuthorizeAsync(StorefrontPermissions.Wishlist, request.Customer) &&
             await permissions.AuthorizeAsync(Permissions.Cart.AccessWishlist, request.Customer);
 
-        return new ProductDetailDto
-        {
-            Id = summary.Id, Name = summary.Name, Sku = summary.Sku, ShortDescription = summary.ShortDescription,
-            ImageUrl = summary.ImageUrl, MediaFileId = summary.MediaFileId, Price = summary.Price,
-            ThumbnailUrl = summary.ThumbnailUrl, LargeImageUrl = summary.LargeImageUrl, OriginalImageUrl = summary.OriginalImageUrl,
-            Availability = summary.Availability, MinimumQuantity = summary.MinimumQuantity, MaximumQuantity = summary.MaximumQuantity,
-            QuantityStep = summary.QuantityStep, AllowedQuantities = summary.AllowedQuantities, QuantityUnit = summary.QuantityUnit,
-            UnitsPerPackage = summary.UnitsPerPackage, ConsumerPrice = summary.ConsumerPrice,
-            ConsumerPriceCurrencyCode = summary.ConsumerPriceCurrencyCode,
-            RequiresConfiguration = summary.RequiresConfiguration, CanAddToCart = summary.CanAddToCart, HasDiscount = summary.HasDiscount,
-            HasTierPrice = summary.HasTierPrice, IsFeatured = summary.IsFeatured, ProfitMarginPercentage = summary.ProfitMarginPercentage,
-            FullDescriptionHtml = product.FullDescription, ProductTypeId = product.ProductTypeId,
-            Images = images, Specifications = specifications,
-            Variants = product.ProductVariantAttributes.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id)
-                .Select(x => new ProductDetailVariantDto(x.Id, x.ProductAttribute.Name, x.AttributeControlTypeId,
-                    x.IsRequired, x.TextPrompt, ProductSelection.SupportsControl(x.AttributeControlType),
-                    x.ProductVariantAttributeValues.OrderBy(v => v.DisplayOrder).ThenBy(v => v.Id)
-                        .Select(v => new ProductDetailVariantValueDto(v.Id, v.Name, v.IsPreSelected, v.Color)).ToList())).ToList(),
-            PurchaseRules = new ProductPurchaseRulesDto(summary.MinimumQuantity, summary.MaximumQuantity, summary.QuantityStep,
-                summary.AllowedQuantities, product.HideQuantityControl, summary.RequiresConfiguration),
-            AllowedActions = new ProductCapabilitiesDto(supported && priceAllowed, summary.CanAddToCart, canWishlist),
-            RequiresShipping = product.IsShippingEnabled, IsPreOrder = product.AvailableForPreOrder,
-            ReviewCount = summary.ReviewCount,
-            AverageRating = summary.AverageRating
-        };
+        return ProductCatalogMapper.MapDetail(product, summary, images, specifications,
+            new ProductCapabilitiesDto(supported && priceAllowed, summary.CanAddToCart, canWishlist));
     }
 
     public async Task<(int Status, string Code, ProductQuoteDto Quote)> QuoteAsync(int id, ProductQuoteRequest input, CancellationToken ct)

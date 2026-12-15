@@ -1,0 +1,62 @@
+@model BonakMarket.Admin.Models.Customers.FeedbackAdminListModel
+@using BonakMarket.Core.Messaging
+
+@{
+    ViewBag.Title = T("Admin.CustomerFeedback.Title");
+}
+
+<div class="section-header"><div class="title">@ViewBag.Title</div></div>
+<p class="text-muted">@T("Admin.CustomerFeedback.Fields.StoreId"): @Model.StoreId</p>
+<form asp-action="List" method="get" class="form-inline mb-3">
+    <label class="mr-2" for="status">@T("Admin.CustomerFeedback.Fields.Status")</label>
+    <select name="status" id="status" class="form-control mr-3">
+        <option value="">@T("Admin.CustomerFeedback.All")</option>
+        @foreach (var value in Enum.GetValues<CustomerFeedbackStatus>())
+        {
+            <option value="@((int)value)" selected="@(Model.Status == value ? "selected" : null)">@T("Admin.CustomerFeedback.Status." + value)</option>
+        }
+    </select>
+    <label class="mr-2" for="customerId">@T("Admin.CustomerFeedback.Fields.CustomerId")</label>
+    <input class="form-control mr-3" type="number" min="1" id="customerId" name="customerId" value="@Model.CustomerId" />
+    <label class="mr-2" for="orderId">@T("Admin.CustomerFeedback.Fields.OrderId")</label>
+    <input class="form-control mr-3" type="number" min="1" id="orderId" name="orderId" value="@Model.OrderId" />
+    <button class="btn btn-primary" type="submit">@T("Admin.CustomerFeedback.Filter")</button>
+</form>
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead><tr>
+            @foreach (var name in new[] { "Id", "Subject", "CustomerId", "OrderId", "Type", "Status", "UpdatedOn" })
+            {
+                <th scope="col">@T("Admin.CustomerFeedback.Fields." + name)</th>
+            }
+        </tr></thead>
+        <tbody>
+            @foreach (var row in Model.Items)
+            {
+                <tr>
+                    <td>@row.Id</td>
+                    <td><a asp-action="Detail" asp-route-id="@row.Id">@row.Subject</a></td>
+                    <td>@row.CustomerId</td><td>@row.OrderId</td>
+                    <td>@T("Admin.CustomerFeedback.Type." + row.Type)</td>
+                    <td>@T("Admin.CustomerFeedback.Status." + row.Status)</td>
+                    <td>@row.UpdatedOn</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@if (Model.Items.Count == 0)
+{
+    <p>@T("Admin.CustomerFeedback.Empty")</p>
+}
+<nav class="d-flex align-items-center gap-2">
+    @if (Model.Page > 1)
+    {
+        <a class="btn btn-secondary" asp-action="List" asp-route-page="@(Model.Page - 1)" asp-route-status="@Model.Status" asp-route-customerId="@Model.CustomerId" asp-route-orderId="@Model.OrderId">@T("Admin.CustomerFeedback.Previous")</a>
+    }
+    <span>@Model.Page / @Math.Max(1, Model.TotalPages)</span>
+    @if (Model.Page < Model.TotalPages)
+    {
+        <a class="btn btn-secondary" asp-action="List" asp-route-page="@(Model.Page + 1)" asp-route-status="@Model.Status" asp-route-customerId="@Model.CustomerId" asp-route-orderId="@Model.OrderId">@T("Admin.CustomerFeedback.Next")</a>
+    }
+</nav>

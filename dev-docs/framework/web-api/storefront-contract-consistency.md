@@ -2,7 +2,7 @@
 
 ## Scope and compatibility
 
-The Storefront v1 transport now explicitly emits camelCase JSON for successful MVC DTO results. This is a breaking change for clients relying on PascalCase responses. JSON input binding remains native. Do not change the global JSON formatter or the OData, Identity, and MVC contracts. Binary downloads, native error normalization and bodyless responses remain unchanged.
+The Storefront v1 transport now explicitly emits camelCase JSON for successful MVC DTO results. This is a breaking change for clients relying on PascalCase responses. JSON request bodies now use a scoped native System.Text.Json input formatter with camelCase naming and case-insensitive property matching; legacy PascalCase is also accepted. Native converters, validation and error handling are retained. The formatter only applies to actions on controllers derived from StorefrontController (including customer payment actions). Do not change the global JSON formatter or the OData, Identity, and MVC contracts. Binary downloads, native error normalization and bodyless responses remain unchanged.
 
 All Storefront timestamp DTO fields currently represent UTC instants, including session expiry. Unspecified SQL-materialized DateTime values are interpreted as UTC; local calendar dates are DateOnly and remain calendar dates. Wire status strings are preserved, not renamed. The OpenAPI schema enumerates the currently emitted fixed states. Consumers should still handle future values.
 
@@ -16,7 +16,7 @@ Do not paginate finite checkout choices, cart/wishlist snapshot lines, delivery 
 
 | Requirement | Existing source | Decision | Verification |
 | --- | --- | --- | --- |
-| Customer JSON casing | StorefrontController and ASP.NET Core ObjectResult formatters | Scope the standard web JSON formatter to successful Storefront DTO results only; no global serializer change | SwaggerContractTests result filter test; real HTTP smoke test pending |
+| Customer JSON casing | StorefrontController and ASP.NET Core ObjectResult formatters | Scope the native input formatter to StorefrontController and the standard web output formatter to successful Storefront DTO results; no global serializer change | StorefrontJsonContractTests input formatter tests; SwaggerContractTests result filter test; real HTTP smoke test pending |
 | Errors | Identity/Filters/CustomerApiProblemFilter.cs | Reuse shared normalization of ProblemDetails, stable code and traceId; no duplicate error filter | Existing customer API tests; guest middleware and real HTTP validation pending |
 | UTC timestamps | OrderDto, CheckoutSessionState, checkout draft expiry, native SQL UTC fields, payment projections | Transport-only serialization; preserve historical values and explicit offsets semantically | Result filter test; DB-backed order/payment responses pending |
 | OpenAPI metadata | StorefrontSwaggerConfiguration, StorefrontOperationFilter and existing ApiExplorer attributes | Scoped schema/operation filters; fix success statuses, required inputs and price-bound currency descriptions; preserve file endpoints | SwaggerContractTests, generated document smoke test pending |

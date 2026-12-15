@@ -10,7 +10,8 @@
   "Order": 3,
   "ResourceRootKey": "Plugins.Identity.Customer",
   "DependsOn": [
-    "BonakMarket.MultiSms"
+    "BonakMarket.MultiSms",
+    "BonakMarket.Messaging"
   ],
   "PrivateReferences": [
     "Microsoft.OpenApi",

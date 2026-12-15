@@ -8,7 +8,10 @@ namespace BonakMarket.StorefrontApi.Services;
 internal static class StorefrontCurrencyDisplay
 {
     internal static decimal? Amount(ICurrencyService currencies, decimal? baseAmount)
-        => baseAmount.HasValue ? currencies.ConvertToWorkingCurrency(baseAmount.Value).Amount : null;
+        => baseAmount.HasValue ? RequiredAmount(currencies, baseAmount.Value) : null;
+
+    private static decimal RequiredAmount(ICurrencyService currencies, decimal baseAmount)
+        => currencies.ConvertToWorkingCurrency(baseAmount).Amount;
 
     internal static string Code(ICurrencyService currencies)
         => currencies.ConvertToWorkingCurrency(0m).Currency.CurrencyCode;
@@ -16,10 +19,10 @@ internal static class StorefrontCurrencyDisplay
     internal static CartLinePricingDto Line(ICurrencyService currencies, CartLinePricingDto line)
         => line with
         {
-            CurrencyCode = Code(currencies), UnitPrice = Amount(currencies, line.UnitPrice)!.Value,
+            CurrencyCode = Code(currencies), UnitPrice = RequiredAmount(currencies, line.UnitPrice),
             RegularUnitPrice = Amount(currencies, line.RegularUnitPrice),
-            LineTotal = Amount(currencies, line.LineTotal)!.Value,
-            DiscountAmount = Amount(currencies, line.DiscountAmount)!.Value
+            LineTotal = RequiredAmount(currencies, line.LineTotal),
+            DiscountAmount = RequiredAmount(currencies, line.DiscountAmount)
         };
 
     internal static CartSummaryDto Summary(ICurrencyService currencies, CartSummaryDto summary)
@@ -53,14 +56,14 @@ internal static class StorefrontCurrencyDisplay
         => total with
         {
             CurrencyCode = Code(currencies), Total = Amount(currencies, total.Total),
-            DiscountAmount = Amount(currencies, total.DiscountAmount)!.Value
+            DiscountAmount = RequiredAmount(currencies, total.DiscountAmount)
         };
 
     internal static CheckoutShippingOptionDto Shipping(ICurrencyService currencies, CheckoutShippingOptionDto option)
-        => option with { CurrencyCode = Code(currencies), Rate = Amount(currencies, option.Rate)!.Value };
+        => option with { CurrencyCode = Code(currencies), Rate = RequiredAmount(currencies, option.Rate) };
 
     internal static CheckoutReviewDto Review(ICurrencyService currencies, CheckoutReviewDto review)
-        => review with { CurrencyCode = Code(currencies), PayableTotal = Amount(currencies, review.PayableTotal)!.Value };
+        => review with { CurrencyCode = Code(currencies), PayableTotal = RequiredAmount(currencies, review.PayableTotal) };
 
     internal static bool MatchesShipping(ICurrencyService currencies, CheckoutShippingOptionDto native, CheckoutShippingSelectionRequest input)
     {

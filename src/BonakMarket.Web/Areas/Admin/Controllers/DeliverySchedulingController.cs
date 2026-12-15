@@ -66,63 +66,68 @@ public class DeliverySchedulingController(SmartDbContext db, IStoreContext store
         }
         else if (command == "save")
         {
-            var existing = await schedules.GetAsync(model.StoreId, model.ShippingMethodId, HttpContext.RequestAborted);
-            if (existing == null && !await permissions.AuthorizeAsync(Permissions.Configuration.Shipping.Create))
-                return Forbid();
-
-            if ((existing?.IsActive ?? false) != model.IsActive &&
-                !await permissions.AuthorizeAsync(Permissions.Configuration.Shipping.Activate))
-                return Forbid();
-
-            // Scheduling currently requires relational SQL Server verification;
-            // it is independent of which native payment providers are released.
-            if (model.IsActive && db.DataProvider.ProviderType != DbSystemType.SqlServer)
-                ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.SqlServerRequired"));
-
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    var weekly = model.WeeklyRules.Select(x => new DeliveryWeeklyWindow(x.DayOfWeek,
-                        ParseTime(x.StartTime), ParseTime(x.EndTime), x.Capacity)).ToList();
-                    var exceptions = model.Exceptions.Select(x => new DeliveryDateWindow(
-                        DateOnly.FromDateTime(x.Date.Value), x.IsClosed,
-                        x.IsClosed ? 0 : ParseTime(x.StartTime), x.IsClosed ? 0 : ParseTime(x.EndTime),
-                        x.IsClosed ? 0 : x.Capacity)).ToList();
-
-                    bool saved = await schedules.SaveAsync(new DeliveryScheduleConfiguration(model.StoreId,
-                        model.ShippingMethodId, model.Version, model.IsActive, model.IsSelectionRequired,
-                        model.MinimumLeadTimeMinutes, model.MaxBookingDays, model.ReservationTimeoutMinutes,
-                        model.TimeZoneId, weekly, exceptions), HttpContext.RequestAborted);
-
-                    if (saved)
-                    {
-                        NotifySuccess(T("Admin.Configuration.Shipping.Scheduling.Saved"));
-                        return RedirectToAction(nameof(Edit), new { shippingMethodId = model.ShippingMethodId, storeId = model.StoreId });
-                    }
-
-                    ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Conflict"));
-                }
-                catch (Exception ex) when (ex is ArgumentException or TimeZoneNotFoundException or InvalidTimeZoneException or FormatException)
-                {
-                    ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Invalid"));
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Conflict"));
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException &&
-                    (db.DataProvider.IsTransientException(ex) ||
-                     ex is DbUpdateException update && db.DataProvider.IsUniquenessViolationException(update)))
-                {
-                    ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Conflict"));
-                }
-            }
-
-            return View(model);
+            return await SaveConfigurationAsync(model);
         }
 
         ModelState.Clear();
+        return View(model);
+    }
+
+    private async Task<IActionResult> SaveConfigurationAsync(DeliveryScheduleEditModel model)
+    {
+        var existing = await schedules.GetAsync(model.StoreId, model.ShippingMethodId, HttpContext.RequestAborted);
+        if (existing == null && !await permissions.AuthorizeAsync(Permissions.Configuration.Shipping.Create))
+            return Forbid();
+
+        if ((existing?.IsActive ?? false) != model.IsActive &&
+            !await permissions.AuthorizeAsync(Permissions.Configuration.Shipping.Activate))
+            return Forbid();
+
+        // Scheduling currently requires relational SQL Server verification;
+        // it is independent of which native payment providers are released.
+        if (model.IsActive && db.DataProvider.ProviderType != DbSystemType.SqlServer)
+            ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.SqlServerRequired"));
+
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                var weekly = model.WeeklyRules.Select(x => new DeliveryWeeklyWindow(x.DayOfWeek,
+                    ParseTime(x.StartTime), ParseTime(x.EndTime), x.Capacity)).ToList();
+                var exceptions = model.Exceptions.Select(x => new DeliveryDateWindow(
+                    DateOnly.FromDateTime(x.Date.Value), x.IsClosed,
+                    x.IsClosed ? 0 : ParseTime(x.StartTime), x.IsClosed ? 0 : ParseTime(x.EndTime),
+                    x.IsClosed ? 0 : x.Capacity)).ToList();
+
+                bool saved = await schedules.SaveAsync(new DeliveryScheduleConfiguration(model.StoreId,
+                    model.ShippingMethodId, model.Version, model.IsActive, model.IsSelectionRequired,
+                    model.MinimumLeadTimeMinutes, model.MaxBookingDays, model.ReservationTimeoutMinutes,
+                    model.TimeZoneId, weekly, exceptions), HttpContext.RequestAborted);
+
+                if (saved)
+                {
+                    NotifySuccess(T("Admin.Configuration.Shipping.Scheduling.Saved"));
+                    return RedirectToAction(nameof(Edit), new { shippingMethodId = model.ShippingMethodId, storeId = model.StoreId });
+                }
+
+                ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Conflict"));
+            }
+            catch (Exception ex) when (ex is ArgumentException or TimeZoneNotFoundException or InvalidTimeZoneException or FormatException)
+            {
+                ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Invalid"));
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Conflict"));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException &&
+                (db.DataProvider.IsTransientException(ex) ||
+                 ex is DbUpdateException update && db.DataProvider.IsUniquenessViolationException(update)))
+            {
+                ModelState.AddModelError("", T("Admin.Configuration.Shipping.Scheduling.Conflict"));
+            }
+        }
+
         return View(model);
     }
 

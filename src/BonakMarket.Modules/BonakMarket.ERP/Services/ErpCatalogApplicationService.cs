@@ -43,17 +43,7 @@ public sealed class ErpCatalogApplicationService(SmartDbContext db, ErpProviderR
 
         await VerifyNativePolicyAsync(policy, price, ct);
         var now = DateTime.UtcNow;
-        await db.Set<ErpSyncRun>().Where(x => x.ConnectionId == c.Id && x.Operation == operation && x.Status == "Running")
-            .ExecuteUpdateAsync(x => x.SetProperty(r => r.Status, "Interrupted")
-                .SetProperty(r => r.ErrorCode, "previous_execution_interrupted")
-                .SetProperty(r => r.FinishedUtc, (DateTime?)now), ct);
-        var run = new ErpSyncRun
-        {
-            ConnectionId = c.Id, Operation = operation, Status = "Running", StartedUtc = now,
-            Offset = skip, CorrelationId = Guid.NewGuid()
-        };
-        db.Set<ErpSyncRun>().Add(run);
-        await db.SaveChangesAsync(ct);
+        var run = await ErpCatalogRunJournal.StartAsync(db, c, operation, skip, now, ct);
 
         var touched = new HashSet<int>();
         try

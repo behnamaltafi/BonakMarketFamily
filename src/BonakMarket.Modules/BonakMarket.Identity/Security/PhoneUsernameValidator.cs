@@ -4,6 +4,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Messaging;
 using BonakMarket.Identity.Domain;
+using BonakMarket.Identity.Queries;
 
 namespace BonakMarket.Identity.Security;
 
@@ -16,8 +17,7 @@ public sealed class PhoneUsernameValidator(Lazy<SmartDbContext> db) : IUserValid
         var context = db.Value;
         var binding = context.ChangeTracker.Entries<SmsLoginPhone>()
             .FirstOrDefault(e => e.Entity.CustomerId == user.Id && e.State != EntityState.Deleted)?.Entity;
-        var phone = binding?.Phone ?? await context.Set<SmsLoginPhone>().AsNoTracking()
-            .Where(x => x.CustomerId == user.Id).Select(x => x.Phone).FirstOrDefaultAsync();
+        var phone = binding?.Phone ?? await VerifiedPhoneQueries.ReadAsync(context, user.Id);
         return phone == null || user.Username == SmsPhoneNormalizer.ToProviderPhone(phone)
             ? IdentityResult.Success
             : IdentityResult.Failed(new IdentityError { Code = "username", Description = "username_must_match_verified_phone" });

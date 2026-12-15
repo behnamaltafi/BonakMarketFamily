@@ -12,22 +12,6 @@ using BonakMarket.StorefrontApi.Domain;
 
 namespace BonakMarket.StorefrontApi.Security;
 
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
-public sealed class StorefrontPermissionAttribute(string permission) : Attribute
-{
-    public string Permission { get; } = permission;
-}
-
-[AttributeUsage(AttributeTargets.Method)]
-public sealed class PublicCatalogAttribute : Attribute { }
-
-public sealed class StorefrontRequestContext
-{
-    public Customer Customer { get; internal set; }
-    public int StoreId { get; internal set; }
-    public bool IsGuestCart { get; internal set; }
-}
-
 public sealed class StorefrontAuthorizationFilter(
     IWorkContext work, IStoreContext stores, IPermissionService permissions,
     StorefrontRequestContext request) : IAsyncAuthorizationFilter
@@ -79,18 +63,15 @@ public sealed class StorefrontAuthorizationFilter(
         if (!await permissions.AuthorizeAsync(Permissions.System.AccessShop, customer))
         { Deny(context, 403, "shop_access_denied"); return; }
 
-        if (action != null)
+        var required = action.ControllerTypeInfo.GetCustomAttributes(typeof(StorefrontPermissionAttribute), true)
+            .Concat(action.MethodInfo.GetCustomAttributes(typeof(StorefrontPermissionAttribute), true))
+            .Cast<StorefrontPermissionAttribute>();
+        foreach (var permission in required)
         {
-            var required = action.ControllerTypeInfo.GetCustomAttributes(typeof(StorefrontPermissionAttribute), true)
-                .Concat(action.MethodInfo.GetCustomAttributes(typeof(StorefrontPermissionAttribute), true))
-                .Cast<StorefrontPermissionAttribute>();
-            foreach (var permission in required)
-            {
-                var name = identity == null && (guestAction || guestCreate) && permission.Permission == StorefrontPermissions.Cart
-                    ? StorefrontPermissions.GuestCart : permission.Permission;
-                if (!await permissions.AuthorizeAsync(name, customer))
-                { Deny(context, 403, "permission_denied"); return; }
-            }
+            var name = identity == null && (guestAction || guestCreate) && permission.Permission == StorefrontPermissions.Cart
+                ? StorefrontPermissions.GuestCart : permission.Permission;
+            if (!await permissions.AuthorizeAsync(name, customer))
+            { Deny(context, 403, "permission_denied"); return; }
         }
 
         request.Customer = customer;

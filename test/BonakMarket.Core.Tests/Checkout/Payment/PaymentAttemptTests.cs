@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using BonakMarket.PaymentGateway.Domain;
+using BonakMarket.StorefrontApi.Services;
 
 namespace BonakMarket.Core.Tests.Checkout.Payment;
 
@@ -35,6 +36,28 @@ public class PaymentAttemptTests
     [TestCase(1.5)]
     public void Invalid_order_total_is_rejected(double total)
         => Assert.Throws<ArgumentException>(() => Create((decimal)total));
+
+    [Test]
+    public void Checkout_and_durable_attempt_accept_the_same_exact_rial_boundary()
+    {
+        foreach (var amount in new[] { 1m, 1001m, (decimal)long.MaxValue })
+        {
+            Assert.That(OnlineCheckoutPolicy.IsValidAmount(amount, "IRR"), Is.True);
+            Assert.That(Create(amount).Amount, Is.EqualTo(decimal.ToInt64(amount)));
+        }
+
+        foreach (var amount in new[] { 0m, -1m, 0.1m, 1000.5m, (decimal)long.MaxValue + 1m, decimal.MaxValue })
+        {
+            Assert.That(OnlineCheckoutPolicy.IsValidAmount(amount, "IRR"), Is.False);
+            Assert.Throws<ArgumentException>(() => Create(amount));
+        }
+
+        foreach (var code in new[] { "IRT", "irr", "USD", "", null })
+        {
+            Assert.That(OnlineCheckoutPolicy.IsValidAmount(1000m, code), Is.False);
+            Assert.Throws<ArgumentException>(() => Create(1000m, currency: code));
+        }
+    }
 
     [Test]
     public void Unsupported_currency_and_inexact_conversion_are_rejected()

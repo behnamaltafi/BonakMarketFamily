@@ -11,6 +11,7 @@ using BonakMarket.Core.Content.Media;
 using BonakMarket.Core.Security;
 using BonakMarket.Core.Checkout.Cart;
 using BonakMarket.Core.Checkout.Orders;
+using BonakMarket.Core.Checkout.Shipping;
 using BonakMarket.Core.Data;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Security;
@@ -21,7 +22,7 @@ namespace BonakMarket.StorefrontApi.Services;
 public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart, IOrderCalculationService calculations,
     IProductAttributeMaterializer attributes, StorefrontRequestContext request, IWorkContext work,
     IGiftCardService gifts, IPermissionService permissions, IMediaService media, IShoppingCartValidator validator, MediaSettings mediaSettings,
-    ICurrencyService currencies)
+    ICurrencyService currencies, ShippingSettings shippingSettings)
 {
     public Task<bool> CanDisplayPriceAsync() => permissions.AuthorizeAsync(Permissions.Catalog.DisplayPrice, request.Customer);
 
@@ -48,27 +49,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
             if (snapshot.CanPrice) warnings.AddRange(cartWarnings);
         }
 
-        ShoppingCartSubtotal sub = null;
-        ShoppingCartTotal total = null;
-        decimal? shipping = null, tax = null;
-        var includingTax = work.TaxDisplayType == TaxDisplayType.IncludingTax;
-        if (snapshot.CanPrice && !invalid)
-        {
-            sub = await calculations.GetShoppingCartSubtotalAsync(active, includeTax: includingTax, cache: false);
-            if (active.HasItems)
-            {
-                // Native total calculation can persist normalized credit usage. Do not invoke it for
-                // an API estimate with a nonzero credit selection; leave total unknown until native checkout.
-                if (request.Customer.GenericAttributes.UseCreditBalanceDuringCheckout == 0m)
-                    total = await calculations.GetShoppingCartTotalAsync(active, new ShoppingCartTotalOptions
-                    {
-                        IncludeTax = includingTax, UseRequestCache = false
-                    });
-                else warnings.Add("credit_balance_requires_native_checkout");
-                shipping = (await calculations.GetShoppingCartShippingTotalAsync(active, includingTax)).ShippingTotal?.Amount;
-                tax = (await calculations.GetShoppingCartTaxTotalAsync(active)).Price.Amount;
-            }
-        }
+        var (sub, total, shipping, tax, includingTax) = await ReadAmountsAsync(active, snapshot.CanPrice, invalid, warnings);
 
         var lines = WithPrices(snapshot.Lines, sub);
         var applied = total?.AppliedGiftCards?.ToDictionary(x => x.GiftCard.Id, x => x.UsableAmount.Amount);
@@ -94,6 +75,54 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
         { CartType = request.IsGuestCart ? "guest" : "customer" };
         return state with { Revision = Revision(snapshot.Native, state with { Warnings = Array.Empty<string>() }) };
     }
+
+    /// <summary>Projects the native free-shipping decision and threshold for the current active cart.</summary>
+    internal async Task<FreeShippingProgressDto> FreeShippingProgressAsync(CancellationToken ct)
+    {
+        var snapshot = await ReadSnapshotAsync(ShoppingCartType.ShoppingCart, ct);
+        var active = snapshot.Native.WithActiveItemsOnly();
+        var enabled = shippingSettings.FreeShippingOverXEnabled;
+        if (!snapshot.CanPrice)
+            return new(enabled, active.IsShippingRequired, null, null, null, null, null, null, null, null);
+
+        var currency = StorefrontCurrencyDisplay.Code(currencies);
+        var threshold = enabled ? shippingSettings.FreeShippingOverXValue : (decimal?)null;
+        var includingTax = enabled ? shippingSettings.FreeShippingOverXIncludingTax : (bool?)null;
+        var invalid = snapshot.Lines.Any(x => x.Active && x.Availability != "available");
+        if (invalid)
+            return new(enabled, active.IsShippingRequired, currency, includingTax,
+                StorefrontCurrencyDisplay.Amount(currencies, threshold), null, null, null, null, null);
+
+        // This is the native exemption decision, not a promise about an unselected shipping provider.
+        bool? free = active.HasItems && active.IsShippingRequired
+            ? await calculations.IsFreeShippingAsync(active) : null;
+        if (!enabled)
+            return new(false, active.IsShippingRequired, currency, null, null, null, null, null, null, free);
+
+        // Only describe threshold applicability for the persisted native shipping address.
+        // Do not mutate the customer to apply a provisional checkout address in a GET.
+        bool? countryApplicable = true;
+        if (shippingSettings.FreeShippingCountryIds is { Length: > 0 } countryIds)
+        {
+            await db.LoadReferenceAsync(active.Customer, x => x.ShippingAddress);
+            var countryId = active.Customer.ShippingAddress?.CountryId ?? 0;
+            countryApplicable = countryId > 0 ? countryIds.Contains(countryId) : null;
+        }
+
+        var subtotal = await calculations.GetShoppingCartSubtotalAsync(active,
+            includeTax: shippingSettings.FreeShippingOverXIncludingTax, cache: false);
+        var amount = subtotal.SubtotalWithDiscount.Amount;
+        var (remaining, exceeded) = ThresholdProgress(threshold.Value, amount);
+        return new(true, active.IsShippingRequired, currency, includingTax,
+            StorefrontCurrencyDisplay.Amount(currencies, threshold),
+            StorefrontCurrencyDisplay.Amount(currencies, amount),
+            countryApplicable == false ? null : StorefrontCurrencyDisplay.Amount(currencies, remaining),
+            exceeded, countryApplicable, free);
+    }
+
+    // Display-only distance to the exclusive native threshold; eligibility comes from IsFreeShippingAsync.
+    internal static (decimal Remaining, bool Exceeded) ThresholdProgress(decimal threshold, decimal subtotal) =>
+        (Math.Max(0m, threshold - subtotal), subtotal > threshold);
 
     internal async Task<WishlistStateDto> WishlistStateAsync(CancellationToken ct, IReadOnlyList<string> operationWarnings = null)
     {
@@ -141,12 +170,7 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
             }
 
             var image = pictureIds.TryGetValue(product.Id, out var picture) ? images.GetValueOrDefault(picture) : null;
-            var selected = new List<CartVariantDto>();
-            var selectedAttributes = await attributes.MaterializeProductVariantAttributesAsync(item.AttributeSelection);
-            var selectedValues = await attributes.MaterializeProductVariantAttributeValuesAsync(item.AttributeSelection);
-            foreach (var attribute in selectedAttributes.Where(x => x.ProductId == item.ProductId && ProductSelection.SupportsControl(x.AttributeControlType)))
-                selected.AddRange(selectedValues.Where(x => x.ProductVariantAttributeId == attribute.Id)
-                    .Select(x => new CartVariantDto(attribute.Id, attribute.ProductAttribute?.Name, x.Id, x.Name)));
+            var selected = await ReadVariantsAsync(item);
 
             var quantities = product.ParseAllowedQuantities();
             var min = Math.Max(1, quantities.Length > 0 ? quantities[0] : product.OrderMinimumQuantity);
@@ -171,6 +195,44 @@ public sealed class CartStateReader(SmartDbContext db, IShoppingCartService cart
         lines = lines.Select(x => x.ParentItemId.HasValue && rootActivity.TryGetValue(x.ParentItemId.Value, out var active)
             ? x with { Active = active } : x).ToList();
         return (native, lines, canPrice);
+    }
+
+    private async Task<(ShoppingCartSubtotal Subtotal, ShoppingCartTotal Total, decimal? Shipping, decimal? Tax, bool IncludingTax)>
+        ReadAmountsAsync(ShoppingCart active, bool canPrice, bool invalid, List<string> warnings)
+    {
+        ShoppingCartSubtotal sub = null;
+        ShoppingCartTotal total = null;
+        decimal? shipping = null, tax = null;
+        var includingTax = work.TaxDisplayType == TaxDisplayType.IncludingTax;
+        if (canPrice && !invalid)
+        {
+            sub = await calculations.GetShoppingCartSubtotalAsync(active, includeTax: includingTax, cache: false);
+            if (active.HasItems)
+            {
+                // Native total calculation can persist normalized credit usage. Do not invoke it for
+                // an API estimate with a nonzero credit selection; leave total unknown until native checkout.
+                if (request.Customer.GenericAttributes.UseCreditBalanceDuringCheckout == 0m)
+                    total = await calculations.GetShoppingCartTotalAsync(active, new ShoppingCartTotalOptions
+                    {
+                        IncludeTax = includingTax, UseRequestCache = false
+                    });
+                else warnings.Add("credit_balance_requires_native_checkout");
+                shipping = (await calculations.GetShoppingCartShippingTotalAsync(active, includingTax)).ShippingTotal?.Amount;
+                tax = (await calculations.GetShoppingCartTaxTotalAsync(active)).Price.Amount;
+            }
+        }
+        return (sub, total, shipping, tax, includingTax);
+    }
+
+    private async Task<List<CartVariantDto>> ReadVariantsAsync(ShoppingCartItem item)
+    {
+        var selected = new List<CartVariantDto>();
+        var selectedAttributes = await attributes.MaterializeProductVariantAttributesAsync(item.AttributeSelection);
+        var selectedValues = await attributes.MaterializeProductVariantAttributeValuesAsync(item.AttributeSelection);
+        foreach (var attribute in selectedAttributes.Where(x => x.ProductId == item.ProductId && ProductSelection.SupportsControl(x.AttributeControlType)))
+            selected.AddRange(selectedValues.Where(x => x.ProductVariantAttributeId == attribute.Id)
+                .Select(x => new CartVariantDto(attribute.Id, attribute.ProductAttribute?.Name, x.Id, x.Name)));
+        return selected;
     }
 
     private static IEnumerable<OrganizedShoppingCartItem> Flatten(OrganizedShoppingCartItem item)

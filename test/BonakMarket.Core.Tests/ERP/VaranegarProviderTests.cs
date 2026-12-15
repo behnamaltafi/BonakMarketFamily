@@ -30,6 +30,27 @@ public class VaranegarProviderTests
     };
 
     [Test]
+    public void Catalog_application_capability_resolves_without_enabling_writes()
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply("""{"value":[]}"""));
+        var provider = Provider(handler);
+        var resolver = new ErpProviderResolver(new IErpProvider[] { provider });
+        Assert.That(resolver.Supports("Varanegar", typeof(IErpCatalogApplicationProvider)), Is.True);
+        Assert.That(resolver.Resolve<IErpCatalogApplicationProvider>("Varanegar"), Is.SameAs(provider));
+
+        var connection = Connection();
+        connection.ProviderSettingsJson = provider.DefaultSettingsJson;
+        var settings = resolver.Resolve<IErpCatalogApplicationProvider>("Varanegar").GetApplicationSettings(connection);
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.EnablePublicPriceSync, Is.False);
+            Assert.That(settings.EnableDraftStockSync, Is.False);
+            Assert.That(settings.EnableLiveStockSync, Is.False);
+            Assert.That(handler.Requests, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task Product_mapping_preserves_identity_units_and_activity()
     {
         using var handler = new ErpTestHttpHandler(_ => Reply("""
@@ -194,6 +215,19 @@ public class VaranegarProviderTests
         var exception = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
             await Provider(handler).GetProductsAsync(Connection(), 0, 10, CancellationToken.None));
         Assert.That(exception.Code, Is.EqualTo("unexpected_destination"));
+        Assert.That(handler.Requests, Has.Count.EqualTo(1));
+    }
+
+    [TestCase("{\"value\":{},\"@odata.nextLink\":\"?page=2\"}", "unexpected_odata_envelope")]
+    [TestCase("{\"value\":[null]}", "invalid_row")]
+    [TestCase("{\"value\":[],\"@odata.nextLink\":123}", "invalid_next_link")]
+    [TestCase("{\"value\":[{},{}]}", "page_limit_exceeded")]
+    public void Invalid_odata_page_is_rejected_before_another_request(string body, string expectedCode)
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply(body));
+        var exception = Assert.ThrowsAsync<ErpIntegrationException>(async () =>
+            await Provider(handler).GetProductsAsync(Connection(), 0, 1, CancellationToken.None));
+        Assert.That(exception.Code, Is.EqualTo(expectedCode));
         Assert.That(handler.Requests, Has.Count.EqualTo(1));
     }
 

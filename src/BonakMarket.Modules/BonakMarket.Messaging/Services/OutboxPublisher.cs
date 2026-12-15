@@ -7,6 +7,9 @@ namespace BonakMarket.Messaging.Services;
 internal sealed class OutboxPublisher(SmartDbContext db) : IOutboxPublisher
 {
     public void Enqueue(MessageEnvelope message, string destination)
+        => Stage(db, message, destination);
+
+    internal static void Stage(SmartDbContext db, MessageEnvelope message, string destination)
     {
         MessageValidation.Validate(message, destination);
         var now = DateTime.UtcNow;

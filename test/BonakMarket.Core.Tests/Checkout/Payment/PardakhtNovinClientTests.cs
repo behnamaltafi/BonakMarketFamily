@@ -118,6 +118,86 @@ public class PardakhtNovinClientTests
         Assert.That(result.HasMatchingConfirmation, Is.False);
     }
 
+    [TestCase("""{"status":0,"token":"token-123","amount":1000}""", true)]
+    [TestCase("""{"status":0,"token":"token-123","amount":999}""", false)]
+    [TestCase("""{"status":0,"token":"other","amount":1000}""", false)]
+    [TestCase("""{"status":0,"token":"token-123","Status":2,"amount":1000}""", false)]
+    public async Task Inquiry_is_read_only_and_correlates_exact_amount(string reply, bool matches)
+    {
+        var attempt = new PaymentAttempt(42, 1, "Payments.PardakhtNovin", Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), 1000m, "IRR", PaymentAmountUnit.Rial, Now) { Id = 123 };
+        attempt.BindOrderIdentity(Guid.NewGuid(), 1, Now);
+        attempt.BeginInitiation(Now);
+        attempt.RecordAuthority("token-123", null, Now);
+        var revision = attempt.Revision;
+        var handler = new Stub(reply);
+        using var http = new HttpClient(handler);
+        var result = await new PardakhtNovinClient(http).InquiryAsync(attempt, Pin, CancellationToken.None);
+        Assert.That(result.MatchesAmount, Is.EqualTo(matches));
+        Assert.That(handler.Url, Is.EqualTo("https://pna.shaparak.ir/mhipg/api/Inquiry/TransactionInfoByToken"));
+        using var body = JsonDocument.Parse(handler.Body);
+        Assert.That(body.RootElement.GetProperty("Token").GetString(), Is.EqualTo(attempt.Authority));
+        Assert.That(body.RootElement.GetProperty("CorporationPin").GetString(), Is.EqualTo(Pin));
+        Assert.That(attempt.Revision, Is.EqualTo(revision));
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.AwaitingPayment));
+        Assert.That(handler.Calls, Is.EqualTo(1));
+    }
+
+    [TestCase(2, "token-123", 1000, "123456789012", true)]
+    [TestCase(0, "token-123", 1000, "123456789012", false)]
+    [TestCase(2, "other", 1000, "123456789012", false)]
+    [TestCase(2, "token-123", 999, "123456789012", false)]
+    [TestCase(2, "token-123", 1000, "0", false)]
+    public async Task Recovery_requires_already_confirmed_code_and_exact_bank_fields(int status, string token,
+        long amount, string rrn, bool expected)
+    {
+        var attempt = new PaymentAttempt(42, 1, "Payments.PardakhtNovin", Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), 1000m, "IRR", PaymentAmountUnit.Rial, Now) { Id = 123 };
+        attempt.BindOrderIdentity(Guid.NewGuid(), 1, Now);
+        attempt.BeginInitiation(Now);
+        attempt.RecordAuthority("token-123", null, Now);
+        attempt.BeginVerification(Now);
+        var handler = new Stub(JsonSerializer.Serialize(new { status, token, amount, rrn }));
+        using var http = new HttpClient(handler);
+        var result = await new PardakhtNovinClient(http).InquiryAsync(attempt, Pin, CancellationToken.None);
+        Assert.That(result.HasConfirmedEvidence, Is.EqualTo(expected));
+        Assert.That(handler.Calls, Is.EqualTo(1));
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
+    }
+
+    [TestCase(1, true)]
+    [TestCase(15, false)]
+    public async Task Reversal_transport_requires_unapplied_review_and_confirmation_window(int minutes, bool allowed)
+    {
+        var attempt = new PaymentAttempt(42, 1, "Payments.PardakhtNovin", Guid.NewGuid(), Guid.NewGuid(),
+            Guid.NewGuid(), 1000m, "IRR", PaymentAmountUnit.Rial, Now) { Id = 123 };
+        attempt.BindOrderIdentity(Guid.NewGuid(), 1, Now);
+        attempt.BeginInitiation(Now);
+        attempt.RecordAuthority("token-123", null, Now);
+        attempt.BeginVerification(Now);
+        attempt.RecordVerifiedPayment(attempt.Authority, "123456789012", attempt.GatewayAmount, PaymentAmountUnit.Rial, Now);
+        attempt.MarkRequiresReview(Now);
+        var handler = new Stub("""{"status":0,"token":"token-123"}""");
+        using var http = new HttpClient(handler);
+        var client = new PardakhtNovinClient(http);
+        if (allowed)
+        {
+            Assert.That(await client.SubmitReversalAsync(attempt, Pin, Now.AddMinutes(minutes), CancellationToken.None), Is.Zero);
+            Assert.That(handler.Url, Is.EqualTo("https://pna.shaparak.ir/mhipg/api/Payment/Reverse"));
+            using var body = JsonDocument.Parse(handler.Body);
+            Assert.That(body.RootElement.GetProperty("Token").GetString(), Is.EqualTo(attempt.Authority));
+            Assert.That(handler.Calls, Is.EqualTo(1));
+        }
+        else
+        {
+            Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await client.SubmitReversalAsync(attempt, Pin, Now.AddMinutes(minutes), CancellationToken.None));
+            Assert.That(handler.Calls, Is.Zero);
+        }
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.Succeeded));
+        Assert.That(attempt.HoldsOrderReservation, Is.True);
+    }
+
     [Test]
     public void Native_provider_rejects_untrusted_direct_placement()
     {

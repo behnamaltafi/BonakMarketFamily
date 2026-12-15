@@ -50,6 +50,9 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
             // Publish existing wire values; do not rename states or change domain enums.
             switch (type.Name, name)
             {
+                case ("CustomerNotificationDto", "type"):
+                    SetValues(value, "order_placed", "payment_confirmed", "order_shipped", "order_delivered", "order_cancelled", "unknown");
+                    break;
                 case ("CheckoutSessionDto", "nextAction"):
                     SetValues(value, "restart", "addresses", "shippingMethod", "deliverySlot", "paymentMethod",
                         "prepareReview", "readReview", "browserCheckout", "recoverConfirmation");
@@ -78,6 +81,12 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
                     break;
                 case ("CartLineDto", "availability"):
                     SetValues(value, "available", "price_on_request", "validation_failed", "unavailable");
+                    break;
+                case ("SavedListCopyResultDto", "status"):
+                    SetValues(value, "empty", "completed", "partial", "rejected");
+                    break;
+                case ("SavedListCopyLineDto", "status"):
+                    SetValues(value, "added", "rejected", "not_attempted");
                     break;
                 case ("CartStateDto", "cartType"):
                     SetValues(value, "guest", "customer");
@@ -108,7 +117,8 @@ internal sealed class StorefrontSchemaFilter : ISchemaFilter
                 "RewardPointDto" =>
                     "Historical order currency for linked entries; working currency for unlinked entries.",
                 "PriceDto" or "CartLinePricingDto" or "ProductQuotePricingDto" or "CartSummaryDto" or
-                    "CartTotalDto" or "CartGiftCardDto" or "CheckoutShippingOptionDto" or "CheckoutReviewDto" or "CatalogPriceRangeDto" =>
+                    "CartTotalDto" or "CartGiftCardDto" or "CheckoutShippingOptionDto" or "CheckoutReviewDto" or "CatalogPriceRangeDto" or
+                    "FreeShippingProgressDto" =>
                     "Current working currency. Amounts are already converted by the server.",
                 _ => null
             };

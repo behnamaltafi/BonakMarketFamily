@@ -6,14 +6,11 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using BonakMarket.Collections;
-using BonakMarket.Core.Checkout.Payment;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Security;
 using BonakMarket.Core.Stores;
 using BonakMarket.PaymentGateway.Domain;
 using BonakMarket.PaymentGateway.Models;
-using BonakMarket.PaymentGateway.Providers.PardakhtNovin;
-using BonakMarket.PaymentGateway.Providers.Zarinpal;
 using BonakMarket.PaymentGateway.Providers.Behpardakht;
 using BonakMarket.PaymentGateway.Services;
 using BonakMarket.Web.Controllers;
@@ -24,8 +21,7 @@ namespace BonakMarket.PaymentGateway.Controllers;
 /// <summary>Unified store-scoped configuration, using native permissions and provider activation state.</summary>
 [RequireHttps]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationService pna,
-    ZarinpalConfigurationService zarinpal, BehpardakhtConfigurationService behpardakht, IPaymentService payments, IPermissionService permissions) : AdminController
+public sealed class PaymentGatewayAdminController(PaymentGatewayAdminService configuration, IPermissionService permissions) : AdminController
 {
     private const string ResourcePrefix = "Plugins.PaymentGateway.";
 
@@ -63,7 +59,9 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
 
         var credential = provider == "behpardakht"
             ? JsonSerializer.Serialize(new BehpardakhtCredentials { TerminalId = input.TerminalId,
-                UserName = input.MerchantUserName, Password = input.Credential })
+                UserName = input.MerchantUserName, Password = input.Credential,
+                StandardSaleAmountConfirmed = input.StandardSaleAmountConfirmed,
+                RefundContractConfirmed = input.RefundContractConfirmed })
             : input.Credential;
         input.MerchantUserName = null;
         input.Credential = null;
@@ -77,14 +75,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         }
         else
         {
-            var credentialStore = provider switch
-            {
-                PaymentGatewayCatalog.PardakhtNovin => pna.CredentialStore,
-                PaymentGatewayCatalog.Zarinpal => zarinpal.CredentialStore,
-                PaymentGatewayCatalog.Behpardakht => behpardakht.CredentialStore,
-                _ => throw new ArgumentException("Unsupported payment provider.", nameof(provider))
-            };
-            result = await credentialStore.SaveAsync(store.Id, input.ExpectedConfigurationId, credential, ct);
+            result = await configuration.SaveCredentialAsync(provider, store.Id, input.ExpectedConfigurationId, credential, ct);
         }
 
         if (result == MerchantConfigurationStatus.Saved)
@@ -141,8 +132,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             return BadRequest();
         }
 
-        command.Page = Math.Clamp(command.Page, 1, 100000);
-        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
+        ClampGridCommand(command);
         ct.ThrowIfCancellationRequested();
         var page = await queries.Rows(store.Id, provider, filter).OrderByDescending(x => x.CreatedOnUtc)
             .ThenByDescending(x => x.Id).ToPagedList(command).LoadAsync();
@@ -200,6 +190,143 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
     }
 
     [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Refunds(Guid paymentId, int page,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        if (store == null || paymentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        int actor = Services.WorkContext.CurrentCustomer.Id;
+        var model = await refunds.GetPageAsync(store.Id, paymentId, page, actor, ct);
+        if (model == null)
+        {
+            return NotFound();
+        }
+
+        model.CanManage = await CanManageRefundsAsync();
+        return View(model);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> CreateRefund(Guid paymentId, Guid key, long amount,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+        => await RunRefundActionAsync(paymentId,
+            (storeId, actor) => refunds.CreateAsync(storeId, paymentId, key, amount, actor, ct), ct);
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> CancelRefund(Guid paymentId, Guid refundId, Guid revision,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+        => await RunRefundActionAsync(paymentId,
+            (storeId, actor) => refunds.CancelAsync(storeId, paymentId, refundId, revision, actor, ct), ct);
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> SubmitRefund(Guid paymentId, Guid refundId, Guid revision, bool acknowledge,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+        => await RunRefundActionAsync(paymentId,
+            (storeId, actor) => acknowledge
+                ? refunds.SubmitAsync(storeId, paymentId, refundId, revision, actor, ct)
+                : Task.FromResult(false), ct);
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Update)]
+    public async Task<IActionResult> ReviewRefund(Guid paymentId, Guid refundId, Guid revision,
+        long bankRequestId, long amount, string outcome, string tracking, string evidence, bool acknowledge,
+        [FromServices] IPaymentRefundService refunds, CancellationToken ct)
+        => await RunRefundActionAsync(paymentId,
+            (storeId, actor) => acknowledge && (outcome is "completed" or "not-executed")
+                ? refunds.ReviewAsync(storeId, paymentId, refundId, revision, bankRequestId, amount,
+                    outcome == "completed", tracking, evidence, actor, ct)
+                : Task.FromResult(false), ct);
+
+    private async Task<bool> CanManageRefundsAsync()
+        => await permissions.AuthorizeAsync(Permissions.Configuration.PaymentMethod.Read) &&
+            await permissions.AuthorizeAsync(Permissions.Configuration.PaymentMethod.Update) &&
+            await permissions.AuthorizeAsync(Permissions.Order.Read) &&
+            await permissions.AuthorizeAsync(Permissions.Order.Update);
+
+    private async Task<IActionResult> RunRefundActionAsync(Guid paymentId, Func<int, int, Task<bool>> action, CancellationToken ct)
+    {
+        if (!await CanManageRefundsAsync())
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        if (store == null || paymentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        bool success = false;
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                success = await action(store.Id, Services.WorkContext.CurrentCustomer.Id);
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                // A failed/uncertain financial operation must be checked in history, not retried.
+            }
+        }
+
+        if (success)
+        {
+            NotifySuccess(T(ResourcePrefix + "Refund.Saved"));
+        }
+        else
+        {
+            NotifyError(T(ResourcePrefix + "Refund.NotSaved"));
+        }
+
+        return RedirectToAction(nameof(Refunds), new { paymentId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permission(Permissions.Configuration.PaymentMethod.Read)]
+    public async Task<IActionResult> Inquiry(Guid paymentId,
+        [FromServices] PaymentHistoryQueries queries, [FromServices] IPardakhtNovinInquiryService inquiry, CancellationToken ct)
+    {
+        if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
+        {
+            return Forbid();
+        }
+
+        var store = GetSelectedStore();
+        if (store == null || paymentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+        var model = await queries.DetailsAsync(store.Id, paymentId, ct);
+        if (model == null || model.Provider != PaymentGatewayCatalog.PardakhtNovin)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var result = await inquiry.ReadAsync(store.Id, paymentId, ct);
+            ViewBag.InquiryStatus = result?.BankStatus;
+            ViewBag.InquiryAmount = result?.ReportedAmount;
+            ViewBag.InquiryMatches = result?.MatchesAmount == true;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            // Do not expose bank response, merchant configuration, or exception text.
+            ViewBag.InquiryStatus = null;
+        }
+        ViewBag.InquiryAttempted = true;
+        ViewBag.CanReconcile = true;
+        return View(nameof(Details), model);
+    }
+
+    [HttpGet, Permission(Permissions.Configuration.PaymentMethod.Read)]
     public async Task<IActionResult> Reconciliation(string provider = "all")
     {
         if (!await permissions.AuthorizeAsync(Permissions.Order.Read))
@@ -230,8 +357,7 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         {
             return BadRequest();
         }
-        command.Page = Math.Clamp(command.Page, 1, 100000);
-        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
+        ClampGridCommand(command);
         ct.ThrowIfCancellationRequested();
         var page = await queries.Candidates(store.Id, DateTime.UtcNow, provider)
             .OrderBy(x => x.UpdatedOnUtc).ThenBy(x => x.Id).ToPagedList(command).LoadAsync();
@@ -243,6 +369,12 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
             row.ReasonLabel = T(ResourcePrefix + "Reconciliation.Reason." + row.Reason).Value;
         }
         return Json(new GridModel<PaymentReconciliationRowModel>(page) { Total = page.TotalCount });
+    }
+
+    private static void ClampGridCommand(GridCommand command)
+    {
+        command.Page = Math.Clamp(command.Page, 1, 100000);
+        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
     }
 
     private Store GetSelectedStore()
@@ -257,72 +389,6 @@ public sealed class PaymentGatewayAdminController(PardakhtNovinConfigurationServ
         return storeId > 0 ? stores.FirstOrDefault(x => x.Id == storeId) : null;
     }
 
-    private async Task<PaymentGatewayAdminModel> BuildModelAsync(string provider, CancellationToken ct)
-    {
-        var store = GetSelectedStore();
-        var model = new PaymentGatewayAdminModel
-        {
-            SelectedProvider = provider,
-            StoreId = store?.Id ?? 0,
-            StoreName = store?.Name,
-            CanReconcile = await permissions.AuthorizeAsync(Permissions.Order.Read)
-        };
-        bool canEdit = await permissions.AuthorizeAsync(Permissions.Configuration.PaymentMethod.Update);
-
-        model.Providers =
-        [
-            await BuildCardAsync(PaymentGatewayCatalog.PardakhtNovin, PardakhtNovinProvider.SystemName, "NewCorporationPin",
-                pna.CredentialStore, model.StoreId, canEdit, ct),
-            await BuildCardAsync(PaymentGatewayCatalog.Zarinpal, ZarinpalProvider.SystemName, "NewMerchantId",
-                zarinpal.CredentialStore, model.StoreId, canEdit, ct),
-            await BuildCardAsync(PaymentGatewayCatalog.Behpardakht, BehpardakhtProvider.SystemName, "MerchantPassword",
-                behpardakht.CredentialStore, model.StoreId, canEdit, ct)
-        ];
-        return model;
-    }
-
-    private async Task<GatewayConfigurationCardModel> BuildCardAsync(string key, string systemName,
-        string credentialResource, MerchantCredentialStore credentialStore, int storeId, bool canEdit, CancellationToken ct)
-    {
-        var card = new GatewayConfigurationCardModel
-        {
-            ProviderKey = key,
-            ProviderNameResourceKey = PaymentGatewayCatalog.ResourceKey(key),
-            CredentialResourceKey = ResourcePrefix + "Fields." + credentialResource,
-            StatusResourceKey = ResourcePrefix + "Configuration.SelectStore"
-        };
-
-        if (storeId <= 0)
-        {
-            return card;
-        }
-
-        card.NativeEnabled = await payments.IsPaymentProviderEnabledAsync(systemName, storeId);
-        try
-        {
-            var state = await credentialStore.ReadAsync(storeId, ct);
-            card.ExpectedConfigurationId = state.ConfigurationId;
-            card.HasCredential = credentialStore.IsConfigured(state, storeId);
-            if (await credentialStore.HasPaymentHistoryAsync(storeId, ct))
-            {
-                card.StatusResourceKey = ResourcePrefix + "Configuration.PaymentHistoryExists";
-            }
-            else if (await credentialStore.HasOtherStoreConfigurationAsync(storeId, ct))
-            {
-                card.StatusResourceKey = ResourcePrefix + "Configuration.OtherStoreConfigured";
-            }
-            else
-            {
-                card.CanSave = canEdit;
-                card.StatusResourceKey = ResourcePrefix + "Configuration." +
-                    (card.HasCredential ? "CredentialStored" : "CredentialMissing");
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            card.StatusResourceKey = ResourcePrefix + "Configuration.InvalidConfiguration";
-        }
-
-        return card;
-    }
+    private Task<PaymentGatewayAdminModel> BuildModelAsync(string provider, CancellationToken ct)
+        => configuration.BuildModelAsync(provider, GetSelectedStore(), ct);
 }

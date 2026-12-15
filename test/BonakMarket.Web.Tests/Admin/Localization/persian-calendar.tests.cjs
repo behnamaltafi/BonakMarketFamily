@@ -95,6 +95,14 @@ test('native form parser accepts Persian and Arabic digits and validates time', 
     assert.equal(g.formatDate('2026-03-21T12:34:56'), '1405/1/1 12:34:56');
 });
 
+test('Persian named months, two-digit years and date-only formats retain Gregorian values', () => {
+    const { calendar } = fixture();
+    assert.equal(calendar.parse('1 فروردین 1405', 'D MMMM YYYY', 'glob').format('YYYY-MM-DD'), '2026-03-21');
+    assert.equal(calendar.parse('05/1/1', 'YY/M/D', 'glob').format('YYYY-MM-DD'), '2026-03-21');
+    assert.equal(calendar.parse('1405/1', 'YYYY/M', 'glob').format('YYYY-MM-DD'), '2026-03-21');
+    assert.equal(calendar.parse('1 نامعتبر 1405', 'D MMMM YYYY', 'glob').isValid(), false);
+});
+
 test('native picker opens the correct Persian month, identifies days and uses localized tooltips', () => {
     const { createPicker } = fixture();
     const picker = createPicker('1405/1/1');

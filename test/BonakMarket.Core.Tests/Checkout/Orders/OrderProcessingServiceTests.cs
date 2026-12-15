@@ -236,6 +236,27 @@ public class OrderProcessingServiceTests : ServiceTestBase
         }
     }
 
+    [TestCase(ManagedOnlinePaymentMethods.PardakhtNovin)]
+    [TestCase(ManagedOnlinePaymentMethods.Zarinpal)]
+    [TestCase(ManagedOnlinePaymentMethods.Behpardakht)]
+    public async Task Managed_refund_fails_closed_without_financial_module(string provider)
+    {
+        var order = new Order { PaymentMethodSystemName = provider, OrderTotal = 1000m, PaymentStatus = PaymentStatus.Paid };
+        Assert.That(await _orderProcessingService.CanUseNativeRefundAsync(order), Is.False);
+        Assert.That(await _orderProcessingService.CanRefundAsync(order), Is.False);
+        Assert.That(await _orderProcessingService.CanPartiallyRefundAsync(order, 1m), Is.False);
+        Assert.ThrowsAsync<PaymentException>(async () => await _orderProcessingService.RefundOfflineAsync(order));
+        Assert.ThrowsAsync<PaymentException>(async () => await _orderProcessingService.PartiallyRefundOfflineAsync(order, 1m));
+        Assert.That(order.RefundedAmount, Is.Zero);
+    }
+
+    [Test]
+    public async Task Ordinary_payment_does_not_require_financial_module()
+    {
+        var order = new Order { PaymentMethodSystemName = "Payments.Prepayment", OrderTotal = 1000m, PaymentStatus = PaymentStatus.Paid };
+        Assert.That(await _orderProcessingService.CanUseNativeRefundAsync(order), Is.True);
+    }
+
     [Test]
     public async Task Order_can_be_refunded_if_paid_and_provider_supports_refund()
     {

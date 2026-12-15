@@ -84,6 +84,34 @@ public class DeliveryCalendarTests
     }
 
     [Test]
+    public void Rejects_closure_combined_with_replacement_window()
+    {
+        var date = DateOnly.FromDateTime(Now);
+        var exceptions = new[]
+        {
+            new DeliveryScheduleException { DeliveryScheduleId = 1, Date = date, IsClosed = true },
+            new DeliveryScheduleException { DeliveryScheduleId = 1, Date = date, StartMinute = 600, EndMinute = 660, Capacity = 1 }
+        };
+
+        Assert.Throws<ArgumentException>(() => DeliveryCalendar.BuildSlots(Schedule(),
+            Array.Empty<DeliveryWeeklyRule>(), exceptions, Now));
+    }
+
+    [Test]
+    public void Rejects_overlapping_date_overrides()
+    {
+        var date = DateOnly.FromDateTime(Now);
+        var exceptions = new[]
+        {
+            new DeliveryScheduleException { DeliveryScheduleId = 1, Date = date, StartMinute = 600, EndMinute = 720, Capacity = 1 },
+            new DeliveryScheduleException { DeliveryScheduleId = 1, Date = date, StartMinute = 660, EndMinute = 780, Capacity = 1 }
+        };
+
+        Assert.Throws<ArgumentException>(() => DeliveryCalendar.BuildSlots(Schedule(),
+            Array.Empty<DeliveryWeeklyRule>(), exceptions, Now));
+    }
+
+    [Test]
     public void Allows_midnight_as_exclusive_end()
     {
         var slot = DeliveryCalendar.BuildSlots(Schedule(), new[] { Rule(DayOfWeek.Sunday, 1380, 1440) },

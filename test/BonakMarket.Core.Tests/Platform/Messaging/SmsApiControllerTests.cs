@@ -80,10 +80,13 @@ public class SmsApiControllerTests
         otp.Setup(x => x.IsReauthenticationEnabledAsync()).ReturnsAsync(true);
         otp.Setup(x => x.ConfirmMobileLoginAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OtpFlowException(code));
-        var result = (ObjectResult)await CreateLoginController(otp).VerifyCode(
+        var controller = CreateLoginController(otp);
+        var result = (ObjectResult)await controller.VerifyCode(
             new MobileSmsVerifyRequest { ChallengeId = "challenge", Code = "123456" }, default);
         Assert.That(result.StatusCode, Is.EqualTo(status));
         Assert.That(((OtpErrorResponse)result.Value).Code, Is.EqualTo(code));
+        Assert.That(((OtpErrorResponse)result.Value).RetryAfter, Is.Null);
+        Assert.That(controller.Response.Headers.ContainsKey("Retry-After"), Is.False);
     }
 
     [Test]
@@ -320,7 +323,7 @@ public class SmsApiControllerTests
         http.Request.Scheme = "https";
         http.Request.Method = HttpMethods.Get;
         if (bearer) http.Request.Headers.Authorization = "Bearer invalid";
-        var controller = new ProfileApiController(null, null)
+        var controller = new ProfileApiController(null)
         {
             ControllerContext = new ControllerContext { HttpContext = http }
         };
@@ -349,7 +352,7 @@ public class SmsApiControllerTests
         http.Request.Scheme = "https";
         http.Request.Method = HttpMethods.Get;
         http.Items[typeof(IMobileApiTokenService)] = customer;
-        var controller = new ProfileApiController(null, null)
+        var controller = new ProfileApiController(null)
         {
             ControllerContext = new ControllerContext { HttpContext = http }
         };

@@ -97,7 +97,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
     public async Task<IActionResult> CancelRetry(int id, Guid revision, CancellationToken ct)
     {
         if (!await CanUpdateAsync()) return StatusCode(403);
-        if (!ModelState.IsValid || id <= 0 || revision == Guid.Empty)
+        if (!ValidMappingRevision(id, revision))
             return BadRequest("invalid_mapping_request");
         try { await mappings.CancelLookupRetryAsync(id, revision, ct); }
         catch (ErpIntegrationException ex) { NotifyError(ex.Code); }
@@ -108,7 +108,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
     public async Task<IActionResult> Link(int id, Guid revision, string externalId, bool confirmed, CancellationToken ct)
     {
         if (!await CanUpdateAsync()) return StatusCode(403);
-        if (!ModelState.IsValid || id <= 0 || revision == Guid.Empty || !confirmed || string.IsNullOrWhiteSpace(externalId) || externalId.Length > 150)
+        if (!ValidMappingRevision(id, revision) || !confirmed || string.IsNullOrWhiteSpace(externalId) || externalId.Length > 150)
             return BadRequest("mapping_review_confirmation_required");
         try
         {
@@ -126,7 +126,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
     public async Task<IActionResult> Unlink(int id, Guid revision, bool confirmed, CancellationToken ct)
     {
         if (!await CanUpdateAsync()) return StatusCode(403);
-        if (!ModelState.IsValid || id <= 0 || revision == Guid.Empty || !confirmed)
+        if (!ValidMappingRevision(id, revision) || !confirmed)
             return BadRequest("mapping_review_confirmation_required");
         try
         {
@@ -144,7 +144,7 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
     public async Task<IActionResult> ConfirmNotCreated(int id, Guid revision, bool confirmed, CancellationToken ct)
     {
         if (!await CanUpdateAsync()) return StatusCode(403);
-        if (!ModelState.IsValid || id <= 0 || revision == Guid.Empty || !confirmed)
+        if (!ValidMappingRevision(id, revision) || !confirmed)
             return BadRequest("mapping_review_confirmation_required");
         try
         {
@@ -157,6 +157,9 @@ public sealed class ErpCustomerMappingsController(ErpCustomerMappingService mapp
         }
         return RedirectToAction(nameof(Index));
     }
+
+    private bool ValidMappingRevision(int id, Guid revision)
+        => ModelState.IsValid && id > 0 && revision != Guid.Empty;
 
     private async Task<bool> CanReadAsync()
         => Services.WorkContext.CurrentImpersonator == null &&

@@ -110,7 +110,7 @@ public static partial class StringExtensions
              term.Any(c => c is >= '\u0660' and <= '\u0669' or >= '\u06F0' and <= '\u06F9')) &&
             normalized.All(c => char.IsLetterOrDigit(c) || char.IsWhiteSpace(c) || c == '\u200C' ||
                 c is >= '\u064B' and <= '\u065F' or '\u0670') &&
-            term.NormalizePersianSearch().Length > 0;
+            ApplyPersianReplacements(normalized, PersianSearchReplacements).Length > 0;
     }
 
     /// <summary>

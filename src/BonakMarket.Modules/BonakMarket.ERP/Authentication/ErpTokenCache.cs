@@ -3,7 +3,6 @@ using BonakMarket.ERP.Domain;
 
 namespace BonakMarket.ERP.Authentication;
 
-public sealed record ErpAccessToken(string Authorization, DateTimeOffset ExpiresAt);
 public sealed class ErpTokenCache
 {
     private readonly IMemoryCache _cache;
@@ -11,16 +10,19 @@ public sealed class ErpTokenCache
     private readonly SemaphoreSlim[] _locks = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
     public ErpTokenCache(IMemoryCache cache) => _cache = cache;
     private static string Key(ErpConnection c) => $"ERP:token:{c.Id}:{c.ConfigurationVersion:N}";
+    private SemaphoreSlim Gate(string key) => _locks[(int)((uint)key.GetHashCode() % (uint)_locks.Length)];
+    private bool TryGetFresh(string key, out ErpAccessToken token)
+        => _cache.TryGetValue<ErpAccessToken>(key, out token) && token.ExpiresAt > DateTimeOffset.UtcNow.AddSeconds(15);
     public async Task<ErpAccessToken> GetAsync(ErpConnection c, Func<Task<ErpAccessToken>> load, CancellationToken ct)
     {
         var key = Key(c);
-        if (_cache.TryGetValue<ErpAccessToken>(key, out var existing) && existing.ExpiresAt > DateTimeOffset.UtcNow.AddSeconds(15))
+        if (TryGetFresh(key, out var existing))
             return existing;
-        var gate = _locks[(int)((uint)key.GetHashCode() % (uint)_locks.Length)];
+        var gate = Gate(key);
         await gate.WaitAsync(ct);
         try
         {
-            if (_cache.TryGetValue<ErpAccessToken>(key, out existing) && existing.ExpiresAt > DateTimeOffset.UtcNow.AddSeconds(15))
+            if (TryGetFresh(key, out existing))
                 return existing;
             var token = await load();
             if (token.ExpiresAt > DateTimeOffset.UtcNow.AddSeconds(15))
@@ -36,7 +38,7 @@ public sealed class ErpTokenCache
     public async Task InvalidateAsync(ErpConnection c, string rejected, CancellationToken ct)
     {
         var key = Key(c);
-        var gate = _locks[(int)((uint)key.GetHashCode() % (uint)_locks.Length)];
+        var gate = Gate(key);
         await gate.WaitAsync(ct);
         try
         {

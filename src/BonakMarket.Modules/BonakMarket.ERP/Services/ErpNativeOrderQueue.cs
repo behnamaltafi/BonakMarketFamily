@@ -118,9 +118,7 @@ public sealed class ErpNativeOrderQueue(SmartDbContext db, ErpOperationRouter ro
                 await automation.RevalidateAsync(evidence, ct);
             }
 
-            var request = await nativeOrders.BuildAsync(current.Connection, evidence.LocalOrderId.Value, evidence.StoreId.Value, dispatch.OrderDate, ct);
-            var rebuilt = ErpSalesEvidencePolicy.Create(current.Connection, "CreateOrder", request.ReferenceKey,
-                request, request, evidence.LocalOrderId, evidence.StoreId);
+            var (request, rebuilt) = await nativeOrders.RebuildEvidenceAsync(current.Connection, evidence, ct);
             if (rebuilt.CorrelationId != evidence.CorrelationId || rebuilt.RequestFingerprint != evidence.RequestFingerprint ||
                 rebuilt.ExternalCustomerId != evidence.ExternalCustomerId || !rebuilt.ExpectedQuantities.SequenceEqual(evidence.ExpectedQuantities))
                 throw new ErpIntegrationException("queued_order_changed");

@@ -122,6 +122,19 @@ public partial class AddressService : AsyncDbSaveHook<Address>, IAddressService
             !address.FaxNumber.HasValue())
             return false;
 
+        if (!AddressGeography.HasValidCoordinates(address.Latitude, address.Longitude))
+            return false;
+
+        // Legacy text-only addresses remain eligible under the native address rules.
+        // A linked city must still belong to the selected published province and country.
+        if (address.CityId.HasValue &&
+            (address.CityId.Value <= 0 || address.CountryId.GetValueOrDefault() <= 0 ||
+             address.StateProvinceId.GetValueOrDefault() <= 0 ||
+             !await AddressGeography.SelectableCities(_db.Cities.AsNoTracking(),
+                 address.CountryId.Value, address.StateProvinceId.Value)
+                 .AnyAsync(c => c.Id == address.CityId.Value)))
+            return false;
+
         if (_addressSettings.CountryEnabled)
         {
             if (address.CountryId == null || address.CountryId.Value == 0)

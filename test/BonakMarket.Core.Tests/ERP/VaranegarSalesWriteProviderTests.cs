@@ -86,6 +86,32 @@ public class VaranegarSalesWriteProviderTests
         Assert.That(result.Documents, Is.Empty);
     }
 
+    [TestCase("[]")]
+    [TestCase("[{\"MessageType\":0,\"ExtraInfo1\":\"20\",\"ExtraInfo2\":\"0\",\"ExtraInfo3\":\"Order\"}]")]
+    [TestCase("[{\"MessageType\":0,\"ResultCode\":1,\"ExtraInfo1\":\"20\",\"ExtraInfo2\":\"21\",\"ExtraInfo3\":\"Order\"}]")]
+    [TestCase("[{\"MessageType\":0,\"ExtraInfo1\":\"20\",\"ExtraInfo2\":\"21\",\"ExtraInfo3\":\"Order\"},{\"MessageType\":0}]")]
+    public async Task Incomplete_or_failed_write_response_requires_review_without_replay(string json)
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply(json));
+        var result = await Provider(handler).PrepareOrder(Connection(), Order(), false)(CancellationToken.None);
+        Assert.That(result.ReportedSuccess, Is.False);
+        Assert.That(result.Documents, Is.Empty);
+        Assert.That(result.ErrorCode, Is.EqualTo("sales_response_requires_review"));
+        Assert.That(handler.Requests, Has.Count.EqualTo(1));
+    }
+
+    [TestCase("null")]
+    [TestCase("[null]")]
+    [TestCase("{\"value\":42}")]
+    public void Invalid_sales_response_preserves_error_without_replay(string json)
+    {
+        using var handler = new ErpTestHttpHandler(_ => Reply(json));
+        var submit = Provider(handler).PrepareOrder(Connection(), Order(), false);
+        var ex = Assert.ThrowsAsync<ErpIntegrationException>(async () => await submit(CancellationToken.None));
+        Assert.That(ex.Code, Is.EqualTo("invalid_sales_response"));
+        Assert.That(handler.Requests, Has.Count.EqualTo(1));
+    }
+
     [Test]
     public void Failed_post_is_never_replayed()
     {

@@ -91,7 +91,9 @@ public class PersianCatalogHookTests : ServiceTestBase
         var unrelated = new LocalizedProperty { LanguageId = 1, LocaleKeyGroup = nameof(Product), LocaleKey = "FullDescription", LocaleValue = "<p>شير</p>" };
         var persian = new LocalizedProperty { LanguageId = 1, LocaleKeyGroup = nameof(Product), LocaleKey = "Name", LocaleValue = "شير ١٠٠" };
         var arabic = new LocalizedProperty { LanguageId = 2, LocaleKeyGroup = nameof(Product), LocaleKey = "Name", LocaleValue = "عربي" };
-        foreach (var entity in new[] { unrelated, persian, arabic })
+        var fullName = new LocalizedProperty { LanguageId = 1, LocaleKeyGroup = nameof(Category), LocaleKey = nameof(Category.FullName), LocaleValue = "لبنيات ١٠٠" };
+        var unknownGroup = new LocalizedProperty { LanguageId = 1, LocaleKeyGroup = "Customer", LocaleKey = "Name", LocaleValue = "علي" };
+        foreach (var entity in new[] { unrelated, persian, arabic, fullName, unknownGroup })
         {
             var result = await hook.OnBeforeSaveAsync(new HookedEntity(DbContext.LocalizedProperties.Add(entity)), CancellationToken.None);
             Assert.That(result, Is.EqualTo(HookResult.Ok));
@@ -102,8 +104,71 @@ public class PersianCatalogHookTests : ServiceTestBase
             Assert.That(unrelated.LocaleValue, Is.EqualTo("<p>شير</p>"));
             Assert.That(persian.LocaleValue, Is.EqualTo("شیر 100"));
             Assert.That(arabic.LocaleValue, Is.EqualTo("عربي"));
+            Assert.That(fullName.LocaleValue, Is.EqualTo("لبنیات 100"));
+            Assert.That(unknownGroup.LocaleValue, Is.EqualTo("علي"));
         });
         languages.Verify(x => x.GetAllLanguagesAsync(true, 0, false), Times.Once);
         DbContext.ChangeTracker.Clear();
     }
+
+    [Test]
+    public async Task LocalizationHookDoesNotRewriteUnchangedValueAndRefreshesLanguagesAfterBatch()
+    {
+        DbContext.ChangeTracker.Clear();
+        var languages = new Mock<ILanguageService>();
+        var firstLanguages = new List<Language> { new() { Id = 1, LanguageCulture = "fa-IR" } };
+        var nextLanguages = new List<Language> { new() { Id = 2, LanguageCulture = "fa-IR" } };
+        languages.SetupSequence(x => x.GetAllLanguagesAsync(true, 0, false))
+            .ReturnsAsync(firstLanguages)
+            .ReturnsAsync(nextLanguages);
+        var hook = new PersianCatalogLocalizationHook(new Lazy<ILanguageService>(() => languages.Object));
+
+        try
+        {
+            var historical = new LocalizedProperty
+            {
+                Id = 123, LanguageId = 1, EntityId = 1, LocaleKeyGroup = nameof(Product),
+                LocaleKey = nameof(Product.Name), LocaleValue = "شير"
+            };
+            DbContext.LocalizedProperties.Attach(historical);
+            historical.IsHidden = true;
+            DbContext.ChangeTracker.DetectChanges();
+            await hook.OnBeforeSaveAsync(new HookedEntity(DbContext.Entry(historical)), CancellationToken.None);
+
+            Assert.That(historical.LocaleValue, Is.EqualTo("شير"));
+            languages.Verify(x => x.GetAllLanguagesAsync(true, 0, false), Times.Never);
+
+            historical.LocaleValue = "شير ۹۰۰";
+            DbContext.ChangeTracker.DetectChanges();
+            await hook.OnBeforeSaveAsync(new HookedEntity(DbContext.Entry(historical)), CancellationToken.None);
+            Assert.That(historical.LocaleValue, Is.EqualTo("شیر 900"));
+
+            await hook.OnBeforeSaveCompletedAsync(Array.Empty<IHookedEntity>(), CancellationToken.None);
+
+            var next = new LocalizedProperty
+            {
+                LanguageId = 2, EntityId = 1, LocaleKeyGroup = nameof(Product),
+                LocaleKey = nameof(Product.Name), LocaleValue = "كالا"
+            };
+            await hook.OnBeforeSaveAsync(new HookedEntity(DbContext.LocalizedProperties.Add(next)), CancellationToken.None);
+
+            Assert.That(next.LocaleValue, Is.EqualTo("کالا"));
+            languages.Verify(x => x.GetAllLanguagesAsync(true, 0, false), Times.Exactly(2));
+        }
+        finally
+        {
+            DbContext.ChangeTracker.Clear();
+        }
+    }
+
+    [TestCase("fa", true)]
+    [TestCase("FA-ir", true)]
+    [TestCase("fa-AF", true)]
+    [TestCase("ar-SA", false)]
+    [TestCase("en-US", false)]
+    [TestCase("farsi", false)]
+    [TestCase("", false)]
+    [TestCase(null, false)]
+    public void PersianCultureUsesLanguageFamily(string culture, bool expected)
+        => Assert.That(PersianCatalogLocalizationHook.IsPersianCulture(culture), Is.EqualTo(expected));
 }

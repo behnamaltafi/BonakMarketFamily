@@ -32,8 +32,7 @@ public sealed class ErpPaymentAppliedHandler(SmartDbContext db, ErpPaymentAutoma
     }
 
     internal static bool ValidEnvelope(PaymentAppliedMessage message, MessageEnvelope envelope)
-        => message != null && envelope != null && message.PaymentId != Guid.Empty && message.OrderGuid != Guid.Empty &&
-            message.OrderId > 0 && message.StoreId > 0 && message.Amount > 0 && message.CurrencyCode == "IRR" &&
+        => message != null && envelope != null && ErpPaymentAutomation.HasValidIdentity(message) &&
             envelope.MessageType == PaymentAppliedMessage.MessageType && envelope.MessageVersion == PaymentAppliedMessage.Version &&
             envelope.Source == "BonakMarket.PaymentGateway" && envelope.MessageId == message.PaymentId &&
             envelope.CorrelationId == message.PaymentId && envelope.StoreId == message.StoreId &&

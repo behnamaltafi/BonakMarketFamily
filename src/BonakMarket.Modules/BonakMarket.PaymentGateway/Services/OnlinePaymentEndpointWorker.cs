@@ -14,7 +14,8 @@ namespace BonakMarket.PaymentGateway.Services;
 
 /// <summary>Runs each external payment operation in a clean, independent unit of work.</summary>
 internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db,
-    OnlinePaymentPlacementResolver placement, OnlinePaymentLifecycle lifecycle)
+    OnlinePaymentPlacementResolver placement, OnlinePaymentLifecycle lifecycle,
+    OnlinePaymentSettlementService settlement)
 {
     internal async Task<OnlinePaymentStartResult> StartAsync(int customerId, int storeId, int orderId,
         Guid key, CancellationToken ct)
@@ -69,6 +70,19 @@ internal sealed class OnlinePaymentEndpointWorker(SmartDbContext db,
             return OnlinePaymentCallbackOutcome.InvalidCorrelation;
         }
 
-        return await lifecycle.ObserveCallbackAsync(provider, storeId.Value, paymentId, fields, ct);
+        var outcome = await lifecycle.ObserveCallbackAsync(provider, storeId.Value, paymentId, fields, ct);
+        if (outcome != OnlinePaymentCallbackOutcome.AlreadyVerified)
+        {
+            // A provisional confirmation is not proof of final money movement.
+            return outcome;
+        }
+
+        // The correlated attempt has persisted verification evidence, either just recorded or replayed.
+        // Settlement rechecks the exact order, amount, store and evidence under its own
+        // transaction and atomically stages the payment-applied outbox message.
+        var applied = await settlement.ApplyAsync(storeId.Value, paymentId, provider, ct);
+        return applied is OnlinePaymentSettlementOutcome.Applied or OnlinePaymentSettlementOutcome.AlreadyApplied
+            ? OnlinePaymentCallbackOutcome.AlreadyVerified
+            : OnlinePaymentCallbackOutcome.RequiresReconciliation;
     }
 }

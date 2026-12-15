@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Catalog.Brands;
 using BonakMarket.Core.Catalog.Categories;
 using BonakMarket.Core.Catalog.Products;
@@ -51,6 +52,17 @@ internal static class StorefrontScope
 
     public static IQueryable<Order> Orders(SmartDbContext db, Customer customer, int store) =>
         db.Set<Order>().Where(x => !x.Deleted).ApplyStandardFilter(customer.Id, store);
+    public static IQueryable<ReturnCase> Returns(SmartDbContext db, Customer customer, int store) =>
+        db.ReturnCases.Where(x => x.CustomerId == customer.Id && x.StoreId == store);
+
+    public static IQueryable<BackInStockSubscription> StockSubscriptions(SmartDbContext db, Customer customer, int store) =>
+        db.BackInStockSubscriptions.Where(x => x.CustomerId == customer.Id && x.StoreId == store);
+
+    // Native reward points are customer-wide; do not introduce a store restriction.
+    public static IOrderedQueryable<RewardPointsHistory> RewardHistory(SmartDbContext db, Customer customer) =>
+        db.RewardPointsHistory.AsNoTracking().Where(x => x.CustomerId == customer.Id)
+            .OrderByDescending(x => x.CreatedOnUtc).ThenByDescending(x => x.Id);
+
     public static IQueryable<ShoppingCartItem> Cart(SmartDbContext db, Customer customer, int store, ShoppingCartType type = ShoppingCartType.ShoppingCart) =>
         db.Set<ShoppingCartItem>().Where(x => x.CustomerId == customer.Id && x.StoreId == store &&
             x.ShoppingCartTypeId == (int)type);

@@ -87,6 +87,39 @@ public sealed class ZarinpalClientTests
         Assert.That(result.HasMatchingReference, Is.False);
     }
 
+    [TestCase("VERIFIED")]
+    [TestCase("PAID")]
+    [TestCase("IN_BANK")]
+    [TestCase("FAILED")]
+    [TestCase("REVERSED")]
+    public async Task Inquiry_returns_status_without_verifying_or_mutating(string status)
+    {
+        var handler = new Stub(JsonSerializer.Serialize(new { data = new { code = 100, status }, errors = Array.Empty<int>() }));
+        using var http = new HttpClient(handler);
+        var attempt = Verifying();
+        Assert.That(await new ZarinpalClient(http).InquiryAsync(attempt, Merchant, CancellationToken.None), Is.EqualTo(status));
+        Assert.That(handler.Url, Is.EqualTo("https://payment.zarinpal.com/pg/v4/payment/inquiry.json"));
+        using var json = JsonDocument.Parse(handler.Body);
+        Assert.That(json.RootElement.GetProperty("authority").GetString(), Is.EqualTo(Authority));
+        Assert.That(json.RootElement.GetProperty("merchant_id").GetString(), Is.EqualTo(Merchant));
+        Assert.That(handler.Calls, Is.EqualTo(1));
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.Verifying));
+        Assert.That(attempt.ReferenceId, Is.Null);
+    }
+
+    [TestCase("PAID")]
+    [TestCase("IN_BANK")]
+    [TestCase("FAILED")]
+    [TestCase("REVERSED")]
+    public async Task Repeat_verification_requires_verified_inquiry(string status)
+    {
+        var handler = new Stub(JsonSerializer.Serialize(new { data = new { code = 100, status }, errors = Array.Empty<int>() }));
+        using var http = new HttpClient(handler);
+        var result = await new ZarinpalClient(http).RecoverVerifiedAsync(Verifying(), Merchant, CancellationToken.None);
+        Assert.That(result.HasMatchingReference, Is.False);
+        Assert.That(handler.Calls, Is.EqualTo(1));
+    }
+
     [Test]
     public async Task HTTP_error_is_unknown_without_retry()
     {

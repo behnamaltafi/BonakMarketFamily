@@ -11,6 +11,7 @@ using BonakMarket.StorefrontApi.Security;
 using BonakMarket.StorefrontApi.Services;
 using BonakMarket.StorefrontApi.Queries;
 using BonakMarket.StorefrontApi.Swagger;
+using BonakMarket.StorefrontApi.Serialization;
 
 namespace BonakMarket.StorefrontApi;
 
@@ -26,21 +27,31 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ProductCatalogMapper>();
         services.AddScoped<CatalogFacade>();
         services.AddScoped<CatalogQueries>();
+        services.AddScoped<OrderCancellationService>();
         services.AddScoped<OrderQueries>();
+        services.AddScoped<CustomerNotificationFacade>();
+        services.AddScoped<CustomerNotificationPreferenceFacade>();
+        services.AddScoped<StockNotificationChannelFacade>();
+        services.AddScoped<CustomerFeedbackFacade>();
         services.AddScoped<CartStateReader>();
         services.AddScoped<CartAdjustments>();
         services.AddScoped<CartFacade>();
+        services.AddScoped<SavedListFacade>();
         services.AddScoped<CheckoutDraftStore>();
         services.AddScoped<CheckoutPlacementEvidenceStore>();
+        services.AddScoped<CheckoutAttemptStore>();
+        services.AddScoped<CheckoutReviewService>();
         services.AddScoped<CheckoutAddressChecks>();
         services.AddScoped<CheckoutSessionState>();
         services.AddScoped<CheckoutOptions>();
+        services.AddScoped<CheckoutAttributeOptions>();
         services.AddScoped<CheckoutDeliveryService>();
         services.AddScoped<OfflineCheckoutEligibility>();
         services.AddScoped<GuestCartService>();
         services.AddScoped<GuestCartSqlLock>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, GuestCartModelConfigurer>();
         services.AddStorefrontSwagger();
+        services.AddStorefrontJson();
     }
 
     public override void BuildPipeline(RequestPipelineBuilder builder)

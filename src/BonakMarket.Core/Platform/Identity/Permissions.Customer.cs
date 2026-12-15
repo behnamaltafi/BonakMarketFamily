@@ -17,6 +17,13 @@ public static partial class Permissions
         public const string EditRole = "customer.editcustomerrole";
         public const string SendPm = "customer.sendpm";
 
+        public static class Feedback
+        {
+            public const string Self = "customer.feedback";
+            public const string Read = "customer.feedback.read";
+            public const string Update = "customer.feedback.update";
+        }
+
         public static class Guild
         {
             public const string Self = "customer.guild";

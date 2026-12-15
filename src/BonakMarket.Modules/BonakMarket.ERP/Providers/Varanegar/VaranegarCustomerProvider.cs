@@ -55,8 +55,7 @@ public sealed class VaranegarCustomerProvider(VaranegarODataClient odata, ErpHtt
     {
         WriteSettings(c);
         var item = BuildItem(customer, null);
-        if (item.Mobile == null && item.NationalCode == null)
-            throw new ErpIntegrationException("customer_identity_required");
+        RequireCreationIdentity(item);
     }
 
     public async Task<ErpCustomerWriteResult> CreateCustomerAsync(ErpConnection c, ErpCustomerWriteRequest customer, CancellationToken ct)
@@ -64,8 +63,7 @@ public sealed class VaranegarCustomerProvider(VaranegarODataClient odata, ErpHtt
         var settings = WriteSettings(c);
         var item = BuildItem(customer, null);
         // Best effort duplicate check in the selected branch, not an idempotency guarantee.
-        if (item.Mobile == null && item.NationalCode == null)
-            throw new ErpIntegrationException("customer_identity_required");
+        RequireCreationIdentity(item);
         if ((item.Mobile != null && (await FindCustomerByMobileAsync(c, item.Mobile, ct)).Count != 0) ||
             (item.NationalCode != null && (await FindCustomerByNationalCodeAsync(c, item.NationalCode, ct)).Count != 0))
             throw new ErpIntegrationException("erp_customer_already_exists");
@@ -137,6 +135,12 @@ public sealed class VaranegarCustomerProvider(VaranegarODataClient odata, ErpHtt
     }
 
     private static string Id(int? value) => value?.ToString(CultureInfo.InvariantCulture);
+
+    private static void RequireCreationIdentity(VaranegarCustomerWriteItem item)
+    {
+        if (item.Mobile == null && item.NationalCode == null)
+            throw new ErpIntegrationException("customer_identity_required");
+    }
 
     private static VaranegarSettings WriteSettings(ErpConnection c)
     {

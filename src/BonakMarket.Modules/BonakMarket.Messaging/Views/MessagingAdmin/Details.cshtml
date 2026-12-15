@@ -4,7 +4,11 @@
     ViewBag.Title = T("Plugins.Messaging.Details").Value;
     bool inbox = Model.IsInbox;
     var canRetry = ViewBag.CanRetry == true && (Model.Message.Status == 2 || Model.Message.Status == 4);
-    var canCancel = ViewBag.CanCancel == true && (Model.Message.Status == 0 || Model.Message.Status == 2 || Model.Message.Status == 4);
+    bool smsReview = !inbox && Model.Message.Status == 6 &&
+        (Model.Message.Route == BonakMarket.Messaging.Contracts.MessageDestinations.OrderSms ||
+         Model.Message.Route == BonakMarket.Messaging.Contracts.MessageDestinations.StockSms);
+    var canCancel = ViewBag.CanCancel == true && (Model.Message.Status == 0 || Model.Message.Status == 2 ||
+        Model.Message.Status == 4 || smsReview);
     var statusBadge = Model.Message.Status switch
     {
         3 => "badge-success",
@@ -17,6 +21,10 @@
 <div class="section-header"><div class="title"><icon name="list" /> @ViewBag.Title #@Model.Message.Id</div><div class="options"><a asp-action="Queue" asp-route-inbox="@inbox" class="btn btn-secondary">@T(inbox ? "Plugins.Messaging.Inbox" : "Plugins.Messaging.Outbox")</a></div></div>
 <partial name="_Navigation" />
 <p class="alert alert-info">@T("Plugins.Messaging.MetadataOnly")</p>
+@if (smsReview)
+{
+    <p class="alert alert-warning">@T("Plugins.Messaging.Notifications.SmsReviewHint")</p>
+}
 <div class="card mb-3"><div class="card-header"><h5 class="mb-0">@T("Plugins.Messaging.Details")</h5></div><div class="card-body"><dl class="row mb-0">
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.MessageId")</dt><dd class="col-md-9 text-break">@Model.Message.MessageId</dd>
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.MessageType")</dt><dd class="col-md-9 text-break">@Model.Message.MessageType</dd>
@@ -31,7 +39,15 @@
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.NextRetryOnUtc")</dt><dd class="col-md-9 text-break">@Model.Message.NextRetryOnUtc</dd>
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.CorrelationId")</dt><dd class="col-md-9 text-break">@Model.Message.CorrelationId</dd>
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.StoreId")</dt><dd class="col-md-9 text-break">@Model.Message.StoreId</dd>
-    <dt class="col-md-3">@T("Plugins.Messaging.Fields.LastError")</dt><dd class="col-md-9 text-break">@Model.Message.LastError</dd>
+    <dt class="col-md-3">@T("Plugins.Messaging.Fields.LastError")</dt><dd class="col-md-9 text-break">@if (Model.Message.LastError?.StartsWith("sms_", StringComparison.Ordinal) == true)
+    {
+        @T("Plugins.Messaging.Notifications.Diagnostics." + Model.Message.LastError)
+        <small class="text-muted">(@Model.Message.LastError)</small>
+    }
+    else
+    {
+        @Model.Message.LastError
+    }</dd>
     <dt class="col-md-3">@T("Plugins.Messaging.Fields.RedactedOnUtc")</dt><dd class="col-md-9 text-break">@Model.Message.RedactedOnUtc</dd>
 </dl></div></div>
 @if (canRetry || canCancel)
@@ -63,7 +79,21 @@
     <tbody>
     @foreach (var entry in Model.History)
     {
-        <tr><td>@entry.AttemptNumber</td><td>@entry.Action</td><td>@entry.Outcome</td><td>@entry.ErrorCode</td><td>@entry.ActorCustomerId</td><td>@entry.Reason</td><td>@entry.StartedOnUtc</td><td>@entry.FinishedOnUtc</td></tr>
+        <tr><td>@entry.AttemptNumber</td><td>@entry.Action</td><td>@if (entry.Outcome?.StartsWith("sms_", StringComparison.Ordinal) == true)
+        {
+            @T("Plugins.Messaging.Notifications.Diagnostics." + entry.Outcome)
+        }
+        else
+        {
+            @entry.Outcome
+        }</td><td>@if (entry.ErrorCode?.StartsWith("sms_", StringComparison.Ordinal) == true)
+        {
+            @T("Plugins.Messaging.Notifications.Diagnostics." + entry.ErrorCode)
+        }
+        else
+        {
+            @entry.ErrorCode
+        }</td><td>@entry.ActorCustomerId</td><td>@entry.Reason</td><td>@entry.StartedOnUtc</td><td>@entry.FinishedOnUtc</td></tr>
     }
         @if (!Model.History.Any()) { <tr><td colspan="8" class="text-center text-muted py-4">@T("Plugins.Messaging.Ui.Empty")</td></tr> }
     </tbody>

@@ -33,6 +33,28 @@ public sealed class PaymentAdminContractTests
         Assert.Throws<ArgumentException>(() => PaymentGatewayCatalog.SystemName("all"));
     }
 
+    [TestCase(PaymentGatewayCatalog.All, 3)]
+    [TestCase(PaymentGatewayCatalog.PardakhtNovin, 1)]
+    [TestCase(PaymentGatewayCatalog.Zarinpal, 1)]
+    [TestCase(PaymentGatewayCatalog.Behpardakht, 1)]
+    public void Operational_provider_filter_excludes_unknown_attempts(string provider, int expectedCount)
+    {
+        var attempts = new[] { OnlineCheckoutPolicy.PardakhtNovin, OnlineCheckoutPolicy.Zarinpal,
+            OnlineCheckoutPolicy.Behpardakht, "Payments.Unknown" }
+            .Select(name => new PaymentAttempt(1, 1, name, Guid.NewGuid(), Guid.NewGuid(),
+                Guid.NewGuid(), 1000m, "IRR", PaymentAmountUnit.Rial, DateTime.UtcNow))
+            .AsQueryable();
+
+        var result = PaymentGatewayCatalog.FilterAttempts(attempts, provider).ToList();
+        Assert.That(result, Has.Count.EqualTo(expectedCount));
+        Assert.That(result.Any(x => x.ProviderSystemName == "Payments.Unknown"), Is.False);
+        if (provider != PaymentGatewayCatalog.All)
+        {
+            Assert.That(result.Single().ProviderSystemName, Is.EqualTo(PaymentGatewayCatalog.SystemName(provider)));
+        }
+        Assert.Throws<ArgumentException>(() => PaymentGatewayCatalog.FilterAttempts(attempts, "unknown"));
+    }
+
     [Test]
     public void Search_rejects_invalid_order_status_id_or_date_range()
     {
@@ -54,7 +76,7 @@ public sealed class PaymentAdminContractTests
         Assert.That(legacy.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Any(x => x.IsDefined(typeof(HttpPostAttribute), true)), Is.False);
         var admin = typeof(PaymentGatewayAdminController);
-        foreach (var action in new[] { "Save", "HistoryData", "ReconciliationData" })
+        foreach (var action in new[] { "Save", "HistoryData", "ReconciliationData", "Inquiry", "CreateRefund", "CancelRefund", "SubmitRefund", "ReviewRefund" })
         {
             var method = admin.GetMethod(action);
             Assert.That(method.IsDefined(typeof(HttpPostAttribute), true), Is.True);

@@ -28,16 +28,20 @@ public sealed class CheckoutAddressChecks(SmartDbContext db, StorefrontRequestCo
     {
         if (draft.BillingAddressId.HasValue)
         {
-            var address = await OwnedAddress(draft.BillingAddressId.Value, ct);
-            if (address == null || AddressFingerprint(address) != draft.BillingFingerprint || !await ValidAddress(address, false))
+            if (!await IsCurrentAsync(draft.BillingAddressId.Value, draft.BillingFingerprint, false, ct))
                 return false;
         }
         if (draft.ShippingAddressId.HasValue)
         {
-            var address = await OwnedAddress(draft.ShippingAddressId.Value, ct);
-            if (address == null || AddressFingerprint(address) != draft.ShippingFingerprint || !await ValidAddress(address, true))
+            if (!await IsCurrentAsync(draft.ShippingAddressId.Value, draft.ShippingFingerprint, true, ct))
                 return false;
         }
         return true;
+    }
+
+    private async Task<bool> IsCurrentAsync(int id, string? fingerprint, bool forShipping, CancellationToken ct)
+    {
+        var address = await OwnedAddress(id, ct);
+        return address != null && AddressFingerprint(address) == fingerprint && await ValidAddress(address, forShipping);
     }
 }

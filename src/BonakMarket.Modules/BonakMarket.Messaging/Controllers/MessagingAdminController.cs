@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using BonakMarket.Collections;
 using BonakMarket.Core;
 using BonakMarket.Core.Configuration;
+using BonakMarket.Core.Messaging;
 using BonakMarket.Core.Security;
 using BonakMarket.Messaging.Configuration;
 using BonakMarket.Messaging.Models;
@@ -11,6 +12,7 @@ using BonakMarket.Messaging.Security;
 using BonakMarket.Messaging.Services;
 using BonakMarket.Web.Controllers;
 using BonakMarket.Web.Models.DataGrid;
+using BonakMarket.Web.Modelling.Settings;
 
 namespace BonakMarket.Messaging.Controllers;
 
@@ -22,7 +24,7 @@ public sealed class MessagingAdminController(
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
-        var model = await queries.DashboardAsync(ct);
+        var model = await queries.DashboardAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), ct);
         var snapshot = health.Snapshot(DateTime.UtcNow);
         model.WorkerState = snapshot.State;
         model.LastWorkerActivityUtc = snapshot.LastActivityUtc;
@@ -34,7 +36,7 @@ public sealed class MessagingAdminController(
     public async Task<IActionResult> Health(CancellationToken ct)
     {
         var snapshot = health.Snapshot(DateTime.UtcNow);
-        var model = await queries.DashboardAsync(ct);
+        var model = await queries.DashboardAsync(await settings.LoadSettingsAsync<MessagingSettings>(0), ct);
         return Json(new
         {
             snapshot.State, snapshot.LastActivityUtc, snapshot.LastSuccessfulTickUtc,
@@ -63,19 +65,7 @@ public sealed class MessagingAdminController(
             return BadRequest();
         }
 
-        command.Page = Math.Clamp(command.Page, 1, 100000);
-        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
-        var allowed = new HashSet<string>(StringComparer.Ordinal)
-        {
-            nameof(MessageRowModel.Id), nameof(MessageRowModel.MessageType), nameof(MessageRowModel.Route),
-            nameof(MessageRowModel.Status), nameof(MessageRowModel.Priority), nameof(MessageRowModel.AttemptCount),
-            nameof(MessageRowModel.CreatedOnUtc), nameof(MessageRowModel.NextRetryOnUtc)
-        };
-        command.Sorting = (command.Sorting ?? new List<SortDescriptor>()).Where(x => x != null && allowed.Contains(x.Member)).Take(1).ToList();
-        if (command.Sorting.Count == 0)
-            command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
-        else if (command.Sorting[0].Member != nameof(MessageRowModel.Id))
-            command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
+        NormalizeGridCommand(command);
 
         ct.ThrowIfCancellationRequested();
         var page = await queries.Filter(inbox, deadLetter, filter)
@@ -135,7 +125,7 @@ public sealed class MessagingAdminController(
     [HttpPost, ValidateAntiForgeryToken, Permission(MessagingPermissions.Configure)]
     public async Task<IActionResult> Configure(MessagingConfigurationModel model)
     {
-        if (model.LockDurationSeconds < model.HandlerTimeoutSeconds + 30)
+        if (model.LockDurationSeconds < model.HandlerTimeoutSeconds + ProcessingOptions.LeaseSafetyMarginSeconds)
             ModelState.AddModelError(nameof(model.LockDurationSeconds), T("Plugins.Messaging.InvalidLease").Value);
         if (!ModelState.IsValid)
             return View(model);
@@ -162,11 +152,98 @@ public sealed class MessagingAdminController(
         return RedirectToAction(nameof(Configure));
     }
 
+    [HttpGet, LoadSetting, Permission(MessagingPermissions.Configure)]
+    public IActionResult NotificationPolicy(CustomerNotificationSettings policy, int storeScope)
+    {
+        return View(new CustomerNotificationConfigurationModel
+        {
+            ExpectedStoreScope = storeScope,
+            Enabled = policy.Enabled,
+            OrderPlaced = policy.OrderPlaced,
+            PaymentConfirmed = policy.PaymentConfirmed,
+            OrderShipped = policy.OrderShipped,
+            OrderDelivered = policy.OrderDelivered,
+            OrderCancelled = policy.OrderCancelled,
+            SmsEnabled = policy.SmsEnabled,
+            OrderPlacedSms = policy.OrderPlacedSms,
+            PaymentConfirmedSms = policy.PaymentConfirmedSms,
+            OrderShippedSms = policy.OrderShippedSms,
+            OrderDeliveredSms = policy.OrderDeliveredSms,
+            OrderCancelledSms = policy.OrderCancelledSms,
+            StockInApp = policy.StockInApp,
+            StockSms = policy.StockSms
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, SaveSetting, Permission(MessagingPermissions.Configure)]
+    public IActionResult NotificationPolicy(CustomerNotificationConfigurationModel model,
+        CustomerNotificationSettings policy, int storeScope)
+    {
+        if (model.ExpectedStoreScope != storeScope)
+        {
+            ModelState.AddModelError(string.Empty, T("Plugins.Messaging.Notifications.ScopeChanged").Value);
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        policy.Enabled = model.Enabled;
+        policy.OrderPlaced = model.OrderPlaced;
+        policy.PaymentConfirmed = model.PaymentConfirmed;
+        policy.OrderShipped = model.OrderShipped;
+        policy.OrderDelivered = model.OrderDelivered;
+        policy.OrderCancelled = model.OrderCancelled;
+        policy.SmsEnabled = model.SmsEnabled;
+        policy.OrderPlacedSms = model.OrderPlacedSms;
+        policy.PaymentConfirmedSms = model.PaymentConfirmedSms;
+        policy.OrderShippedSms = model.OrderShippedSms;
+        policy.OrderDeliveredSms = model.OrderDeliveredSms;
+        policy.OrderCancelledSms = model.OrderCancelledSms;
+        policy.StockInApp = model.StockInApp;
+        policy.StockSms = model.StockSms;
+        NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
+        return RedirectToAction(nameof(NotificationPolicy));
+    }
+
+    private static void NormalizeGridCommand(GridCommand command)
+    {
+        command.Page = Math.Clamp(command.Page, 1, 100000);
+        command.PageSize = Math.Clamp(command.PageSize, 1, 100);
+        var allowed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            nameof(MessageRowModel.Id), nameof(MessageRowModel.MessageType), nameof(MessageRowModel.Route),
+            nameof(MessageRowModel.Status), nameof(MessageRowModel.Priority), nameof(MessageRowModel.AttemptCount),
+            nameof(MessageRowModel.CreatedOnUtc), nameof(MessageRowModel.NextRetryOnUtc)
+        };
+        command.Sorting = (command.Sorting ?? new List<SortDescriptor>()).Where(x => x != null && allowed.Contains(x.Member)).Take(1).ToList();
+        if (command.Sorting.Count == 0 || command.Sorting[0].Member != nameof(MessageRowModel.Id))
+            command.Sorting.Add(new SortDescriptor { Member = nameof(MessageRowModel.Id), Descending = true });
+    }
+
     private async Task SetActionPermissionsAsync()
     {
         ViewBag.CanRetry = await permissions.AuthorizeAsync(MessagingPermissions.Retry);
         ViewBag.CanCancel = await permissions.AuthorizeAsync(MessagingPermissions.Cancel);
         ViewBag.CanConfigure = await permissions.AuthorizeAsync(MessagingPermissions.Configure);
+    }
+
+    private static bool TryParseIds(string ids, out int[] parsed)
+    {
+        parsed = null;
+        var parts = ids.Split(new[] { ',', ' ', '\r', '\n', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is < 1 or > 100)
+            return false;
+
+        parsed = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], out parsed[i]) || parsed[i] <= 0)
+                return false;
+        }
+
+        return true;
     }
 
     private async Task<IActionResult> ChangeAsync(bool inbox, bool retry, string ids, string reason, CancellationToken ct)
@@ -175,16 +252,8 @@ public sealed class MessagingAdminController(
             string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
             return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
 
-        var parts = ids.Split(new[] { ',', ' ', '\r', '\n', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length is < 1 or > 100)
+        if (!TryParseIds(ids, out var parsed))
             return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
-
-        var parsed = new int[parts.Length];
-        for (int i = 0; i < parts.Length; i++)
-        {
-            if (!int.TryParse(parts[i], out parsed[i]) || parsed[i] <= 0)
-                return BadRequest(T("Plugins.Messaging.InvalidAction").Value);
-        }
 
         int actor = (workContext.CurrentImpersonator ?? workContext.CurrentCustomer)?.Id ?? 0;
         if (actor <= 0)

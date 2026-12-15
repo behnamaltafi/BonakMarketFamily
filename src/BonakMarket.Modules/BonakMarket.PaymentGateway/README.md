@@ -23,7 +23,16 @@ No live PSP calls or confirmed financial results were tested.
   settings, with one credential resolution path.
 - OnlinePaymentSettlementService applies independently verified evidence using
   the native order service and existing Messaging outbox in one transaction.
-  It is not registered or invoked by provisional responses.
+  A correlated callback with newly persisted or previously verified evidence invokes this
+  service. Zarinpal v4 binds the exact persisted amount through Verify (100/101 with
+  reference). PNA requires status 0, matching token/RRN and an explicitly echoed exact
+  amount; absent amount or code 2 stays provisional on the initial confirmation path. The guarded
+  read-only inquiry recovery path additionally accepts code 2 with exact correlated token,
+  amount and RRN. Mellat only promotes authenticated
+  VerifySettle success (0/45), or explicit Settle success (0/45) following code 43,
+  under a version-bound, explicitly confirmed standard full-amount terminal contract.
+  The browser amount is never evidence; conflicting FinalAmount is rejected. Existing
+  credentials default to unconfirmed. No live release is authorized.
 
 ## Admin
 
@@ -38,6 +47,32 @@ timeline, verified reference only, no authority or merchant secrets. History
 and reconciliation require native order read permission in addition to
 payment configuration read permission. Legacy PNA GET bookmarks redirect;
 the duplicate legacy write/data endpoints are removed.
+
+PNA details offer a read-only bank inquiry using the stored merchant and token.
+The request and relevant response fields are corroborated by the public implementation
+of I.P.IT.012.00, not an authenticated merchant contract. The admin inquiry never changes
+order/reservation. The separate opt-in recovery job requires code 2, exact token,
+amount and RRN, and a previous durable confirmation claim before applying native settlement.
+
+Mellat refund administration is available from the payment details page.
+The new PaymentRefund table stores one active reserved intent per original
+payment. The operator creates a whole-rial draft, optionally cancels it
+before submission, or explicitly submits it once using its durable request ID.
+Submission is gated by a separate version-bound refund contract flag (off
+for all existing credentials). Code 0 with tracking is Pending, never
+completed. Unknown or pending holds the reservation indefinitely; there is
+no automatic retry. A different authorized operator may apply a final result
+from an independently verified official bank report, including request ID,
+amount and tracking/evidence reference. This is manual reconciliation, not
+an implemented bank refund inquiry. Native order refund bookkeeping runs in
+the same transaction as the ledger's completed transition and refuses any
+order/amount divergence. Native core refund actions now consult the module guard;
+a reserved or already applied refund blocks the native path. Managed offline actions
+use SQL Server serializable isolation and fresh identity/amount checks. The workflow
+uses a dedicated confirmed external refund bookkeeping path inside its ledger transaction.
+Direct database or external PSP refunds bypassing the application remain operational risks.
+Native synchronous refund flags remain false. PNA and Mellat reversal remain wire-only
+until their durable lifecycle and finality rules are verified.
 
 ## Customer API (after end-to-end verification)
 
@@ -96,6 +131,10 @@ traceability, not as current operational instructions:
 [13](README.phase13.md), [14](README.phase14.md), [15](README.phase15.md),
 [17](README.phase17.md), [18](README.phase18.md). Earlier phase notes are
 preserved in the repository history at dcb8e59b8ac2ff531bd991eaefa1261c8a80e455.
+
+## Recovery schedule
+
+The existing monitoring job remains read-only for financial records and registers `Verified payment recovery` on older installations. The new native scheduled task is disabled by default; enable it only after staging validation of native paid-event consumers and credentials. It scans outstanding verified attempts and applies the native settlement, or for Zarinpal uses the documented read-only Inquiry status followed by original-amount Verify. A previously claimed confirmation is only reverified after an authenticated VERIFIED response, and only 101 with a valid reference may recover it. Neither inquiry status nor age releases reservations. Mellat uses read-only Inquiry after an existing confirmation claim and promotes only explicit already-settled code 45 with a confirmed standard terminal contract. Inquiry 0/43 is not settlement proof. PNA inquiry recovers an already claimed confirmation only for code 2 and exact authenticated token/amount/RRN. Other unresolved responses stay in reconciliation. No automatic reverse or refund is authorized.
 
 ## Validation
 

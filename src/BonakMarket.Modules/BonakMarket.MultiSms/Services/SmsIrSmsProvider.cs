@@ -11,14 +11,7 @@ namespace BonakMarket.MultiSms.Services;
 public sealed class SmsIrSmsProvider : ISmsProvider, ITemplateSmsProvider
 {
     private const string BaseUrl = "https://api.sms.ir/v1/send/";
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
-    {
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        AllowAutoRedirect = false
-    })
-    {
-        Timeout = TimeSpan.FromSeconds(12)
-    };
+    private static readonly HttpClient Client = SmsHttpClientFactory.Create();
 
     private readonly SmsCredentialProtection _credentials;
     public SmsIrSmsProvider(SmsCredentialProtection credentials) => _credentials = credentials;

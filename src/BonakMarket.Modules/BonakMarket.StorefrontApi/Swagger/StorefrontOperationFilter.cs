@@ -21,6 +21,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         var method = context.ApiDescription.HttpMethod;
         var section = route.Split('/')[0];
         var tag = route.EndsWith("/share") ? "Sharing" :
+            route.StartsWith("me/feedbacks") ? "Feedback" :
             route.Contains("/reviews") ? "Reviews" :
             route.Contains("/return-options") || route.Contains("/returns") ? "Returns" :
             route.Contains("/shipments") ? "Shipments" :
@@ -32,7 +33,9 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             "brands" => "Brands",
             "cart" => "Cart",
             "orders" => "Orders",
+            "notifications" => "Notifications",
             "wishlist" => "Wishlist",
+            "saved-lists" => "Saved Lists",
             "reward-points" => "Reward Points",
             "stock-subscriptions" => "Stock Subscriptions",
             "checkout" => "Checkout",
@@ -174,6 +177,12 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             operation.Summary = "Abandon current checkout";
             operation.Description = "Requires current revision. Releases only the provisional delivery hold; never abandons an unresolved durable placement or cancels an order. Returns 204.";
         }
+        else if (route.StartsWith("checkout/sessions/") && route.EndsWith("/attributes"))
+        {
+            operation.Description = method == "GET"
+                ? "Reads native zero-price, zero-weight list options before review. A paper invoice is configured in native checkout attributes. Use configurationRevision and revision from the response. Unsupported controls or rule-based options require browser checkout."
+                : "Replace all supported choices before review, including the explicit yes/no invoice choice. Send both revisions and only returned attribute/value IDs. A changed selection clears shipping, payment and any delivery hold; retrieve the session and use its current revision. A stale configuration returns 409.";
+        }
         else if (route.StartsWith("checkout/sessions/") && route.EndsWith("/review"))
         {
             operation.Summary = method == "POST" ? "Prepare native review" : "Read fresh checkout review";
@@ -272,6 +281,14 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         {
             AddResponse(operation, "404", "Resource not found in the current customer/store scope.");
             AddResponse(operation, "422", "Native business validation failed.");
+        }
+        if (tag == "Feedback" && method == "POST")
+            AddResponse(operation, "409", "Conversation is closed, request key conflicts or revision is stale.");
+        if (section == "saved-lists")
+        {
+            AddResponse(operation, "404", "Owned list, selection or visible product not found.");
+            if (method is "POST" or "PUT" or "DELETE") AddResponse(operation, "409", "Name already exists, list limit reached or concurrent change.");
+            if (route.EndsWith("/items/{itemid}/cart")) AddResponse(operation, "422", "Native cart validation rejected the selection.");
         }
         if (section == "wishlist" && method == "POST") AddResponse(operation, "409", "Unsupported product configuration.");
 

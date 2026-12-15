@@ -127,6 +127,82 @@ public sealed class BehpardakhtClientTests
     }
 
     [Test]
+    public async Task Reversal_uses_original_sale_reference_without_mutating_attempt()
+    {
+        var attempt = Verifying();
+        attempt.RecordConfirmationObservation(43, null, null, false, Now);
+        var credentials = Credentials;
+        credentials.StandardSaleAmountConfirmed = true;
+        var handler = new Stub(Reply("bpReversalRequest", "0"));
+        using var http = new HttpClient(handler);
+        var result = await new BehpardakhtClient(http).SubmitReversalAsync(
+            attempt, credentials, 123, Now.AddMinutes(1), CancellationToken.None);
+        Assert.That(result, Is.EqualTo(0));
+        Assert.That(handler.Body, Does.Contain("<saleOrderId>123</saleOrderId>"));
+        Assert.That(handler.Body, Does.Contain("<saleReferenceId>456</saleReferenceId>"));
+        Assert.That(attempt.Status, Is.EqualTo(PaymentAttemptStatus.Unknown));
+        Assert.That(attempt.HoldsOrderReservation, Is.True);
+        Assert.That(handler.Calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Reversal_after_window_fails_before_network()
+    {
+        var attempt = Verifying();
+        attempt.RecordConfirmationObservation(43, null, null, false, Now);
+        var credentials = Credentials;
+        credentials.StandardSaleAmountConfirmed = true;
+        var handler = new Stub(Reply("bpReversalRequest", "0"));
+        using var http = new HttpClient(handler);
+        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await new BehpardakhtClient(http).SubmitReversalAsync(
+                attempt, credentials, 123, Now.AddHours(4), CancellationToken.None));
+        Assert.That(handler.Calls, Is.Zero);
+    }
+
+    [TestCase("0, 183800538958", true)]
+    [TestCase("0", false)]
+    [TestCase("0,0", false)]
+    [TestCase("43", false)]
+    public async Task Refund_submission_is_pending_only_and_uses_unique_request_id(string reply, bool accepted)
+    {
+        var attempt = Verifying();
+        attempt.RecordVerifiedPayment(attempt.Authority, "456", attempt.GatewayAmount, PaymentAmountUnit.Rial, Now);
+        attempt.MarkApplied(Now);
+        var credentials = Credentials;
+        credentials.StandardSaleAmountConfirmed = true;
+        credentials.RefundContractConfirmed = true;
+        var handler = new Stub(Reply("bpRefundRequest", reply));
+        using var http = new HttpClient(handler);
+        const long requestId = 2147483648L;
+        var result = await new BehpardakhtClient(http).SubmitRefundAsync(attempt, credentials, requestId, 500, CancellationToken.None);
+        Assert.That(result.AcceptedPending, Is.EqualTo(accepted));
+        Assert.That(handler.Body, Does.Contain("<orderId>2147483648</orderId>"));
+        Assert.That(handler.Body, Does.Contain("<saleOrderId>123</saleOrderId>"));
+        Assert.That(handler.Body, Does.Contain("<saleReferenceId>456</saleReferenceId>"));
+        Assert.That(handler.Body, Does.Contain("<refundAmount>500</refundAmount>"));
+        Assert.That(attempt.ApplicationStatus, Is.EqualTo(PaymentApplicationStatus.Applied));
+        Assert.That(handler.Calls, Is.EqualTo(1));
+    }
+
+    [TestCase(0)]
+    [TestCase(1001)]
+    public void Refund_outside_original_amount_fails_before_network(long amount)
+    {
+        var attempt = Verifying();
+        attempt.RecordVerifiedPayment(attempt.Authority, "456", attempt.GatewayAmount, PaymentAmountUnit.Rial, Now);
+        attempt.MarkApplied(Now);
+        var credentials = Credentials;
+        credentials.StandardSaleAmountConfirmed = true;
+        credentials.RefundContractConfirmed = true;
+        var handler = new Stub(Reply("bpRefundRequest", "0,123"));
+        using var http = new HttpClient(handler);
+        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await new BehpardakhtClient(http).SubmitRefundAsync(attempt, credentials, 2147483648L, amount, CancellationToken.None));
+        Assert.That(handler.Calls, Is.Zero);
+    }
+
+    [Test]
     public void Toman_intent_is_rejected_before_network()
     {
         var handler = new Stub(Reply("bpPayRequest", "0,AbC123"));

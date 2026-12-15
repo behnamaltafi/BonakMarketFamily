@@ -12,6 +12,7 @@ namespace BonakMarket.ERP.Services;
 public sealed class ErpSalesWriteJournal(SmartDbContext db, ErpProtectedMetadata metadata)
 {
     private const string EvidenceKey = "BonakMarket.ERP.SalesEvidence.v1";
+    private static readonly TimeSpan CompletionTimeout = TimeSpan.FromSeconds(10);
 
     internal void EnsureIndependentScope()
     {
@@ -121,7 +122,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db, ErpProtectedMetadata
         {
             DetachEvidence(runId);
             var rows = await EvidenceRows(runId).Take(2).ToListAsync(ct);
-            if (rows.Count != 1 || !string.Equals(JsonSerializer.Serialize(Parse(runId, rows[0].Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
+            if (rows.Count != 1 || !MatchesEvidence(runId, rows[0].Value, evidence))
                 throw new ErpIntegrationException("sales_evidence_changed");
             var affected = await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Operation == operation &&
                 x.Status == status && x.CorrelationId == evidence.CorrelationId && x.ConnectionId == evidence.Dispatch.ConnectionId)
@@ -143,12 +144,10 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db, ErpProtectedMetadata
         var run = await db.Set<ErpSyncRun>().SingleAsync(x => x.Id == runId, ct);
         var attr = await EvidenceRows(runId).SingleAsync(ct);
         if (run.Operation != "CreateReceipt" || run.Status != "ReceiptReported" || evidence.Receipt == null ||
-            !string.Equals(JsonSerializer.Serialize(Parse(runId, attr.Value)), JsonSerializer.Serialize(evidence), StringComparison.Ordinal))
+            !MatchesEvidence(runId, attr.Value, evidence))
             throw new ErpIntegrationException("sales_evidence_changed");
         attr.Value = metadata.Protect(ErpProtectedMetadata.SalesPurpose, runId, evidence with { VerifiedUtc = DateTime.UtcNow });
-        run.Status = "Reconciled";
-        run.ErrorCode = null;
-        run.FinishedUtc = DateTime.UtcNow;
+        MarkReconciled(run);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
@@ -159,7 +158,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db, ErpProtectedMetadata
         try
         {
             var result = await submit(ct);
-            using var finish = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var finish = new CancellationTokenSource(CompletionTimeout);
             await FinishAsync(runId, evidence with { Documents = result.Documents },
                 result.ReportedSuccess ? (evidence.Receipt != null ? "ReceiptReported" : "ReportedSuccess") : "ReviewRequired", result.ErrorCode, finish.Token);
             return result;
@@ -169,7 +168,7 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db, ErpProtectedMetadata
             // The request may have been accepted even when the response or local save failed.
             // A Pending row also blocks a replay if the database cannot be reached.
             DetachEvidence(runId);
-            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var cleanup = new CancellationTokenSource(CompletionTimeout);
             try
             {
                 await db.Set<ErpSyncRun>().Where(x => x.Id == runId && x.Status == "Pending")
@@ -254,15 +253,23 @@ public sealed class ErpSalesWriteJournal(SmartDbContext db, ErpProtectedMetadata
         var run = await db.Set<ErpSyncRun>().SingleAsync(x => x.Id == id, ct);
         var attr = await EvidenceRows(id).SingleAsync(ct);
         if (run.Status is not ("ReportedSuccess" or "Reconciled") ||
-            !string.Equals(JsonSerializer.Serialize(Parse(id, attr.Value)), JsonSerializer.Serialize(original), StringComparison.Ordinal))
+            !MatchesEvidence(id, attr.Value, original))
             throw new ErpIntegrationException("sales_evidence_changed");
 
         attr.Value = metadata.Protect(ErpProtectedMetadata.SalesPurpose, id, original with { Invoices = invoices, VerifiedUtc = DateTime.UtcNow });
+        MarkReconciled(run);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    private bool MatchesEvidence(int runId, string value, ErpSalesWriteEvidence expected)
+        => string.Equals(JsonSerializer.Serialize(Parse(runId, value)), JsonSerializer.Serialize(expected), StringComparison.Ordinal);
+
+    private static void MarkReconciled(ErpSyncRun run)
+    {
         run.Status = "Reconciled";
         run.ErrorCode = null;
         run.FinishedUtc = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
     }
 
     private ErpSalesWriteEvidence Parse(int runId, string value)

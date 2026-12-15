@@ -1,0 +1,51 @@
+@model BonakMarket.Admin.Models.Customers.FeedbackAdminDetailModel
+@using BonakMarket.Core.Messaging
+
+@{
+    ViewBag.Title = T("Admin.CustomerFeedback.Title");
+    var ticket = Model.Feedback;
+    bool closed = ticket.Status == CustomerFeedbackStatus.Closed;
+}
+
+<div class="section-header"><div class="title"><a sm-backto asp-action="List"></a> #@ticket.Id — @ticket.Subject</div></div>
+<p>@T("Admin.CustomerFeedback.Status." + ticket.Status) · @T("Admin.CustomerFeedback.Type." + ticket.Type)</p>
+<p>@T("Admin.CustomerFeedback.Fields.CustomerId"): @ticket.CustomerId · @T("Admin.CustomerFeedback.Fields.OrderId"): @ticket.OrderId</p>
+
+@foreach (var message in Model.Messages)
+{
+    <div class="card mb-2 @(message.IsStaff ? "border-primary" : "")">
+        <div class="card-body">
+            <div class="small text-muted mb-2">
+                @(message.IsStaff ? T("Admin.CustomerFeedback.Staff") : T("Admin.CustomerFeedback.Customer")) #@message.SenderId · @message.CreatedOn
+            </div>
+            <div style="white-space: pre-wrap; overflow-wrap: anywhere;">@message.Message</div>
+        </div>
+    </div>
+}
+<nav class="d-flex align-items-center gap-2 mb-3">
+    @if (Model.Page > 1)
+    {
+        <a class="btn btn-secondary" asp-action="Detail" asp-route-id="@ticket.Id" asp-route-page="@(Model.Page - 1)">@T("Admin.CustomerFeedback.Previous")</a>
+    }
+    <span>@Model.Page / @Math.Max(1, Model.TotalPages)</span>
+    @if (Model.Page < Model.TotalPages)
+    {
+        <a class="btn btn-secondary" asp-action="Detail" asp-route-id="@ticket.Id" asp-route-page="@(Model.Page + 1)">@T("Admin.CustomerFeedback.Next")</a>
+    }
+</nav>
+@if (Model.CanUpdate)
+{
+    @if (!closed)
+    {
+        <form asp-action="Reply" asp-route-id="@ticket.Id" method="post" class="mb-3">
+            <input type="hidden" name="revision" value="@ticket.Revision" />
+            <label for="message">@T("Admin.CustomerFeedback.Fields.Message")</label>
+            <textarea name="message" id="message" rows="5" class="form-control mb-2" maxlength="@CustomerFeedback.MessageLimit" required></textarea>
+            <button type="submit" class="btn btn-primary">@T("Admin.CustomerFeedback.Reply")</button>
+        </form>
+    }
+    <form asp-action="@(closed ? "Reopen" : "Close")" asp-route-id="@ticket.Id" method="post">
+        <input type="hidden" name="revision" value="@ticket.Revision" />
+        <button type="submit" class="btn btn-secondary">@(closed ? T("Admin.CustomerFeedback.Reopen") : T("Admin.CustomerFeedback.Close"))</button>
+    </form>
+}

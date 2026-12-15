@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace BonakMarket.Identity.Filters;
 
-/// <summary>Projects existing validation results without changing ModelState or the legacy errors dictionary.</summary>
+/// <summary>Projects native validation results into canonical field errors without modifying ModelState.</summary>
 internal static class CustomerFieldErrors
 {
     internal static void Add(ProblemDetails problem, HttpContext http, string code, bool persian)

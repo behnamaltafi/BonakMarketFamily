@@ -98,10 +98,25 @@ internal static class CustomerApiProblemFactory
             return ToResult(safe);
         }
 
+        // Project validation details first, then emit a plain ProblemDetails. Serializing
+        // ValidationProblemDetails itself would always expose the obsolete errors dictionary.
         problem.Status = status;
-        problem.Title ??= code;
         AddMetadata(problem, http, code);
-        return ToResult(problem);
+        var normalized = new ProblemDetails
+        {
+            Status = status,
+            Title = code,
+            Type = problem.Type,
+            Detail = problem.Detail,
+            Instance = problem.Instance
+        };
+        foreach (var (key, extension) in problem.Extensions)
+        {
+            if (!string.Equals(key, "errors", StringComparison.OrdinalIgnoreCase))
+                normalized.Extensions[key] = extension;
+        }
+
+        return ToResult(normalized);
     }
 
     private static bool IsStableCode(string value)

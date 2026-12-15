@@ -442,6 +442,13 @@ public class SwaggerContractTests
         }
         Assert.That(storefront.Components.Schemas["StorefrontProblemDetails"].Required,
             Is.SupersetOf(new[] { "status", "code", "title", "traceId" }));
+        Assert.That(storefront.Components.Schemas["StorefrontProblemDetails"].Properties.ContainsKey("errors"), Is.False);
+        foreach (var operation in identity.Paths.Values.SelectMany(x => x.Operations.Values))
+        foreach (var response in operation.Responses.Values)
+        {
+            if (response.Content.TryGetValue("application/problem+json", out var problem))
+                Assert.That(problem.Schema.Properties.ContainsKey("errors"), Is.False);
+        }
         Assert.That(identity.Components.Schemas.ContainsKey("StorefrontProblemDetails"), Is.False);
         Assert.That(integration.Components.Schemas.ContainsKey("StorefrontProblemDetails"), Is.False);
         foreach (var route in new[] { "/downloads/{id}/file", "/downloads/{id}/license" })

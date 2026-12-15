@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -48,17 +49,39 @@ public class CustomerApiFoundationTests
     }
 
     [Test]
-    public void Native_validation_errors_and_warnings_are_preserved()
+    public void Native_validation_is_projected_without_legacy_errors_and_warnings_are_preserved()
     {
         var http = new DefaultHttpContext();
         var original = new ValidationProblemDetails(new Dictionary<string, string[]> { ["quantity"] = new[] { "required" } })
             { Status = 422, Title = "cart_validation_failed" };
         original.Extensions["warnings"] = new[] { "warning" };
         var result = (ObjectResult)CustomerApiProblemFilter.Normalize(new ObjectResult(original) { StatusCode = 422 }, http);
-        Assert.That(result.Value, Is.SameAs(original));
-        Assert.That(original.Extensions["code"], Is.EqualTo("cart_validation_failed"));
-        Assert.That(original.Extensions.ContainsKey("warnings"), Is.True);
+        var problem = (ProblemDetails)result.Value;
+        Assert.That(problem, Is.TypeOf<ProblemDetails>());
+        Assert.That(problem.Title, Is.EqualTo("cart_validation_failed"));
+        Assert.That(problem.Extensions["code"], Is.EqualTo("cart_validation_failed"));
+        Assert.That(problem.Extensions.ContainsKey("warnings"), Is.True);
+        Assert.That(problem.Extensions.ContainsKey("fieldErrors"), Is.True);
         Assert.That(original.Errors.ContainsKey("quantity"), Is.True);
+        var json = JsonSerializer.SerializeToElement(problem);
+        Assert.That(json.TryGetProperty("errors", out _), Is.False);
+    }
+
+    [TestCase("/api/identity/v1/me/profile")]
+    [TestCase("/api/storefront/v1/cart")]
+    public void Legacy_title_and_extension_are_not_exposed(string path)
+    {
+        var http = new DefaultHttpContext();
+        http.Request.Path = path;
+        var original = new ProblemDetails { Status = 400, Title = "Bad Request" };
+        original.Extensions["errors"] = new Dictionary<string, string[]> { ["input"] = ["old text"] };
+        original.Extensions["warnings"] = new[] { "warning" };
+        var result = (ObjectResult)CustomerApiProblemFilter.Normalize(new BadRequestObjectResult(original), http);
+        var problem = (ProblemDetails)result.Value;
+        Assert.That(problem.Title, Is.EqualTo("invalid_request"));
+        Assert.That(problem.Title, Is.EqualTo(problem.Extensions["code"]));
+        Assert.That(problem.Extensions.ContainsKey("errors"), Is.False);
+        Assert.That(problem.Extensions.ContainsKey("warnings"), Is.True);
     }
 
     [Test]

@@ -476,8 +476,6 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                         ["title"] = new() { Type = "string" },
                         ["detail"] = new() { Type = "string", Nullable = true },
                         ["traceId"] = new() { Type = "string" },
-                        ["errors"] = new() { Type = "object", AdditionalProperties = new OpenApiSchema
-                            { Type = "array", Items = new OpenApiSchema { Type = "string" } } },
                         ["warnings"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
                         ["blockers"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
                         ["sessionId"] = new() { Type = "string", Format = "uuid", Description = "Checkout session to recover when placement is unresolved." },

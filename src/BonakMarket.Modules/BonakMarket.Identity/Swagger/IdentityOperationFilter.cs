@@ -127,8 +127,6 @@ internal sealed class IdentityOperationFilter : IOperationFilter
                         ["detail"] = new() { Type = "string", Nullable = true },
                         ["traceId"] = new() { Type = "string" },
                         ["retryAfter"] = new() { Type = "integer", Format = "int32", Description = "Optional seconds until retry." },
-                        ["errors"] = new() { Type = "object", AdditionalProperties = new OpenApiSchema
-                            { Type = "array", Items = new OpenApiSchema { Type = "string" } } },
                         ["warnings"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } }
                     }
                 }

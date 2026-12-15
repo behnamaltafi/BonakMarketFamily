@@ -3,7 +3,7 @@ using Microsoft.OpenApi.Models;
 
 namespace BonakMarket.Identity.CustomerApi;
 
-/// <summary>Describes the additive customer error contract in each module's OpenAPI document.</summary>
+/// <summary>Describes the canonical customer error contract in each module's OpenAPI document.</summary>
 internal static class CustomerErrorDocumentation
 {
     internal static void AddCatalog(OpenApiDocument document)
@@ -28,6 +28,7 @@ internal static class CustomerErrorDocumentation
     internal static void Describe(OpenApiSchema problem)
     {
         problem.Required.Add("message");
+        problem.Properties["title"].Description = "ProblemDetails title; always identical to code.";
         problem.Properties["message"] = new OpenApiSchema
         {
             Type = "string",
@@ -36,7 +37,7 @@ internal static class CustomerErrorDocumentation
         problem.Properties["fieldErrors"] = new OpenApiSchema
         {
             Type = "array",
-            Description = "Field-specific validation issues. The original errors dictionary is retained when present.",
+            Description = "Field-specific validation issues. Use this array instead of the removed legacy errors dictionary.",
             Items = new OpenApiSchema
             {
                 Type = "object",

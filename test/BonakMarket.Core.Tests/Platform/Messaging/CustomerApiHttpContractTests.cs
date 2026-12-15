@@ -223,7 +223,7 @@ public sealed class CustomerApiHttpContractTests
         Assert.That(problem.TryGetProperty("fieldErrors", out _), Is.False);
     }
 
-    /// <summary>Checks body and query binding, original errors, stable field codes and translated messages.</summary>
+    /// <summary>Checks body and query binding, removal of legacy errors, stable field codes and translated messages.</summary>
     [TestCase(Refresh, "refreshToken", "required")]
     [TestCase(Notifications + "?page=0", "page", "out_of_range")]
     public async Task Validation_uses_wire_names_and_stable_codes_in_both_languages(string path, string field, string code)
@@ -233,7 +233,7 @@ public sealed class CustomerApiHttpContractTests
         {
             var problem = await SendAsync(path, 400, "validation_failed", bearer: identity ? null : "verified",
                 json: identity ? "{}" : null, language: language);
-            Assert.That(problem.GetProperty("errors").EnumerateObject().Any(), Is.True);
+            Assert.That(problem.TryGetProperty("errors", out _), Is.False);
             var error = problem.GetProperty("fieldErrors").EnumerateArray().Single();
             Assert.That(error.GetProperty("field").GetString(), Is.EqualTo(field));
             Assert.That(error.GetProperty("code").GetString(), Is.EqualTo(code));
@@ -286,6 +286,9 @@ public sealed class CustomerApiHttpContractTests
             Assert.That(body.GetProperty("status").GetInt32(), Is.EqualTo(status));
             Assert.That(body.GetProperty("traceId").GetString(), Is.Not.Null.And.Not.Empty);
             Assert.That(body.GetProperty("code").GetString(), Is.EqualTo(code));
+            Assert.That(body.GetProperty("title").GetString(), Is.EqualTo(code));
+            Assert.That(body.TryGetProperty("errors", out _), Is.False);
+            Assert.That(properties.TryGetProperty("errors", out _), Is.False);
             Assert.That(expected.GetProperty("x-error-codes").EnumerateArray().Select(x => x.GetString()), Does.Contain(code));
             Assert.That(properties.GetProperty("message").GetProperty("type").GetString(), Is.EqualTo("string"));
             if (body.TryGetProperty("fieldErrors", out _))

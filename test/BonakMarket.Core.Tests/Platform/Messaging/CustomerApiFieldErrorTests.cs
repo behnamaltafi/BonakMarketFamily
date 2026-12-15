@@ -16,13 +16,13 @@ using NUnit.Framework;
 
 namespace BonakMarket.Core.Tests.Platform.Messaging;
 
-/// <summary>Checks the additive form contract against customer DTOs and their native validators.</summary>
+/// <summary>Checks the canonical form contract against customer DTOs and their native validators.</summary>
 [TestFixture]
 public sealed class CustomerApiFieldErrorTests
 {
-    /// <summary>Product filter errors retain their legacy text and add camelCase field paths.</summary>
+    /// <summary>Both product filter errors become camelCase field paths without leaking legacy validation text.</summary>
     [Test]
-    public void Price_validation_preserves_both_legacy_fields()
+    public void Price_validation_projects_both_fields()
     {
         var request = new ProductSearchRequest { MinPrice = 10, MaxPrice = 5 };
         var result = request.Validate(new ValidationContext(request)).Single();
@@ -30,10 +30,11 @@ public sealed class CustomerApiFieldErrorTests
         var problem = new ValidationProblemDetails(errors) { Status = 400 };
         var http = Context<ProductSearchRequest>("/api/storefront/v1/products", BindingSource.Query);
         var normalized = Normalize(http, problem);
-        Assert.That(normalized, Is.SameAs(problem));
+        Assert.That(normalized, Is.TypeOf<ProblemDetails>());
+        Assert.That(JsonSerializer.SerializeToElement(normalized).TryGetProperty("errors", out _), Is.False);
         Assert.That(problem.Errors.Keys, Is.EquivalentTo(new[] { "MinPrice", "MaxPrice" }));
         Assert.That(problem.Errors["MinPrice"].Single(), Is.EqualTo(result.ErrorMessage));
-        var fields = JsonSerializer.SerializeToElement(problem.Extensions["fieldErrors"]).EnumerateArray().ToArray();
+        var fields = JsonSerializer.SerializeToElement(normalized.Extensions["fieldErrors"]).EnumerateArray().ToArray();
         Assert.That(fields.Select(x => x.GetProperty("field").GetString()), Is.EquivalentTo(new[] { "minPrice", "maxPrice" }));
         Assert.That(fields.All(x => x.GetProperty("code").GetString() == "invalid_price_range"), Is.True);
     }

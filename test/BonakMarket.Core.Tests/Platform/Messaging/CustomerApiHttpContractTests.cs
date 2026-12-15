@@ -19,6 +19,7 @@ using BonakMarket.Engine.Modularity;
 using BonakMarket.Identity.Controllers;
 using BonakMarket.Identity.Filters;
 using BonakMarket.Identity.Security;
+using BonakMarket.Identity.Serialization;
 using BonakMarket.Identity.Services;
 using BonakMarket.Identity.Swagger;
 using BonakMarket.Json;
@@ -70,6 +71,7 @@ public sealed class CustomerApiHttpContractTests
                 parts.ApplicationParts.Add(new AssemblyPart(typeof(AuthApiController).Assembly));
                 parts.ApplicationParts.Add(new AssemblyPart(typeof(StorefrontController).Assembly));
             });
+        services.AddIdentityJson();
         services.AddStorefrontJson();
         services.AddIdentitySwagger();
         services.AddStorefrontSwagger();
@@ -140,6 +142,7 @@ public sealed class CustomerApiHttpContractTests
     {
         var token = await SendAsync(Refresh, 200, json: input);
         Assert.That(token.GetProperty("expiresIn").GetInt32(), Is.EqualTo(600));
+        Assert.That(token.TryGetProperty("ExpiresIn", out _), Is.False);
         var count = await SendAsync(Notifications + "/unread-count", 200, bearer: "verified");
         Assert.That(count.GetProperty("unreadCount").GetInt32(), Is.EqualTo(3));
     }

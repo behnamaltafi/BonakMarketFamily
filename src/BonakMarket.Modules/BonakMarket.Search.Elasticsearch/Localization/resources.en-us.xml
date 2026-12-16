@@ -4,4 +4,5 @@
     <LocaleResource Name="Connectivity.NotConfigured"><Value>The search connection is not configured.</Value></LocaleResource>
     <LocaleResource Name="Connectivity.Reachable"><Value>The search engine is reachable.</Value></LocaleResource>
     <LocaleResource Name="Connectivity.Unavailable"><Value>The search engine is unavailable.</Value></LocaleResource>
+    <LocaleResource Name="Synonyms.Audit"><Value>Published search synonym policy; store {0}, language {1}, previous revision {2}, new revision {3}, hash {4}</Value></LocaleResource>
 </Language>

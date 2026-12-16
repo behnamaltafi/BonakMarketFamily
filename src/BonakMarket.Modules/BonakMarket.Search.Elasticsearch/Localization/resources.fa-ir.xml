@@ -4,4 +4,5 @@
     <LocaleResource Name="Connectivity.NotConfigured"><Value>اتصال به موتور جست‌وجو تنظیم نشده است.</Value></LocaleResource>
     <LocaleResource Name="Connectivity.Reachable"><Value>ارتباط با موتور جست‌وجو برقرار است.</Value></LocaleResource>
     <LocaleResource Name="Connectivity.Unavailable"><Value>موتور جست‌وجو در دسترس نیست.</Value></LocaleResource>
+    <LocaleResource Name="Synonyms.Audit"><Value>انتشار تنظیمات مترادف جست‌وجو؛ فروشگاه {0}، زبان {1}، نسخه قبلی {2}، نسخه جدید {3}، هش {4}</Value></LocaleResource>
 </Language>

@@ -9,6 +9,7 @@ internal enum ProductMatchTier
     Description = 10,
     FuzzyName = 20,
     StemmedName = 30,
+    SynonymName = 35,
     NameTokenPrefix = 40,
     NamePhrasePrefix = 50,
     WholeNamePrefix = 60,

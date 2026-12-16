@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using BonakMarket;
 using BonakMarket.Core.Search;
+using BonakMarket.Search.Elasticsearch.Search.Synonyms;
 
 namespace BonakMarket.Search.Elasticsearch.Search;
 
@@ -17,7 +18,7 @@ internal static class ProductCandidateQuery
     private const int MaxFuzzyWords = 6;
     private const int MaxPrefixExpansions = 20;
 
-    internal static string TryCreate(ProductCandidateRequest request)
+    internal static string TryCreate(ProductCandidateRequest request, SynonymSnapshot synonyms = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.LanguageId);
@@ -102,6 +103,20 @@ internal static class ProductCandidateQuery
 
             if (request.IncludeDescription)
                 alternatives.Add(Rank(ProductMatchTier.Description, Match("shortDescription", text)));
+
+            // Expand only a complete literal textual term. Never expand into
+            // identifier fields, prefixes, fuzzy terms or descriptions.
+            if (synonyms != null && synonyms.StoreId == request.StoreId &&
+                synonyms.LanguageId == request.LanguageId)
+            {
+                foreach (var target in synonyms.Expand(raw))
+                {
+                    alternatives.Add(Rank(ProductMatchTier.SynonymName,
+                        Term("normalizedName", target.NormalizePersianSearch().ToLowerInvariant())));
+                    alternatives.Add(Rank(ProductMatchTier.SynonymName,
+                        new { match_phrase = Field("name", new { query = target, slop = 0 }) }));
+                }
+            }
         }
 
         if (alternatives.Count == 0)

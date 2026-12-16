@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
@@ -9,13 +10,14 @@ using Elastic.Transport;
 using Microsoft.Extensions.Configuration;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 using BonakMarket.Search.Elasticsearch.Services;
+using BonakMarket.Search.Elasticsearch.Search.Synonyms;
 
 namespace BonakMarket.Search.Elasticsearch.Search;
 
 // Inactive-generation diagnostic/prototype reader, not a registered native
 // search provider or public endpoint. Readiness and SQL candidate composition
 // must be implemented before any customer traffic is allowed.
-internal sealed class ProductCandidateReader(ElasticsearchConnection connection, IConfiguration configuration)
+internal sealed class ProductCandidateReader(ElasticsearchConnection connection, IConfiguration configuration, SynonymStore synonyms)
 {
     private static readonly TimeSpan RequestBudget = TimeSpan.FromMilliseconds(750);
 
@@ -29,7 +31,7 @@ internal sealed class ProductCandidateReader(ElasticsearchConnection connection,
             throw new InvalidOperationException("The candidate search scope is invalid.");
 
         var body = ProductCandidateQuery.TryCreate(request);
-        if (body == null)
+        if (body == null || request.StoreId < 0)
             return ProductCandidateResult.Empty(ProductCandidateStatus.Unsupported);
 
         var client = connection.Client;
@@ -40,6 +42,18 @@ internal sealed class ProductCandidateReader(ElasticsearchConnection connection,
         budget.CancelAfter(RequestBudget);
         try
         {
+            // SQL policy lookup and the external query share one end-to-end budget.
+            // The scope must be derived from trusted storefront context in phase 9.
+            if (request.StoreId > 0 && SynonymPolicy.TryNormalize(request.Term, out _))
+            {
+                var snapshot = await synonyms.ReadAsync(request.StoreId, request.LanguageId, budget.Token);
+                if (snapshot == null)
+                    return ProductCandidateResult.Empty(ProductCandidateStatus.Unavailable);
+                body = ProductCandidateQuery.TryCreate(request, snapshot);
+                ct.ThrowIfCancellationRequested();
+                budget.Token.ThrowIfCancellationRequested();
+            }
+
             var response = await client.Transport.RequestAsync<StringResponse>(
                 new EndpointPath(Elastic.Transport.HttpMethod.POST,
                     $"/{generation.Name}/_search?allow_partial_search_results=false&filter_path=timed_out,terminated_early,_shards,hits.total,hits.hits._id,hits.hits._index,hits.hits._score,hits.hits.fields"),
@@ -67,7 +81,7 @@ internal sealed class ProductCandidateReader(ElasticsearchConnection connection,
         {
             return ProductCandidateResult.Empty(ProductCandidateStatus.Unavailable);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or DbException or TimeoutException)
         {
             ct.ThrowIfCancellationRequested();
             return ProductCandidateResult.Empty(ProductCandidateStatus.Unavailable);

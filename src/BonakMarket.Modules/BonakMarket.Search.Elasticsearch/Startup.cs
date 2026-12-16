@@ -6,6 +6,7 @@ using BonakMarket.Search.Elasticsearch.Data;
 using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 using BonakMarket.Search.Elasticsearch.Indexing.Capture;
 using BonakMarket.Messaging.Contracts;
+using BonakMarket.Search.Elasticsearch.Search;
 using BonakMarket.Engine.Builders;
 using BonakMarket.Search.Elasticsearch.Diagnostics;
 using BonakMarket.Search.Elasticsearch.Services;
@@ -31,6 +32,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<SearchIncrementalCoordinator>();
         services.AddScoped<SearchReconciliationReader>();
         services.AddScoped<IndexedProductIdReader>();
+        services.AddScoped<ProductCandidateReader>();
         services.AddScoped<SearchChangePublisher>();
         services.AddMessageHandler<SearchProductsChangedMessage, SearchProductsChangedHandler>(
             SearchProductsChangedMessage.MessageType, SearchProductsChangedMessage.Version,

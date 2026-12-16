@@ -114,24 +114,8 @@ internal sealed class IdentityOperationFilter : IOperationFilter
             entry.Value.Content.Clear();
             entry.Value.Content["application/problem+json"] = new OpenApiMediaType
             {
-                Schema = new OpenApiSchema
-                {
-                    Type = "object",
-                    Required = new HashSet<string> { "status", "code", "title", "traceId" },
-                    AdditionalPropertiesAllowed = true,
-                    Properties = new Dictionary<string, OpenApiSchema>
-                    {
-                        ["status"] = new() { Type = "integer", Format = "int32" },
-                        ["code"] = new() { Type = "string", Description = "Stable machine-readable error code." },
-                        ["title"] = new() { Type = "string" },
-                        ["detail"] = new() { Type = "string", Nullable = true },
-                        ["traceId"] = new() { Type = "string" },
-                        ["retryAfter"] = new() { Type = "integer", Format = "int32", Description = "Optional seconds until retry." },
-                        ["warnings"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } }
-                    }
-                }
+                Schema = CustomerErrorDocumentation.CreateSchema()
             };
-            CustomerErrorDocumentation.Describe(entry.Value.Content["application/problem+json"].Schema);
         }
     }
 

@@ -451,12 +451,23 @@ public class SwaggerContractTests
         }
         Assert.That(storefront.Components.Schemas["StorefrontProblemDetails"].Required,
             Is.SupersetOf(new[] { "status", "code", "title", "traceId" }));
-        Assert.That(storefront.Components.Schemas["StorefrontProblemDetails"].Properties.ContainsKey("errors"), Is.False);
+        var storefrontProblem = storefront.Components.Schemas["StorefrontProblemDetails"];
+        Assert.That(storefrontProblem.Properties.ContainsKey("errors"), Is.False);
+        Assert.That(storefrontProblem.Properties.Keys, Is.EquivalentTo(new[]
+        {
+            "status", "code", "title", "message", "traceId", "type", "detail", "retryAfter",
+            "warnings", "blockers", "sessionId", "conflicts", "fieldErrors"
+        }));
         foreach (var operation in identity.Paths.Values.SelectMany(x => x.Operations.Values))
         foreach (var response in operation.Responses.Values)
         {
             if (response.Content.TryGetValue("application/problem+json", out var problem))
-                Assert.That(problem.Schema.Properties.ContainsKey("errors"), Is.False);
+            {
+                Assert.That(problem.Schema.Properties.Keys, Is.EquivalentTo(storefrontProblem.Properties.Keys));
+                Assert.That(problem.Schema.Required, Is.EquivalentTo(storefrontProblem.Required));
+                foreach (var (name, property) in storefrontProblem.Properties)
+                    Assert.That(problem.Schema.Properties[name].Type, Is.EqualTo(property.Type), name);
+            }
         }
         Assert.That(identity.Components.Schemas.ContainsKey("StorefrontProblemDetails"), Is.False);
         Assert.That(integration.Components.Schemas.ContainsKey("StorefrontProblemDetails"), Is.False);

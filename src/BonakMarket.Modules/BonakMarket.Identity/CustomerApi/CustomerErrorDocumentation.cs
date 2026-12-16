@@ -25,10 +25,41 @@ internal static class CustomerErrorDocumentation
             "See x-error-codes on individual responses and allow for new codes.";
     }
 
-    internal static void Describe(OpenApiSchema problem)
+    internal static OpenApiSchema CreateSchema()
     {
-        problem.Required.Add("message");
-        problem.Properties["title"].Description = "ProblemDetails title; always identical to code.";
+        var problem = new OpenApiSchema
+        {
+            Type = "object",
+            Required = new HashSet<string> { "status", "code", "title", "traceId", "message" },
+            AdditionalPropertiesAllowed = true,
+            Properties = new Dictionary<string, OpenApiSchema>
+            {
+                ["status"] = new() { Type = "integer", Format = "int32" },
+                ["code"] = new() { Type = "string", Description = "Stable machine-readable error code." },
+                ["title"] = new() { Type = "string", Description = "ProblemDetails title; always identical to code." },
+                ["traceId"] = new() { Type = "string" },
+                ["type"] = new() { Type = "string", Description = "Optional standard RFC problem type." },
+                ["detail"] = new() { Type = "string", Nullable = true, Description = "When present, the safe localized message; never raw diagnostic text." },
+                ["retryAfter"] = new() { Type = "integer", Format = "int32", Minimum = 0, Description = "Optional seconds until retry." },
+                ["warnings"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
+                ["blockers"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
+                ["sessionId"] = new() { Type = "string", Format = "uuid", Description = "Checkout session to recover when placement is unresolved." },
+                ["conflicts"] = new()
+                {
+                    Type = "array",
+                    Items = new OpenApiSchema
+                    {
+                        Type = "object",
+                        Properties = new Dictionary<string, OpenApiSchema>
+                        {
+                            ["itemId"] = new() { Type = "integer" },
+                            ["productId"] = new() { Type = "integer" },
+                            ["code"] = new() { Type = "string" }
+                        }
+                    }
+                }
+            }
+        };
         problem.Properties["message"] = new OpenApiSchema
         {
             Type = "string",
@@ -50,5 +81,6 @@ internal static class CustomerErrorDocumentation
                 }
             }
         };
+        return problem;
     }
 }

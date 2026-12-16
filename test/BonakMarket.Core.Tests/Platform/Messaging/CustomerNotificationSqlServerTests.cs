@@ -586,6 +586,15 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
         await db.SaveChangesAsync(Ct);
         db.ChangeTracker.Clear();
 
+        var eligible = db.BackInStockSubscriptions.AsNoTracking().Where(x => x.Id == a.Id || x.Id == b.Id);
+        var firstId = Math.Min(a.Id, b.Id);
+        var secondId = Math.Max(a.Id, b.Id);
+        Assert.That(await StockNotificationBatchProcessor.SelectBatchAsync(eligible, 0, 1, Ct), Is.EqualTo(new[] { firstId }));
+        // Neither row has been processed: a failed first row cannot monopolize the next pass.
+        Assert.That(await StockNotificationBatchProcessor.SelectBatchAsync(eligible, firstId, 1, Ct), Is.EqualTo(new[] { secondId }));
+        Assert.That(await StockNotificationBatchProcessor.SelectBatchAsync(eligible, secondId, 1, Ct), Is.EqualTo(new[] { firstId }));
+        Assert.That(await StockNotificationBatchProcessor.SelectBatchAsync(eligible, firstId, 2, Ct), Is.EqualTo(new[] { secondId, firstId }));
+
         Assert.That(await processor.ProcessAsync(db, a.Id, Ct), Is.True);
         db.ChangeTracker.Clear();
         Assert.That(await processor.ProcessAsync(db, a.Id, Ct), Is.False);
@@ -732,6 +741,7 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
             new SimpleDbContextFactory<SmartDbContext>(CreateContext), settings.Object, null, permissions.Object);
 
         int itemId;
+        int otherItemId;
         await using (var seed = CreateContext())
         {
             var now = DateTime.UtcNow;
@@ -754,8 +764,19 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
                 CreatedOnUtc = now, UpdatedOnUtc = now
             };
             seed.ShoppingListItems.Add(item);
+            var otherProduct = NewStockProduct();
+            seed.Products.Add(otherProduct);
+            await seed.SaveChangesAsync(Ct);
+            var otherItem = new ShoppingListItem
+            {
+                ShoppingListId = list.Id, ProductId = otherProduct.Id, Quantity = 1,
+                VariantSelection = selection, SelectionKey = ShoppingListSelection.Fingerprint(selection),
+                CreatedOnUtc = now, UpdatedOnUtc = now
+            };
+            seed.ShoppingListItems.Add(otherItem);
             await seed.SaveChangesAsync(Ct);
             itemId = item.Id;
+            otherItemId = otherItem.Id;
         }
 
         await using var db = CreateContext();
@@ -765,6 +786,13 @@ public sealed class CustomerNotificationSqlServerTests : ServiceTestBase
 
         var initial = await Due();
         Assert.That(initial.Revision, Is.Null);
+        var eligible = ShoppingListNotificationBatchProcessor.Due(db, DateTime.UtcNow.AddHours(1),
+            [_storeId], [_storeId], [_storeId]).Where(x => x.Item.Id == itemId || x.Item.Id == otherItemId);
+        var first = (await ShoppingListNotificationBatchProcessor.SelectBatchAsync(eligible, null, 0, 1, Ct)).Single();
+        var second = (await ShoppingListNotificationBatchProcessor.SelectBatchAsync(eligible, first.DueUtc, first.Item.Id, 1, Ct)).Single();
+        Assert.That(second.Item.Id, Is.Not.EqualTo(first.Item.Id));
+        var wrapped = await ShoppingListNotificationBatchProcessor.SelectBatchAsync(eligible, second.DueUtc, second.Item.Id, 2, Ct);
+        Assert.That(wrapped.Select(x => x.Item.Id), Is.EqualTo(new[] { first.Item.Id, second.Item.Id }));
         Assert.That(await processor.PersistAsync(db, initial, enabled, string.Empty, new(false, null, null, null), Ct), Is.True);
         db.ChangeTracker.Clear();
         Assert.That(await db.CustomerNotifications.AnyAsync(x => x.ShoppingListItemId == itemId, Ct), Is.False);

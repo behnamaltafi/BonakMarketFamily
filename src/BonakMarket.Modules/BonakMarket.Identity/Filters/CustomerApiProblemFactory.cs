@@ -100,23 +100,32 @@ internal static class CustomerApiProblemFactory
         // Project validation details first, then emit a plain ProblemDetails. Serializing
         // ValidationProblemDetails itself would always expose the obsolete errors dictionary.
         problem.Status = status;
+        // Only the canonical field projection may populate fieldErrors.
+        problem.Extensions.Remove("fieldErrors");
         AddMetadata(problem, http, code);
         var normalized = new ProblemDetails
         {
             Status = status,
             Title = code,
-            Type = problem.Type,
-            Detail = problem.Detail,
-            Instance = problem.Instance
+            Type = IsStandardProblemType(problem.Type) ? problem.Type : null,
+            // The canonical localized message is safe even if a caller supplied diagnostic text.
+            Detail = problem.Detail == null ? null : (string)problem.Extensions["message"]
         };
         foreach (var (key, extension) in problem.Extensions)
         {
-            if (!string.Equals(key, "errors", StringComparison.OrdinalIgnoreCase))
+            if (key is "code" or "message" or "traceId" or "fieldErrors" or "warnings" or "blockers" or "conflicts" or "sessionId" ||
+                key == "retryAfter" && extension is int seconds && seconds >= 0)
+            {
                 normalized.Extensions[key] = extension;
+            }
         }
 
         return ToResult(normalized);
     }
+
+    private static bool IsStandardProblemType(string value)
+        => value == "about:blank" || value != null && Regex.IsMatch(value,
+            @"\Ahttps://(?:tools\.ietf\.org/html|www\.rfc-editor\.org/rfc)/rfc[0-9]+#section-[0-9.]+\z");
 
     private static bool IsStableCode(string value)
         => !string.IsNullOrWhiteSpace(value) && value.Length <= 100 && Regex.IsMatch(value, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$");

@@ -1,5 +1,6 @@
 using System.Data;
 using System.Diagnostics;
+using System.Threading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -19,6 +20,9 @@ namespace BonakMarket.Messaging.Services;
 /// <summary>Processes eligible stock subscriptions in an independent bounded SQL Server unit of work.</summary>
 public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbContext> factory, ISettingFactory settings)
 {
+    // Native tasks are non-per-machine; this bounded progress hint survives scoped processor instances.
+    private static int _lastAttemptedId;
+
     public ILogger Logger { get; set; } = NullLogger.Instance;
 
     internal async Task<int> RunAsync(CancellationToken ct)
@@ -66,12 +70,12 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
             return 0;
         }
 
-        var ids = await StockNotificationEligibility.AvailableSubscriptions(db, DateTime.UtcNow)
+        var eligible = StockNotificationEligibility.AvailableSubscriptions(db, DateTime.UtcNow)
             .AsNoTracking().AsNoCaching()
             .Where(x => x.QueuedOnUtc == null &&
                 ((x.Channel == StockNotificationChannel.InApp && inAppStores.Contains(x.StoreId)) ||
-                 (x.Channel == StockNotificationChannel.Sms && smsStores.Contains(x.StoreId))))
-            .OrderBy(x => x.Id).Select(x => x.Id).Take(options.StockBatchSize).ToArrayAsync(ct);
+                 (x.Channel == StockNotificationChannel.Sms && smsStores.Contains(x.StoreId))));
+        var ids = await SelectBatchAsync(eligible, Volatile.Read(ref _lastAttemptedId), options.StockBatchSize, ct);
 
         MessagingMetrics.NotificationRow("direct_stock", "selected", ids.Length);
         int processed = 0;
@@ -82,6 +86,8 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
             if (started.Elapsed >= budget)
                 break;
             attempted++;
+            // Advance after admission, including failed rows; unattempted rows remain eligible.
+            Volatile.Write(ref _lastAttemptedId, id);
             try
             {
                 if (await ProcessAsync(db, id, ct))
@@ -109,6 +115,19 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
 
         MessagingMetrics.NotificationRow("direct_stock", "deferred_budget", ids.Length - attempted);
         return processed;
+    }
+
+    internal static async Task<int[]> SelectBatchAsync(IQueryable<BackInStockSubscription> eligible,
+        int afterId, int limit, CancellationToken ct)
+    {
+        var tail = await eligible.Where(x => x.Id > afterId)
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(limit).ToArrayAsync(ct);
+        if (tail.Length == limit || afterId == 0)
+            return tail;
+
+        var head = await eligible.Where(x => x.Id <= afterId)
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(limit - tail.Length).ToArrayAsync(ct);
+        return [.. tail, .. head];
     }
 
     internal async Task<bool> ProcessAsync(SmartDbContext db, int id, CancellationToken ct)

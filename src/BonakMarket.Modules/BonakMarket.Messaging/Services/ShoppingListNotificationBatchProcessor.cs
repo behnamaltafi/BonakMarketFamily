@@ -1,5 +1,6 @@
 using System.Data;
 using System.Diagnostics;
+using System.Threading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,6 +25,9 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
     private static readonly ShoppingListNotificationPreferences All = new(true, true, true);
     private static readonly ShoppingListObservationSample Unknown = new(null, null, null, null);
     private const string PolicyRevisionKey = "customernotificationsettings.listpolicyrevision";
+    // A small process-local cursor prevents poison rows from monopolizing a bounded pass.
+    private static ScanPosition _lastAttempted;
+    private sealed record ScanPosition(DateTime DueUtc, int ItemId);
 
     /// <summary>Native task logger.</summary>
     public ILogger Logger { get; set; } = NullLogger.Instance;
@@ -60,10 +64,12 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
         var stockStores = policies.Where(x => x.Value.BackInStock).Select(x => x.Key).ToArray();
         var priceStores = policies.Where(x => x.Value.PriceDrop).Select(x => x.Key).ToArray();
         var discountStores = policies.Where(x => x.Value.Discount).Select(x => x.Key).ToArray();
-        var candidates = await Due(db, DateTime.UtcNow, stockStores, priceStores, discountStores).Take(options.ListBatchSize).ToArrayAsync(ct);
+        var due = Due(db, DateTime.UtcNow, stockStores, priceStores, discountStores);
+        var position = Volatile.Read(ref _lastAttempted);
+        var candidates = await SelectBatchAsync(due, position?.DueUtc, position?.ItemId ?? 0, options.ListBatchSize, ct);
         MessagingMetrics.NotificationRow("saved_list", "selected", candidates.Length);
         if (candidates.Length > 0)
-            MessagingMetrics.NotificationOldestDue("saved_list", (DateTime.UtcNow - candidates[0].DueUtc).TotalSeconds);
+            MessagingMetrics.NotificationOldestDue("saved_list", (DateTime.UtcNow - candidates.Min(x => x.DueUtc)).TotalSeconds);
         int processed = 0;
         int attempted = 0;
         foreach (var candidate in candidates)
@@ -72,6 +78,7 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
             if (started.Elapsed >= timeBudget)
                 break;
             attempted++;
+            Volatile.Write(ref _lastAttempted, new ScanPosition(candidate.DueUtc, candidate.Item.Id));
 
             var policy = policies[candidate.List.StoreId];
             var requested = Requested(candidate.List);
@@ -132,6 +139,26 @@ public sealed class ShoppingListNotificationBatchProcessor(IDbContextFactory<Sma
                where due <= now
                orderby due, item.Id
                select new ShoppingListNotificationCandidate(item, list, state == null ? (Guid?)null : state.Revision, due);
+    }
+
+    internal static async Task<ShoppingListNotificationCandidate[]> SelectBatchAsync(
+        IQueryable<ShoppingListNotificationCandidate> due, DateTime? afterDue, int afterId, int limit, CancellationToken ct)
+    {
+        if (!afterDue.HasValue)
+            return await due.Take(limit).ToArrayAsync(ct);
+
+        var date = afterDue.Value;
+        var tail = await due.Where(x => x.DueUtc > date || x.DueUtc == date && x.Item.Id > afterId)
+            .Take(limit).ToArrayAsync(ct);
+        if (tail.Length == limit)
+            return tail;
+
+        var head = await due.Where(x => x.DueUtc < date || x.DueUtc == date && x.Item.Id <= afterId)
+            .Take(limit - tail.Length).ToArrayAsync(ct);
+        // A concurrent observation may move a row across the cursor between the two reads.
+        // Keep only one attempt per item per pass; PersistAsync still checks the revision.
+        var selected = tail.Select(x => x.Item.Id).ToHashSet();
+        return [.. tail, .. head.Where(x => selected.Add(x.Item.Id))];
     }
 
     internal async Task<bool> PersistAsync(SmartDbContext db, ShoppingListNotificationCandidate candidate,

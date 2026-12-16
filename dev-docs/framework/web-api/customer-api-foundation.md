@@ -9,6 +9,8 @@ Canonical MVC errors return application/problem+json, with status, stable code, 
 ```json
 {"status":400,"title":"validation_failed","code":"validation_failed","message":"اطلاعات وارد شده معتبر نیست.","traceId":"...","fieldErrors":[{"field":"firstName","code":"required","message":"وارد کردن این فیلد الزامی است."}]}
 ```
+Both OpenAPI documents use the same schema builder. Only documented operational extension keys are returned; raw instance paths, custom diagnostic types, and unknown extensions are not forwarded. If a caller supplied detail, its public value is the canonical localized message, not raw diagnostic or native free text. Use message for display and preserve warnings, blockers, conflicts, sessionId and retryAfter when applicable.
+
 This is a breaking change for clients reading errors or relying on free-text titles; update both Identity and Storefront consumers before release. Field errors are optional; a field of $ indicates a form-wide error.
 Successful canonical DTO responses use camelCase; non-canonical MVC and integration routes retain their own contracts.
 The filter handles MVC action and short-circuit results; unhandled exceptions, unmatched routes and reverse-proxy

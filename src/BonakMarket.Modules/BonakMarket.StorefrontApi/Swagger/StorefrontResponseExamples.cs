@@ -25,7 +25,6 @@ internal static class StorefrontResponseExamples
                 // integration documents are generated separately and never pass through here.
                 if (!document.Components.Schemas.ContainsKey(ProblemSchemaId))
                 {
-                    CustomerErrorDocumentation.Describe(problem.Schema);
                     document.Components.Schemas.Add(ProblemSchemaId, problem.Schema);
                 }
 

@@ -17,6 +17,29 @@ internal static class MessagingMetrics
     private static readonly Counter<long> OrderSms = Meter.CreateCounter<long>("messaging.order_sms.outcomes");
     private static readonly Counter<long> StockSms = Meter.CreateCounter<long>("messaging.stock_sms.outcomes");
 
+    private static readonly Counter<long> NotificationPasses = Meter.CreateCounter<long>("messaging.notifications.passes");
+    private static readonly Counter<long> NotificationRows = Meter.CreateCounter<long>("messaging.notifications.rows");
+    private static readonly Histogram<double> NotificationPassDuration = Meter.CreateHistogram<double>("messaging.notifications.pass.duration", "ms");
+    private static readonly Histogram<double> NotificationDueAge = Meter.CreateHistogram<double>("messaging.notifications.oldest_due.age", "s");
+
+    internal static void NotificationPass(string task, string outcome, double elapsedMs)
+    {
+        var type = new KeyValuePair<string, object>("task", task);
+        var result = new KeyValuePair<string, object>("outcome", outcome);
+        NotificationPasses.Add(1, type, result);
+        NotificationPassDuration.Record(elapsedMs, type, result);
+    }
+
+    internal static void NotificationRow(string task, string outcome, int count = 1)
+    {
+        if (count > 0)
+            NotificationRows.Add(count, new KeyValuePair<string, object>("task", task),
+                new KeyValuePair<string, object>("outcome", outcome));
+    }
+
+    internal static void NotificationOldestDue(string task, double seconds) =>
+        NotificationDueAge.Record(Math.Max(0, seconds), new KeyValuePair<string, object>("task", task));
+
     internal static void Claimed(bool inbox) =>
         Claims.Add(1, new KeyValuePair<string, object>("queue", inbox ? "inbox" : "outbox"));
 

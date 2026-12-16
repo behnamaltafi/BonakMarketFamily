@@ -12,6 +12,9 @@ internal static class NotificationKindMapping
         CustomerNotificationKind.OrderDelivered => "order_delivered",
         CustomerNotificationKind.OrderCancelled => "order_cancelled",
         CustomerNotificationKind.BackInStock => "back_in_stock",
+        CustomerNotificationKind.ShoppingListBackInStock => "shopping_list_back_in_stock",
+        CustomerNotificationKind.ShoppingListPriceDrop => "shopping_list_price_drop",
+        CustomerNotificationKind.ShoppingListDiscount => "shopping_list_discount",
         _ => "unknown"
     };
 }

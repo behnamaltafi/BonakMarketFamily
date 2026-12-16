@@ -17,6 +17,9 @@ internal sealed class CustomerNotificationMap : IEntityTypeConfiguration<Custome
         // atomically when the notification is created.
         builder.HasIndex(x => x.StockSubscriptionId).IsUnique()
             .HasDatabaseName("UX_CustomerNotification_StockSubscription");
+        // Saved-list identity is a history snapshot, not a cascading foreign key.
+        builder.HasIndex(x => new { x.ShoppingListObservationRevision, x.Kind }).IsUnique()
+            .HasDatabaseName("UX_CustomerNotification_ListRevision_Kind");
         builder.HasIndex(x => new { x.CustomerId, x.StoreId, x.CreatedOnUtc, x.Id })
             .HasDatabaseName("IX_CustomerNotification_Owner_Created");
         builder.HasIndex(x => new { x.CustomerId, x.StoreId, x.ReadOnUtc })

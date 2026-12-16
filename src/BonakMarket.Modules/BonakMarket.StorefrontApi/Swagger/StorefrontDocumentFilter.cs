@@ -1,3 +1,4 @@
+using BonakMarket.Identity.CustomerApi;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -10,6 +11,7 @@ internal sealed class StorefrontDocumentFilter : IDocumentFilter
     {
         if (document.Info.Title != StorefrontSwaggerConfiguration.DocumentTitle) return;
 
+        CustomerErrorDocumentation.AddCatalog(document);
         StorefrontResponseExamples.Apply(document);
         document.SecurityRequirements = new List<OpenApiSecurityRequirement>();
         document.Components.SecuritySchemes = new Dictionary<string, OpenApiSecurityScheme>();

@@ -1,3 +1,4 @@
+using BonakMarket.Identity.CustomerApi;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -10,6 +11,7 @@ internal sealed class IdentityDocumentFilter : IDocumentFilter
     {
         if (document.Info.Title != IdentitySwaggerConfiguration.DocumentTitle) return;
 
+        CustomerErrorDocumentation.AddCatalog(document);
         document.SecurityRequirements = new List<OpenApiSecurityRequirement>();
         document.Components.SecuritySchemes = new Dictionary<string, OpenApiSecurityScheme>();
         document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme

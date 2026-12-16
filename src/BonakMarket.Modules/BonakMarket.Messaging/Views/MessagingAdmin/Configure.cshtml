@@ -82,5 +82,40 @@
             </div>
         </div>
     </div>
+    <div class="card mb-3">
+        <div class="card-header"><h5 class="mb-0">@T("Plugins.Messaging.Ui.NotificationLimits")</h5></div>
+        <div class="card-body adminContent">
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="StockNotificationBatchSize" /></div>
+                <div class="adminData"><editor asp-for="StockNotificationBatchSize" /><span asp-validation-for="StockNotificationBatchSize"></span></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListNotificationBatchSize" /></div>
+                <div class="adminData"><editor asp-for="ListNotificationBatchSize" /><span asp-validation-for="ListNotificationBatchSize"></span></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="NotificationPassSeconds" /></div>
+                <div class="adminData"><editor asp-for="NotificationPassSeconds" /><span asp-validation-for="NotificationPassSeconds"></span></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListNotificationDailyLimit" /></div>
+                <div class="adminData"><editor asp-for="ListNotificationDailyLimit" /><span asp-validation-for="ListNotificationDailyLimit"></span></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListNotificationCooldownHours" /></div>
+                <div class="adminData"><editor asp-for="ListNotificationCooldownHours" /><span asp-validation-for="ListNotificationCooldownHours"></span></div>
+            </div>
+            <p class="text-muted">@T("Plugins.Messaging.Ui.NotificationLimitsHint")</p>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListNotificationCleanupEnabled" /></div>
+                <div class="adminData"><editor asp-for="ListNotificationCleanupEnabled" /></div>
+            </div>
+            <div class="adminRow">
+                <div class="adminTitle"><smart-label asp-for="ListNotificationRetentionDays" /></div>
+                <div class="adminData"><editor asp-for="ListNotificationRetentionDays" /><span asp-validation-for="ListNotificationRetentionDays"></span></div>
+            </div>
+            <p class="text-muted">@T("Plugins.Messaging.Ui.ListNotificationRetentionHint")</p>
+        </div>
+    </div>
     <button class="btn btn-primary" type="submit"><icon name="check" /> @T("Admin.Common.Save")</button>
 </form>

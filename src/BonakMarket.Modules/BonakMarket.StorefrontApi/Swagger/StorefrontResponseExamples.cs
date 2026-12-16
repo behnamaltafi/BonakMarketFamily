@@ -1,3 +1,4 @@
+using BonakMarket.Identity.CustomerApi;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 
@@ -16,12 +17,16 @@ internal static class StorefrontResponseExamples
         foreach (var response in operation.Responses)
         {
             if (response.Value.Content.TryGetValue("application/problem+json", out var problem) &&
-                int.TryParse(response.Key, out int status))
+                int.TryParse(response.Key, out int status) && status is >= 400 and < 600 &&
+                response.Value.Extensions.TryGetValue(StorefrontErrorResponses.Extension, out var extension) &&
+                extension is OpenApiArray { Count: > 0 } codes)
             {
                 // Use the existing operation schema as the sole shared component. Identity and
                 // integration documents are generated separately and never pass through here.
                 if (!document.Components.Schemas.ContainsKey(ProblemSchemaId))
+                {
                     document.Components.Schemas.Add(ProblemSchemaId, problem.Schema);
+                }
 
                 problem.Schema = new OpenApiSchema
                 {
@@ -30,8 +35,9 @@ internal static class StorefrontResponseExamples
                 problem.Example = new OpenApiObject
                 {
                     ["status"] = new OpenApiInteger(status),
-                    ["code"] = new OpenApiString(ErrorCode(status)),
-                    ["title"] = new OpenApiString(ErrorCode(status)),
+                    ["code"] = codes[0],
+                    ["title"] = codes[0],
+                    ["message"] = new OpenApiString(CustomerErrorMessages.Get(((OpenApiString)codes[0]).Value, false)),
                     ["traceId"] = new OpenApiString("example-trace-id")
                 };
             }
@@ -49,6 +55,8 @@ internal static class StorefrontResponseExamples
     private static string Example(OpenApiSchema schema)
     {
         var name = schema?.Reference?.Id;
+        if (name == "CustomerNotificationDtoPageDto")
+            return """{"items":[{"id":12,"type":"shopping_list_price_drop","title":"Price drop","message":"Check your saved list.","createdOnUtc":"2030-01-01T10:00:00Z","readOnUtc":null,"orderId":null,"productId":37,"shoppingListId":12,"shoppingListItemId":33}],"page":1,"pageSize":20,"totalCount":1,"totalPages":1,"hasNextPage":false,"hasPreviousPage":false}""";
         if (name?.EndsWith("PageDto", StringComparison.Ordinal) == true)
             return EmptyPage;
         if (schema?.Type == "array")
@@ -85,17 +93,4 @@ internal static class StorefrontResponseExamples
             _ => null
         };
     }
-
-    private static string ErrorCode(int status) => status switch
-    {
-        400 => "invalid_request",
-        401 => "authentication_required",
-        403 => "permission_denied",
-        404 => "not_found",
-        409 => "conflict",
-        422 => "validation_failed",
-        429 => "rate_limited",
-        503 => "service_unavailable",
-        _ => "request_failed"
-    };
 }

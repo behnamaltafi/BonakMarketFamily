@@ -38,12 +38,13 @@ public static class IdentitySwaggerConfiguration
             o.SwaggerDoc(DocumentName, new OpenApiInfo
             {
                 Title = DocumentTitle, Version = "v1",
-                Description = "Unified customer sign-in for web and mobile: POST auth/sms/request then auth/sms/verify. Use Bearer access tokens for private operations; rotate via auth/refresh or revoke via auth/logout. No authentication cookies or CSRF headers."
+                Description = "Unified customer sign-in for web and mobile: POST auth/sms/request then auth/sms/verify. Use Bearer access tokens for private operations; rotate via auth/refresh or revoke via auth/logout. No authentication cookies or CSRF headers. Successful JSON DTO responses use camelCase; request bodies accept camelCase and PascalCase. Existing PascalCase response consumers must migrate before deployment."
             });
             var previous = o.SwaggerGeneratorOptions.DocInclusionPredicate;
             o.DocInclusionPredicate((name, api) => Includes(name, api, previous));
             o.DocumentFilter<IdentityDocumentFilter>();
             o.OperationFilter<IdentityOperationFilter>();
+            o.SchemaFilter<IdentitySchemaFilter>();
         });
         return services;
     }

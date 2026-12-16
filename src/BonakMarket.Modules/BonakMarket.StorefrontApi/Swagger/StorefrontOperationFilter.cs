@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using BonakMarket.Identity.CustomerApi;
 using Microsoft.OpenApi.Any;
 using System.Text.Json;
 using BonakMarket.StorefrontApi.Models;
@@ -57,6 +58,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             route.Replace('/', '_').Replace("{", "").Replace("}", "").Replace(":", "_");
         ApplySecurity(operation, context);
         ApplyResponseMetadata(operation, route, section, method, tag);
+        new StorefrontErrorResponses(operation).Apply(context.MethodInfo, route, method);
         DescribeProblemResponses(operation);
         NormalizeContract(operation, route, method);
         StorefrontOperationDocumentation.Apply(operation, route, method);
@@ -308,6 +310,14 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
         {
             foreach (var parameter in operation.Parameters)
             {
+                if (route == "notifications/preferences/{category}/{channel}" && parameter.In == ParameterLocation.Path)
+                {
+                    if (parameter.Name == "category")
+                        parameter.Schema.Enum = [new OpenApiString("order_status")];
+                    if (parameter.Name == "channel")
+                        parameter.Schema.Enum = [new OpenApiString("in_app"), new OpenApiString("sms")];
+                }
+
                 if (parameter.In == ParameterLocation.Query)
                     parameter.Name = JsonNamingPolicy.CamelCase.ConvertName(parameter.Name);
 
@@ -328,6 +338,10 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                             break;
                         case "minTotal" or "maxTotal" when route == "orders":
                             parameter.Description = "Inclusive historical total in the specified currencyCode, never today's exchange rate.";
+                            break;
+                        case "status" when route == "me/feedbacks":
+                            parameter.Schema.Enum = Enum.GetValues<BonakMarket.Core.Messaging.CustomerFeedbackStatus>()
+                                .Select(x => (IOpenApiAny)new OpenApiInteger((int)x)).ToList();
                             break;
                         case "status" when route.EndsWith("/payments"):
                             parameter.Schema.Enum = new[] { "created", "initiating", "awaiting_payment", "verifying", "succeeded", "failed", "cancelled", "expired", "unknown" }.Select(x => (IOpenApiAny)new OpenApiString(x)).ToList();
@@ -413,6 +427,8 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
                 {
                     if (form.Schema?.Properties == null)
                         continue;
+                    if (route == "products/{productid}/reviews")
+                        form.Schema.Required.Add("rating");
                     foreach (var property in form.Schema.Properties.ToArray())
                     {
                         var name = JsonNamingPolicy.CamelCase.ConvertName(property.Key);
@@ -449,26 +465,7 @@ internal sealed class StorefrontOperationFilter : IOperationFilter
             entry.Value.Content.Clear();
             entry.Value.Content["application/problem+json"] = new OpenApiMediaType
             {
-                Schema = new OpenApiSchema
-                {
-                    Type = "object",
-                    Required = new HashSet<string> { "status", "code", "title", "traceId" },
-                    AdditionalPropertiesAllowed = true,
-                    Properties = new Dictionary<string, OpenApiSchema>
-                    {
-                        ["status"] = new() { Type = "integer", Format = "int32" },
-                        ["code"] = new() { Type = "string", Description = "Stable machine-readable error code." },
-                        ["title"] = new() { Type = "string" },
-                        ["detail"] = new() { Type = "string", Nullable = true },
-                        ["traceId"] = new() { Type = "string" },
-                        ["errors"] = new() { Type = "object", AdditionalProperties = new OpenApiSchema
-                            { Type = "array", Items = new OpenApiSchema { Type = "string" } } },
-                        ["warnings"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
-                        ["blockers"] = new() { Type = "array", Items = new OpenApiSchema { Type = "string" } },
-                        ["sessionId"] = new() { Type = "string", Format = "uuid", Description = "Checkout session to recover when placement is unresolved." },
-                        ["conflicts"] = new() { Type = "array", Items = new OpenApiSchema { Type = "object", Properties = new Dictionary<string, OpenApiSchema> { ["itemId"] = new() { Type = "integer" }, ["productId"] = new() { Type = "integer" }, ["code"] = new() { Type = "string" } } } }
-                    }
-                }
+                Schema = CustomerErrorDocumentation.CreateSchema()
             };
         }
     }

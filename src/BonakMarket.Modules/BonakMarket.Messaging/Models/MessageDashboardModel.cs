@@ -43,4 +43,7 @@ public sealed class MessageDashboardModel : ModelBase
 
     [LocalizedDisplay("*LastSuccessfulTickUtc")]
     public DateTime? LastSuccessfulTickUtc { get; set; }
+    /// <summary>Persistent scheduler status for the two notification passes and retention.</summary>
+    public IReadOnlyList<NotificationTaskStatusModel> NotificationTasks { get; set; } = Array.Empty<NotificationTaskStatusModel>();
 }
+

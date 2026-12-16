@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using System.Collections.Generic;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -24,6 +25,10 @@ using NUnit.Framework;
 using BonakMarket.Identity.Controllers;
 using BonakMarket.Identity.Models;
 using BonakMarket.Identity.Swagger;
+using BonakMarket.Identity.Serialization;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.Extensions.Options;
+using BonakMarket.Json;
 using BonakMarket.StorefrontApi.Controllers;
 using BonakMarket.StorefrontApi.Swagger;
 using Swashbuckle.AspNetCore.Swagger;
@@ -131,7 +136,48 @@ public class SwaggerContractTests
     }
 
     [Test]
-    public void Generated_documents_separate_customer_routes_security_and_schemas()
+    public void Identity_result_filter_changes_only_canonical_success_dto_names()
+    {
+        using var provider = CreateSwaggerProvider(useHostJson: true);
+        var mvc = provider.GetRequiredService<IOptions<MvcOptions>>().Value;
+        var filter = (IResultFilter)mvc.Filters.OfType<ServiceFilterAttribute>()
+            .Single(x => x.ServiceType.Name == "IdentityJsonResponseFilter").CreateInstance(provider);
+        var host = provider.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
+        Assert.That(host.PropertyNamingPolicy, Is.Null);
+        Assert.That(host.PropertyNameCaseInsensitive, Is.False);
+
+        var http = new DefaultHttpContext();
+        http.Request.Path = "/api/identity/v1/me/profile";
+        var descriptor = new ControllerActionDescriptor { ControllerTypeInfo = typeof(ProfileApiController).GetTypeInfo() };
+        var action = new ActionContext(http, new RouteData(), descriptor);
+        var dto = new CustomerProfileDto(1, "user", "First", null, null, null, false, null,
+            new GuildDto(7, "guild", "Guild", true), Array.Empty<string>());
+        var result = new OkObjectResult(dto);
+        filter.OnResultExecuting(new ResultExecutingContext(action, new List<IFilterMetadata>(), result, new object()));
+        var formatter = result.Formatters.OfType<SystemTextJsonOutputFormatter>().Single();
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result.Value, formatter.SerializerOptions));
+        Assert.That(json.RootElement.GetProperty("firstName").GetString(), Is.EqualTo("First"));
+        Assert.That(json.RootElement.TryGetProperty("FirstName", out _), Is.False);
+        Assert.That(json.RootElement.GetProperty("guild").GetProperty("isActive").GetBoolean(), Is.True);
+        Assert.That(json.RootElement.TryGetProperty("lastName", out _), Is.False);
+        Assert.That(json.RootElement.TryGetProperty("profileRequired", out _), Is.True);
+
+        var error = new BadRequestObjectResult(new ProblemDetails { Status = 400 });
+        filter.OnResultExecuting(new ResultExecutingContext(action, new List<IFilterMetadata>(), error, new object()));
+        Assert.That(error.Formatters, Is.Empty);
+
+        var empty = new NoContentResult();
+        var emptyContext = new ResultExecutingContext(action, new List<IFilterMetadata>(), empty, new object());
+        filter.OnResultExecuting(emptyContext);
+        Assert.That(emptyContext.Result, Is.SameAs(empty));
+
+        http.Request.Path = "/sms-login/account/profile";
+        var legacy = new OkObjectResult(dto);
+        filter.OnResultExecuting(new ResultExecutingContext(action, new List<IFilterMetadata>(), legacy, new object()));
+        Assert.That(legacy.Formatters, Is.Empty);
+    }
+
+    private static ServiceProvider CreateSwaggerProvider(bool useHostJson = false)
     {
         var services = new ServiceCollection();
         services.AddSingleton(Mock.Of<IWebHostEnvironment>());
@@ -144,6 +190,9 @@ public class SwaggerContractTests
             parts.ApplicationParts.Add(new AssemblyPart(typeof(StorefrontController).Assembly));
             parts.ApplicationParts.Add(new AssemblyPart(typeof(StorefrontPaymentsController).Assembly));
         });
+        if (useHostJson)
+            services.Configure<JsonOptions>(o => o.JsonSerializerOptions.ApplyFrom(SmartJsonOptions.Default));
+
         // Simulate inherited OData Basic security registration, which must not leak.
         services.AddSwaggerGen(o =>
         {
@@ -154,10 +203,200 @@ public class SwaggerContractTests
                 [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Basic" } }] = Array.Empty<string>()
             });
         });
+        services.AddIdentityJson();
         services.AddIdentitySwagger();
         services.AddStorefrontSwagger();
 
-        using var provider = services.BuildServiceProvider();
+        return services.BuildServiceProvider();
+    }
+
+    [Test]
+    public void Request_and_response_schemas_match_validation_and_serialization()
+    {
+        using var provider = CreateSwaggerProvider(useHostJson: true);
+        var swagger = provider.GetRequiredService<ISwaggerProvider>();
+        var storefront = swagger.GetSwagger("storefront");
+        var schemas = storefront.Components.Schemas;
+
+        void Required(string model, params string[] fields)
+        {
+            foreach (string field in fields)
+            {
+                Assert.That(schemas[model].Required, Does.Contain(field), model);
+                Assert.That(schemas[model].Properties[field].Nullable, Is.False, $"{model}.{field}");
+            }
+        }
+
+        Required("AddCartItem", "productId");
+        Required("VariantChoice", "variantAttributeId", "valueId");
+        Required("CheckoutAddressesRequest", "revision");
+        Required("CheckoutPaymentSelectionRequest", "revision");
+        Required("CheckoutShippingSelectionRequest", "revision", "observedRate");
+        Required("CheckoutDeliverySlotRequest", "revision", "deliverySlotId");
+        Required("CheckoutAttributesRequest", "revision", "configurationRevision", "choices");
+        Required("CheckoutAttributeChoice", "attributeId", "valueId");
+        Required("PrepareCheckoutReviewRequest", "revision");
+        Required("ConfirmCheckoutRequest", "revision", "expectedOrderTotal", "acceptTerms");
+        Required("FeedbackCreateRequest", "type");
+        Required("FeedbackReplyRequest", "revision");
+        Required("FeedbackStateRequest", "revision");
+        Required("ReturnQuantity", "orderItemId", "quantity");
+        Required("SavedListQuantityRequest", "quantity");
+        Required("NotificationPreferenceRequest", "enabled");
+        Required("SavedListNotificationPreferencesRequest", "priceDrop", "discount", "backInStock");
+        Required("StockSubscriptionChannelRequest", "channel");
+
+        foreach (string name in new[] { "AddCartItem", "ProductQuoteRequest" })
+        {
+            Assert.That(schemas[name].Required, Does.Not.Contain("quantity"));
+            Assert.That(((OpenApiInteger)schemas[name].Properties["quantity"].Default).Value, Is.EqualTo(1));
+        }
+
+        Assert.That(schemas["UpdateCartItem"].AnyOf.SelectMany(x => x.Required), Is.EquivalentTo(new[] { "quantity", "active" }));
+        Assert.That(schemas["ConfirmCheckoutRequest"].Properties["expectedOrderTotal"].Minimum, Is.Zero);
+        Assert.That(schemas["OrderDetailDto"].Required, Does.Contain("order").And.Contain("allowedActions"));
+        Assert.That(schemas["OrderStatusDto"].Properties["code"].Enum.Cast<OpenApiString>()
+            .Select(x => x.Value), Does.Contain("partially_refunded").And.Contain("not_yet_shipped").And.Contain("unknown"));
+
+        var reviews = storefront.Paths["/api/storefront/v1/products/{productId}/reviews"].Operations[OperationType.Post];
+        foreach (var form in reviews.RequestBody.Content.Values)
+            Assert.That(form.Schema.Required, Does.Contain("rating"));
+
+        Assert.That(schemas["ConfirmCheckoutRequest"].Properties["acceptTerms"].Enum.Cast<OpenApiBoolean>()
+            .Select(x => x.Value), Is.EqualTo(new[] { true }));
+        Assert.That(schemas["CustomerNotificationDto"].Properties["type"].Enum.Cast<OpenApiString>()
+            .Select(x => x.Value), Is.EquivalentTo(new[] { "order_placed", "payment_confirmed", "order_shipped",
+                "order_delivered", "order_cancelled", "back_in_stock", "shopping_list_back_in_stock",
+                "shopping_list_price_drop", "shopping_list_discount", "unknown" }));
+        foreach (var name in new[] { "productId", "shoppingListId", "shoppingListItemId" })
+        {
+            var notification = schemas["CustomerNotificationDto"];
+            Assert.That(notification.Properties[name].Type, Is.EqualTo("integer"));
+            Assert.That(notification.Properties[name].Nullable, Is.False);
+            Assert.That(notification.Required, Does.Not.Contain(name));
+        }
+        Assert.That(schemas["FeedbackSummaryDto"].Properties["status"].Enum.Cast<OpenApiInteger>()
+            .Select(x => x.Value), Is.EquivalentTo(new[] { 1, 2, 3 }));
+        Assert.That(schemas["StockSubscriptionChannelRequest"].Properties["channel"].Enum.Cast<OpenApiString>()
+            .Select(x => x.Value), Is.EquivalentTo(new[] { "email", "sms", "in_app" }));
+
+        foreach (var (model, property, target) in new[]
+        {
+            ("ProductDto", "price", "PriceDto"),
+            ("OrderDetailDto", "shippingAddress", "OrderAddressDto"),
+            ("CheckoutSessionDto", "shippingMethod", "CheckoutShippingOptionDto"),
+            ("SavedListCopyResultDto", "cart", "CartStateDto")
+        })
+        {
+            var alternatives = schemas[model].Properties[property].OneOf;
+            Assert.That(alternatives.Any(x => x.Reference?.Id == target), Is.True, property);
+            Assert.That(alternatives.Any(x => x.Nullable && x.Enum.Single() is OpenApiNull), Is.True, property);
+            Assert.That(schemas[target].Nullable, Is.False, target);
+        }
+
+        var identity = swagger.GetSwagger("identity");
+        var address = identity.Components.Schemas["AddressUpdateRequest"];
+        Assert.That(identity.Components.Schemas["MobileSmsSignInResponse"].Required, Does.Contain("accessToken"));
+        Assert.That(identity.Components.Schemas["IdentityTokenResponse"].Required, Does.Contain("accessToken"));
+        Assert.That(address.Required, Is.EquivalentTo(new[] { "firstName", "lastName", "stateProvinceId" }));
+        Assert.That(address.Required.All(name => !address.Properties[name].Nullable), Is.True);
+        Assert.That(address.Properties["firstName"].MinLength, Is.EqualTo(1));
+        Assert.That(address.Properties["lastName"].MinLength, Is.EqualTo(1));
+        Assert.That(address.Properties["stateProvinceId"].Minimum, Is.EqualTo(1));
+        Assert.That(address.Properties["cityId"].Nullable, Is.True);
+        var guildAlternatives = identity.Components.Schemas["CustomerProfileDto"].Properties["guild"].OneOf;
+        Assert.That(guildAlternatives.Any(x => x.Reference?.Id == "GuildDto"), Is.True);
+        Assert.That(guildAlternatives.Any(x => x.Nullable && x.Enum.Single() is OpenApiNull), Is.True);
+        Assert.That(identity.Paths["/api/identity/v1/auth/logout"].Operations[OperationType.Post].RequestBody.Required, Is.False);
+        foreach (var schema in identity.Components.Schemas.Values)
+        {
+            Assert.That(schema.Properties.Keys.All(name => name == JsonNamingPolicy.CamelCase.ConvertName(name)), Is.True);
+            Assert.That(schema.Required, Is.SubsetOf(schema.Properties.Keys));
+        }
+    }
+
+    [Test]
+    public void Every_customer_error_documents_codes_for_its_operation_and_status()
+    {
+        using var provider = CreateSwaggerProvider();
+        var swagger = provider.GetRequiredService<ISwaggerProvider>();
+        var identity = swagger.GetSwagger("identity");
+        var storefront = swagger.GetSwagger("storefront");
+
+        var catalog = (OpenApiObject)identity.Extensions["x-error-catalog"];
+        var storefrontCatalog = (OpenApiObject)storefront.Extensions["x-error-catalog"];
+        Assert.That(storefrontCatalog.Keys, Is.EquivalentTo(catalog.Keys));
+        Assert.That(swagger.GetSwagger("catalog1").Extensions.ContainsKey("x-error-catalog"), Is.False);
+        foreach (var (code, entry) in catalog)
+        {
+            var messages = (OpenApiObject)entry;
+            string english = ((OpenApiString)messages["en"]).Value;
+            string persian = ((OpenApiString)messages["fa"]).Value;
+            Assert.That(english, Is.Not.Null.And.Not.Empty, code);
+            Assert.That(persian, Is.Not.Null.And.Not.Empty.And.Not.EqualTo(english), code);
+            var storefrontMessages = (OpenApiObject)storefrontCatalog[code];
+            Assert.That(((OpenApiString)storefrontMessages["fa"]).Value, Is.EqualTo(persian), code);
+            Assert.That(((OpenApiString)storefrontMessages["en"]).Value, Is.EqualTo(english), code);
+        }
+
+        static string[] Codes(OpenApiResponse response) =>
+            ((OpenApiArray)response.Extensions["x-error-codes"]).Cast<OpenApiString>().Select(x => x.Value).ToArray();
+
+        foreach (var document in new[] { identity, storefront })
+        foreach (var path in document.Paths)
+        foreach (var operation in path.Value.Operations.Values)
+        {
+            Assert.That(Codes(operation.Responses["500"]), Does.Contain("internal_error"), path.Key);
+            foreach (var (key, response) in operation.Responses)
+            {
+                if (!int.TryParse(key, out int status) || status < 400)
+                {
+                    Assert.That(response.Extensions.ContainsKey("x-error-codes"), Is.False);
+                    continue;
+                }
+
+                var codes = Codes(response);
+                Assert.That(codes, Is.Not.Empty.And.Unique, path.Key);
+                Assert.That(codes, Is.SubsetOf(catalog.Keys), path.Key);
+                Assert.That(codes.All(x => response.Description.Contains(x)), Is.True, path.Key);
+                var problem = response.Content["application/problem+json"];
+                if (problem.Example is OpenApiObject example)
+                {
+                    string exampleCode = ((OpenApiString)example["code"]).Value;
+                    Assert.That(codes, Does.Contain(exampleCode), path.Key);
+                    var messages = (OpenApiObject)catalog[exampleCode];
+                    Assert.That(((OpenApiString)example["message"]).Value, Is.EqualTo(((OpenApiString)messages["en"]).Value), path.Key);
+                }
+            }
+        }
+
+        void Check(string path, OperationType verb, string status, params string[] expected)
+        {
+            var document = path.StartsWith("/api/identity/") ? identity : storefront;
+            var response = document.Paths[path].Operations[verb].Responses[status];
+            Assert.That(Codes(response), Is.SupersetOf(expected), path);
+        }
+
+        const string api = "/api/storefront/v1";
+        Check(api + "/cart/free-shipping", OperationType.Get, "429", "guest_cart_rate_limited");
+        Check(api + "/cart/free-shipping", OperationType.Get, "409", "cart_busy");
+        Check(api + "/cart/items", OperationType.Post, "404", "product_not_found");
+        Check(api + "/pages/{id}", OperationType.Get, "404", "page_not_found");
+        Check(api + "/checkout/sessions/{id}/confirm", OperationType.Post, "409", "order_total_or_cart_changed", "idempotency_conflict");
+        Check(api + "/checkout/sessions/{id}/attributes", OperationType.Put, "422", "checkout_attributes_invalid");
+        Check(api + "/orders/{orderId}/payments", OperationType.Post, "503", "payment_start_requires_reconciliation");
+        Check(api + "/orders/{id}/cancel", OperationType.Post, "409", "order_cancellation_not_allowed");
+        Check(api + "/me/feedbacks/{id}/messages", OperationType.Post, "409", "feedback_closed", "feedback_conflict");
+        Check("/api/identity/v1/auth/sms/request", OperationType.Post, "429", "otp_resend_too_soon", "otp_daily_limit");
+        Check("/api/identity/v1/auth/sms/verify", OperationType.Post, "400", "invalid_code", "otp_expired");
+        Check("/api/identity/v1/auth/refresh", OperationType.Post, "401", "invalid_refresh_token");
+        Check("/api/identity/v1/me/addresses/settings", OperationType.Get, "409", "iran_not_configured");
+    }
+
+    [Test]
+    public void Generated_documents_separate_customer_routes_security_and_schemas()
+    {
+        using var provider = CreateSwaggerProvider();
         var swagger = provider.GetRequiredService<ISwaggerProvider>();
         var identity = swagger.GetSwagger("identity");
         var storefront = swagger.GetSwagger("storefront");
@@ -212,6 +451,24 @@ public class SwaggerContractTests
         }
         Assert.That(storefront.Components.Schemas["StorefrontProblemDetails"].Required,
             Is.SupersetOf(new[] { "status", "code", "title", "traceId" }));
+        var storefrontProblem = storefront.Components.Schemas["StorefrontProblemDetails"];
+        Assert.That(storefrontProblem.Properties.ContainsKey("errors"), Is.False);
+        Assert.That(storefrontProblem.Properties.Keys, Is.EquivalentTo(new[]
+        {
+            "status", "code", "title", "message", "traceId", "type", "detail", "retryAfter",
+            "warnings", "blockers", "sessionId", "conflicts", "fieldErrors"
+        }));
+        foreach (var operation in identity.Paths.Values.SelectMany(x => x.Operations.Values))
+        foreach (var response in operation.Responses.Values)
+        {
+            if (response.Content.TryGetValue("application/problem+json", out var problem))
+            {
+                Assert.That(problem.Schema.Properties.Keys, Is.EquivalentTo(storefrontProblem.Properties.Keys));
+                Assert.That(problem.Schema.Required, Is.EquivalentTo(storefrontProblem.Required));
+                foreach (var (name, property) in storefrontProblem.Properties)
+                    Assert.That(problem.Schema.Properties[name].Type, Is.EqualTo(property.Type), name);
+            }
+        }
         Assert.That(identity.Components.Schemas.ContainsKey("StorefrontProblemDetails"), Is.False);
         Assert.That(integration.Components.Schemas.ContainsKey("StorefrontProblemDetails"), Is.False);
         foreach (var route in new[] { "/downloads/{id}/file", "/downloads/{id}/license" })
@@ -412,7 +669,7 @@ public class SwaggerContractTests
         Assert.That(markRead.Responses.Keys, Does.Contain("204").And.Contain("404").And.Not.Contain("200"));
         Assert.That(storefront.Paths["/api/storefront/v1/notifications/read-all"].Operations[OperationType.Put].Responses.Keys, Does.Contain("204").And.Not.Contain("200"));
         Assert.That(storefront.Components.Schemas["CustomerNotificationDto"].Properties.Keys,
-            Is.EquivalentTo(new[] { "id", "type", "title", "message", "createdOnUtc", "readOnUtc", "orderId", "productId" }));
+            Is.EquivalentTo(new[] { "id", "type", "title", "message", "createdOnUtc", "readOnUtc", "orderId", "productId", "shoppingListId", "shoppingListItemId" }));
         Assert.That(storefront.Components.Schemas["NotificationUnreadCountDto"].Properties.Keys, Does.Contain("unreadCount"));
         var cancel = storefront.Paths["/api/storefront/v1/orders/{id}/cancel"].Operations[OperationType.Post];
         Assert.That(cancel.RequestBody, Is.Null);

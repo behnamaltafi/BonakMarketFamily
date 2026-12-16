@@ -9,4 +9,7 @@ public partial class SmartDbContext
 
     /// <summary>Selections belonging to customer purchase plans.</summary>
     public DbSet<ShoppingListItem> ShoppingListItems { get; set; }
+
+    /// <summary>Durable observations of saved selections for notification generation.</summary>
+    public DbSet<ShoppingListObservation> ShoppingListObservations { get; set; }
 }

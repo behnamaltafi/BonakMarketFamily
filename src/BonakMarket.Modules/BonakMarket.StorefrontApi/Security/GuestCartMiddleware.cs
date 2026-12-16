@@ -1,6 +1,5 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +8,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Identity;
 using BonakMarket.Core.Security;
 using BonakMarket.Core.Stores;
+using BonakMarket.Identity.CustomerApi;
 using BonakMarket.StorefrontApi.Domain;
 
 namespace BonakMarket.StorefrontApi.Security;
@@ -113,10 +113,8 @@ public sealed class GuestCartMiddleware(RequestDelegate next)
         http.Response.Headers.CacheControl = "no-store";
         if (status == 401)
             http.Response.Headers.WWWAuthenticate = code == "authentication_required" ? "Bearer" : "GuestCart";
-        var problem = new ProblemDetails { Status = status, Title = code };
-        problem.Extensions["code"] = code;
-        problem.Extensions["traceId"] = System.Diagnostics.Activity.Current?.Id ?? http.TraceIdentifier;
+        var problem = CustomerProblemResponse.Create(http, status, code, CustomerErrorMessages.UsePersian(http.Request));
         await http.Response.WriteAsJsonAsync(problem, options: (System.Text.Json.JsonSerializerOptions)null,
-            contentType: "application/problem+json", cancellationToken: http.RequestAborted);
+            contentType: CustomerProblemResponse.ContentType, cancellationToken: http.RequestAborted);
     }
 }

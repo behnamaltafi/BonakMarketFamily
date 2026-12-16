@@ -1,4 +1,6 @@
 using System.Data;
+using System.Diagnostics;
+using System.Threading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -8,6 +10,8 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Messaging;
 using BonakMarket.Data.Caching;
 using BonakMarket.Messaging.Contracts;
+using BonakMarket.Messaging.Configuration;
+using BonakMarket.Messaging.Monitoring;
 
 namespace BonakMarket.Messaging.Services;
 
@@ -16,7 +20,8 @@ namespace BonakMarket.Messaging.Services;
 /// <summary>Processes eligible stock subscriptions in an independent bounded SQL Server unit of work.</summary>
 public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbContext> factory, ISettingFactory settings)
 {
-    internal const int BatchSize = 200;
+    // Native tasks are non-per-machine; this bounded progress hint survives scoped processor instances.
+    private static int _lastAttemptedId;
 
     public ILogger Logger { get; set; } = NullLogger.Instance;
 
@@ -30,6 +35,9 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
             return 0;
         }
 
+        var options = NotificationProcessingOptions.From(await settings.LoadSettingsAsync<MessagingSettings>(0));
+        var started = Stopwatch.StartNew();
+        var budget = TimeSpan.FromSeconds(options.PassSeconds);
         await using var db = await factory.CreateDbContextAsync(ct);
         if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer")
         {
@@ -42,6 +50,9 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
         var smsStores = new List<int>();
         foreach (int id in storeIds)
         {
+            ct.ThrowIfCancellationRequested();
+            if (started.Elapsed >= budget)
+                return 0;
             var store = await settings.LoadSettingsAsync<CustomerNotificationSettings>(id);
             if (inApp && StockNotificationPolicy.Allows(global, store, StockNotificationChannel.InApp))
             {
@@ -59,27 +70,40 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
             return 0;
         }
 
-        var ids = await StockNotificationEligibility.AvailableSubscriptions(db, DateTime.UtcNow)
+        var eligible = StockNotificationEligibility.AvailableSubscriptions(db, DateTime.UtcNow)
             .AsNoTracking().AsNoCaching()
             .Where(x => x.QueuedOnUtc == null &&
                 ((x.Channel == StockNotificationChannel.InApp && inAppStores.Contains(x.StoreId)) ||
-                 (x.Channel == StockNotificationChannel.Sms && smsStores.Contains(x.StoreId))))
-            .OrderBy(x => x.Id).Select(x => x.Id).Take(BatchSize).ToArrayAsync(ct);
+                 (x.Channel == StockNotificationChannel.Sms && smsStores.Contains(x.StoreId))));
+        var ids = await SelectBatchAsync(eligible, Volatile.Read(ref _lastAttemptedId), options.StockBatchSize, ct);
 
+        MessagingMetrics.NotificationRow("direct_stock", "selected", ids.Length);
         int processed = 0;
+        int attempted = 0;
         foreach (int id in ids)
         {
             ct.ThrowIfCancellationRequested();
+            if (started.Elapsed >= budget)
+                break;
+            attempted++;
+            // Advance after admission, including failed rows; unattempted rows remain eligible.
+            Volatile.Write(ref _lastAttemptedId, id);
             try
             {
                 if (await ProcessAsync(db, id, ct))
                 {
                     processed++;
+                    MessagingMetrics.NotificationRow("direct_stock", "disposed");
+                }
+                else
+                {
+                    MessagingMetrics.NotificationRow("direct_stock", "stale");
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // A failed row rolls back; a later scheduled pass can retry it.
+                MessagingMetrics.NotificationRow("direct_stock", "disposition_failed");
                 Logger.LogWarning("Stock subscription processing failed. Row={RowId}; ErrorType={ErrorType}",
                     id, ex.GetType().Name);
             }
@@ -89,7 +113,21 @@ public sealed class StockNotificationBatchProcessor(IDbContextFactory<SmartDbCon
             }
         }
 
+        MessagingMetrics.NotificationRow("direct_stock", "deferred_budget", ids.Length - attempted);
         return processed;
+    }
+
+    internal static async Task<int[]> SelectBatchAsync(IQueryable<BackInStockSubscription> eligible,
+        int afterId, int limit, CancellationToken ct)
+    {
+        var tail = await eligible.Where(x => x.Id > afterId)
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(limit).ToArrayAsync(ct);
+        if (tail.Length == limit || afterId == 0)
+            return tail;
+
+        var head = await eligible.Where(x => x.Id <= afterId)
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(limit - tail.Length).ToArrayAsync(ct);
+        return [.. tail, .. head];
     }
 
     internal async Task<bool> ProcessAsync(SmartDbContext db, int id, CancellationToken ct)

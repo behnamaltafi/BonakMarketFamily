@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Builder;
 using BonakMarket.Identity.Security;
+using BonakMarket.Identity.Serialization;
 using BonakMarket.Identity.Swagger;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +33,7 @@ internal sealed class Startup : StarterBase
     public override void ConfigureServices(IServiceCollection services, IApplicationContext appContext)
     {
         services.AddIdentitySwagger();
+        services.AddIdentityJson();
         services.AddCors();
         services.AddOptions<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions>()
             .Configure<Microsoft.Extensions.Configuration.IConfiguration>((options, configuration) =>
@@ -54,8 +56,7 @@ internal sealed class Startup : StarterBase
                     // No AllowCredentials: customer auth is Bearer, never an ambient cookie.
                 });
             });
-        services.Configure<MvcOptions>(options => options.Filters.Add(new CustomerApiProblemFilter()));
-        services.AddExceptionHandler<CustomerExceptionHandler>();
+        services.AddCustomerApiErrors();
         services.AddScoped<IUserValidator<Customer>, PhoneUsernameValidator>();
         if (appContext.IsInstalled)
             services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme, VerifiedPhoneCookie.Configure);

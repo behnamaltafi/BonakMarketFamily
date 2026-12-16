@@ -63,6 +63,22 @@ public sealed class ShoppingListService(IDbContextFactory<SmartDbContext> factor
             if (list.NotifyBackInStock != preferences.BackInStock ||
                 list.NotifyPriceDrop != preferences.PriceDrop || list.NotifyDiscount != preferences.Discount)
             {
+                // Reset only the changed preference baselines, even if disabled and re-enabled
+                // between scheduled observations. The same transaction owns preference and baseline changes.
+                bool resetStock = list.NotifyBackInStock != preferences.BackInStock;
+                bool resetPrice = list.NotifyPriceDrop != preferences.PriceDrop;
+                bool resetDiscount = list.NotifyDiscount != preferences.Discount;
+                var observations = db.ShoppingListObservations.Where(x =>
+                    db.ShoppingListItems.Any(i => i.Id == x.ShoppingListItemId && i.ShoppingListId == list.Id));
+                var revision = Guid.NewGuid();
+                var due = DateTime.UtcNow;
+                await observations.ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Available, x => resetStock ? (bool?)null : x.Available)
+                    .SetProperty(x => x.UnitPrice, x => resetPrice ? (decimal?)null : x.UnitPrice)
+                    .SetProperty(x => x.Discounted, x => resetDiscount ? (bool?)null : x.Discounted)
+                    .SetProperty(x => x.Revision, revision)
+                    .SetProperty(x => x.NextCheckUtc, due), ct);
+
                 list.NotifyBackInStock = preferences.BackInStock;
                 list.NotifyPriceDrop = preferences.PriceDrop;
                 list.NotifyDiscount = preferences.Discount;
@@ -156,6 +172,10 @@ public sealed class ShoppingListService(IDbContextFactory<SmartDbContext> factor
                 };
                 db.ShoppingListItems.Add(item);
             }
+            if (item.Id > 0 && item.Quantity != quantity)
+            {
+                await db.ShoppingListObservations.Where(x => x.ShoppingListItemId == item.Id).ExecuteDeleteAsync(ct);
+            }
             item.Quantity = quantity;
             item.UpdatedOnUtc = now;
             list.UpdatedOnUtc = now;
@@ -173,6 +193,10 @@ public sealed class ShoppingListService(IDbContextFactory<SmartDbContext> factor
         {
             var list = await FindOwnedAsync(db, customer, storeId, listId, ct);
             var item = await FindItemAsync(db, list, itemId, ct);
+            if (item.Id > 0 && item.Quantity != quantity)
+            {
+                await db.ShoppingListObservations.Where(x => x.ShoppingListItemId == item.Id).ExecuteDeleteAsync(ct);
+            }
             item.Quantity = quantity;
             item.UpdatedOnUtc = DateTime.UtcNow;
             list.UpdatedOnUtc = item.UpdatedOnUtc;

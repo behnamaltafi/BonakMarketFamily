@@ -1,0 +1,28 @@
+using System;
+using BonakMarket.Search.Elasticsearch.Domain;
+
+namespace BonakMarket.Search.Elasticsearch.Models;
+
+/// <summary>Sanitized inactive-generation and scheduler status for administration.</summary>
+public sealed class SearchAdminDashboardModel
+{
+    public SearchAdminSettingsModel Settings { get; set; }
+    public bool TaskEnabled { get; set; }
+    public DateTime? NextRunUtc { get; set; }
+    public bool Configured { get; set; }
+    public Guid? GenerationId { get; set; }
+    public SearchIndexBuildState? State { get; set; }
+    public int LanguageCount { get; set; }
+    public int LanguageOffset { get; set; }
+    public int Cursor { get; set; }
+    public int HighWater { get; set; }
+    public long AcknowledgedDocuments { get; set; }
+    public long PendingProducts { get; set; }
+    public int Attempt { get; set; }
+    public bool Paused { get; set; }
+    public bool LeaseActive { get; set; }
+    public string FailureCode { get; set; }
+    public DateTime? UpdatedUtc { get; set; }
+    public bool CanConfigure { get; set; }
+    public bool CanOperate { get; set; }
+}

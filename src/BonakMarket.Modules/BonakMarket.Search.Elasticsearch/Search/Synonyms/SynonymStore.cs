@@ -11,6 +11,8 @@ using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
 using BonakMarket.Core.Logging;
+using BonakMarket.Core.Identity;
+using System.Text.Json;
 using BonakMarket.Core.Seo;
 using BonakMarket.Core.Stores;
 using BonakMarket.Data.Caching;
@@ -18,8 +20,8 @@ using BonakMarket.Data.Caching;
 namespace BonakMarket.Search.Elasticsearch.Search.Synonyms;
 
 // Provider-owned policy persisted through native Settings, scoped by actual store
-// and language. The future admin endpoint must enforce configuration permission
-// and antiforgery before invoking PublishAsync; no endpoint is exposed here.
+// and language. The admin endpoint enforces configuration permission and
+// antiforgery before invoking PublishAsync with the authenticated actor.
 internal sealed class SynonymStore(SmartDbContext db, ISettingService settings,
     IActivityLogger activity, ILocalizationService localization)
 {
@@ -41,8 +43,32 @@ internal sealed class SynonymStore(SmartDbContext db, ISettingService settings,
             : null;
     }
 
+    internal async Task<SynonymPolicy.Document> ReadEditorAsync(int storeId, int languageId, CancellationToken ct)
+    {
+        if (!await IsScopeValidAsync(storeId, languageId, ct))
+            return null;
+        var rows = await ReadValuesAsync(storeId, languageId, ct);
+        if (rows.Length > 1 || !SynonymPolicy.TryRead(rows.SingleOrDefault(), storeId, languageId, out _))
+            return null;
+
+        return rows.Length == 0
+            ? new SynonymPolicy.Document(storeId, languageId, 0, false, Array.Empty<SynonymRule>())
+            : JsonSerializer.Deserialize<SynonymPolicy.Document>(rows[0], new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    }
+
+    internal async Task<bool> IsScopeValidAsync(int storeId, int languageId, CancellationToken ct)
+    {
+        if (storeId <= 0 || languageId <= 0)
+            return false;
+        var languageName = NamedEntity.GetEntityName<Language>();
+        return await db.Set<Store>().AsNoTracking().AsNoCaching().AnyAsync(x => x.Id == storeId, ct) &&
+            await db.Set<Language>().AsNoTracking().AsNoCaching().AnyAsync(x => x.Id == languageId && x.Published &&
+                (!x.LimitedToStores || db.Set<StoreMapping>().Any(m => m.EntityName == languageName &&
+                    m.EntityId == languageId && m.StoreId == storeId)), ct);
+    }
+
     internal async Task<long> PublishAsync(int storeId, int languageId, long expectedRevision,
-        bool enabled, SynonymRule[] rules, CancellationToken ct)
+        bool enabled, SynonymRule[] rules, Customer actor, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (expectedRevision < 0 || expectedRevision == long.MaxValue ||
@@ -62,11 +88,7 @@ internal sealed class SynonymStore(SmartDbContext db, ISettingService settings,
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
-            var languageName = NamedEntity.GetEntityName<Language>();
-            if (!await db.Set<Store>().AsNoTracking().AsNoCaching().AnyAsync(x => x.Id == storeId, ct) ||
-                !await db.Set<Language>().AsNoTracking().AsNoCaching().AnyAsync(x => x.Id == languageId && x.Published &&
-                    (!x.LimitedToStores || db.Set<StoreMapping>().Any(m => m.EntityName == languageName &&
-                        m.EntityId == languageId && m.StoreId == storeId)), ct))
+            if (!await IsScopeValidAsync(storeId, languageId, ct))
                 throw new ArgumentException("The synonym store or language is not available.");
 
             var rows = await ReadValuesAsync(storeId, languageId, ct);
@@ -80,7 +102,8 @@ internal sealed class SynonymStore(SmartDbContext db, ISettingService settings,
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
             var comment = localization.GetResource(AuditResource);
             if (string.IsNullOrWhiteSpace(comment) || comment == AuditResource ||
-                activity.LogActivity(KnownActivityLogTypes.EditSettings, comment, storeId,
+                actor == null || actor.Id <= 0 || actor.IsSystemAccount ||
+                activity.LogActivity(KnownActivityLogTypes.EditSettings, comment, actor, storeId,
                     languageId, expectedRevision, document.Revision, hash) == null)
                 throw new InvalidOperationException("Synonym publication requires an enabled native activity audit.");
 

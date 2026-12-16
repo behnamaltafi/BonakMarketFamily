@@ -1,0 +1,93 @@
+@model SearchAdminDashboardModel
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    ViewBag.Title = T("Plugins.Search.Elasticsearch.Title").Value;
+    const string r = "Plugins.Search.Elasticsearch.";
+}
+<div class="section-header">
+    <div class="title"><icon name="search" /> @ViewBag.Title</div>
+    <div class="options">
+        <a asp-action="Index" class="btn btn-secondary">@T(r + "Refresh")</a>
+        @if (Model.CanConfigure)
+        {
+            <a asp-action="Configure" class="btn btn-secondary">@T(r + "Configure")</a>
+            <a asp-action="Synonyms" class="btn btn-secondary">@T(r + "Synonyms.Title")</a>
+        }
+        @if (Model.CanOperate)
+        {
+            <a asp-action="Test" class="btn btn-secondary">@T(r + "Test")</a>
+        }
+    </div>
+</div>
+<div class="alert alert-warning">@T(r + "InactiveHint")</div>
+<div class="card mb-3">
+    <div class="card-header">@T(r + "Scheduler")</div>
+    <div class="card-body row">
+        <div class="col-md-4">@T(r + "TaskEnabled"): @T(r + (Model.TaskEnabled ? "Yes" : "No"))</div>
+        <div class="col-md-4">@T(r + "NextRun"): <span dir="ltr">@(Model.NextRunUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</span></div>
+        <div class="col-md-4">@T(r + "BuildProcessingEnabled"): @T(r + (Model.Settings.BuildProcessingEnabled ? "Yes" : "No"))</div>
+        <div class="col-md-4">@T(r + "ChangeCaptureEnabled"): @T(r + (Model.Settings.ChangeCaptureEnabled ? "Yes" : "No"))</div>
+        <div class="col-md-4">@T(r + "IncrementalProcessingEnabled"): @T(r + (Model.Settings.IncrementalProcessingEnabled ? "Yes" : "No"))</div>
+        <div class="col-md-4">@T(r + "ReconciliationEnabled"): @T(r + (Model.Settings.ReconciliationEnabled ? "Yes" : "No"))</div>
+    </div>
+    <div class="card-footer text-muted">@T(r + "SchedulerHint")</div>
+</div>
+<div class="card mb-3">
+    <div class="card-header">@T(r + "Generation")</div>
+    <div class="card-body">
+        @if (!Model.Configured)
+        {
+            <p>@T(r + "NamespaceMissing")</p>
+        }
+        else if (!Model.GenerationId.HasValue)
+        {
+            <p>@T(r + "NoGeneration")</p>
+            @if (Model.CanOperate)
+            {
+                <form asp-action="Start" method="post">
+                    <button type="submit" class="btn btn-primary">@T(r + "Start")</button>
+                </form>
+                <p class="text-muted mt-2">@T(r + "StartHint")</p>
+            }
+        }
+        else
+        {
+            <p><strong>@T(r + "State." + Model.State)</strong> — <span dir="ltr">@Model.GenerationId</span></p>
+            <div class="row">
+                <div class="col-md-4">@T(r + "Languages"): @Model.LanguageOffset / @Model.LanguageCount</div>
+                <div class="col-md-4">@T(r + (Model.State == SearchIndexBuildState.ScanComplete ? "ReconcileCursor" : "Cursor")): @Model.Cursor @if (Model.State != SearchIndexBuildState.ScanComplete) { <span>/ @Model.HighWater</span> }</div>
+                <div class="col-md-4">@T(r + "Documents"): @Model.AcknowledgedDocuments</div>
+                <div class="col-md-4">@T(r + "Pending"): @Model.PendingProducts</div>
+                <div class="col-md-4">@T(r + "Attempts"): @Model.Attempt</div>
+                <div class="col-md-4">@T(r + "Updated"): <span dir="ltr">@(Model.UpdatedUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</span></div>
+                <div class="col-md-4">@T(r + "Paused"): @T(r + (Model.Paused ? "Yes" : "No"))</div>
+                <div class="col-md-4">@T(r + "Lease"): @T(r + (Model.LeaseActive ? "Yes" : "No"))</div>
+            </div>
+            @if (Model.FailureCode != null)
+            {
+                <div class="alert alert-warning mt-3">@T(r + "Failure." + Model.FailureCode)</div>
+            }
+            @if (Model.CanOperate && !Model.LeaseActive && Model.State != SearchIndexBuildState.Cancelled)
+            {
+                @if (Model.State == SearchIndexBuildState.Scanning || Model.State == SearchIndexBuildState.ScanComplete)
+                {
+                    <form asp-action="ChangeBuild" method="post" class="mt-3">
+                        <input type="hidden" name="generationId" value="@Model.GenerationId" />
+                        <button class="btn btn-secondary" type="submit" name="command" value="@(Model.Paused ? "resume" : "pause")">@T(r + (Model.Paused ? "Resume" : "Pause"))</button>
+                    </form>
+                }
+                <form asp-action="ChangeBuild" method="post" class="mt-3">
+                    <input type="hidden" name="generationId" value="@Model.GenerationId" />
+                    <label><input type="checkbox" name="confirm" value="true" required /> @T(r + "CancelHint")</label>
+                    <button class="btn btn-danger" type="submit" name="command" value="cancel">@T(r + "Cancel")</button>
+                </form>
+            }
+        }
+    </div>
+</div>
+@if (Model.CanOperate)
+{
+    <form asp-action="Probe" method="post">
+        <button type="submit" class="btn btn-secondary">@T(r + "Probe")</button>
+    </form>
+}

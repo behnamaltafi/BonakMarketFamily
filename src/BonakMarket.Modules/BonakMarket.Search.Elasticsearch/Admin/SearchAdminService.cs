@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using BonakMarket.Core.Catalog.Search;
+using BonakMarket.Core.Configuration;
+using BonakMarket.Core.Data;
+using BonakMarket.Core.Localization;
+using BonakMarket.Core.Stores;
+using BonakMarket.Data.Caching;
+using BonakMarket.Scheduling;
+using BonakMarket.Search.Elasticsearch.Configuration;
+using BonakMarket.Search.Elasticsearch.Diagnostics;
+using BonakMarket.Search.Elasticsearch.Domain;
+using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
+using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
+using BonakMarket.Search.Elasticsearch.Models;
+using BonakMarket.Search.Elasticsearch.Search;
+using BonakMarket.Search.Elasticsearch.Search.Synonyms;
+using BonakMarket.Search.Elasticsearch.Tasks;
+
+namespace BonakMarket.Search.Elasticsearch.Admin;
+
+// A small adapter over the existing provider stores and native scheduler/settings.
+internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory settings, ITaskStore tasks,
+    SearchBuildStore builds, ElasticsearchConnectivityProbe probe, SynonymStore synonyms, ProductCandidateReader reader)
+{
+    internal static SearchAdminSettingsModel Map(ElasticsearchSearchSettings value) => new()
+    {
+        BuildProcessingEnabled = value.BuildProcessingEnabled,
+        IncrementalProcessingEnabled = value.IncrementalProcessingEnabled,
+        ChangeCaptureEnabled = value.ChangeCaptureEnabled,
+        ReconciliationEnabled = value.ReconciliationEnabled
+    };
+
+    internal async Task<SearchAdminDashboardModel> ReadDashboardAsync(CancellationToken ct)
+    {
+        var model = new SearchAdminDashboardModel
+        {
+            Settings = Map(await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0))
+        };
+        var task = await tasks.GetTaskByTypeAsync<SearchIndexBuildTask>();
+        model.TaskEnabled = task?.Enabled == true;
+        model.NextRunUtc = task?.NextRunUtc;
+
+        SearchIndexBuild build;
+        try { build = await builds.ReadAsync(ct); }
+        catch (ArgumentException) { return model; }
+
+        model.Configured = true;
+        if (build == null)
+            return model;
+
+        model.GenerationId = build.GenerationId;
+        model.State = build.State;
+        model.LanguageCount = SearchBuildStore.ReadLanguageSnapshot(build).Length;
+        model.LanguageOffset = build.LanguageOffset;
+        model.Cursor = build.LastProductId;
+        model.HighWater = build.HighWaterProductId;
+        model.AcknowledgedDocuments = build.AcknowledgedDocuments;
+        model.PendingProducts = await db.Set<SearchIndexWork>().AsNoTracking().AsNoCaching()
+            .LongCountAsync(x => x.IndexNamespace == build.IndexNamespace && x.Revision > x.ProcessedRevision, ct);
+        model.Attempt = build.Attempt;
+        model.Paused = build.Paused;
+        model.LeaseActive = build.LeaseUntilUtc > DateTime.UtcNow;
+        model.UpdatedUtc = build.UpdatedOnUtc;
+        model.FailureCode = build.FailureCode switch
+        {
+            "attempts_exhausted" or "provisioning_failed" or "index_page_failed" or "index_changes_failed" => build.FailureCode,
+            null or "" => null,
+            _ => "unknown"
+        };
+        return model;
+    }
+
+    internal async Task SaveSettingsAsync(SearchAdminSettingsModel model)
+    {
+        var current = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
+        var updated = (ElasticsearchSearchSettings)((ISettings)current).Clone();
+        // No activation at this phase, including accidental settings publication.
+        updated.Enabled = false;
+        updated.BuildProcessingEnabled = model.BuildProcessingEnabled;
+        updated.IncrementalProcessingEnabled = model.IncrementalProcessingEnabled;
+        updated.ChangeCaptureEnabled = model.ChangeCaptureEnabled;
+        updated.ReconciliationEnabled = model.ReconciliationEnabled;
+        await settings.SaveSettingsAsync(updated, 0);
+    }
+
+    internal Task<ConnectivityState> CheckAsync(CancellationToken ct) => probe.CheckAsync(ct, explicitDiagnostic: true);
+
+    internal async Task<(IReadOnlyList<SelectListItem> Stores, IReadOnlyList<SelectListItem> Languages)> ChoicesAsync(CancellationToken ct)
+    {
+        var stores = await db.Set<Store>().AsNoTracking().AsNoCaching().OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id)
+            .Select(x => new SelectListItem(x.Name, x.Id.ToString())).Take(200).ToListAsync(ct);
+        var languages = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
+            .OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id)
+            .Select(x => new SelectListItem(x.Name, x.Id.ToString())).Take(200).ToListAsync(ct);
+        return (stores, languages);
+    }
+
+    internal async Task RunDiagnosticAsync(SearchDiagnosticModel model, CancellationToken ct)
+    {
+        model.Status = "Unsupported";
+        if (!await synonyms.IsScopeValidAsync(model.StoreId, model.LanguageId, ct) ||
+            string.IsNullOrWhiteSpace(model.Term) || model.Term.Length > ProductCandidateQuery.MaxTermLength)
+            return;
+
+        var build = await builds.ReadAsync(ct);
+        if (build == null || build.State != SearchIndexBuildState.ScanComplete ||
+            build.SchemaVersion != ProductIndexSchema.Version ||
+            !SearchBuildStore.ReadLanguageSnapshot(build).Contains(model.LanguageId))
+        {
+            model.Status = "Unavailable";
+            return;
+        }
+
+        var policy = await settings.LoadSettingsAsync<SearchSettings>(model.StoreId);
+        var fields = policy.GetSearchFields(false);
+        var result = await reader.ReadAsync(ProductIndexGeneration.FromId(build.IndexNamespace, build.GenerationId),
+            new ProductCandidateRequest(model.Term, model.LanguageId, policy.SearchMode,
+                fields.Contains(CatalogSearchQuery.KnownFilters.Sku),
+                fields.Contains(CatalogSearchQuery.KnownFilters.ShortDescription), false, false, model.StoreId), ct);
+        model.Status = result.Status.ToString();
+        model.Total = result.Hits.Count;
+        var page = result.Hits.Take(20).ToArray();
+        model.ProductIds = page.Select(x => x.ProductId).ToArray();
+        model.Scores = page.Select(x => x.Score).ToArray();
+    }
+}

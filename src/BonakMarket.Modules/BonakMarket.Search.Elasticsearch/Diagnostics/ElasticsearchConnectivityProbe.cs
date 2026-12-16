@@ -13,11 +13,11 @@ internal sealed class ElasticsearchConnectivityProbe(
     ISettingFactory settings,
     ElasticsearchConnection connection)
 {
-    internal async Task<ConnectivityState> CheckAsync(CancellationToken ct)
+    internal async Task<ConnectivityState> CheckAsync(CancellationToken ct, bool explicitDiagnostic = false)
     {
         ct.ThrowIfCancellationRequested();
         var policy = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
-        if (!policy.Enabled)
+        if (!policy.Enabled && !explicitDiagnostic)
             return ConnectivityState.Disabled;
 
         ct.ThrowIfCancellationRequested();

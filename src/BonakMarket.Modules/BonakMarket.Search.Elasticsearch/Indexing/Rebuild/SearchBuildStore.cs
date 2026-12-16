@@ -25,6 +25,12 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
     private string IndexNamespace => configuration["BonakMarket:Search:Elasticsearch:IndexNamespace"];
     private IQueryable<SearchIndexBuild> Builds => db.Set<SearchIndexBuild>().Where(x => x.IndexNamespace == IndexNamespace);
 
+    internal Task<SearchIndexBuild> ReadAsync(CancellationToken ct)
+    {
+        ProductIndexGeneration.ValidateNamespace(IndexNamespace);
+        return Builds.AsNoTracking().AsNoCaching().SingleOrDefaultAsync(ct);
+    }
+
     internal async Task<BuildClaim> ReserveAsync(CancellationToken ct)
     {
         EnsureClean();

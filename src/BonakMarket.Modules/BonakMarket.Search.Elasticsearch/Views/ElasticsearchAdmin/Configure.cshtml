@@ -1,0 +1,23 @@
+@model SearchAdminSettingsModel
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    const string r = "Plugins.Search.Elasticsearch.";
+    ViewBag.Title = T(r + "Configure").Value;
+}
+<div class="section-header"><div class="title">@ViewBag.Title</div><div class="options"><a asp-action="Index" class="btn btn-secondary">@T(r + "Back")</a></div></div>
+<p class="alert alert-warning">@T(r + "InactiveHint")</p>
+<form asp-action="Configure" method="post">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="card mb-3">
+        <div class="card-header">@T(r + "Scheduler")</div>
+        <div class="card-body">
+            <div class="form-group"><label><input asp-for="ChangeCaptureEnabled" /> @T(r + "ChangeCaptureEnabled")</label></div>
+            <div class="form-group"><label><input asp-for="BuildProcessingEnabled" /> @T(r + "BuildProcessingEnabled")</label></div>
+            <div class="form-group"><label><input asp-for="IncrementalProcessingEnabled" /> @T(r + "IncrementalProcessingEnabled")</label></div>
+            <div class="form-group"><label><input asp-for="ReconciliationEnabled" /> @T(r + "ReconciliationEnabled")</label></div>
+            <p class="text-muted">@T(r + "SchedulerHint")</p>
+            <p class="text-muted">@T(r + "SecretsHint")</p>
+        </div>
+    </div>
+    <button class="btn btn-primary" type="submit">@T(r + "Save")</button>
+</form>

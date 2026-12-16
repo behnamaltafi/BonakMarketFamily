@@ -1,0 +1,35 @@
+@model SynonymEditorModel
+@{
+    Layout = "~/Areas/Admin/Views/Shared/Layouts/_AdminLayout.cshtml";
+    const string r = "Plugins.Search.Elasticsearch.";
+    ViewBag.Title = T(r + "Synonyms.Title").Value;
+}
+<div class="section-header"><div class="title">@ViewBag.Title</div><div class="options"><a asp-action="Index" class="btn btn-secondary">@T(r + "Back")</a></div></div>
+<div asp-validation-summary="All" class="text-danger"></div>
+<form asp-action="Synonyms" method="get" class="card card-body mb-3">
+    <div class="row">
+        <div class="col-md-5"><label asp-for="StoreId">@T(r + "Store")</label><select asp-for="StoreId" asp-items="Model.Stores" class="form-control" required><option value="">@T(r + "Select")</option></select></div>
+        <div class="col-md-5"><label asp-for="LanguageId">@T(r + "Language")</label><select asp-for="LanguageId" asp-items="Model.Languages" class="form-control" required><option value="">@T(r + "Select")</option></select></div>
+    </div>
+    <div class="mt-3"><button type="submit" class="btn btn-secondary">@T(r + "Load")</button></div>
+</form>
+@if (Model.Loaded)
+{
+    <form asp-action="Synonyms" method="post" class="card card-body">
+        <input type="hidden" name="StoreId" value="@Model.StoreId" />
+        <input type="hidden" name="LanguageId" value="@Model.LanguageId" />
+        <input type="hidden" name="Revision" value="@Model.Revision" />
+        <p>@T(r + "Revision"): @Model.Revision</p>
+        <div class="form-group"><label><input asp-for="Enabled" /> @T(r + "Synonyms.Enabled")</label></div>
+        <p class="text-muted">@T(r + "Synonyms.Hint")</p>
+        <textarea asp-for="RulesText" class="form-control" rows="12" maxlength="65536" dir="auto"></textarea>
+        @if (Model.PreviewValid)
+        {
+            <div class="alert alert-success mt-3">@T(r + "Synonyms.Valid")</div>
+        }
+        <div class="mt-3">
+            <button type="submit" name="command" value="preview" class="btn btn-secondary">@T(r + "Validate")</button>
+            <button type="submit" name="command" value="publish" class="btn btn-primary">@T(r + "Publish")</button>
+        </div>
+    </form>
+}

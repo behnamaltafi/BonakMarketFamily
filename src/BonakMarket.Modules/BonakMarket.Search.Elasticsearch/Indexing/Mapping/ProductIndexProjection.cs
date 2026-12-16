@@ -29,11 +29,38 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
     internal async Task<IReadOnlyList<ProductIndexDocument>> ReadPageAsync(
         int languageId, int afterProductId, int highWaterProductId, int batchSize, long sourceVersion, CancellationToken ct)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(languageId);
         ArgumentOutOfRangeException.ThrowIfNegative(afterProductId);
         ArgumentOutOfRangeException.ThrowIfLessThan(highWaterProductId, afterProductId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(batchSize, MaxBatchSize);
+        return await ReadAsync(languageId, db.Set<Product>().AsNoTracking().ApplyStandardFilter()
+            .Where(x => !x.Deleted && x.Id > afterProductId && x.Id <= highWaterProductId)
+            .OrderBy(x => x.Id).Take(batchSize), sourceVersion, ct);
+    }
+
+    // Read the current committed state for explicitly affected products, not event payloads.
+    // A missing, deleted, unpublished or system product becomes a versioned tombstone.
+    internal async Task<IReadOnlyList<ProductIndexDocument>> ReadChangesAsync(
+        int languageId, IReadOnlyList<int> productIds, long sourceVersion, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(productIds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(productIds.Count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(productIds.Count, MaxBatchSize);
+        if (productIds.Any(x => x <= 0))
+            throw new ArgumentException("Invalid affected product identifier.", nameof(productIds));
+
+        var ids = productIds.Distinct().OrderBy(x => x).ToArray();
+        var documents = await ReadAsync(languageId, db.Set<Product>().AsNoTracking().ApplyStandardFilter()
+            .Where(x => !x.Deleted && ids.Contains(x.Id)).OrderBy(x => x.Id), sourceVersion, ct);
+        var byId = documents.ToDictionary(x => x.ProductId);
+        return ids.Select(id => byId.TryGetValue(id, out var document) ? document :
+            ProductIndexDocument.Tombstone(id, languageId, sourceVersion)).ToArray();
+    }
+
+    private async Task<IReadOnlyList<ProductIndexDocument>> ReadAsync(int languageId,
+        IQueryable<Product> source, long sourceVersion, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(languageId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceVersion);
         ct.ThrowIfCancellationRequested();
 
@@ -41,10 +68,7 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
             throw new InvalidOperationException("The index language is not published.");
 
         // Explicit projection avoids lazy loading, merged variant identifiers and customer context.
-        var rows = await db.Set<Product>().AsNoTracking().ApplyStandardFilter()
-            .Where(x => !x.Deleted && x.Id > afterProductId && x.Id <= highWaterProductId)
-            .OrderBy(x => x.Id).Take(batchSize)
-            .Select(x => new
+        var rows = await source.Select(x => new
             {
                 x.Id, x.Name, x.ShortDescription, x.MetaKeywords, x.Sku, x.Gtin,
                 x.ManufacturerPartNumber, x.Published, x.Deleted, x.Visibility,

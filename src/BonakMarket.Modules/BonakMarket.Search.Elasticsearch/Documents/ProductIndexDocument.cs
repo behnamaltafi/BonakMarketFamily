@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using System.Text.Json.Serialization;
 
@@ -60,6 +61,25 @@ internal sealed record ProductIndexDocument
 
     [JsonPropertyName("updatedVersion")]
     public required long UpdatedVersion { get; init; }
+
+    // Keep a real document rather than a physical delete: Elasticsearch delete-version
+    // retention is finite, so a delayed old write must not resurrect a removed product.
+    internal static ProductIndexDocument Tombstone(int productId, int languageId, long sourceVersion)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(productId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(languageId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceVersion);
+        return new ProductIndexDocument
+        {
+            ProductId = productId, LanguageId = languageId,
+            Name = Array.Empty<string>(), NormalizedName = Array.Empty<string>(),
+            Sku = string.Empty, Gtin = string.Empty, Mpn = string.Empty,
+            ShortDescription = Array.Empty<string>(), Keywords = Array.Empty<string>(),
+            BrandIds = Array.Empty<int>(), CategoryIds = Array.Empty<int>(), StoreIds = Array.Empty<int>(),
+            LimitedToStores = true, SubjectToAcl = true, Published = false, Deleted = true,
+            Visibility = 0, UpdatedVersion = sourceVersion
+        };
+    }
 
     // The caller supplies an independently fenced version, never a wall-clock timestamp.
     [JsonIgnore]

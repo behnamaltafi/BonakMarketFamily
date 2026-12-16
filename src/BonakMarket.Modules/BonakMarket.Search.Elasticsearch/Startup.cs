@@ -4,6 +4,7 @@ using BonakMarket.Engine.Builders;
 using BonakMarket.Search.Elasticsearch.Diagnostics;
 using BonakMarket.Search.Elasticsearch.Services;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
+using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 namespace BonakMarket.Search.Elasticsearch;
 
@@ -14,5 +15,8 @@ internal sealed class Startup : StarterBase
         services.AddSingleton<ElasticsearchConnection>();
         services.AddScoped<ElasticsearchConnectivityProbe>();
         services.AddScoped<ProductIndexProjection>();
+        services.AddScoped<ProductIndexProvisioner>();
+        services.AddScoped<ProductIndexBulkWriter>();
+        services.AddScoped<ProductIndexPageRunner>();
     }
 }

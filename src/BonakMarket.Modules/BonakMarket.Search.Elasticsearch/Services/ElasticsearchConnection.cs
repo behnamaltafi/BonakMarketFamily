@@ -10,24 +10,31 @@ namespace BonakMarket.Search.Elasticsearch.Services;
 internal sealed class ElasticsearchConnection
 {
     private readonly Lazy<ElasticsearchClient> _client;
+    private readonly Lazy<ElasticsearchClient> _provisioningClient;
+    private readonly Lazy<ElasticsearchClient> _indexingClient;
 
     public ElasticsearchConnection(IConfiguration configuration)
     {
-        _client = new Lazy<ElasticsearchClient>(() => CreateClient(configuration));
+        _client = new Lazy<ElasticsearchClient>(() => CreateClient(configuration, "ApiKey"));
+        _provisioningClient = new Lazy<ElasticsearchClient>(() => CreateClient(configuration, "ProvisioningApiKey"));
+        _indexingClient = new Lazy<ElasticsearchClient>(() => CreateClient(configuration, "IndexingApiKey"));
     }
 
     internal ElasticsearchClient Client => _client.Value;
 
-    private static ElasticsearchClient CreateClient(IConfiguration configuration)
+    internal ElasticsearchClient ProvisioningClient => _provisioningClient.Value;
+    internal ElasticsearchClient IndexingClient => _indexingClient.Value;
+
+    private static ElasticsearchClient CreateClient(IConfiguration configuration, string keyName)
     {
         var section = configuration.GetSection("BonakMarket:Search:Elasticsearch");
-        var apiKey = section["ApiKey"];
+        var apiKey = section[keyName];
         if (!TryParseEndpoint(section["Endpoint"], out var endpoint) || string.IsNullOrWhiteSpace(apiKey))
             return null;
 
         var settings = new ElasticsearchClientSettings(endpoint)
             .Authentication(new ApiKey(apiKey))
-            .RequestTimeout(TimeSpan.FromMilliseconds(750))
+            .RequestTimeout(keyName == "ApiKey" ? TimeSpan.FromMilliseconds(750) : TimeSpan.FromSeconds(45))
             .PingTimeout(TimeSpan.FromMilliseconds(500))
             .MaximumRetries(0);
 

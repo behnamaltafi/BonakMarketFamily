@@ -1,8 +1,8 @@
 # Elasticsearch product search — implementation checkpoint
 
 Target: develop at 6efef3c77dd4de2c39792479c40c10c66c1e01ce.
-Status: phase 0/1 checkpoint plus phase 2/3 mapping, analysis and bounded catalog projection implementation; **not release-ready**.
-No search requests are routed to Elasticsearch, no index is created, and no existing module, native project, database schema or public contract is changed.
+Status: phases 0–3 checkpoints plus phase 4 inactive generation provisioning and bounded bulk/page primitives; **not release-ready**.
+No search requests are routed to Elasticsearch, no actual index has been created by this implementation session, and no existing module, native project, database schema or public contract is changed.
 
 ## Architecture and ownership
 
@@ -94,3 +94,24 @@ ReadPageAsync is a keyset page reader (maximum 500 products, bounded relationshi
 Verification matrix for the next checkpoint: real SQL Server translation of scalar/relationship projections; published/unpublished, deleted, language and store cases; base plus translated name, hidden translation, exact identifiers including leading zeros and Persian digits; no cross-language matches; same page ordering and over-limit failure; strict ES mapping and source serialization; Persian/Arabic letters, half-space, digits, compound names, mixed-language, prefix >20 and phrase/stemming relevance via _analyze and actual indexed queries. The compact name field supports whole compact-name equality and prefix use; arbitrary compact substring behavior is not yet implemented. Long/oversized fields (including normalized name keyword limits) or incomplete projections must prevent readiness rather than silently lose data.
 
 Static review: only provider-owned files touched; no native/Core/StorefrontApi/Messaging/schema/solution changes and no routing. Build, tests, restore, SQL queries and Elasticsearch requests were not executed. The projection and schema are an implementation checkpoint, not a finished or deployable index.
+
+
+## Phase 4 — inactive baseline build primitives
+
+Native reuse audit addendum:
+- Core/Platform/Search/Indexing/SeekingIndexDataSegmenter.cs uses a 500-row seek segment, but holds an in-memory cursor and does not expose cancellation, language scope or persisted checkpoint. Extend the existing provider-owned ProductIndexProjection with a fixed upper ID bound rather than duplicate the native product domain or register an incompatible native segmenter. Verify sparse IDs, deletes, empty pages, high-water boundaries and SQL Server translation.
+- Core/Platform/Search/Indexing/IndexInfo.cs contains LastAddedDocumentId and status, but the registered IIndexingService is a no-op; IndexInfo lacks generation/language/version ownership and optimistic concurrency. Do not treat it as a durable multi-instance checkpoint.
+- BonakMarket/Threading/DistributedLock/IDistributedLockProvider.cs is reused for local admission. DistributedSemaphoreLockProvider.cs uses AsyncLock, which is process-local. ERP/Infrastructure/ErpOperationLock.cs uses a SQL Server session application lock but belongs to ERP, not shared infrastructure; do not take a dependency or copy the lock. Durable cross-instance fencing must be designed and approved before enabling execution.
+- Reuse the official client transport for strict schema JSON and Bulk NDJSON. No new HTTP client/dependency. Source checked against Elastic.Transport 2.0.1 ITransport, RequestConfiguration, StringResponse and ApiCallDetails; see https://www.elastic.co/guide/en/elasticsearch/client/net-api/8.19/transport.html and https://www.elastic.co/docs/api/elasticsearch/v8/operation/operation-bulk. Runtime verification remains outstanding.
+
+ProductIndexProvisioner generates a new concrete index name containing a trusted tenant namespace, mapping schema version and random generation ID. It requires explicit acknowledgement and primary shard acknowledgement; never creates aliases or adopts an ambiguous generation. ProductIndexBulkWriter sends at most 500 documents per page, split into <=4 MiB UTF-8 NDJSON requests, with a 30-second per-request deadline. It checks item count, identity, concrete index, version, status and error flag, and reports only document ID/status for failures. No automatic retries. Read and write connection timeout defaults are separated; each provisioning/bulk request further overrides its deadline. External version type is strict; an equal/older write conflicts, and a conflict cannot be counted as success. If a write is ambiguous or partially failed, the cursor must not advance; do not replay different payloads at the same version or blindly accept 409. Durable exact-payload replay/verification or a newly fenced source version is required before production retry.
+
+ProductIndexPageRunner reads one bounded language page under a short serializable SQL transaction, commits/disposes it before external writes, and returns a cursor only after all chunks succeed. Serializable isolation may block competing catalog writes; verify SQL Server query plans, lock contention and consider configured snapshot isolation before production. A fixed high-water product ID prevents endless scanning on new inserts. Exhausting a baseline page does not certify index freshness. Catch-up and validation remain mandatory.
+
+Trusted deployment-only configuration additions (no secret values in git):
+- BonakMarket__Search__Elasticsearch__IndexNamespace: a unique lower-case ASCII namespace for an independently isolated tenant/database (1–40 letters/digits/hyphens).
+- BonakMarket__Search__Elasticsearch__ProvisioningApiKey: dedicated generation-creation key scoped to that tenant namespace.
+- BonakMarket__Search__Elasticsearch__IndexingApiKey: separate writer key restricted to concrete tenant generation patterns; must lack auto_configure/create_index/manage and alias rights. The existing ApiKey remains the read/probe key. A missing writer/provisioner key fails closed, never falls back to the read key.
+- Multi-tenant configuration binding, privilege verification, generation ownership and inspection of matching cluster index templates (which could attach aliases or override settings) remain rollout gates. The writer checks the configured namespace before sending data. These primitives are internal and have no controller, task, alias or automatic caller.
+
+Phase 4 is partial: durable generation/language cursor, cancellation/resume across process restarts, cross-instance ownership fencing, safe replay, refresh/validation, operational history and native scheduled task registration are not implemented. Do not schedule this runner or enable the engine until these and phase 5/11 safety gates are met. No DB schema or other module edits were made. Review cases: wrong index or ID in response, missing/partial items, 409/429/503, malformed response, oversized payload, cancellation, ambiguous create/write, sparse/deleted rows, concurrent jobs, privilege isolation, and no SQL transaction during network I/O. Build, restore, tests and real Elasticsearch/SQL requests were not run as instructed.

@@ -27,10 +27,11 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
     private const int MaxPageTextCharacters = 8_000_000;
 
     internal async Task<IReadOnlyList<ProductIndexDocument>> ReadPageAsync(
-        int languageId, int afterProductId, int batchSize, long sourceVersion, CancellationToken ct)
+        int languageId, int afterProductId, int highWaterProductId, int batchSize, long sourceVersion, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(languageId);
         ArgumentOutOfRangeException.ThrowIfNegative(afterProductId);
+        ArgumentOutOfRangeException.ThrowIfLessThan(highWaterProductId, afterProductId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(batchSize, MaxBatchSize);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceVersion);
@@ -41,7 +42,7 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
 
         // Explicit projection avoids lazy loading, merged variant identifiers and customer context.
         var rows = await db.Set<Product>().AsNoTracking().ApplyStandardFilter()
-            .Where(x => !x.Deleted && x.Id > afterProductId)
+            .Where(x => !x.Deleted && x.Id > afterProductId && x.Id <= highWaterProductId)
             .OrderBy(x => x.Id).Take(batchSize)
             .Select(x => new
             {

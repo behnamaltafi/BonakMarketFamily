@@ -1,0 +1,7 @@
+<Language Name="فارسی" IsDefault="false" IsRightToLeft="true">
+    <LocaleResource Name="Title"><Value>مدیریت جست‌وجو</Value></LocaleResource>
+    <LocaleResource Name="Connectivity.Disabled"><Value>غیرفعال</Value></LocaleResource>
+    <LocaleResource Name="Connectivity.NotConfigured"><Value>اتصال به موتور جست‌وجو تنظیم نشده است.</Value></LocaleResource>
+    <LocaleResource Name="Connectivity.Reachable"><Value>ارتباط با موتور جست‌وجو برقرار است.</Value></LocaleResource>
+    <LocaleResource Name="Connectivity.Unavailable"><Value>موتور جست‌وجو در دسترس نیست.</Value></LocaleResource>
+</Language>

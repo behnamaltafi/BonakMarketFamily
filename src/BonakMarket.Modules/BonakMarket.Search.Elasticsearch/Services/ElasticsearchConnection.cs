@@ -1,0 +1,68 @@
+using System;
+using Elastic.Clients.Elasticsearch;
+using Elastic.Transport;
+using Microsoft.Extensions.Configuration;
+
+namespace BonakMarket.Search.Elasticsearch.Services;
+
+// Only trusted deployment configuration can supply the endpoint and credentials.
+// Construct the shared client lazily; installation and application startup require no network I/O.
+internal sealed class ElasticsearchConnection
+{
+    private readonly Lazy<ElasticsearchClient> _client;
+
+    public ElasticsearchConnection(IConfiguration configuration)
+    {
+        _client = new Lazy<ElasticsearchClient>(() => CreateClient(configuration));
+    }
+
+    internal ElasticsearchClient Client => _client.Value;
+
+    private static ElasticsearchClient CreateClient(IConfiguration configuration)
+    {
+        var section = configuration.GetSection("BonakMarket:Search:Elasticsearch");
+        var apiKey = section["ApiKey"];
+        if (!TryParseEndpoint(section["Endpoint"], out var endpoint) || string.IsNullOrWhiteSpace(apiKey))
+            return null;
+
+        var settings = new ElasticsearchClientSettings(endpoint)
+            .Authentication(new ApiKey(apiKey))
+            .RequestTimeout(TimeSpan.FromMilliseconds(750))
+            .PingTimeout(TimeSpan.FromMilliseconds(500))
+            .MaximumRetries(0);
+
+        var fingerprint = section["CaFingerprint"];
+        if (!string.IsNullOrWhiteSpace(fingerprint))
+        {
+            fingerprint = fingerprint.Replace(":", string.Empty).Trim();
+            if (fingerprint.Length != 64 || !IsHex(fingerprint))
+                return null;
+
+            settings.CertificateFingerprint(fingerprint);
+        }
+
+        return new ElasticsearchClient(settings);
+    }
+
+    internal static bool TryParseEndpoint(string value, out Uri endpoint)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out endpoint)
+            && endpoint.Scheme == Uri.UriSchemeHttps
+            && !string.IsNullOrWhiteSpace(endpoint.Host)
+            && string.IsNullOrEmpty(endpoint.UserInfo)
+            && string.IsNullOrEmpty(endpoint.Query)
+            && string.IsNullOrEmpty(endpoint.Fragment)
+            && endpoint.AbsolutePath == "/";
+    }
+
+    private static bool IsHex(string value)
+    {
+        foreach (var character in value)
+        {
+            if (!Uri.IsHexDigit(character))
+                return false;
+        }
+
+        return true;
+    }
+}

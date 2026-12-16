@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <Product>BonakMarket Elasticsearch Search</Product>
+    <OutputPath>..\..\BonakMarket.Web\Modules\BonakMarket.Search.Elasticsearch</OutputPath>
+    <OutDir>$(OutputPath)</OutDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Elastic.Clients.Elasticsearch" Version="8.19.29" />
+  </ItemGroup>
+</Project>

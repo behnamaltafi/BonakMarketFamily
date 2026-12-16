@@ -23,11 +23,13 @@ using BonakMarket.Core.Stores;
 using BonakMarket.StorefrontApi.Models;
 using BonakMarket.StorefrontApi.Services;
 using BonakMarket.StorefrontApi.Security;
+using BonakMarket.StorefrontApi.Search;
 
 namespace BonakMarket.StorefrontApi.Queries;
 
 public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchService search,
-    IWorkContext work, CatalogSettings catalogSettings, StorefrontRequestContext request, ICurrencyService currencies)
+    IWorkContext work, CatalogSettings catalogSettings, StorefrontRequestContext request, ICurrencyService currencies,
+    IEnumerable<IStorefrontProductCandidateSource> candidateSources = null)
 {
     // Only these three term fields are supported by the native LINQ visitor.
     // Use the same configured fields in all three search endpoints.
@@ -88,22 +90,35 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
     internal static int[] ActiveRoleIds(Customer customer) => customer.CustomerRoleMappings
         .Where(x => x.CustomerRole != null && x.CustomerRole.Active).Select(x => x.CustomerRoleId).ToArray();
 
-    internal async Task<IQueryable<Product>> SearchSourceAsync(ProductFilterRequest filter, CancellationToken ct, SearchSettings settings)
+    internal async Task<IQueryable<Product>> SearchSourceAsync(ProductFilterRequest filter, CancellationToken ct, SearchSettings settings,
+        bool allowSmartCandidates = false)
     {
         settings ??= new SearchSettings();
         var term = filter.Search?.Trim();
         var hasTerm = !string.IsNullOrEmpty(term);
         var normalized = CatalogText.UseNormalizedSearch(term);
-        var query = hasTerm && !normalized
-            ? new CatalogSearchQuery(SearchFields(settings), term, settings.SearchMode)
+        var fields = SearchFields(settings);
+        // Only the three existing catalog search endpoints opt in. Other callers
+        // (e.g. personal purchase frequency) retain the original native path.
+        var candidates = allowSmartCandidates && hasTerm &&
+            db.Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer" &&
+            db.Database.CurrentTransaction == null && System.Transactions.Transaction.Current == null
+            ? await StorefrontCandidateQuery.TryReadAsync(candidateSources, term, request.StoreId,
+                work.WorkingLanguage.Id, settings.SearchMode, fields, ct)
+            : null;
+
+        var query = candidates == null && hasTerm && !normalized
+            ? new CatalogSearchQuery(fields, term, settings.SearchMode)
             : new CatalogSearchQuery();
         if (hasTerm) query.OriginatesFrom(CatalogSearchQuery.KnownOrigins.Search);
         query.VisibleOnly(request.Customer).HasStoreId(request.StoreId)
             .WithLanguage(work.WorkingLanguage).WithCurrency(work.WorkingCurrency);
         IQueryable<Product> scoped = StorefrontScope.Products(db, request.Customer, request.StoreId, forSearch: hasTerm).AsNoTracking();
-        if (normalized)
+        if (candidates != null)
+            scoped = StorefrontCandidateQuery.Restrict(scoped, candidates);
+        else if (normalized)
             scoped = CatalogText.ApplyNormalizedSearch(scoped, db.LocalizedProperties.AsNoTracking(), term,
-                SearchFields(settings), settings.SearchMode, work.WorkingLanguage.Id);
+                fields, settings.SearchMode, work.WorkingLanguage.Id);
         var categoryIds = filter.SelectedCategoryIds;
         if (categoryIds.Length > 0)
         {
@@ -167,11 +182,18 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
         if (hasTerm && (filter is not ProductSearchRequest sorted || sorted.Sort == CatalogSort.Initial))
             query.SortBy(ProductSortingEnum.Relevance);
 
-        // Native LINQ search with a strictly scoped base query. Unlike an external index,
-        // the result count cannot contain stale/unpublished or cross-store product IDs.
+        // Native LINQ visitors, scope and filters remain authoritative. Candidate
+        // IDs are a text-match restriction only; they never authorize a product.
         var source = search.PrepareQuery(query, scoped);
         source = ApplyStockFilter(source, EffectiveStockFilter(filter, settings));
-        return ApplyCatalogPriceAndSort(source, filter, DateTime.UtcNow, currencies, work.WorkingCurrency);
+        source = ApplyCatalogPriceAndSort(source, filter, DateTime.UtcNow, currencies, work.WorkingCurrency);
+
+        // Do not override native explicit ordering, featured category/brand
+        // ordering or homepage order. Rank only ordinary relevance requests.
+        if (candidates != null && StorefrontCandidateQuery.UseRelevance(filter, settings))
+            source = StorefrontCandidateQuery.Rank(source, candidates);
+
+        return source;
     }
 
     internal static IQueryable<Product> ApplyCatalogPriceAndSort(IQueryable<Product> source, ProductFilterRequest filter, DateTime now,
@@ -245,7 +267,7 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
         string priceCurrencyCode = null)
     {
         const int limit = 50;
-        var products = (await SearchSourceAsync(filter.ToSearchRequest(), ct, settings)).Select(x => x.Id).Distinct();
+        var products = (await SearchSourceAsync(filter.ToSearchRequest(), ct, settings, allowSmartCandidates: true)).Select(x => x.Id).Distinct();
         var (categoryItems, brandItems, categoriesTruncated, brandsTruncated, languageId) = await CategoryAndBrandFacetsAsync(products, limit, ct);
         var (specifications, specificationsTruncated) = await SpecificationFacetsAsync(products, limit, languageId, ct);
         var matched = db.Set<Product>().AsNoTracking().Where(x => products.Contains(x.Id));

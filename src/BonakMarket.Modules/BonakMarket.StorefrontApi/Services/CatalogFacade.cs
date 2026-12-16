@@ -31,7 +31,7 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
 
     public async Task<PageDto<ProductDto>> SearchAsync(ProductSearchRequest filter, CancellationToken ct, SearchSettings settings = null)
     {
-        var source = await queries.SearchSourceAsync(filter, ct, settings);
+        var source = await queries.SearchSourceAsync(filter, ct, settings, allowSmartCandidates: true);
         if (filter.Sort is CatalogSort.DiscountDesc or CatalogSort.ProfitMarginDesc)
             return await RankByNativePriceAsync(source, filter, ct);
 
@@ -104,7 +104,7 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
             return new(term, enabled, minimum, limit, false, Array.Empty<InstantSearchProductDto>());
 
         // Use exactly the same term, search settings, visibility and availability as the full results.
-        var source = await queries.SearchSourceAsync(new ProductSearchRequest { Search = term }, ct, settings);
+        var source = await queries.SearchSourceAsync(new ProductSearchRequest { Search = term }, ct, settings, allowSmartCandidates: true);
         var products = await source.Take(limit + 1).ToListAsync(ct);
         var hasMore = products.Count > limit;
         if (hasMore) products.RemoveAt(limit);

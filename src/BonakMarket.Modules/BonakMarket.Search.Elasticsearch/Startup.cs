@@ -8,6 +8,8 @@ using BonakMarket.Search.Elasticsearch.Indexing.Capture;
 using BonakMarket.Messaging.Contracts;
 using BonakMarket.Search.Elasticsearch.Search;
 using BonakMarket.Search.Elasticsearch.Search.Synonyms;
+using BonakMarket.Search.Elasticsearch.Search.Storefront;
+using BonakMarket.StorefrontApi.Search;
 using BonakMarket.Engine.Builders;
 using BonakMarket.Search.Elasticsearch.Diagnostics;
 using BonakMarket.Search.Elasticsearch.Services;
@@ -34,6 +36,8 @@ internal sealed class Startup : StarterBase
         services.AddScoped<SearchReconciliationReader>();
         services.AddScoped<IndexedProductIdReader>();
         services.AddScoped<ProductCandidateReader>();
+        services.AddScoped<IStorefrontProductCandidateSource, ElasticsearchStorefrontCandidateSource>();
+        // The active-generation selector is intentionally not registered in phase 9.
         services.AddScoped<SynonymStore>();
         services.AddScoped<SearchChangePublisher>();
         services.AddMessageHandler<SearchProductsChangedMessage, SearchProductsChangedHandler>(

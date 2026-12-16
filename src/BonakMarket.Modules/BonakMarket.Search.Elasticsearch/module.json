@@ -10,7 +10,8 @@
   "Order": 1,
   "ResourceRootKey": "Plugins.Search.Elasticsearch",
   "DependsOn": [
-    "BonakMarket.Messaging"
+    "BonakMarket.Messaging",
+    "BonakMarket.StorefrontApi"
   ],
   "PrivateReferences": [
     "Elastic.Clients.Elasticsearch",

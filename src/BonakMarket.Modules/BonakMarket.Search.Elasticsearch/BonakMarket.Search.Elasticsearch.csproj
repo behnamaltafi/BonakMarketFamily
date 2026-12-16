@@ -7,5 +7,6 @@
   <ItemGroup>
     <PackageReference Include="Elastic.Clients.Elasticsearch" Version="8.19.29" />
     <ProjectReference Include="..\BonakMarket.Messaging\BonakMarket.Messaging.csproj" Private="false" />
+    <ProjectReference Include="..\BonakMarket.StorefrontApi\BonakMarket.StorefrontApi.csproj" Private="false" />
   </ItemGroup>
 </Project>

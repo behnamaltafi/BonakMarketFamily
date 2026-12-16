@@ -26,7 +26,7 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
             return;
 
         if (policy.IncrementalProcessingEnabled)
-            await scope.Resolve<SearchIncrementalCoordinator>().RunNextBatchAsync(cancelToken);
+            await scope.Resolve<SearchIncrementalCoordinator>().RunNextBatchAsync(policy.ReconciliationEnabled, cancelToken);
     }
 
     internal static async Task EnsureRegisteredAsync(ITaskStore store)

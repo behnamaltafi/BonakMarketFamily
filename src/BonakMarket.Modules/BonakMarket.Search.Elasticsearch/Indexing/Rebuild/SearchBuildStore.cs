@@ -76,12 +76,12 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
     }
 
     internal Task<BuildClaim> TryClaimPageAsync(CancellationToken ct) =>
-        TryClaimAsync(SearchIndexBuildState.Scanning, ct);
+        TryClaimAsync(SearchIndexBuildState.Scanning, false, ct);
 
-    internal Task<BuildClaim> TryClaimChangesAsync(CancellationToken ct) =>
-        TryClaimAsync(SearchIndexBuildState.ScanComplete, ct);
+    internal Task<BuildClaim> TryClaimChangesAsync(bool reconcile, CancellationToken ct) =>
+        TryClaimAsync(SearchIndexBuildState.ScanComplete, reconcile, ct);
 
-    private async Task<BuildClaim> TryClaimAsync(SearchIndexBuildState state, CancellationToken ct)
+    private async Task<BuildClaim> TryClaimAsync(SearchIndexBuildState state, bool reconcile, CancellationToken ct)
     {
         EnsureClean();
         // A crashed final attempt is paused instead of being silently retried forever.
@@ -95,7 +95,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
 
         var owner = Guid.NewGuid();
         var eligible = Builds.Where(x => x.State == state);
-        if (state == SearchIndexBuildState.ScanComplete)
+        if (state == SearchIndexBuildState.ScanComplete && !reconcile)
         {
             eligible = eligible.Where(x => db.Set<SearchIndexWork>().Any(w =>
                 w.IndexNamespace == x.IndexNamespace && w.Revision > w.ProcessedRevision));

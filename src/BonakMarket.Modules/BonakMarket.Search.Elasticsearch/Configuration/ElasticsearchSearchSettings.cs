@@ -16,4 +16,7 @@ public sealed class ElasticsearchSearchSettings : ISettings
 
     /// <summary>Opt-in capture of supported tracked catalog changes into the native durable outbox.</summary>
     public bool ChangeCaptureEnabled { get; set; }
+
+    /// <summary>Allows bounded reconciliation sweeps within the opted-in incremental task.</summary>
+    public bool ReconciliationEnabled { get; set; }
 }

@@ -29,6 +29,8 @@ internal sealed class Startup : StarterBase
         services.AddScoped<SearchWorkStore>();
         services.AddScoped<SearchIncrementalStore>();
         services.AddScoped<SearchIncrementalCoordinator>();
+        services.AddScoped<SearchReconciliationReader>();
+        services.AddScoped<IndexedProductIdReader>();
         services.AddScoped<SearchChangePublisher>();
         services.AddMessageHandler<SearchProductsChangedMessage, SearchProductsChangedHandler>(
             SearchProductsChangedMessage.MessageType, SearchProductsChangedMessage.Version,

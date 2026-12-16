@@ -9,11 +9,11 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 // Only catch up an inactive, fully scanned generation. Capture and reconciliation
 // must be proven independently before any generation can become search-ready.
 internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
-    SearchIncrementalStore work, ProductIndexPageRunner runner)
+    SearchIncrementalStore work, ProductIndexPageRunner runner, SearchReconciliationReader reconciliation)
 {
-    internal async Task<bool> RunNextBatchAsync(CancellationToken ct)
+    internal async Task<bool> RunNextBatchAsync(bool reconcile, CancellationToken ct)
     {
-        var claim = await builds.TryClaimChangesAsync(ct);
+        var claim = await builds.TryClaimChangesAsync(reconcile, ct);
         if (claim == null)
             return false;
 
@@ -26,9 +26,15 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
             if (claim.Build.LanguageOffset != languages.Length)
                 throw new InvalidOperationException("The baseline scan is not complete.");
 
-            if (captured.Length != 0)
+            // Process dirty and sweep IDs together so an overlap is written only once
+            // per language with this strict external version. Both use the same lease.
+            var page = reconcile
+                ? await reconciliation.ReadNextAsync(claim, budget.Token)
+                : null;
+            var ids = captured.Select(x => x.ProductId)
+                .Concat(page?.ProductIds ?? Array.Empty<int>()).Distinct().OrderBy(x => x).ToArray();
+            if (ids.Length != 0)
             {
-                var ids = captured.Select(x => x.ProductId).ToArray();
                 foreach (var languageId in languages)
                 {
                     var result = await runner.ApplyClaimedChangesAsync(claim, languageId, ids, budget.Token);
@@ -38,7 +44,7 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
             }
 
             budget.Token.ThrowIfCancellationRequested();
-            return await work.CompleteAsync(claim, captured, budget.Token);
+            return await work.CompleteAsync(claim, captured, page, budget.Token);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

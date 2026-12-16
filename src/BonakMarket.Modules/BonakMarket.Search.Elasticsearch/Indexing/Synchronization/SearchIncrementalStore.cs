@@ -32,12 +32,18 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
             .ToArrayAsync(ct);
     }
 
-    internal async Task<bool> CompleteAsync(BuildClaim claim, IReadOnlyList<DirtyProductRevision> captured, CancellationToken ct)
+    internal async Task<bool> CompleteAsync(BuildClaim claim, IReadOnlyList<DirtyProductRevision> captured,
+        SearchReconciliationPage page, CancellationToken ct)
     {
         builds.EnsureClean();
         if (captured.Count > BatchSize || captured.Any(x => x.ProductId <= 0 || x.Revision <= 0) ||
             captured.Select(x => x.ProductId).Distinct().Count() != captured.Count)
             throw new ArgumentException("Invalid dirty product batch.", nameof(captured));
+        if (page != null && (page.ProductIds.Length > SearchReconciliationReader.BatchSize ||
+            page.ProductIds.Any(x => x <= claim.Build.LastProductId) ||
+            !page.ProductIds.SequenceEqual(page.ProductIds.Distinct().OrderBy(x => x)) ||
+            page.NextCursor != (page.ProductIds.Length == 0 ? 0 : page.ProductIds[^1])))
+            throw new ArgumentException("Invalid reconciliation page.", nameof(page));
 
         // Revision acknowledgement and lease release commit together. No Elasticsearch
         // call is made inside this transaction. A newer notification is not acknowledged.
@@ -75,8 +81,10 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
 
             // Recheck the database-clock lease after the revision writes; a lost lease
             // rolls back all acknowledgements, including the previous SaveChanges.
+            int nextCursor = page?.NextCursor ?? claim.Build.LastProductId;
             int changed = await builds.Owned(claim, SearchIndexBuildState.ScanComplete)
                 .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.LastProductId, nextCursor)
                     .SetProperty(x => x.Attempt, 0)
                     .SetProperty(x => x.NextRetryUtc, (DateTime?)null)
                     .SetProperty(x => x.FailureCode, (string)null)

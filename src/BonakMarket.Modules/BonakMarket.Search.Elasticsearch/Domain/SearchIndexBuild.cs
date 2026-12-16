@@ -36,7 +36,7 @@ public sealed class SearchIndexBuild : BaseEntity
     /// <summary>Current position in the language snapshot.</summary>
     public int LanguageOffset { get; set; }
 
-    /// <summary>Last fully acknowledged product ID for the current language.</summary>
+    /// <summary>Last acknowledged baseline product ID; after ScanComplete, the reconciliation keyset cursor.</summary>
     public int LastProductId { get; set; }
 
     /// <summary>Number of acknowledged baseline documents.</summary>

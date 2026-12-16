@@ -1,5 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using BonakMarket.Engine;
+using BonakMarket.Core.Data;
+using BonakMarket.Data;
+using BonakMarket.Search.Elasticsearch.Data;
+using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 using BonakMarket.Engine.Builders;
 using BonakMarket.Search.Elasticsearch.Diagnostics;
 using BonakMarket.Search.Elasticsearch.Services;
@@ -18,5 +22,9 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ProductIndexProvisioner>();
         services.AddScoped<ProductIndexBulkWriter>();
         services.AddScoped<ProductIndexPageRunner>();
+        services.AddScoped<SearchBuildStore>();
+        services.AddScoped<SearchBuildCoordinator>();
+        services.AddScoped<SearchWorkStore>();
+        services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, SearchModelConfigurer>();
     }
 }

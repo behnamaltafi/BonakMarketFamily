@@ -1,0 +1,208 @@
+using System;
+using System.Data;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using BonakMarket.Core.Catalog.Products;
+using BonakMarket.Core.Data;
+using BonakMarket.Core.Localization;
+using BonakMarket.Search.Elasticsearch.Domain;
+using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
+
+namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
+
+// One SQL-owned lease across baseline pages. State changes are conditional updates,
+// not cached settings or in-process locks. No external request runs in this store.
+internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configuration)
+{
+    internal const int LeaseSeconds = 300;
+    internal const int MaxAttempts = 5;
+    private const int MaxLanguages = 32;
+    private string IndexNamespace => configuration["BonakMarket:Search:Elasticsearch:IndexNamespace"];
+    private IQueryable<SearchIndexBuild> Builds => db.Set<SearchIndexBuild>().Where(x => x.IndexNamespace == IndexNamespace);
+
+    internal async Task<BuildClaim> ReserveAsync(CancellationToken ct)
+    {
+        EnsureClean();
+        var generation = ProductIndexGeneration.New(IndexNamespace);
+        var owner = Guid.NewGuid();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var current = await Builds.AsNoTracking().SingleOrDefaultAsync(ct);
+        if (current != null)
+            throw new InvalidOperationException("An index generation already exists. Explicit generation retirement is required.");
+
+        var languages = await db.Set<Language>().AsNoTracking().Where(x => x.Published)
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(MaxLanguages + 1).ToArrayAsync(ct);
+        if (languages.Length == 0 || languages.Length > MaxLanguages)
+            throw new InvalidOperationException("The published language set is outside the index build limits.");
+
+        var highWater = await db.Set<Product>().AsNoTracking().MaxAsync(x => (int?)x.Id, ct) ?? 0;
+        var build = new SearchIndexBuild
+        {
+            IndexNamespace = generation.IndexNamespace, GenerationId = generation.Id,
+            SchemaVersion = ProductIndexSchema.Version, State = SearchIndexBuildState.Provisioning,
+            LanguageIdsJson = JsonSerializer.Serialize(languages), HighWaterProductId = highWater,
+            LeaseOwner = owner, CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow
+        };
+        db.Set<SearchIndexBuild>().Add(build);
+        await db.SaveChangesAsync(ct);
+        db.Entry(build).State = EntityState.Detached;
+        int changed = await Builds.Where(x => x.GenerationId == generation.Id && x.LeaseOwner == owner)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseUntilUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(LeaseSeconds)), ct);
+        if (changed != 1)
+            throw new InvalidOperationException("The index provisioning reservation was lost.");
+
+        var reserved = await Builds.AsNoTracking().SingleAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new BuildClaim(reserved, owner);
+    }
+
+    internal async Task<bool> FinishProvisioningAsync(BuildClaim claim, bool succeeded, CancellationToken ct)
+    {
+        EnsureClean();
+        int changed = await Owned(claim, SearchIndexBuildState.Provisioning)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.State, succeeded ? SearchIndexBuildState.Scanning : SearchIndexBuildState.ProvisioningFailed)
+                .SetProperty(x => x.FailureCode, succeeded ? (string)null : "provisioning_failed")
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
+
+    internal async Task<BuildClaim> TryClaimPageAsync(CancellationToken ct)
+    {
+        EnsureClean();
+        // A crashed final attempt is paused instead of being silently retried forever.
+        await Builds.Where(x => x.State == SearchIndexBuildState.Scanning && !x.Paused &&
+                x.Attempt >= MaxAttempts && (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Paused, true)
+                .SetProperty(x => x.FailureCode, "attempts_exhausted")
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+
+        var owner = Guid.NewGuid();
+        int changed = await Builds.Where(x => x.State == SearchIndexBuildState.Scanning &&
+                x.SchemaVersion == ProductIndexSchema.Version && !x.Paused && x.Attempt < MaxAttempts &&
+                x.SourceVersion < long.MaxValue &&
+                (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow) &&
+                (x.NextRetryUtc == null || x.NextRetryUtc <= DateTime.UtcNow))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.LeaseOwner, (Guid?)owner)
+                .SetProperty(x => x.LeaseUntilUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(LeaseSeconds))
+                .SetProperty(x => x.SourceVersion, x => x.SourceVersion + 1)
+                .SetProperty(x => x.Attempt, x => x.Attempt + 1)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        if (changed != 1)
+            return null;
+        var build = await Builds.AsNoTracking().SingleOrDefaultAsync(x => x.LeaseOwner == owner, ct);
+        return build == null ? null : new BuildClaim(build, owner);
+    }
+
+    internal Task<bool> IsPageOwnedAsync(BuildClaim claim, CancellationToken ct) =>
+        Owned(claim, SearchIndexBuildState.Scanning).AnyAsync(ct);
+
+    internal async Task<bool> CompletePageAsync(BuildClaim claim, ProductIndexPageResult page, CancellationToken ct)
+    {
+        EnsureClean();
+        if (page.Failures.Count != 0 || page.LastAcknowledgedProductId < claim.Build.LastProductId ||
+            page.LastAcknowledgedProductId > claim.Build.HighWaterProductId ||
+            page.AcknowledgedDocuments < 0 || (!page.ScanExhausted && page.LastAcknowledgedProductId == claim.Build.LastProductId))
+            throw new ArgumentException("Invalid completed index page.");
+
+        int[] languages = ReadLanguages(claim.Build);
+        int nextOffset = claim.Build.LanguageOffset + (page.ScanExhausted ? 1 : 0);
+        var nextState = nextOffset == languages.Length ? SearchIndexBuildState.ScanComplete : SearchIndexBuildState.Scanning;
+        int nextCursor = page.ScanExhausted ? 0 : page.LastAcknowledgedProductId;
+        int changed = await Owned(claim, SearchIndexBuildState.Scanning)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.State, nextState)
+                .SetProperty(x => x.LanguageOffset, nextOffset)
+                .SetProperty(x => x.LastProductId, nextCursor)
+                .SetProperty(x => x.AcknowledgedDocuments, x => x.AcknowledgedDocuments + page.AcknowledgedDocuments)
+                .SetProperty(x => x.Attempt, 0)
+                .SetProperty(x => x.NextRetryUtc, (DateTime?)null)
+                .SetProperty(x => x.FailureCode, (string)null)
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
+
+    internal async Task<bool> FailPageAsync(BuildClaim claim, CancellationToken ct)
+    {
+        EnsureClean();
+        var pause = claim.Build.Attempt >= MaxAttempts;
+        int delay = Math.Min(300, 15 * (1 << Math.Min(claim.Build.Attempt - 1, 4)));
+        int changed = await Owned(claim, SearchIndexBuildState.Scanning)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Paused, pause)
+                .SetProperty(x => x.FailureCode, "index_page_failed")
+                .SetProperty(x => x.NextRetryUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(delay))
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
+
+    internal async Task<bool> SetPausedAsync(Guid generationId, bool paused, CancellationToken ct)
+    {
+        EnsureClean();
+        // Pause/resume only at a safe boundary, never revoke an in-flight lease.
+        int changed = await Builds.Where(x => x.GenerationId == generationId &&
+                x.State == SearchIndexBuildState.Scanning &&
+                (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Paused, paused)
+                .SetProperty(x => x.Attempt, x => paused ? x.Attempt : 0)
+                .SetProperty(x => x.NextRetryUtc, (DateTime?)null)
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
+
+    internal async Task<bool> CancelAsync(Guid generationId, CancellationToken ct)
+    {
+        EnsureClean();
+        // Cancel does not delete the index or reset the version counter.
+        int changed = await Builds.Where(x => x.GenerationId == generationId &&
+                (x.State == SearchIndexBuildState.Scanning || x.State == SearchIndexBuildState.Provisioning ||
+                 x.State == SearchIndexBuildState.ProvisioningFailed || x.State == SearchIndexBuildState.ScanComplete) &&
+                (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, SearchIndexBuildState.Cancelled)
+                .SetProperty(x => x.Paused, true)
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
+
+    internal static int[] ReadLanguages(SearchIndexBuild build)
+    {
+        var languages = JsonSerializer.Deserialize<int[]>(build.LanguageIdsJson);
+        if (languages == null || languages.Length == 0 || languages.Length > MaxLanguages ||
+            languages.Any(x => x <= 0) || languages.Distinct().Count() != languages.Length ||
+            build.LanguageOffset < 0 || build.LanguageOffset >= languages.Length)
+            throw new InvalidOperationException("The stored index language cursor is invalid.");
+        return languages;
+    }
+
+    private IQueryable<SearchIndexBuild> Owned(BuildClaim claim, SearchIndexBuildState state) =>
+        Builds.Where(x => x.GenerationId == claim.Build.GenerationId && x.SchemaVersion == ProductIndexSchema.Version &&
+            x.State == state && x.LeaseOwner == claim.Owner && x.LeaseUntilUtc > DateTime.UtcNow &&
+            x.SourceVersion == claim.Build.SourceVersion);
+
+    private void EnsureClean()
+    {
+        if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer" ||
+            db.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null ||
+            db.ChangeTracker.Entries().Any())
+            throw new InvalidOperationException("Index coordination requires a fresh SQL Server context.");
+        ProductIndexGeneration.ValidateNamespace(IndexNamespace);
+    }
+}

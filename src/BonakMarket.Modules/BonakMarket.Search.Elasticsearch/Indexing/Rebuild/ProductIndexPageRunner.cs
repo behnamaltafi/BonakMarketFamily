@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Data;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 using BonakMarket.Search.Elasticsearch.Documents;
@@ -13,24 +12,23 @@ using BonakMarket.Threading;
 namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 // Baseline and affected-ID batches share admission, transactional reads and the writer.
-// No scheduler or event registration until durable ownership and catch-up are implemented.
+// Baseline execution is fenced by the durable coordinator; incremental dispatch remains unwired.
 internal sealed class ProductIndexPageRunner(SmartDbContext db,
-    ProductIndexProjection projection, ProductIndexBulkWriter writer, IDistributedLockProvider locks)
+    ProductIndexProjection projection, ProductIndexBulkWriter writer, IDistributedLockProvider locks, SearchBuildStore store)
 {
-    internal async Task<int> GetHighWaterProductIdAsync(CancellationToken ct)
+    internal async Task<ProductIndexPageResult> RunClaimedPageAsync(BuildClaim claim, int languageId, int batchSize, CancellationToken ct)
     {
-        return await db.Set<Product>().AsNoTracking().MaxAsync(x => (int?)x.Id, ct) ?? 0;
-    }
-
-    internal async Task<ProductIndexPageResult> RunAsync(ProductIndexGeneration generation, int languageId,
-        int afterProductId, int highWaterProductId, int batchSize, long sourceVersion, CancellationToken ct)
-    {
+        ArgumentNullException.ThrowIfNull(claim);
+        var generation = claim.Generation;
+        int afterProductId = claim.Build.LastProductId;
+        int highWaterProductId = claim.Build.HighWaterProductId;
+        long sourceVersion = claim.Build.SourceVersion;
         ArgumentOutOfRangeException.ThrowIfNegative(highWaterProductId);
         ArgumentOutOfRangeException.ThrowIfNegative(afterProductId);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(afterProductId, highWaterProductId);
 
         var (documents, result) = await ExecuteAsync(generation, token =>
-            projection.ReadPageAsync(languageId, afterProductId, highWaterProductId, batchSize, sourceVersion, token), ct);
+            projection.ReadPageAsync(languageId, afterProductId, highWaterProductId, batchSize, sourceVersion, token), ct, claim);
 
         if (documents.Count == 0)
             return new ProductIndexPageResult(afterProductId, 0, true, Array.Empty<BulkItemFailure>());
@@ -54,13 +52,13 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
 
     private async Task<(IReadOnlyList<ProductIndexDocument> Documents, BulkWriteResult Result)> ExecuteAsync(
         ProductIndexGeneration generation,
-        Func<CancellationToken, Task<IReadOnlyList<ProductIndexDocument>>> read, CancellationToken ct)
+        Func<CancellationToken, Task<IReadOnlyList<ProductIndexDocument>>> read, CancellationToken ct, BuildClaim claim = null)
     {
         ArgumentNullException.ThrowIfNull(generation);
         ct.ThrowIfCancellationRequested();
 
         // The native default lock is process-local, not a distributed fence.
-        // A durable cross-instance ownership gate is required before scheduling.
+        // The SQL build lease is the cross-instance fence for baseline work.
         await using var handle = await locks.GetLock("BonakMarket:Search:Build:" + generation.IndexNamespace)
             .AcquireAsync(TimeSpan.Zero, ct);
 
@@ -73,11 +71,17 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
         IReadOnlyList<ProductIndexDocument> documents;
         await using (var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
         {
+            // Read the owned lease within the serializable snapshot before reading catalog data.
+            // A competing claim cannot increment the version until this transaction releases its read lock.
+            if (claim != null && !await store.IsPageOwnedAsync(claim, ct))
+                throw new InvalidOperationException("The index page lease was lost.");
             documents = await read(ct);
             await transaction.CommitAsync(ct);
         }
 
         ct.ThrowIfCancellationRequested();
+        if (claim != null && !await store.IsPageOwnedAsync(claim, ct))
+            throw new InvalidOperationException("The index page lease was lost.");
         var result = await writer.WriteAsync(generation, documents, ct);
         return (documents, result);
     }

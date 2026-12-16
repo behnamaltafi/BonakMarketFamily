@@ -11,12 +11,14 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 internal sealed class ProductIndexProvisioner(ElasticsearchConnection connection, IConfiguration configuration)
 {
-    internal async Task<ProductIndexGeneration> CreateAsync(int shards, int replicas, CancellationToken ct)
+    internal async Task CreateAsync(ProductIndexGeneration generation, int shards, int replicas, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (System.Transactions.Transaction.Current != null)
             throw new InvalidOperationException("Index provisioning must not run in an ambient transaction.");
-        var generation = ProductIndexGeneration.New(configuration["BonakMarket:Search:Elasticsearch:IndexNamespace"]);
+        ArgumentNullException.ThrowIfNull(generation);
+        if (!string.Equals(generation.IndexNamespace, configuration["BonakMarket:Search:Elasticsearch:IndexNamespace"], StringComparison.Ordinal))
+            throw new InvalidOperationException("The index generation is outside the configured namespace.");
         var schema = ProductIndexSchema.CreateJson(shards, replicas);
         var client = connection.ProvisioningClient ??
             throw new InvalidOperationException("The index provisioning connection is not configured.");
@@ -50,7 +52,5 @@ internal sealed class ProductIndexProvisioner(ElasticsearchConnection connection
             !root.GetProperty("shards_acknowledged").GetBoolean() ||
             root.GetProperty("index").GetString() != generation.Name)
             throw new InvalidOperationException("The new product index is not ready for writing.");
-
-        return generation;
     }
 }

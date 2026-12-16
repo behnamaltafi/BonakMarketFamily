@@ -23,11 +23,17 @@ internal sealed class ProductIndexGeneration
 
     internal static ProductIndexGeneration FromId(string indexNamespace, Guid id)
     {
+        ValidateNamespace(indexNamespace);
+        if (id == Guid.Empty)
+            throw new ArgumentException("Invalid product index generation identity.", nameof(id));
+        return new ProductIndexGeneration(indexNamespace, id);
+    }
+
+    internal static void ValidateNamespace(string indexNamespace)
+    {
         if (string.IsNullOrEmpty(indexNamespace) || indexNamespace.Length > 40 ||
             !indexNamespace.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-') ||
-            indexNamespace[0] == '-' || indexNamespace[^1] == '-' || id == Guid.Empty)
-            throw new ArgumentException("Invalid product index generation identity.");
-
-        return new ProductIndexGeneration(indexNamespace, id);
+            indexNamespace[0] == '-' || indexNamespace[^1] == '-')
+            throw new ArgumentException("Invalid product index namespace.", nameof(indexNamespace));
     }
 }

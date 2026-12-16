@@ -7,4 +7,7 @@ public sealed class ElasticsearchSearchSettings : ISettings
 {
     /// <summary>Allows the provider to be considered when its index is independently verified ready.</summary>
     public bool Enabled { get; set; }
+
+    /// <summary>Allows scheduled processing of an explicitly reserved inactive baseline.</summary>
+    public bool BuildProcessingEnabled { get; set; }
 }

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using BonakMarket.Data.Caching;
 using Microsoft.Extensions.Configuration;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Data;
@@ -31,16 +32,16 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         var owner = Guid.NewGuid();
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var current = await Builds.AsNoTracking().SingleOrDefaultAsync(ct);
+        var current = await Builds.AsNoTracking().AsNoCaching().SingleOrDefaultAsync(ct);
         if (current != null)
             throw new InvalidOperationException("An index generation already exists. Explicit generation retirement is required.");
 
-        var languages = await db.Set<Language>().AsNoTracking().Where(x => x.Published)
+        var languages = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
             .OrderBy(x => x.Id).Select(x => x.Id).Take(MaxLanguages + 1).ToArrayAsync(ct);
         if (languages.Length == 0 || languages.Length > MaxLanguages)
             throw new InvalidOperationException("The published language set is outside the index build limits.");
 
-        var highWater = await db.Set<Product>().AsNoTracking().MaxAsync(x => (int?)x.Id, ct) ?? 0;
+        var highWater = await db.Set<Product>().AsNoTracking().AsNoCaching().MaxAsync(x => (int?)x.Id, ct) ?? 0;
         var build = new SearchIndexBuild
         {
             IndexNamespace = generation.IndexNamespace, GenerationId = generation.Id,
@@ -56,7 +57,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         if (changed != 1)
             throw new InvalidOperationException("The index provisioning reservation was lost.");
 
-        var reserved = await Builds.AsNoTracking().SingleAsync(ct);
+        var reserved = await Builds.AsNoTracking().AsNoCaching().SingleAsync(ct);
         await transaction.CommitAsync(ct);
         return new BuildClaim(reserved, owner);
     }
@@ -113,12 +114,12 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
                 .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
         if (changed != 1)
             return null;
-        var build = await Builds.AsNoTracking().SingleOrDefaultAsync(x => x.LeaseOwner == owner, ct);
+        var build = await Builds.AsNoTracking().AsNoCaching().SingleOrDefaultAsync(x => x.LeaseOwner == owner, ct);
         return build == null ? null : new BuildClaim(build, owner);
     }
 
     internal Task<bool> IsOwnedAsync(BuildClaim claim, SearchIndexBuildState state, CancellationToken ct) =>
-        Owned(claim, state).AnyAsync(ct);
+        Owned(claim, state).AsNoCaching().AnyAsync(ct);
 
     internal async Task<bool> CompletePageAsync(BuildClaim claim, ProductIndexPageResult page, CancellationToken ct)
     {

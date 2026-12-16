@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using BonakMarket.Data.Caching;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
 using BonakMarket.Search.Elasticsearch.Domain;
@@ -23,7 +24,7 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
         if (!await builds.IsOwnedAsync(claim, SearchIndexBuildState.ScanComplete, ct))
             throw new InvalidOperationException("The index change lease was lost.");
 
-        return await db.Set<SearchIndexWork>().AsNoTracking()
+        return await db.Set<SearchIndexWork>().AsNoTracking().AsNoCaching()
             .Where(x => x.IndexNamespace == claim.Build.IndexNamespace && x.Revision > x.ProcessedRevision)
             .OrderBy(x => x.ChangedOnUtc).ThenBy(x => x.Id)
             .Take(BatchSize)
@@ -47,7 +48,7 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
                 return false;
 
             var languages = SearchBuildStore.ReadLanguageSnapshot(claim.Build);
-            var published = await db.Set<Language>().AsNoTracking().Where(x => x.Published)
+            var published = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
                 .OrderBy(x => x.Id).Select(x => x.Id).Take(languages.Length + 1).ToArrayAsync(ct);
             if (!published.SequenceEqual(languages))
                 throw new InvalidOperationException("The index language set changed.");
@@ -55,7 +56,7 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
             if (captured.Count != 0)
             {
                 var ids = captured.Select(x => x.ProductId).ToArray();
-                var rows = await db.Set<SearchIndexWork>()
+                var rows = await db.Set<SearchIndexWork>().AsNoCaching()
                     .Where(x => x.IndexNamespace == claim.Build.IndexNamespace && ids.Contains(x.ProductId))
                     .ToListAsync(ct);
                 var byId = rows.ToDictionary(x => x.ProductId);

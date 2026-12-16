@@ -9,6 +9,9 @@
   "MinAppVersion": "6.4.0",
   "Order": 1,
   "ResourceRootKey": "Plugins.Search.Elasticsearch",
+  "DependsOn": [
+    "BonakMarket.Messaging"
+  ],
   "PrivateReferences": [
     "Elastic.Clients.Elasticsearch",
     "Elastic.Transport",

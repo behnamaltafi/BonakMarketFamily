@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using BonakMarket.Data.Caching;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Catalog.Categories;
 using BonakMarket.Core.Catalog.Brands;
@@ -33,7 +34,7 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
         ArgumentOutOfRangeException.ThrowIfLessThan(highWaterProductId, afterProductId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(batchSize, MaxBatchSize);
-        return await ReadAsync(languageId, db.Set<Product>().AsNoTracking().ApplyStandardFilter()
+        return await ReadAsync(languageId, db.Set<Product>().AsNoTracking().AsNoCaching().ApplyStandardFilter()
             .Where(x => !x.Deleted && x.Id > afterProductId && x.Id <= highWaterProductId)
             .OrderBy(x => x.Id).Take(batchSize), sourceVersion, ct);
     }
@@ -50,7 +51,7 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
             throw new ArgumentException("Invalid affected product identifier.", nameof(productIds));
 
         var ids = productIds.Distinct().OrderBy(x => x).ToArray();
-        var documents = await ReadAsync(languageId, db.Set<Product>().AsNoTracking().ApplyStandardFilter()
+        var documents = await ReadAsync(languageId, db.Set<Product>().AsNoTracking().AsNoCaching().ApplyStandardFilter()
             .Where(x => !x.Deleted && ids.Contains(x.Id)).OrderBy(x => x.Id), sourceVersion, ct);
         var byId = documents.ToDictionary(x => x.ProductId);
         return ids.Select(id => byId.TryGetValue(id, out var document) ? document :
@@ -64,8 +65,16 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceVersion);
         ct.ThrowIfCancellationRequested();
 
-        if (!await db.Set<Language>().AsNoTracking().AnyAsync(x => x.Id == languageId && x.Published, ct))
+        if (!await db.Set<Language>().AsNoTracking().AsNoCaching().AnyAsync(x => x.Id == languageId && x.Published, ct))
             throw new InvalidOperationException("The index language is not published.");
+
+        // Bound large SQL text columns before materializing the page. The same
+        // caller-owned snapshot protects these checks and the projection below.
+        if (await source.AnyAsync(x => x.Name.Length > MaxTextLength ||
+            x.ShortDescription.Length > MaxTextLength || x.MetaKeywords.Length > MaxTextLength ||
+            x.Sku.Length > MaxNameLength || x.Gtin.Length > MaxNameLength ||
+            x.ManufacturerPartNumber.Length > MaxNameLength, ct))
+            throw new InvalidOperationException("A catalog index field exceeds its configured size limit.");
 
         // Explicit projection avoids lazy loading, merged variant identifiers and customer context.
         var rows = await source.Select(x => new
@@ -78,10 +87,15 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
         if (rows.Count == 0)
             return Array.Empty<ProductIndexDocument>();
 
+        long baseCharacters = rows.Sum(x => (long)(x.Name?.Length ?? 0) +
+            (x.ShortDescription?.Length ?? 0) + (x.MetaKeywords?.Length ?? 0));
+        if (baseCharacters > MaxPageTextCharacters)
+            throw new InvalidOperationException("The catalog index page exceeds its text budget.");
+
         var ids = rows.Select(x => x.Id).ToArray();
         var entityName = NamedEntity.GetEntityName<Product>();
         var translationLimit = rows.Count * MaxTranslationRowsPerProduct;
-        var translationQuery = db.Set<LocalizedProperty>().AsNoTracking()
+        var translationQuery = db.Set<LocalizedProperty>().AsNoTracking().AsNoCaching()
             .Where(x => ids.Contains(x.EntityId) && x.LanguageId == languageId &&
                 x.LocaleKeyGroup == nameof(Product) && !x.IsHidden &&
                 (x.LocaleKey == nameof(Product.Name) || x.LocaleKey == nameof(Product.ShortDescription) ||
@@ -91,7 +105,7 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
         if (await translationQuery.AnyAsync(x => x.LocaleValue.Length > MaxTextLength, ct))
             throw new InvalidOperationException("A localized index field exceeds its configured size limit.");
         var translationCharacters = await translationQuery.SumAsync(x => (long?)x.LocaleValue.Length, ct) ?? 0;
-        if (translationCharacters > MaxPageTextCharacters)
+        if (translationCharacters > MaxPageTextCharacters - baseCharacters)
             throw new InvalidOperationException("The localized catalog index page exceeds its text budget.");
         var translations = await translationQuery.OrderBy(x => x.Id)
             .Select(x => new { x.EntityId, x.LocaleKey, x.LocaleValue })
@@ -100,21 +114,21 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
             throw new InvalidOperationException("The localized catalog index page exceeds its row budget.");
         var localized = translations.ToLookup(x => (x.EntityId, x.LocaleKey), x => x.LocaleValue);
 
-        var stores = await db.Set<StoreMapping>().AsNoTracking()
+        var stores = await db.Set<StoreMapping>().AsNoTracking().AsNoCaching()
             .Where(x => x.EntityName == entityName && ids.Contains(x.EntityId))
             .Select(x => new { x.EntityId, x.StoreId }).Distinct()
             .Take(MaxRelatedRowsPerBatch + 1).ToListAsync(ct);
         EnsureComplete(stores.Count);
         var storeIds = stores.ToLookup(x => x.EntityId, x => x.StoreId);
 
-        var categories = await db.Set<ProductCategory>().AsNoTracking()
+        var categories = await db.Set<ProductCategory>().AsNoTracking().AsNoCaching()
             .Where(x => ids.Contains(x.ProductId) && !x.IsSystemMapping)
             .Select(x => new { x.ProductId, x.CategoryId }).Distinct()
             .Take(MaxRelatedRowsPerBatch + 1).ToListAsync(ct);
         EnsureComplete(categories.Count);
         var categoryIds = categories.ToLookup(x => x.ProductId, x => x.CategoryId);
 
-        var brands = await db.Set<ProductManufacturer>().AsNoTracking()
+        var brands = await db.Set<ProductManufacturer>().AsNoTracking().AsNoCaching()
             .Where(x => ids.Contains(x.ProductId))
             .Select(x => new { x.ProductId, x.ManufacturerId }).Distinct()
             .Take(MaxRelatedRowsPerBatch + 1).ToListAsync(ct);
@@ -132,6 +146,10 @@ internal sealed class ProductIndexProjection(SmartDbContext db)
             var descriptions = ProductIndexText.Descriptions(
                 Values(row.Id, nameof(Product.ShortDescription), row.ShortDescription));
             var keywords = ProductIndexText.Names(Values(row.Id, nameof(Product.MetaKeywords), row.MetaKeywords));
+
+            if ((row.Sku?.Length ?? 0) > MaxNameLength || (row.Gtin?.Length ?? 0) > MaxNameLength ||
+                (row.ManufacturerPartNumber?.Length ?? 0) > MaxNameLength)
+                throw new InvalidOperationException("An index identifier exceeds the keyword mapping limit.");
 
             // Fail the page rather than silently truncate a document or omit matching text.
             result.Add(new ProductIndexDocument

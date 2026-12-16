@@ -13,4 +13,7 @@ public sealed class ElasticsearchSearchSettings : ISettings
 
     /// <summary>Allows scheduled dirty-product catch-up for an inactive scanned generation.</summary>
     public bool IncrementalProcessingEnabled { get; set; }
+
+    /// <summary>Opt-in capture of supported tracked catalog changes into the native durable outbox.</summary>
+    public bool ChangeCaptureEnabled { get; set; }
 }

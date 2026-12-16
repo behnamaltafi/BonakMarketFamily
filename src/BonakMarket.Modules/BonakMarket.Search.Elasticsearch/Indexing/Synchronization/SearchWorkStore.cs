@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using BonakMarket.Data.Caching;
 using Microsoft.Extensions.Configuration;
 using BonakMarket.Core.Data;
 using BonakMarket.Search.Elasticsearch.Domain;
@@ -30,7 +31,7 @@ internal sealed class SearchWorkStore(SmartDbContext db, IConfiguration configur
         ProductIndexGeneration.ValidateNamespace(indexNamespace);
         var ids = productIds.Distinct().OrderBy(x => x).ToArray();
         var set = db.Set<SearchIndexWork>();
-        var rows = await set.Where(x => x.IndexNamespace == indexNamespace && ids.Contains(x.ProductId)).ToListAsync(ct);
+        var rows = await set.AsNoCaching().Where(x => x.IndexNamespace == indexNamespace && ids.Contains(x.ProductId)).ToListAsync(ct);
         var byId = rows.ToDictionary(x => x.ProductId);
         // Repeated calls within the same unit of work may see a not-yet-persisted insert.
         foreach (var row in set.Local.Where(x => x.IndexNamespace == indexNamespace && ids.Contains(x.ProductId)))

@@ -1,7 +1,7 @@
 # Elasticsearch product search — implementation checkpoint
 
 Target: develop at 6efef3c77dd4de2c39792479c40c10c66c1e01ce.
-Status: phase 0 discovery/design checkpoint and phase 1 foundation only; **not release-ready**.
+Status: phase 0/1 checkpoint plus phase 2/3 mapping, analysis and bounded catalog projection implementation; **not release-ready**.
 No search requests are routed to Elasticsearch, no index is created, and no existing module, native project, database schema or public contract is changed.
 
 ## Architecture and ownership
@@ -81,3 +81,16 @@ Pre-commit static review of this checkpoint: scope limited to new provider modul
 ## Approval boundary
 
 Before edits to Core/native components, schema, shared solution/build/CI or another module, present exact files, alternatives, compatibility risks and verification plan and obtain explicit approval per AGENTS.md. Storefront integration will be a separately scoped adapter change. Existing API contracts cannot change without approval.
+
+
+## Phase 2/3 implementation checkpoint
+
+The explicit version-1 schema lives in Indexing/Mapping/ProductIndexSchema.cs. It uses strict dynamic mapping, language-scoped product documents, exact case-sensitive SKU/GTIN/MPN keyword fields, separate compact normalized names, token/phrase text, bounded edge-prefix analysis (2–20 characters) and a separate lower-priority Persian stemming field. No stopword removal in the primary analyzer: short retail names, quantities and qualifiers must remain searchable. Longer prefix terms must use full text, not a truncated prefix token. Description analysis strips HTML. The official 8.19 stemmer supports Persian; the chosen client 8.19.29 targets net10.0 with Elastic.Transport and Elastic.Esql dependencies, confirmed from NuGet metadata. Real _analyze results and restored module dependencies remain unverified.
+
+Native reuse: ProductQueryExtensions.ApplyStandardFilter supplies published/non-system scope; ProductIndexProjection selects scalar fields directly from SmartDbContext, no lazy-loaded entities or customer context. It reuses StringExtensions.NormalizePersianText and NormalizePersianSearch for the names, preserves raw identifiers and reads explicit nonhidden Product localized properties for the requested published language. The source includes base text as well as current-language text to match the existing normalized search semantics, with deterministic distinct values. Product visibility, store mapping and related IDs are non-authoritative hints. Category/brand text and tags are intentionally deferred until their visibility and token-level authorization can be proven. Related IDs alone must not be used as an authority for filtering or exposed to users. No price or stock is duplicated. Product descriptions and keywords can be used for matching only when configured/approved; no snippet or raw source exposure.
+
+ReadPageAsync is a keyset page reader (maximum 500 products, bounded relationship reads and localized text/row budgets, fail rather than truncate) scoped to one language. Its caller must supply a durable positive version and a consistent committed SQL snapshot; the reader itself does not establish a transaction or assign versions. Unpublished, deleted and system products are not projected; phase 5 must remove/tombstone them on change and reconcile missing documents. Language/store policy changes also require invalidation. DocumentId is productId:languageId within an independently isolated tenant index. Tenant-specific names, snapshot coordination, bulk writes and index activation are not implemented here. No external network requests or SQL writes are introduced.
+
+Verification matrix for the next checkpoint: real SQL Server translation of scalar/relationship projections; published/unpublished, deleted, language and store cases; base plus translated name, hidden translation, exact identifiers including leading zeros and Persian digits; no cross-language matches; same page ordering and over-limit failure; strict ES mapping and source serialization; Persian/Arabic letters, half-space, digits, compound names, mixed-language, prefix >20 and phrase/stemming relevance via _analyze and actual indexed queries. The compact name field supports whole compact-name equality and prefix use; arbitrary compact substring behavior is not yet implemented. Long/oversized fields (including normalized name keyword limits) or incomplete projections must prevent readiness rather than silently lose data.
+
+Static review: only provider-owned files touched; no native/Core/StorefrontApi/Messaging/schema/solution changes and no routing. Build, tests, restore, SQL queries and Elasticsearch requests were not executed. The projection and schema are an implementation checkpoint, not a finished or deployable index.

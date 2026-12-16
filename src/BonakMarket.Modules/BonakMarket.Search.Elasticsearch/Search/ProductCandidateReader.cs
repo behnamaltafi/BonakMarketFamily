@@ -120,10 +120,14 @@ internal sealed class ProductCandidateReader(ElasticsearchConnection connection,
                     languageId.ToString(CultureInfo.InvariantCulture);
                 if (id <= 0 || languageValues[0].GetInt32() != languageId || !ids.Add(id) ||
                     item.GetProperty("_id").GetString() != documentId ||
-                    item.GetProperty("_index").GetString() != indexName || !double.IsFinite(score) || score < 0)
+                    item.GetProperty("_index").GetString() != indexName || !ProductMatchRanking.IsValidScore(score))
                     return ProductCandidateResult.Empty(ProductCandidateStatus.Unavailable);
 
-                result.Add(new ProductCandidateHit(id, score));
+                var hit = new ProductCandidateHit(id, score);
+                if (result.Count > 0 && !ProductMatchRanking.IsStrictlyOrdered(result[^1], hit))
+                    return ProductCandidateResult.Empty(ProductCandidateStatus.Unavailable);
+
+                result.Add(hit);
             }
 
             return new ProductCandidateResult(ProductCandidateStatus.Complete, result.AsReadOnly());

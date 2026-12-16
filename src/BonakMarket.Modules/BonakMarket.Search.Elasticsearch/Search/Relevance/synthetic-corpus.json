@@ -1,0 +1,300 @@
+{
+  "description": "Synthetic fixture. All products published and not deleted unless explicitly overridden.",
+  "defaults": {
+    "languageId": 1,
+    "nativeMode": "Contains",
+    "includeSku": true,
+    "includeDescription": true,
+    "includeOtherIdentifiers": false,
+    "autocomplete": false
+  },
+  "documents": [
+    {
+      "id": 11,
+      "languageId": 1,
+      "name": "نوشابه",
+      "sku": "DR-001",
+      "description": ""
+    },
+    {
+      "id": 12,
+      "languageId": 1,
+      "name": "نوشابه کوکاکولا",
+      "sku": "DR-002",
+      "description": ""
+    },
+    {
+      "id": 13,
+      "languageId": 1,
+      "name": "کوکاکولا نوشابه",
+      "sku": "DR-003",
+      "description": ""
+    },
+    {
+      "id": 14,
+      "languageId": 1,
+      "name": "آب معدنی",
+      "sku": "DR-004",
+      "description": "نوشابه"
+    },
+    {
+      "id": 15,
+      "languageId": 1,
+      "name": "نوشابه",
+      "sku": "DR-005",
+      "description": ""
+    },
+    {
+      "id": 16,
+      "languageId": 2,
+      "name": "نوشابه",
+      "sku": "DR-006",
+      "description": ""
+    },
+    {
+      "id": 17,
+      "languageId": 1,
+      "name": "ماست کم‌چرب",
+      "sku": "DA-001",
+      "description": ""
+    },
+    {
+      "id": 18,
+      "languageId": 1,
+      "name": "شامپو",
+      "sku": "001234",
+      "description": ""
+    },
+    {
+      "id": 19,
+      "languageId": 1,
+      "name": "شامپو ۱۲۳۴",
+      "sku": "1234",
+      "description": ""
+    },
+    {
+      "id": 20,
+      "languageId": 1,
+      "name": "کالای آزمایشی",
+      "sku": "نوشابه",
+      "description": ""
+    },
+    {
+      "id": 21,
+      "languageId": 1,
+      "name": "شیر پرچرب",
+      "sku": "DA-002",
+      "description": ""
+    },
+    {
+      "id": 22,
+      "languageId": 1,
+      "name": "شیر تازه پرچرب",
+      "sku": "DA-003",
+      "description": ""
+    },
+    {
+      "id": 23,
+      "languageId": 1,
+      "name": "شیر پرچرب محلی",
+      "sku": "DA-004",
+      "description": ""
+    },
+    {
+      "id": 24,
+      "languageId": 1,
+      "name": "پرچرب شیر",
+      "sku": "DA-005",
+      "description": ""
+    },
+    {
+      "id": 25,
+      "languageId": 1,
+      "name": "مخلوط شیرینی",
+      "sku": "DA-006",
+      "description": ""
+    },
+    {
+      "id": 26,
+      "languageId": 1,
+      "name": "نوشابه",
+      "sku": "DR-007",
+      "description": "",
+      "published": false
+    },
+    {
+      "id": 27,
+      "languageId": 1,
+      "name": "نوشابه",
+      "sku": "DR-008",
+      "description": "",
+      "deleted": true
+    }
+  ],
+  "cases": [
+    {
+      "term": "نوشابه",
+      "first": 20,
+      "required": [
+        11,
+        12,
+        13,
+        14,
+        15,
+        20
+      ],
+      "excluded": [
+        16,
+        26,
+        27
+      ],
+      "before": [
+        [
+          20,
+          11
+        ],
+        [
+          11,
+          15
+        ],
+        [
+          15,
+          12
+        ],
+        [
+          12,
+          14
+        ],
+        [
+          13,
+          14
+        ]
+      ]
+    },
+    {
+      "term": "نوشابه",
+      "includeSku": false,
+      "first": 11,
+      "excluded": [
+        16,
+        20,
+        26,
+        27
+      ],
+      "before": [
+        [
+          11,
+          15
+        ],
+        [
+          15,
+          12
+        ],
+        [
+          12,
+          14
+        ]
+      ]
+    },
+    {
+      "term": "نوشابه",
+      "includeDescription": false,
+      "excluded": [
+        14,
+        16,
+        26,
+        27
+      ]
+    },
+    {
+      "term": "ماست كم چرب",
+      "first": 17,
+      "required": [
+        17
+      ]
+    },
+    {
+      "term": "001234",
+      "first": 18,
+      "required": [
+        18
+      ]
+    },
+    {
+      "term": "DR-002",
+      "first": 12,
+      "required": [
+        12
+      ],
+      "excluded": [
+        11,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "term": "شامپوو",
+      "required": [
+        18
+      ]
+    },
+    {
+      "term": "شیر پرچرب",
+      "first": 21,
+      "required": [
+        21,
+        22,
+        23,
+        24
+      ],
+      "before": [
+        [
+          21,
+          23
+        ],
+        [
+          23,
+          22
+        ],
+        [
+          23,
+          24
+        ]
+      ]
+    },
+    {
+      "term": "نوشابه کوک",
+      "autocomplete": true,
+      "first": 12,
+      "required": [
+        12
+      ]
+    },
+    {
+      "term": "نوشابه",
+      "languageId": 2,
+      "first": 16,
+      "excluded": [
+        11,
+        12,
+        15,
+        20
+      ]
+    },
+    {
+      "term": "نوشابه",
+      "nativeMode": "ExactMatch",
+      "expectedStatus": "Unsupported"
+    },
+    {
+      "term": "نوشابه",
+      "nativeMode": "StartsWith",
+      "expectedStatus": "Unsupported"
+    },
+    {
+      "term": "*نوشابه*",
+      "expectedStatus": "Unsupported"
+    }
+  ]
+}

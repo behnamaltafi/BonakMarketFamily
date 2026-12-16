@@ -46,11 +46,11 @@ internal static class ProductCandidateQuery
             return null;
 
         if (request.IncludeSku)
-            alternatives.Add(Term("sku", raw, 8));
+            alternatives.Add(Rank(ProductMatchTier.ExactIdentifier, Term("sku", raw)));
         if (request.IncludeOtherIdentifiers)
         {
-            alternatives.Add(Term("gtin", raw, 8));
-            alternatives.Add(Term("mpn", raw, 8));
+            alternatives.Add(Rank(ProductMatchTier.ExactIdentifier, Term("gtin", raw)));
+            alternatives.Add(Rank(ProductMatchTier.ExactIdentifier, Term("mpn", raw)));
         }
 
         if (plain)
@@ -59,47 +59,49 @@ internal static class ProductCandidateQuery
             if (compact.Length == 0)
                 return null;
 
-            alternatives.Add(Term("normalizedName", compact, 8));
-            alternatives.Add(new { match_phrase = Field("name", new { query = text, boost = 4 }) });
-            alternatives.Add(Match("name", text, 3));
+            alternatives.Add(Rank(ProductMatchTier.ExactName, Term("normalizedName", compact)));
+            alternatives.Add(Rank(ProductMatchTier.NamePhrase,
+                new { match_phrase = Field("name", new { query = text, slop = 0 }) }));
+            alternatives.Add(Rank(ProductMatchTier.AllNameTokens, Match("name", text)));
 
             // Prefix on the compact name handles a half-space or joined spelling.
             // The edge-ngram field covers token prefixes within the indexed name.
             if (compact.Length >= 2)
-                alternatives.Add(new { prefix = Field("normalizedName", new { value = compact, boost = 2 }) });
+                alternatives.Add(Rank(ProductMatchTier.WholeNamePrefix,
+                    new { prefix = Field("normalizedName", new { value = compact }) }));
 
             if (words.All(w => w.Length is >= 2 and <= 20))
-                alternatives.Add(Match("name.prefix", text, 2));
+                alternatives.Add(Rank(ProductMatchTier.NameTokenPrefix, Match("name.prefix", text)));
 
             // The edge-ngram field stops at 20 chars; bounded phrase-prefix uses
             // full tokens, including longer prefixes, rather than truncating them.
             if (words[^1].Length >= 2)
-                alternatives.Add(new
+                alternatives.Add(Rank(ProductMatchTier.NamePhrasePrefix, new
                 {
                     match_phrase_prefix = Field("name", new
                     {
-                        query = text, max_expansions = MaxPrefixExpansions, boost = 2
+                        query = text, slop = 0, max_expansions = MaxPrefixExpansions
                     })
-                });
+                }));
 
             // Numeric quantities, model numbers and mixed numeric terms must not
             // turn into nearby numbers through typo tolerance. Avoid short words.
             if (!request.Autocomplete && words.Length <= MaxFuzzyWords &&
                 words.All(w => w.Length is >= 4 and <= 40 && w.All(char.IsLetter)))
             {
-                alternatives.Add(new
+                alternatives.Add(Rank(ProductMatchTier.FuzzyName, new
                 {
                     match = Field("name", new
                     {
                         query = text, @operator = "and", fuzziness = 1, prefix_length = 1,
-                        max_expansions = MaxPrefixExpansions, fuzzy_transpositions = true, boost = 1
+                        max_expansions = MaxPrefixExpansions, fuzzy_transpositions = true
                     })
-                });
-                alternatives.Add(Match("name.stemmed", text, 1));
+                }));
+                alternatives.Add(Rank(ProductMatchTier.StemmedName, Match("name.stemmed", text)));
             }
 
             if (request.IncludeDescription)
-                alternatives.Add(Match("shortDescription", text, 1));
+                alternatives.Add(Rank(ProductMatchTier.Description, Match("shortDescription", text)));
         }
 
         if (alternatives.Count == 0)
@@ -136,11 +138,17 @@ internal static class ProductCandidateQuery
         value.Any(char.IsDigit) && value.Any(char.IsLetter) &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '/');
 
-    private static object Term(string field, string value, int boost) =>
-        new { term = Field(field, new { value, boost }) };
+    // Fixed score per tier plus dis_max(tie_breaker=0) makes the strongest
+    // matching tier authoritative. BM25 and overlapping weak clauses cannot
+    // elevate a lower-priority result above an exact match.
+    private static object Rank(ProductMatchTier tier, object filter) =>
+        new { constant_score = new { filter, boost = (int)tier } };
 
-    private static object Match(string field, string query, int boost) =>
-        new { match = Field(field, new { query, @operator = "and", boost }) };
+    private static object Term(string field, string value) =>
+        new { term = Field(field, new { value }) };
+
+    private static object Match(string field, string query) =>
+        new { match = Field(field, new { query, @operator = "and" }) };
 
     private static Dictionary<string, object> Field(string field, object definition) =>
         new() { [field] = definition };

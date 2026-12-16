@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
@@ -12,7 +11,7 @@ namespace BonakMarket.Identity.Filters;
 /// <summary>Shared error contract for MVC results and the customer exception handler.</summary>
 internal static class CustomerApiProblemFactory
 {
-    internal const string ContentType = "application/problem+json";
+    internal const string ContentType = CustomerProblemResponse.ContentType;
 
     internal static PathString GetOriginalPath(HttpContext http)
     {
@@ -27,7 +26,7 @@ internal static class CustomerApiProblemFactory
     }
 
     internal static string GetTraceId(HttpContext http)
-        => Activity.Current?.Id ?? http.TraceIdentifier;
+        => CustomerProblemResponse.GetTraceId(http);
 
     internal static ProblemDetails Unexpected(HttpContext http)
         => Create(http, StatusCodes.Status500InternalServerError, "internal_error");
@@ -124,17 +123,21 @@ internal static class CustomerApiProblemFactory
 
     internal static ProblemDetails Create(HttpContext http, int status, string code)
     {
-        var problem = new ProblemDetails { Status = status, Title = code };
-        AddMetadata(problem, http, code);
+        bool persian = CustomerErrorMessages.UsePersian(http.Request);
+        var problem = CustomerProblemResponse.Create(http, status, code, persian);
+        AddFieldErrors(problem, http, code, persian);
         return problem;
     }
 
     private static void AddMetadata(ProblemDetails problem, HttpContext http, string code)
     {
         bool persian = CustomerErrorMessages.UsePersian(http.Request);
-        problem.Extensions["code"] = code;
-        problem.Extensions["traceId"] = GetTraceId(http);
-        problem.Extensions["message"] = CustomerErrorMessages.Get(code, persian);
+        CustomerProblemResponse.ApplyMetadata(problem, http, code, persian);
+        AddFieldErrors(problem, http, code, persian);
+    }
+
+    private static void AddFieldErrors(ProblemDetails problem, HttpContext http, string code, bool persian)
+    {
         if (problem.Status is 400 or 403 or 409 or 422)
             CustomerFieldErrors.Add(problem, http, code, persian);
     }

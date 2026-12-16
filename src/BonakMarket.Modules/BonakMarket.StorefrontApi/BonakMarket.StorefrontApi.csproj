@@ -6,7 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The modules load private OpenAPI assemblies. Share the contract without linking their runtimes. -->
-    <Compile Include="..\BonakMarket.Identity\CustomerApi\CustomerErrorMessages.cs;..\BonakMarket.Identity\CustomerApi\CustomerErrorDocumentation.cs"
+    <Compile Include="..\BonakMarket.Identity\CustomerApi\CustomerErrorMessages.cs;..\BonakMarket.Identity\CustomerApi\CustomerErrorDocumentation.cs;..\BonakMarket.Identity\CustomerApi\CustomerProblemResponse.cs"
              Link="CustomerApi\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\BonakMarket.Identity\Localization\resources.en-us.xml;..\BonakMarket.Identity\Localization\resources.fa-ir.xml"
                       WithCulture="false" LogicalName="CustomerApi.%(Filename)%(Extension)" />

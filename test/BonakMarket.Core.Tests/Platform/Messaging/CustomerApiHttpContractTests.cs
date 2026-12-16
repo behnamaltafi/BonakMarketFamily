@@ -173,6 +173,22 @@ public sealed class CustomerApiHttpContractTests
         await SendAsync("/api/storefront/v1/cart", 401, "guest_cart_token_required", language: "fa");
     }
 
+    /// <summary>Early bearer and guest failures share the same envelope and preserve their security headers.</summary>
+    [TestCase("fa")]
+    [TestCase("en")]
+    public async Task Middleware_errors_share_the_customer_contract(string language)
+    {
+        var bearer = await SendAsync(Notifications, 401, "invalid_access_token", bearer: "malformed",
+            language: language, challenge: "Bearer");
+        var guest = await SendAsync("/api/storefront/v1/cart", 401, "guest_cart_token_required",
+            language: language, challenge: "GuestCart");
+
+        Assert.That(guest.EnumerateObject().Select(x => x.Name),
+            Is.EquivalentTo(bearer.EnumerateObject().Select(x => x.Name)));
+        Assert.That(guest.TryGetProperty("fieldErrors", out _), Is.False);
+        Assert.That(bearer.TryGetProperty("fieldErrors", out _), Is.False);
+    }
+
     /// <summary>Specific language preferences govern both top-level and field messages.</summary>
     [TestCase("en-US;q=0.3, fa-IR;q=0.9", "fa")]
     [TestCase("fa;q=0, *;q=1", "en")]
@@ -249,7 +265,8 @@ public sealed class CustomerApiHttpContractTests
     }
 
     private async Task<JsonElement> SendAsync(string path, int status, string code = null,
-        string bearer = null, string json = null, string language = "en", string acceptLanguage = null)
+        string bearer = null, string json = null, string language = "en", string acceptLanguage = null,
+        string challenge = null)
     {
         using var request = new HttpRequestMessage(json == null ? HttpMethod.Get : HttpMethod.Post, path);
         if (json != null)
@@ -259,6 +276,11 @@ public sealed class CustomerApiHttpContractTests
         request.Headers.AcceptLanguage.ParseAdd(acceptLanguage ?? language);
         using var response = await _client.SendAsync(request);
         Assert.That((int)response.StatusCode, Is.EqualTo(status), path);
+        if (challenge != null)
+        {
+            Assert.That(response.Headers.WwwAuthenticate.Select(x => x.Scheme), Is.EquivalentTo(new[] { challenge }));
+            Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        }
         string mediaType = status >= 400 ? "application/problem+json" : "application/json";
         Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo(mediaType), path);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();

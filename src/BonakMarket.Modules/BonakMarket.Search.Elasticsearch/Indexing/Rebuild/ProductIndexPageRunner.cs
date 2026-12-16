@@ -7,12 +7,13 @@ using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 using BonakMarket.Search.Elasticsearch.Documents;
+using BonakMarket.Search.Elasticsearch.Domain;
 using BonakMarket.Threading;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 // Baseline and affected-ID batches share admission, transactional reads and the writer.
-// Baseline execution is fenced by the durable coordinator; incremental dispatch remains unwired.
+// Both paths are fenced by the same durable coordinator and version allocator.
 internal sealed class ProductIndexPageRunner(SmartDbContext db,
     ProductIndexProjection projection, ProductIndexBulkWriter writer, IDistributedLockProvider locks, SearchBuildStore store)
 {
@@ -28,7 +29,7 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
         ArgumentOutOfRangeException.ThrowIfGreaterThan(afterProductId, highWaterProductId);
 
         var (documents, result) = await ExecuteAsync(generation, token =>
-            projection.ReadPageAsync(languageId, afterProductId, highWaterProductId, batchSize, sourceVersion, token), ct, claim);
+            projection.ReadPageAsync(languageId, afterProductId, highWaterProductId, batchSize, sourceVersion, token), claim, SearchIndexBuildState.Scanning, ct);
 
         if (documents.Count == 0)
             return new ProductIndexPageResult(afterProductId, 0, true, Array.Empty<BulkItemFailure>());
@@ -40,25 +41,28 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
             last == highWaterProductId || documents.Count < batchSize, result.Failures);
     }
 
-    // Call only with a durable, newly reserved monotonic version from the future
-    // coordinator. This method does not claim messages or advance a checkpoint.
-    internal async Task<BulkWriteResult> ApplyChangesAsync(ProductIndexGeneration generation, int languageId,
-        IReadOnlyList<int> productIds, long sourceVersion, CancellationToken ct)
+    // This method does not acknowledge dirty revisions; the caller must complete
+    // every language under the same claim before acknowledging the captured batch.
+    internal async Task<BulkWriteResult> ApplyClaimedChangesAsync(BuildClaim claim, int languageId,
+        IReadOnlyList<int> productIds, CancellationToken ct)
     {
-        var (_, result) = await ExecuteAsync(generation, token =>
-            projection.ReadChangesAsync(languageId, productIds, sourceVersion, token), ct);
+        ArgumentNullException.ThrowIfNull(claim);
+        var (_, result) = await ExecuteAsync(claim.Generation, token =>
+            projection.ReadChangesAsync(languageId, productIds, claim.Build.SourceVersion, token),
+            claim, SearchIndexBuildState.ScanComplete, ct);
         return result;
     }
 
     private async Task<(IReadOnlyList<ProductIndexDocument> Documents, BulkWriteResult Result)> ExecuteAsync(
         ProductIndexGeneration generation,
-        Func<CancellationToken, Task<IReadOnlyList<ProductIndexDocument>>> read, CancellationToken ct, BuildClaim claim = null)
+        Func<CancellationToken, Task<IReadOnlyList<ProductIndexDocument>>> read, BuildClaim claim,
+        SearchIndexBuildState state, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(generation);
         ct.ThrowIfCancellationRequested();
 
         // The native default lock is process-local, not a distributed fence.
-        // The SQL build lease is the cross-instance fence for baseline work.
+        // The SQL build lease is the cross-instance fence for both indexing paths.
         await using var handle = await locks.GetLock("BonakMarket:Search:Build:" + generation.IndexNamespace)
             .AcquireAsync(TimeSpan.Zero, ct);
 
@@ -73,14 +77,14 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
         {
             // Read the owned lease within the serializable snapshot before reading catalog data.
             // A competing claim cannot increment the version until this transaction releases its read lock.
-            if (claim != null && !await store.IsPageOwnedAsync(claim, ct))
+            if (!await store.IsOwnedAsync(claim, state, ct))
                 throw new InvalidOperationException("The index page lease was lost.");
             documents = await read(ct);
             await transaction.CommitAsync(ct);
         }
 
         ct.ThrowIfCancellationRequested();
-        if (claim != null && !await store.IsPageOwnedAsync(claim, ct))
+        if (!await store.IsOwnedAsync(claim, state, ct))
             throw new InvalidOperationException("The index page lease was lost.");
         var result = await writer.WriteAsync(generation, documents, ct);
         return (documents, result);

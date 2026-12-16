@@ -74,11 +74,17 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         return changed == 1;
     }
 
-    internal async Task<BuildClaim> TryClaimPageAsync(CancellationToken ct)
+    internal Task<BuildClaim> TryClaimPageAsync(CancellationToken ct) =>
+        TryClaimAsync(SearchIndexBuildState.Scanning, ct);
+
+    internal Task<BuildClaim> TryClaimChangesAsync(CancellationToken ct) =>
+        TryClaimAsync(SearchIndexBuildState.ScanComplete, ct);
+
+    private async Task<BuildClaim> TryClaimAsync(SearchIndexBuildState state, CancellationToken ct)
     {
         EnsureClean();
         // A crashed final attempt is paused instead of being silently retried forever.
-        await Builds.Where(x => x.State == SearchIndexBuildState.Scanning && !x.Paused &&
+        await Builds.Where(x => x.State == state && !x.Paused &&
                 x.Attempt >= MaxAttempts && (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Paused, true)
                 .SetProperty(x => x.FailureCode, "attempts_exhausted")
@@ -87,7 +93,14 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
                 .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
 
         var owner = Guid.NewGuid();
-        int changed = await Builds.Where(x => x.State == SearchIndexBuildState.Scanning &&
+        var eligible = Builds.Where(x => x.State == state);
+        if (state == SearchIndexBuildState.ScanComplete)
+        {
+            eligible = eligible.Where(x => db.Set<SearchIndexWork>().Any(w =>
+                w.IndexNamespace == x.IndexNamespace && w.Revision > w.ProcessedRevision));
+        }
+
+        int changed = await eligible.Where(x =>
                 x.SchemaVersion == ProductIndexSchema.Version && !x.Paused && x.Attempt < MaxAttempts &&
                 x.SourceVersion < long.MaxValue &&
                 (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow) &&
@@ -104,8 +117,8 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         return build == null ? null : new BuildClaim(build, owner);
     }
 
-    internal Task<bool> IsPageOwnedAsync(BuildClaim claim, CancellationToken ct) =>
-        Owned(claim, SearchIndexBuildState.Scanning).AnyAsync(ct);
+    internal Task<bool> IsOwnedAsync(BuildClaim claim, SearchIndexBuildState state, CancellationToken ct) =>
+        Owned(claim, state).AnyAsync(ct);
 
     internal async Task<bool> CompletePageAsync(BuildClaim claim, ProductIndexPageResult page, CancellationToken ct)
     {
@@ -134,15 +147,21 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         return changed == 1;
     }
 
-    internal async Task<bool> FailPageAsync(BuildClaim claim, CancellationToken ct)
+    internal Task<bool> FailPageAsync(BuildClaim claim, CancellationToken ct) =>
+        FailAsync(claim, SearchIndexBuildState.Scanning, "index_page_failed", ct);
+
+    internal Task<bool> FailChangesAsync(BuildClaim claim, CancellationToken ct) =>
+        FailAsync(claim, SearchIndexBuildState.ScanComplete, "index_changes_failed", ct);
+
+    private async Task<bool> FailAsync(BuildClaim claim, SearchIndexBuildState state, string failureCode, CancellationToken ct)
     {
         EnsureClean();
         var pause = claim.Build.Attempt >= MaxAttempts;
         int delay = Math.Min(300, 15 * (1 << Math.Min(claim.Build.Attempt - 1, 4)));
-        int changed = await Owned(claim, SearchIndexBuildState.Scanning)
+        int changed = await Owned(claim, state)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Paused, pause)
-                .SetProperty(x => x.FailureCode, "index_page_failed")
+                .SetProperty(x => x.FailureCode, failureCode)
                 .SetProperty(x => x.NextRetryUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(delay))
                 .SetProperty(x => x.LeaseOwner, (Guid?)null)
                 .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
@@ -155,7 +174,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         EnsureClean();
         // Pause/resume only at a safe boundary, never revoke an in-flight lease.
         int changed = await Builds.Where(x => x.GenerationId == generationId &&
-                x.State == SearchIndexBuildState.Scanning &&
+                (x.State == SearchIndexBuildState.Scanning || x.State == SearchIndexBuildState.ScanComplete) &&
                 (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Paused, paused)
                 .SetProperty(x => x.Attempt, x => paused ? x.Attempt : 0)
@@ -184,20 +203,27 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
 
     internal static int[] ReadLanguages(SearchIndexBuild build)
     {
-        var languages = JsonSerializer.Deserialize<int[]>(build.LanguageIdsJson);
-        if (languages == null || languages.Length == 0 || languages.Length > MaxLanguages ||
-            languages.Any(x => x <= 0) || languages.Distinct().Count() != languages.Length ||
-            build.LanguageOffset < 0 || build.LanguageOffset >= languages.Length)
+        var languages = ReadLanguageSnapshot(build);
+        if (build.LanguageOffset < 0 || build.LanguageOffset >= languages.Length)
             throw new InvalidOperationException("The stored index language cursor is invalid.");
         return languages;
     }
 
-    private IQueryable<SearchIndexBuild> Owned(BuildClaim claim, SearchIndexBuildState state) =>
+    internal static int[] ReadLanguageSnapshot(SearchIndexBuild build)
+    {
+        var languages = JsonSerializer.Deserialize<int[]>(build.LanguageIdsJson);
+        if (languages == null || languages.Length == 0 || languages.Length > MaxLanguages ||
+            languages.Any(x => x <= 0) || languages.Distinct().Count() != languages.Length)
+            throw new InvalidOperationException("The stored index language set is invalid.");
+        return languages;
+    }
+
+    internal IQueryable<SearchIndexBuild> Owned(BuildClaim claim, SearchIndexBuildState state) =>
         Builds.Where(x => x.GenerationId == claim.Build.GenerationId && x.SchemaVersion == ProductIndexSchema.Version &&
             x.State == state && x.LeaseOwner == claim.Owner && x.LeaseUntilUtc > DateTime.UtcNow &&
             x.SourceVersion == claim.Build.SourceVersion);
 
-    private void EnsureClean()
+    internal void EnsureClean()
     {
         if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer" ||
             db.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null ||

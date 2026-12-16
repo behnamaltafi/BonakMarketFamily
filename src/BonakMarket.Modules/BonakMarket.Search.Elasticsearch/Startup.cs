@@ -25,6 +25,8 @@ internal sealed class Startup : StarterBase
         services.AddScoped<SearchBuildStore>();
         services.AddScoped<SearchBuildCoordinator>();
         services.AddScoped<SearchWorkStore>();
+        services.AddScoped<SearchIncrementalStore>();
+        services.AddScoped<SearchIncrementalCoordinator>();
         services.AddTransient<IDbContextConfigurationSource<SmartDbContext>, SearchModelConfigurer>();
     }
 }

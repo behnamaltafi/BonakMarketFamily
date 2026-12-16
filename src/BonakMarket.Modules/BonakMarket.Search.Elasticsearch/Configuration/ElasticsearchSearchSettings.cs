@@ -10,4 +10,7 @@ public sealed class ElasticsearchSearchSettings : ISettings
 
     /// <summary>Allows scheduled processing of an explicitly reserved inactive baseline.</summary>
     public bool BuildProcessingEnabled { get; set; }
+
+    /// <summary>Allows scheduled dirty-product catch-up for an inactive scanned generation.</summary>
+    public bool IncrementalProcessingEnabled { get; set; }
 }

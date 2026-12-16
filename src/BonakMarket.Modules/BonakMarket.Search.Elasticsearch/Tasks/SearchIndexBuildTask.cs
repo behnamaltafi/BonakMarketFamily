@@ -6,6 +6,7 @@ using BonakMarket.Engine;
 using BonakMarket.Scheduling;
 using BonakMarket.Search.Elasticsearch.Configuration;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
+using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
 namespace BonakMarket.Search.Elasticsearch.Tasks;
 
@@ -15,12 +16,17 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
         var policy = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
-        if (!policy.BuildProcessingEnabled)
+        if (!policy.BuildProcessingEnabled && !policy.IncrementalProcessingEnabled)
             return;
         // The scheduler virtualizes a request customer/store and may track entities.
         // Use a separate native lifetime scope for the clean indexing unit of work.
         await using var scope = scopeAccessor.CreateLifetimeScope();
-        await scope.Resolve<SearchBuildCoordinator>().RunNextPageAsync(cancelToken);
+        if (policy.BuildProcessingEnabled &&
+            await scope.Resolve<SearchBuildCoordinator>().RunNextPageAsync(cancelToken))
+            return;
+
+        if (policy.IncrementalProcessingEnabled)
+            await scope.Resolve<SearchIncrementalCoordinator>().RunNextBatchAsync(cancelToken);
     }
 
     internal static async Task EnsureRegisteredAsync(ITaskStore store)

@@ -90,20 +90,32 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
     internal async Task<CaptureSourceChange[]> ReadChangesAsync(CaptureSourceTable table,
         long afterVersion, long throughVersion, long cursorVersion, int cursorRowId, bool allowProductColumnMask, CancellationToken ct)
     {
+        await using var command = CreateCommand();
+        var columns = allowProductColumnMask && table.Kind == CaptureSourceKind.Product
+            ? CaptureSourceModel.GetProductProjectionColumns(db) : null;
+        return await ReadPageAsync(command, table, afterVersion, throughVersion, cursorVersion, cursorRowId, columns, ct);
+    }
+
+    // Shared by the runtime and a dedicated real SQL Server fixture. The
+    // table/column descriptors must originate from the trusted native model
+    // (or the isolated test fixture), never request data.
+    internal static async Task<CaptureSourceChange[]> ReadPageAsync(DbCommand command, CaptureSourceTable table,
+        long afterVersion, long throughVersion, long cursorVersion, int cursorRowId, string[] projectionColumns, CancellationToken ct)
+    {
+        if (command.Transaction == null || command.Connection == null || command.Parameters.Count != 0)
+            throw new InvalidOperationException("The capture page requires a fresh transactional command.");
         ArgumentOutOfRangeException.ThrowIfNegative(afterVersion);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(throughVersion, afterVersion);
         if (cursorVersion < afterVersion || cursorVersion > throughVersion ||
             (cursorVersion == afterVersion ? cursorRowId != 0 : cursorRowId <= 0))
             throw new ArgumentException("The capture page cursor is invalid.");
-        await using var command = CreateCommand();
         AddParameter(command, "@after", afterVersion);
         AddParameter(command, "@limit", PageSize);
         AddParameter(command, "@through", throughVersion);
         AddParameter(command, "@cursorVersion", cursorVersion);
         AddParameter(command, "@cursorId", cursorRowId);
         string projectionFlag = "CAST(1 AS bit)";
-        if (allowProductColumnMask && table.Kind == CaptureSourceKind.Product &&
-            CaptureSourceModel.GetProductProjectionColumns(db) is { Length: > 0 } columns)
+        if (table.Kind == CaptureSourceKind.Product && projectionColumns is { Length: > 0 } columns)
         {
             AddParameter(command, "@table", table.QualifiedName);
             var predicates = columns.Select((column, i) =>

@@ -90,3 +90,12 @@ publication hint now includes recorded projection fencing. Added provider
 regression test sources for fence/mask state, deployment gate, literal/numeric
 query policy, scoped synonyms, candidate/alias/bulk response validation and
 circuit admission. Tests are not executed. No shared test project modified.
+
+Real-provider opt-in test sources added in the provider-owned test project:
+the SQL fixture calls the actual extracted CT page reader against a uniquely
+created table in a dedicated preconfigured BonakSearchTest_ database,
+including 1,200 same-version rows, later coalescing, null/irrelevant masks
+and delete; the ES fixture uses the actual provisioner, mapping, bulk writer,
+refresh and candidate reader against an isolated generated fixture namespace.
+Both require explicit environment opt-in; no production DB or index is a
+fixture. Existing tests and solution/CI unchanged. No execution performed.

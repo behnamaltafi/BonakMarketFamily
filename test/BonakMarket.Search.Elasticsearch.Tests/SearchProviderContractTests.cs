@@ -43,14 +43,14 @@ public sealed class SearchProviderContractTests
         Assert.That(SynonymPolicy.TryValidate(doc, 2, 2, out _), Is.False);
     }
 
-    [TestCase(false, 0, "eq", 1, 1, "index", ProductCandidateStatus.Complete)]
-    [TestCase(true, 0, "eq", 1, 1, "index", ProductCandidateStatus.Unavailable)]
-    [TestCase(false, 1, "eq", 1, 1, "index", ProductCandidateStatus.Unavailable)]
-    [TestCase(false, 0, "gte", 1001, 1, "index", ProductCandidateStatus.Overflow)]
-    [TestCase(false, 0, "eq", 1, 2, "index", ProductCandidateStatus.Unavailable)]
-    [TestCase(false, 0, "eq", 1, 1, "wrong", ProductCandidateStatus.Unavailable)]
+    [TestCase(false, 0, "eq", 1, 1, "index", "Complete")]
+    [TestCase(true, 0, "eq", 1, 1, "index", "Unavailable")]
+    [TestCase(false, 1, "eq", 1, 1, "index", "Unavailable")]
+    [TestCase(false, 0, "gte", 1001, 1, "index", "Overflow")]
+    [TestCase(false, 0, "eq", 1, 2, "index", "Unavailable")]
+    [TestCase(false, 0, "eq", 1, 1, "wrong", "Unavailable")]
     public void CandidateParserRejectsIncompleteOrMismatchedResults(bool timeout, int failed, string relation,
-        int count, int language, string index, ProductCandidateStatus expected)
+        int count, int language, string index, string expected)
     {
         var body = JsonSerializer.Serialize(new
         {
@@ -64,8 +64,8 @@ public sealed class SearchProviderContractTests
             }
         });
         var result = ProductCandidateReader.ParseResponse("index", 1, body);
-        Assert.That(result.Status, Is.EqualTo(expected));
-        Assert.That(result.Hits.Count, Is.EqualTo(expected == ProductCandidateStatus.Complete ? 1 : 0));
+        Assert.That(result.Status.ToString(), Is.EqualTo(expected));
+        Assert.That(result.Hits.Count, Is.EqualTo(expected == "Complete" ? 1 : 0));
     }
 
     [Test]

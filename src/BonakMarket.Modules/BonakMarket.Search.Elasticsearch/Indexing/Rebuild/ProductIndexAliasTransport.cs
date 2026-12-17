@@ -10,9 +10,8 @@ using BonakMarket.Search.Elasticsearch.Services;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
-// Transport primitive only. The future durable lifecycle must serialize every
-// alias mutation (including bootstrap and rollback), prove target freshness and
-// recover ambiguous outcomes before invoking it. No controller or worker calls it.
+// Transport is invoked only after the durable publication dispatch fence.
+// Direct or out-of-band mutations of the managed aliases are unsupported.
 internal sealed class ProductIndexAliasTransport(ElasticsearchConnection connection,
     IConfiguration configuration, SearchBuildStore builds)
 {
@@ -31,30 +30,33 @@ internal sealed class ProductIndexAliasTransport(ElasticsearchConnection connect
         return (active, previous);
     }
 
-    // An existing active alias is required. Bootstrap needs a separate durable
-    // exclusion protocol because add alone has no compare-and-set semantics.
-    // This operation also supports reversal by choosing expectedPrevious as target.
+    // The durable publication intent exclusively serializes bootstrap, promotion
+    // and reversal. No caller may retry this mutation after ambiguous dispatch.
     internal async Task SwitchAsync(ProductIndexGeneration expectedActive,
         ProductIndexGeneration expectedPrevious, ProductIndexGeneration target, CancellationToken ct)
     {
         builds.EnsureClean();
-        ValidateGeneration(expectedActive);
+        if (expectedActive != null)
+            ValidateGeneration(expectedActive);
         ValidateGeneration(target);
         if (expectedPrevious != null)
             ValidateGeneration(expectedPrevious);
-        if (expectedActive.Id == target.Id || expectedActive.Id == expectedPrevious?.Id)
+        if (expectedActive?.Id == target.Id ||
+            (expectedPrevious != null && (expectedActive == null || expectedActive.Id == expectedPrevious.Id)))
             throw new InvalidOperationException("The requested index transition is invalid.");
 
         var before = await ReadAsync(ct);
-        if (before.Active?.Id != expectedActive.Id || before.Previous?.Id != expectedPrevious?.Id)
+        if (before.Active?.Id != expectedActive?.Id || before.Previous?.Id != expectedPrevious?.Id)
             throw new InvalidOperationException("The index alias topology changed.");
 
         // A single request; exact names only. A missing expected removal must
         // fail the entire action list, not leave a multi-target read alias.
-        var actions = expectedPrevious == null
-            ? new object[] { Remove(expectedActive, ActiveAlias), Add(target, ActiveAlias), Add(expectedActive, PreviousAlias) }
-            : new object[] { Remove(expectedActive, ActiveAlias), Remove(expectedPrevious, PreviousAlias),
-                Add(target, ActiveAlias), Add(expectedActive, PreviousAlias) };
+        var actions = expectedActive == null
+            ? new object[] { Add(target, ActiveAlias) }
+            : expectedPrevious == null
+                ? new object[] { Remove(expectedActive, ActiveAlias), Add(target, ActiveAlias), Add(expectedActive, PreviousAlias) }
+                : new object[] { Remove(expectedActive, ActiveAlias), Remove(expectedPrevious, PreviousAlias),
+                    Add(target, ActiveAlias), Add(expectedActive, PreviousAlias) };
 
         var body = JsonSerializer.Serialize(new { actions });
         var response = await SendAsync(Elastic.Transport.HttpMethod.POST,
@@ -66,8 +68,32 @@ internal sealed class ProductIndexAliasTransport(ElasticsearchConnection connect
         // A lost response or failed post-check is ambiguous. Do not retry or
         // automatically reverse: the durable lifecycle must inspect and recover.
         var after = await ReadAsync(ct);
-        if (after.Active?.Id != target.Id || after.Previous?.Id != expectedActive.Id)
+        if (after.Active?.Id != target.Id || after.Previous?.Id != expectedActive?.Id)
             throw new InvalidOperationException("The index alias transition is unconfirmed.");
+    }
+
+    internal async Task RefreshAsync(ProductIndexGeneration generation, CancellationToken ct)
+    {
+        ValidateGeneration(generation);
+        var response = await SendAsync(Elastic.Transport.HttpMethod.POST,
+            $"/{generation.Name}/_refresh?filter_path=_shards", null, ct);
+        if (response.ApiCallDetails?.HasSuccessfulStatusCode != true)
+            throw new InvalidOperationException("The generation refresh could not be verified.");
+
+        try
+        {
+            using var json = JsonDocument.Parse(response.Body);
+            var shards = json.RootElement.GetProperty("_shards");
+            int total = shards.GetProperty("total").GetInt32();
+            if (total <= 0 || shards.GetProperty("failed").GetInt32() != 0 ||
+                shards.GetProperty("successful").GetInt32() != total)
+                throw new InvalidOperationException("The generation refresh was incomplete.");
+        }
+        catch (Exception ex) when (ex is JsonException or System.Collections.Generic.KeyNotFoundException or
+            InvalidOperationException or FormatException or OverflowException)
+        {
+            throw new InvalidOperationException("The generation refresh could not be verified.");
+        }
     }
 
     private async Task<ProductIndexGeneration> ReadTargetAsync(string alias, CancellationToken ct)

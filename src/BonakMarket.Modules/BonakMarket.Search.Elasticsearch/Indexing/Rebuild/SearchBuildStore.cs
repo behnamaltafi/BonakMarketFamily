@@ -332,7 +332,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         EnsureClean();
         // Pause/resume only at a safe boundary, never revoke an in-flight lease.
         int changed = await Builds.Where(x => x.GenerationId == generationId && x.PublicationOperationId == null &&
-                x.ActiveGenerationId != generationId && x.PreviousGenerationId != generationId &&
+                (!paused || (x.ActiveGenerationId != generationId && x.PreviousGenerationId != generationId)) &&
                 (x.State == SearchIndexBuildState.Scanning || x.State == SearchIndexBuildState.ScanComplete) &&
                 (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Paused, paused)

@@ -1,0 +1,159 @@
+using System;
+using System.Data;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using BonakMarket.Core.Data;
+using BonakMarket.Core.Localization;
+using BonakMarket.Data.Caching;
+using BonakMarket.Search.Elasticsearch.Domain;
+using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
+
+namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
+
+// SQL owns the non-expiring operation intent. No ES calls in this store.
+// Once dispatched, an operation can only be confirmed, never blindly replayed.
+internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore builds)
+{
+    internal static bool CanTarget(SearchIndexBuild build, Guid target)
+    {
+        if (build == null || target == Guid.Empty || build.State != SearchIndexBuildState.ScanComplete ||
+            build.Paused || build.PublicationOperationId.HasValue || build.LeaseOwner.HasValue ||
+            build.LeaseUntilUtc.HasValue || build.SourceVersion >= long.MaxValue ||
+            build.SchemaVersion != ProductIndexSchema.Version || target == build.ActiveGenerationId)
+            return false;
+
+        if (build.PreviousGenerationId.HasValue &&
+            (!build.ActiveGenerationId.HasValue || build.ActiveGenerationId == build.PreviousGenerationId))
+            return false;
+
+        // Publish the scanned candidate, or reverse two already-retained roles.
+        // Do not rollback while a third, unpromoted candidate is awaiting publication.
+        return target == build.GenerationId && target != build.PreviousGenerationId ||
+            target == build.PreviousGenerationId &&
+            (build.GenerationId == build.ActiveGenerationId || build.GenerationId == build.PreviousGenerationId);
+    }
+
+    internal async Task<SearchIndexBuild> ReserveAsync(Guid expectedGenerationId, long expectedSourceVersion,
+        Guid target, CancellationToken ct)
+    {
+        builds.EnsureClean();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var build = await builds.ReadAsync(ct);
+        if (!CanTarget(build, target) || build.GenerationId != expectedGenerationId ||
+            build.SourceVersion != expectedSourceVersion)
+            throw new InvalidOperationException("The publication request is stale or ineligible.");
+
+        int[] languages = SearchBuildStore.ReadLanguageSnapshot(build);
+        if (build.LanguageOffset != languages.Length || build.FailureCode != null ||
+            build.Attempt != 0 || await HasPendingAsync(build.IndexNamespace, ct))
+            throw new InvalidOperationException("Index catch-up is incomplete.");
+
+        var published = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(languages.Length + 1).ToArrayAsync(ct);
+        if (!published.SequenceEqual(languages))
+            throw new InvalidOperationException("The published language set changed.");
+
+        var ids = new BuildClaim(build, Guid.Empty).SynchronizationTargets().Select(x => x.Id).ToArray();
+        var rows = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
+            .Where(x => x.IndexNamespace == build.IndexNamespace && ids.Contains(x.GenerationId))
+            .ToArrayAsync(ct);
+        if (rows.Length != ids.Length || rows.Any(x => !x.BaselineComplete ||
+            x.SchemaVersion != ProductIndexSchema.Version || x.LanguageIdsJson != build.LanguageIdsJson ||
+            x.LastAcknowledgedBatchVersion != build.SourceVersion ||
+            !x.LastCompletedSweepStartVersion.HasValue || !x.LastCompletedSweepVersion.HasValue ||
+            x.LastCompletedSweepStartVersion <= build.PublicationEpochVersion ||
+            x.LastCompletedSweepVersion < x.LastCompletedSweepStartVersion ||
+            x.LastCompletedSweepVersion > build.SourceVersion || !x.LastSweepCompletedOnUtc.HasValue) ||
+            rows.Select(x => x.LastCompletedSweepVersion).Distinct().Count() != 1 ||
+            rows.Select(x => x.LastCompletedSweepStartVersion).Distinct().Count() != 1)
+            throw new InvalidOperationException("A complete common reconciliation pass is required.");
+
+        var id = Guid.NewGuid();
+        int changed = await Current(build).Where(x => x.PublicationOperationId == null &&
+                x.LeaseOwner == null && x.LeaseUntilUtc == null && !x.Paused)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.PublicationOperationId, (Guid?)id)
+                .SetProperty(x => x.PublicationTargetGenerationId, (Guid?)target)
+                .SetProperty(x => x.PublicationStartedOnUtc, x => (DateTime?)DateTime.UtcNow)
+                .SetProperty(x => x.PublicationDispatchedOnUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        if (changed != 1)
+            throw new InvalidOperationException("The publication reservation was lost.");
+
+        var reserved = await builds.ReadAsync(ct);
+        await transaction.CommitAsync(ct);
+        return reserved;
+    }
+
+    internal async Task<bool> MarkDispatchedAsync(SearchIndexBuild operation, CancellationToken ct)
+    {
+        builds.EnsureClean();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (await HasPendingAsync(operation.IndexNamespace, ct))
+            return false;
+
+        int changed = await Pending(operation).Where(x => x.PublicationDispatchedOnUtc == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.PublicationDispatchedOnUtc, x => (DateTime?)DateTime.UtcNow)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        if (changed != 1)
+            return false;
+
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+
+    internal async Task<bool> AbandonUndispatchedAsync(SearchIndexBuild operation, CancellationToken ct)
+    {
+        builds.EnsureClean();
+        int changed = await Pending(operation).Where(x => x.PublicationDispatchedOnUtc == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.PublicationOperationId, (Guid?)null)
+                .SetProperty(x => x.PublicationTargetGenerationId, (Guid?)null)
+                .SetProperty(x => x.PublicationStartedOnUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
+
+    internal async Task<bool> ConfirmAsync(SearchIndexBuild operation, CancellationToken ct)
+    {
+        builds.EnsureClean();
+        // Called only after the observed ES pair exactly matches the intended
+        // outcome. The version boundary invalidates earlier sweep evidence.
+        int changed = await Pending(operation).Where(x => x.PublicationDispatchedOnUtc != null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.ActiveGenerationId, operation.PublicationTargetGenerationId)
+                .SetProperty(x => x.PreviousGenerationId, operation.ActiveGenerationId)
+                .SetProperty(x => x.PublicationOperationId, (Guid?)null)
+                .SetProperty(x => x.PublicationTargetGenerationId, (Guid?)null)
+                .SetProperty(x => x.PublicationStartedOnUtc, (DateTime?)null)
+                .SetProperty(x => x.PublicationDispatchedOnUtc, (DateTime?)null)
+                .SetProperty(x => x.PublicationEpochVersion, x => x.SourceVersion + 1)
+                .SetProperty(x => x.SourceVersion, x => x.SourceVersion + 1)
+                .SetProperty(x => x.LastProductId, 0)
+                .SetProperty(x => x.RetainedCursor, 0)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
+
+    private Task<bool> HasPendingAsync(string indexNamespace, CancellationToken ct) =>
+        db.Set<SearchIndexWork>().AsNoTracking().AsNoCaching().AnyAsync(x =>
+            x.IndexNamespace == indexNamespace && x.Revision > x.ProcessedRevision, ct);
+
+    private IQueryable<SearchIndexBuild> Current(SearchIndexBuild build) =>
+        db.Set<SearchIndexBuild>().Where(x => x.IndexNamespace == build.IndexNamespace &&
+            x.GenerationId == build.GenerationId && x.SourceVersion == build.SourceVersion &&
+            x.ActiveGenerationId == build.ActiveGenerationId && x.PreviousGenerationId == build.PreviousGenerationId);
+
+    private IQueryable<SearchIndexBuild> Pending(SearchIndexBuild operation)
+    {
+        if (operation?.PublicationOperationId == null || operation.PublicationTargetGenerationId == null)
+            throw new ArgumentException("A durable publication identity is required.");
+
+        return Current(operation).Where(x => x.PublicationOperationId == operation.PublicationOperationId &&
+            x.PublicationTargetGenerationId == operation.PublicationTargetGenerationId &&
+            x.LeaseOwner == null && x.LeaseUntilUtc == null);
+    }
+}

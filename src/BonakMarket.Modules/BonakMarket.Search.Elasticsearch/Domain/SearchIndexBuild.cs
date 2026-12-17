@@ -35,6 +35,12 @@ public sealed class SearchIndexBuild : BaseEntity
     /// <summary>Time the unresolved publication intent was recorded.</summary>
     public DateTime? PublicationStartedOnUtc { get; set; }
 
+    /// <summary>Database-clock dispatch fence; null means no alias mutation may have been sent.</summary>
+    public DateTime? PublicationDispatchedOnUtc { get; set; }
+
+    /// <summary>Version boundary after the latest confirmed role transition.</summary>
+    public long PublicationEpochVersion { get; set; }
+
     /// <summary>Mapping version of the generation.</summary>
     public int SchemaVersion { get; set; }
 

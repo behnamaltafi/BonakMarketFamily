@@ -181,8 +181,11 @@ Reqnroll suite. No Reqnroll dependency was added. Authentication/credential
 header names are rejected at validation; this is defense in depth, not a
 general-purpose secret detector. Producers must still use data-minimized payloads.
 
-Run targeted tests with:
-`dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj -c Release --filter FullyQualifiedName~BonakMarket.Core.Tests.Messaging`
+Run module-specific tests with:
+`dotnet test test/BonakMarket.Messaging.Tests/BonakMarket.Messaging.Tests.csproj -c Release`
+
+Run the remaining cross-module SQL integration fixture with:
+`dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj -c Release --filter FullyQualifiedName~LocalDeliverySqlServerTests`
 Set BONAKMARKET_MESSAGING_TEST_SQLSERVER for real isolated database scenarios.
 Build, actual FluentMigrator upgrade, full host startup, role/antiforgery
 integration, test coverage measurement and SQL test execution remain

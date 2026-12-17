@@ -1,20 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Search;
-using BonakMarket.Search.Elasticsearch.Configuration;
 using BonakMarket.StorefrontApi.Search;
 
 namespace BonakMarket.Search.Elasticsearch.Search.Storefront;
 
 // The optional integration edge lives here. Storefront does not reference this
 // assembly or the Elastic client and continues to work without the module.
-internal sealed class ElasticsearchStorefrontCandidateSource(ISettingFactory settings,
-    IEnumerable<IActiveProductGenerationSelector> selectors, ProductCandidateReader reader)
-    : IStorefrontProductCandidateSource
+internal sealed class ElasticsearchStorefrontCandidateSource(SearchRoutingPolicyReader policy,
+    IEnumerable<IActiveProductGenerationSelector> selectors, ProductCandidateReader reader,
+    SearchCircuitBreaker circuit) : IStorefrontProductCandidateSource
 {
     internal static readonly TimeSpan TotalBudget = TimeSpan.FromMilliseconds(750);
 
@@ -22,42 +22,71 @@ internal sealed class ElasticsearchStorefrontCandidateSource(ISettingFactory set
         SearchMode mode, bool includeSku, bool includeDescription, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-
-        // No implementation is registered until alias/readiness gates are
-        // completed. In particular, do not even load provider settings or
-        // contact Elasticsearch when there is no published-generation selector.
         var available = selectors.Take(2).ToArray();
         if (available.Length != 1 || available[0] == null)
             return null;
 
+        var request = new ProductCandidateRequest(term, languageId, mode, includeSku, includeDescription,
+            IncludeOtherIdentifiers: false, Autocomplete: false, StoreId: storeId);
+        if (storeId <= 0 || ProductCandidateQuery.TryCreate(request) == null)
+            return null;
+
+        using var admission = circuit.TryEnter();
+        if (admission == null)
+            return null;
+
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TotalBudget);
+        try
+        {
+            if (!await policy.IsEnabledAsync(budget.Token))
+                return null;
 
-        // The native settings loader has no cancellation overload. Await its
-        // completion in this scope rather than abandoning I/O on a disposed
-        // context. Never start provider work after the budget expires.
-        var policy = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
-        ct.ThrowIfCancellationRequested();
-        budget.Token.ThrowIfCancellationRequested();
-        if (!policy.Enabled)
+            var generation = await available[0].TrySelectAsync(languageId, budget.Token);
+            ct.ThrowIfCancellationRequested();
+            budget.Token.ThrowIfCancellationRequested();
+            if (generation == null)
+                return null;
+
+            var result = await reader.ReadAsync(generation, request, budget.Token);
+            ct.ThrowIfCancellationRequested();
+            budget.Token.ThrowIfCancellationRequested();
+
+            if (result.Status == ProductCandidateStatus.Unavailable)
+            {
+                admission.Complete(SearchCircuitOutcome.Failure);
+                return null;
+            }
+
+            // Unsupported requests are neutral. Overflow and a valid empty set
+            // are successful ES responses, but the native adapter still falls back.
+            if (result.Status == ProductCandidateStatus.Unsupported)
+                return null;
+
+            if (result.Status == ProductCandidateStatus.Complete && result.Hits.Count != 0)
+            {
+                if (!await available[0].IsCurrentAsync(generation, budget.Token))
+                    return null;
+                ct.ThrowIfCancellationRequested();
+                budget.Token.ThrowIfCancellationRequested();
+                admission.Complete(SearchCircuitOutcome.Success);
+                return result.Hits.Select(x => new StorefrontSearchCandidate(x.ProductId, (int)x.Score)).ToArray();
+            }
+
+            admission.Complete(SearchCircuitOutcome.Success);
             return null;
-
-        var generation = await available[0].TrySelectAsync(languageId, budget.Token);
-        ct.ThrowIfCancellationRequested();
-        budget.Token.ThrowIfCancellationRequested();
-        if (generation == null)
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            admission.Complete(SearchCircuitOutcome.Failure);
             return null;
-
-        // All three routes use the same candidate policy, including fuzzy
-        // matching. Autocomplete limit/debounce remains in the native facade.
-        var result = await reader.ReadAsync(generation, new ProductCandidateRequest(term, languageId,
-            mode, includeSku, includeDescription, IncludeOtherIdentifiers: false, Autocomplete: false,
-            StoreId: storeId), budget.Token);
-
-        ct.ThrowIfCancellationRequested();
-        budget.Token.ThrowIfCancellationRequested();
-        return result.Status == ProductCandidateStatus.Complete
-            ? result.Hits.Select(x => new StorefrontSearchCandidate(x.ProductId, (int)x.Score)).ToArray()
-            : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or DbException or TimeoutException or
+            InvalidOperationException or ArgumentException)
+        {
+            ct.ThrowIfCancellationRequested();
+            admission.Complete(SearchCircuitOutcome.Failure);
+            return null;
+        }
     }
 }

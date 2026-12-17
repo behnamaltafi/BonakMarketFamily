@@ -42,7 +42,11 @@ internal sealed class Startup : StarterBase
         services.AddScoped<IndexedProductIdReader>();
         services.AddScoped<ProductCandidateReader>();
         services.AddScoped<IStorefrontProductCandidateSource, ElasticsearchStorefrontCandidateSource>();
-        // The active-generation selector is intentionally not registered in phase 9.
+        services.AddSingleton<SearchCircuitBreaker>();
+        services.AddScoped<SearchRoutingPolicyReader>();
+        services.AddScoped<ActiveGenerationReadiness>();
+        services.AddScoped<ActiveProductGenerationSelector>();
+        // Keep the interface unregistered until real-provider and freshness gates pass.
         services.AddScoped<SynonymStore>();
         services.AddScoped<SearchAdminService>();
         services.AddScoped<SearchChangePublisher>();

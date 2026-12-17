@@ -9,6 +9,7 @@ using BonakMarket.Core.Localization;
 using BonakMarket.Data.Caching;
 using BonakMarket.Search.Elasticsearch.Domain;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
+using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
@@ -47,7 +48,7 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
 
         int[] languages = SearchBuildStore.ReadLanguageSnapshot(build);
         if (build.LanguageOffset != languages.Length || build.FailureCode != null ||
-            build.Attempt != 0 || await HasPendingAsync(build.IndexNamespace, ct))
+            build.Attempt != 0 || await SearchBacklogGate.HasUnresolvedAsync(db, build.IndexNamespace, ct))
             throw new InvalidOperationException("Index catch-up is incomplete.");
 
         var published = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
@@ -91,7 +92,7 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
     {
         builds.EnsureClean();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        if (await HasPendingAsync(operation.IndexNamespace, ct))
+        if (await SearchBacklogGate.HasUnresolvedAsync(db, operation.IndexNamespace, ct))
             return false;
 
         var languages = SearchBuildStore.ReadLanguageSnapshot(operation);
@@ -143,10 +144,6 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
                 .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
         return changed == 1;
     }
-
-    private Task<bool> HasPendingAsync(string indexNamespace, CancellationToken ct) =>
-        db.Set<SearchIndexWork>().AsNoTracking().AsNoCaching().AnyAsync(x =>
-            x.IndexNamespace == indexNamespace && x.Revision > x.ProcessedRevision, ct);
 
     private IQueryable<SearchIndexBuild> Current(SearchIndexBuild build) =>
         db.Set<SearchIndexBuild>().Where(x => x.IndexNamespace == build.IndexNamespace &&

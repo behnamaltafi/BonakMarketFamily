@@ -12,7 +12,7 @@ namespace BonakMarket.Search.Elasticsearch.Search.Storefront;
 
 // Same global native Setting keys as SettingFactory. Read only these four
 // booleans with cancellation, no cached fallback or independent settings store.
-internal sealed class SearchRoutingPolicyReader(SmartDbContext db)
+internal sealed class SearchRoutingPolicyReader(IDbContextFactory<SmartDbContext> contexts)
 {
     private static readonly string[] RequiredKeys =
     {
@@ -24,6 +24,13 @@ internal sealed class SearchRoutingPolicyReader(SmartDbContext db)
 
     internal async Task<bool> IsEnabledAsync(CancellationToken ct)
     {
+        if (System.Transactions.Transaction.Current != null)
+            return false;
+
+        await using var db = await contexts.CreateDbContextAsync(ct);
+        if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer")
+            return false;
+
         var rows = await db.Set<Setting>().AsNoTracking().AsNoCaching()
             .Where(x => x.StoreId == 0 && RequiredKeys.Contains(x.Name))
             .Select(x => new { x.Name, x.Value })

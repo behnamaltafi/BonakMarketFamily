@@ -17,13 +17,20 @@ internal sealed class ActiveProductGenerationSelector(ActiveGenerationReadiness 
     {
         if (languageId <= 0)
             return null;
+        return await InspectAsync(languageId, ct);
+    }
+
+    // Explicit admin diagnostic may inspect index evidence with customer routing
+    // disabled. It does not write settings or certify production readiness.
+    internal async Task<ProductIndexGeneration> InspectAsync(int? languageId, CancellationToken ct)
+    {
         var generation = await readiness.ReadAsync(languageId, ct);
         if (generation == null)
             return null;
 
         var client = connection.Client;
         if (client == null)
-            return null;
+            throw new InvalidOperationException("The read connection is unavailable.");
 
         string alias = $"bonak-products-{generation.IndexNamespace}-active";
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);

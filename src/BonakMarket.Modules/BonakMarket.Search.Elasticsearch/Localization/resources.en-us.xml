@@ -100,4 +100,7 @@
     <LocaleResource Name="ConfirmRollback"><Value>Confirm reversal to the previous generation.</Value></LocaleResource>
     <LocaleResource Name="PublishGeneration"><Value>Publish index generation</Value></LocaleResource>
     <LocaleResource Name="RollbackGeneration"><Value>Rollback to previous generation</Value></LocaleResource>
+    <LocaleResource Name="CheckReadiness"><Value>Check index readiness</Value></LocaleResource>
+    <LocaleResource Name="ReadinessBlocked"><Value>Synchronization or alias evidence is insufficient, or the check exceeded its budget.</Value></LocaleResource>
+    <LocaleResource Name="ReadinessEvidenceFound"><Value>Preliminary synchronization and alias evidence is valid. This does not authorize customer search activation.</Value></LocaleResource>
 </Language>

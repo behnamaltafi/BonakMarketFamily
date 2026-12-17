@@ -7,9 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
 using BonakMarket.Data.Caching;
-using BonakMarket.Messaging.Domain;
 using BonakMarket.Search.Elasticsearch.Domain;
-using BonakMarket.Search.Elasticsearch.Indexing.Capture;
+using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
@@ -21,8 +20,8 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
     Microsoft.Extensions.Configuration.IConfiguration configuration)
 {
     // Provisional deployment bounds, not measured freshness guarantees.
-    private static readonly TimeSpan MaxBatchAge = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan MaxCompletedSweepAge = TimeSpan.FromHours(3);
+    private const int MaxBatchAgeMinutes = 2;
+    private const int MaxCompletedSweepAgeHours = 3;
 
     internal async Task<ProductIndexGeneration> ReadAsync(int? languageId, CancellationToken ct)
     {
@@ -51,9 +50,9 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
                 x.BaselineComplete && x.SchemaVersion == ProductIndexSchema.Version &&
                 x.LastAcknowledgedBatchVersion > build.PublicationEpochVersion &&
                 x.LastAcknowledgedBatchVersion <= build.SourceVersion &&
-                x.UpdatedOnUtc >= DateTime.UtcNow.Subtract(MaxBatchAge) &&
+                x.UpdatedOnUtc >= DateTime.UtcNow.AddMinutes(-MaxBatchAgeMinutes) &&
                 x.UpdatedOnUtc <= DateTime.UtcNow &&
-                x.LastSweepCompletedOnUtc >= DateTime.UtcNow.Subtract(MaxCompletedSweepAge) &&
+                x.LastSweepCompletedOnUtc >= DateTime.UtcNow.AddHours(-MaxCompletedSweepAgeHours) &&
                 x.LastSweepCompletedOnUtc <= DateTime.UtcNow &&
                 x.LastCompletedSweepStartVersion > build.PublicationEpochVersion &&
                 x.LastCompletedSweepVersion >= x.LastCompletedSweepStartVersion &&
@@ -73,12 +72,7 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
         // Local delivery changes outbox/inbox atomically and handler completion
         // stages SearchIndexWork in the same transaction. Check all stages, not
         // only the final queue. No payload or exception text is materialized.
-        if (await db.Set<OutboxMessage>().AsNoTracking().AsNoCaching().AnyAsync(x =>
-                x.MessageType == SearchProductsChangedMessage.MessageType && x.Status != OutboxStatus.Published, ct) ||
-            await db.Set<InboxMessage>().AsNoTracking().AsNoCaching().AnyAsync(x =>
-                x.ConsumerName == SearchProductsChangedHandler.ConsumerName && x.Status != InboxStatus.Processed, ct) ||
-            await db.Set<SearchIndexWork>().AsNoTracking().AsNoCaching().AnyAsync(x =>
-                x.IndexNamespace == indexNamespace && x.Revision > x.ProcessedRevision, ct))
+        if (await SearchBacklogGate.HasUnresolvedAsync(db, indexNamespace, ct))
             return null;
 
         await transaction.CommitAsync(ct);

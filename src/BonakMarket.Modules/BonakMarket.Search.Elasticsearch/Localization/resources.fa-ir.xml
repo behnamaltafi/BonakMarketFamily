@@ -100,4 +100,7 @@
     <LocaleResource Name="ConfirmRollback"><Value>بازگشت به نسخه قبلی را تأیید می‌کنم.</Value></LocaleResource>
     <LocaleResource Name="PublishGeneration"><Value>انتشار نسخه ایندکس</Value></LocaleResource>
     <LocaleResource Name="RollbackGeneration"><Value>بازگشت به نسخه قبلی</Value></LocaleResource>
+    <LocaleResource Name="CheckReadiness"><Value>بررسی آمادگی ایندکس</Value></LocaleResource>
+    <LocaleResource Name="ReadinessBlocked"><Value>شواهد همگام‌سازی یا وضعیت Alias کافی نیست، یا بررسی در زمان مجاز تکمیل نشد.</Value></LocaleResource>
+    <LocaleResource Name="ReadinessEvidenceFound"><Value>شواهد اولیه همگام‌سازی و Alias معتبر است. این بررسی مجوز فعال‌سازی جست‌وجوی مشتریان نیست.</Value></LocaleResource>
 </Language>

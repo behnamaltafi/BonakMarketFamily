@@ -11,6 +11,7 @@ using BonakMarket.Search.Elasticsearch.Admin;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 using BonakMarket.Search.Elasticsearch.Models;
 using BonakMarket.Search.Elasticsearch.Search.Synonyms;
+using BonakMarket.Search.Elasticsearch.Search.Storefront;
 using BonakMarket.Search.Elasticsearch.Security;
 using BonakMarket.Web.Controllers;
 
@@ -68,6 +69,33 @@ public sealed class ElasticsearchAdminController(ILifetimeScopeAccessor scopeAcc
             ModelState.AddModelError("", T(Root + "OperationFailed").Value);
             return View(model);
         }
+    }
+
+    /// <summary>Inspect the confirmed alias and synchronization evidence without enabling customer search.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Operate)]
+    public async Task<IActionResult> CheckReadiness(CancellationToken ct)
+    {
+        await using var scope = scopeAccessor.CreateLifetimeScope();
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            var generation = await scope.Resolve<ActiveProductGenerationSelector>().InspectAsync(null, budget.Token);
+            ct.ThrowIfCancellationRequested();
+            budget.Token.ThrowIfCancellationRequested();
+            NotifyInfo(T(Root + (generation == null ? "ReadinessBlocked" : "ReadinessEvidenceFound")).Value);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            NotifyWarning(T(Root + "ReadinessBlocked").Value);
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            ct.ThrowIfCancellationRequested();
+            NotifyWarning(T(Root + "ReadinessBlocked").Value);
+        }
+
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Operate)]

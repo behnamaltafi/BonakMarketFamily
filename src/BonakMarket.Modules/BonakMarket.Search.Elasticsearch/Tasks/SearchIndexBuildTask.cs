@@ -21,6 +21,9 @@ namespace BonakMarket.Search.Elasticsearch.Tasks;
 internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeScopeAccessor scopeAccessor) : ITask
 {
     private const int MaxIncrementalBatchesPerTick = 3;
+    private const int MaxCapturePagesPerTick = 4;
+    private static readonly TimeSpan CaptureSlot = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan MinimumCapturePageBudget = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan IncrementalSlot = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan MinimumAdditionalBatchBudget = TimeSpan.FromSeconds(40);
 
@@ -67,11 +70,21 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
     private async Task CaptureAsync(CancellationToken ct)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        budget.CancelAfter(TimeSpan.FromSeconds(30));
+        budget.CancelAfter(CaptureSlot);
+        long started = Stopwatch.GetTimestamp();
         try
         {
-            await using var scope = scopeAccessor.CreateLifetimeScope();
-            await scope.Resolve<CaptureCoordinator>().RunAsync(budget.Token);
+            for (int page = 0; page < MaxCapturePagesPerTick; page++)
+            {
+                budget.Token.ThrowIfCancellationRequested();
+                if (CaptureSlot - Stopwatch.GetElapsedTime(started) < MinimumCapturePageBudget)
+                    break;
+
+                await using var scope = scopeAccessor.CreateLifetimeScope();
+                bool more = await scope.Resolve<CaptureCoordinator>().RunAsync(budget.Token);
+                if (!more)
+                    break;
+            }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

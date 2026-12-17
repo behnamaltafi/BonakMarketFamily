@@ -16,7 +16,7 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 // and transactions; only trusted model-derived identifiers enter SQL text.
 internal sealed class CaptureSourceReader(SmartDbContext db)
 {
-    internal const int WindowLimit = 500;
+    internal const int PageSize = 500;
     private const int CommandTimeoutSeconds = 10;
 
     internal async Task<CaptureSourceSnapshot> ProbeAsync(CancellationToken ct)
@@ -78,22 +78,32 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
     }
 
     internal async Task<CaptureSourceChange[]> ReadChangesAsync(CaptureSourceTable table,
-        long afterVersion, long throughVersion, int limit, CancellationToken ct)
+        long afterVersion, long throughVersion, long cursorVersion, int cursorRowId, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(afterVersion);
-        ArgumentOutOfRangeException.ThrowIfLessThan(throughVersion, afterVersion);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, WindowLimit + 1);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(throughVersion, afterVersion);
+        if (cursorVersion < afterVersion || cursorVersion > throughVersion ||
+            (cursorVersion == afterVersion ? cursorRowId != 0 : cursorRowId <= 0))
+            throw new ArgumentException("The capture page cursor is invalid.");
         await using var command = CreateCommand();
         AddParameter(command, "@after", afterVersion);
-        AddParameter(command, "@limit", limit);
-        // Do not filter out a later version: any row outside the snapshot is a fault.
+        AddParameter(command, "@limit", PageSize);
+        AddParameter(command, "@through", throughVersion);
+        AddParameter(command, "@cursorVersion", cursorVersion);
+        AddParameter(command, "@cursorId", cursorRowId);
+        // CHANGETABLE coalesces by key. A row whose latest change moves above
+        // the fixed upper boundary is deferred to the next complete window.
         command.CommandText = $"""
             SELECT TOP (@limit) c.{table.KeyColumn}, c.SYS_CHANGE_VERSION, c.SYS_CHANGE_OPERATION
             FROM CHANGETABLE(CHANGES {table.QualifiedName}, @after) AS c
+            WHERE c.SYS_CHANGE_VERSION <= @through
+                AND (c.SYS_CHANGE_VERSION > @cursorVersion OR
+                    (c.SYS_CHANGE_VERSION = @cursorVersion AND c.{table.KeyColumn} > @cursorId))
             ORDER BY c.SYS_CHANGE_VERSION, c.{table.KeyColumn}
             """;
-        var rows = new List<CaptureSourceChange>(limit);
+        var rows = new List<CaptureSourceChange>(PageSize);
+        long previousVersion = cursorVersion;
+        int previousId = cursorRowId;
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -101,9 +111,12 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
             long version = reader.GetInt64(1);
             string operation = reader.GetString(2);
             if (id <= 0 || version <= afterVersion || version > throughVersion ||
+                version < previousVersion || (version == previousVersion && id <= previousId) ||
                 operation is not ("I" or "U" or "D"))
-                throw new InvalidOperationException("The change tracking window is invalid.");
+                throw new InvalidOperationException("The change tracking page is invalid.");
             rows.Add(new(id, version, operation));
+            previousVersion = version;
+            previousId = id;
         }
         return rows.ToArray();
     }

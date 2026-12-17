@@ -25,10 +25,11 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
 
     public ILogger Logger { get; set; } = NullLogger.Instance;
 
-    internal async Task RunAsync(CancellationToken ct)
+    // True means a further bounded page can be attempted in this scheduler slot.
+    internal async Task<bool> RunAsync(CancellationToken ct)
     {
         if (!CaptureConfiguration.TryGetEpoch(configuration, out var epoch))
-            return;
+            return false;
 
         builds.EnsureClean();
         string indexNamespace = configuration["BonakMarket:Search:Elasticsearch:IndexNamespace"];
@@ -41,12 +42,15 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
             var snapshot = await source.ProbeAsync(ct);
             var build = await builds.ReadAsync(ct);
             if (build == null)
-                return;
+                return false;
 
             var checkpoint = await db.Set<SearchCaptureCheckpoint>().AsNoCaching()
                 .SingleOrDefaultAsync(x => x.IndexNamespace == indexNamespace && x.CoverageEpoch == epoch, ct);
-            if (checkpoint?.FailureCode != null)
-                return;
+            // The previous whole-window limit did not stage or advance anything.
+            // It is safe to retry that specific legacy fault from its unchanged
+            // checkpoint after verifying the original epoch/retention/signature.
+            if (checkpoint?.FailureCode != null && checkpoint.FailureCode != "source_window_overflow")
+                return false;
 
             if (snapshot == null)
             {
@@ -55,7 +59,7 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
                     Fault(checkpoint, "source_capability_unavailable");
                     await SaveAsync();
                 }
-                return;
+                return false;
             }
 
             if (checkpoint == null)
@@ -80,6 +84,10 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
             {
                 Fault(checkpoint, "source_boundary_invalid");
             }
+            else if (!CaptureWindow.IsValid(checkpoint, snapshot.CurrentVersion))
+            {
+                Fault(checkpoint, "source_window_invalid");
+            }
             else if (!checkpoint.BootstrapComplete)
             {
                 if (checkpoint.CapturedThroughVersion != snapshot.CurrentVersion)
@@ -87,17 +95,24 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
                 else
                     await BootstrapAsync(checkpoint, build.SourceVersion, ct);
             }
-            else if (checkpoint.CapturedThroughVersion != snapshot.CurrentVersion)
+            else if (checkpoint.WindowThroughVersion.HasValue ||
+                checkpoint.CapturedThroughVersion != snapshot.CurrentVersion)
             {
-                await CaptureAsync(checkpoint, snapshot, build.SourceVersion, ct);
+                checkpoint.FailureCode = null;
+                if (!checkpoint.WindowThroughVersion.HasValue)
+                    CaptureWindow.Open(checkpoint, snapshot.CurrentVersion);
+
+                await CapturePageAsync(checkpoint, build.SourceVersion, ct);
             }
             else
             {
                 // Idle source is already covered; no unnecessary writes.
-                return;
+                return false;
             }
 
             await SaveAsync();
+            return checkpoint.FailureCode == null &&
+                (!checkpoint.BootstrapComplete || checkpoint.WindowThroughVersion.HasValue);
         }
         finally
         {
@@ -157,85 +172,75 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
         checkpoint.UpdatedOnUtc = DateTime.UtcNow;
     }
 
-    private async Task CaptureAsync(SearchCaptureCheckpoint checkpoint, CaptureSourceSnapshot snapshot,
-        long sourceVersion, CancellationToken ct)
+    private async Task CapturePageAsync(SearchCaptureCheckpoint checkpoint, long sourceVersion, CancellationToken ct)
     {
-        // Read the whole capped window before mutating anything. Never advance
-        // a version while same-version keys in any table remain unenumerated.
-        var changes = new Dictionary<CaptureSourceKind, CaptureSourceChange[]>();
-        int total = 0;
-        foreach (var table in CaptureSourceModel.GetTables(db))
-        {
-            var rows = await source.ReadChangesAsync(table, checkpoint.CapturedThroughVersion,
-                snapshot.CurrentVersion, CaptureSourceReader.WindowLimit - total + 1, ct);
-            total += rows.Length;
-            if (total > CaptureSourceReader.WindowLimit)
-            {
-                Fault(checkpoint, "source_window_overflow");
-                return;
-            }
-            changes.Add(table.Kind, rows);
-        }
+        var table = CaptureSourceModel.GetTables(db)[checkpoint.WindowSourceKind];
+        var rows = await source.ReadChangesAsync(table, checkpoint.CapturedThroughVersion,
+            checkpoint.WindowThroughVersion.Value, checkpoint.WindowCursorVersion,
+            checkpoint.WindowCursorRowId, ct);
+        if (rows.Length > CaptureSourceReader.PageSize ||
+            rows.Select(x => x.RowId).Distinct().Count() != rows.Length)
+            throw new InvalidOperationException("The change tracking page is invalid.");
 
-        var dirty = new HashSet<int>();
-        bool requireSweep = false;
-        foreach (var (kind, rows) in changes)
+        if (rows.Length != 0)
         {
-            if (rows.Length == 0)
-                continue;
-
-            int[] ids = rows.Select(x => x.RowId).Distinct().OrderBy(x => x).ToArray();
-            if (kind == CaptureSourceKind.Product)
-            {
+            int[] ids = rows.Select(x => x.RowId).OrderBy(x => x).ToArray();
+            var dirty = new HashSet<int>();
+            if (table.Kind == CaptureSourceKind.Product)
                 dirty.UnionWith(ids);
-                continue;
-            }
+            else
+                await StageReferencesAsync(checkpoint, table.Kind, ids, dirty, ct);
 
-            // CT coalesces intermediate changes. Even old + final owners may
-            // omit an intermediate owner observed by a concurrent index writer.
-            // Require a full later sweep for every related-table change window.
-            requireSweep = true;
-            var existing = await db.Set<SearchReferenceOwner>().AsNoCaching()
-                .Where(x => x.IndexNamespace == checkpoint.IndexNamespace && x.CoverageEpoch == checkpoint.CoverageEpoch &&
-                    x.SourceKind == (int)kind && ids.Contains(x.SourceRowId)).ToArrayAsync(ct);
-            var current = await references.ReadCurrentAsync(kind, ids, ct);
-            if (current.Any(x => x.ProductId <= 0 || !ids.Contains(x.RowId)) ||
-                existing.Any(x => x.ProductId <= 0))
-                throw new InvalidOperationException("The reference ownership state is invalid.");
-
-            // Missing eligible prior owner is expected for unrelated rows or
-            // a new reference: the complete stable map plus the mandatory full
-            // sweep covers a coalesced or transient ownership change.
-            var oldById = existing.ToDictionary(x => x.SourceRowId);
-            var newById = current.ToDictionary(x => x.RowId);
-            foreach (int id in ids)
-            {
-                oldById.TryGetValue(id, out var old);
-                newById.TryGetValue(id, out var next);
-                if (old != null)
-                    dirty.Add(old.ProductId);
-                if (next != null)
-                    dirty.Add(next.ProductId);
-
-                if (old == null && next != null)
-                    db.Set<SearchReferenceOwner>().Add(CreateOwner(checkpoint, kind, next));
-                else if (old != null && next == null)
-                    db.Set<SearchReferenceOwner>().Remove(old);
-                else if (old != null)
-                    old.ProductId = next.ProductId;
-            }
+            // Two owners per changed row, up to 1,000 unique product IDs.
+            foreach (var batch in dirty.OrderBy(x => x).Chunk(500))
+                await work.MarkDirtyAsync(batch, ct);
         }
 
-        // Two owners per changed row, so up to 1,000 unique product IDs; use
-        // the existing queue's own 500-ID guard and a single SQL transaction.
-        foreach (var batch in dirty.OrderBy(x => x).Chunk(500))
-            await work.MarkDirtyAsync(batch, ct);
-
-        if (requireSweep)
+        if (rows.Length == CaptureSourceReader.PageSize)
+        {
+            CaptureWindow.Advance(checkpoint, rows[^1]);
+        }
+        else if (CaptureWindow.FinishSource(checkpoint))
+        {
+            // A paged CT window is not a historical snapshot. A transient
+            // insert/delete can disappear from CHANGETABLE, even in an empty
+            // window. The ES worker may have observed it between pages.
+            // Require a later complete sweep for every closed window.
             checkpoint.RequiredSweepAfterVersion = Math.Max(checkpoint.RequiredSweepAfterVersion, sourceVersion);
+        }
 
-        checkpoint.CapturedThroughVersion = snapshot.CurrentVersion;
         checkpoint.UpdatedOnUtc = DateTime.UtcNow;
+    }
+
+    private async Task StageReferencesAsync(SearchCaptureCheckpoint checkpoint, CaptureSourceKind kind,
+        int[] ids, HashSet<int> dirty, CancellationToken ct)
+    {
+        var existing = await db.Set<SearchReferenceOwner>().AsNoCaching()
+            .Where(x => x.IndexNamespace == checkpoint.IndexNamespace && x.CoverageEpoch == checkpoint.CoverageEpoch &&
+                x.SourceKind == (int)kind && ids.Contains(x.SourceRowId)).ToArrayAsync(ct);
+        var current = await references.ReadCurrentAsync(kind, ids, ct);
+        if (current.Any(x => x.ProductId <= 0 || !ids.Contains(x.RowId)) ||
+            existing.Any(x => x.ProductId <= 0))
+            throw new InvalidOperationException("The reference ownership state is invalid.");
+
+        var oldById = existing.ToDictionary(x => x.SourceRowId);
+        var newById = current.ToDictionary(x => x.RowId);
+        foreach (int id in ids)
+        {
+            oldById.TryGetValue(id, out var old);
+            newById.TryGetValue(id, out var next);
+            if (old != null)
+                dirty.Add(old.ProductId);
+            if (next != null)
+                dirty.Add(next.ProductId);
+
+            if (old == null && next != null)
+                db.Set<SearchReferenceOwner>().Add(CreateOwner(checkpoint, kind, next));
+            else if (old != null && next == null)
+                db.Set<SearchReferenceOwner>().Remove(old);
+            else if (old != null)
+                old.ProductId = next.ProductId;
+        }
     }
 
     private static SearchReferenceOwner CreateOwner(SearchCaptureCheckpoint checkpoint,

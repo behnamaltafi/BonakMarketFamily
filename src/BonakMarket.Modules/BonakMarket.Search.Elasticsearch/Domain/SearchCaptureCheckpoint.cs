@@ -39,6 +39,18 @@ public sealed class SearchCaptureCheckpoint : BaseEntity
     /// <summary>Existing external version boundary after which a full reconciliation must start.</summary>
     public long RequiredSweepAfterVersion { get; set; }
 
+    /// <summary>Fixed upper source version while a multi-page capture window is open.</summary>
+    public long? WindowThroughVersion { get; set; }
+
+    /// <summary>Zero-based source kind currently being enumerated.</summary>
+    public int WindowSourceKind { get; set; }
+
+    /// <summary>Last durably staged change version within the current source kind.</summary>
+    public long WindowCursorVersion { get; set; }
+
+    /// <summary>Last durably staged source primary key at the cursor version.</summary>
+    public int WindowCursorRowId { get; set; }
+
     /// <summary>Sanitized terminal coverage failure; a new epoch is required for recovery.</summary>
     [MaxLength(80)]
     public string FailureCode { get; set; }

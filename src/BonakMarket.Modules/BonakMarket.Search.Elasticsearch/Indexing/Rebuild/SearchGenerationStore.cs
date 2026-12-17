@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,25 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
         row.UpdatedOnUtc = DateTime.UtcNow;
     }
 
+    // Verify retained metadata before any external writes. Legacy inactive
+    // builds can be adopted at acknowledgement; published roles cannot.
+    internal async Task ValidateTargetsAsync(BuildClaim claim, CancellationToken ct)
+    {
+        var ids = claim.SynchronizationTargets().Select(x => x.Id).ToArray();
+        var rows = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
+            .Where(x => x.IndexNamespace == claim.Build.IndexNamespace && ids.Contains(x.GenerationId))
+            .ToArrayAsync(ct);
+        var byId = rows.ToDictionary(x => x.GenerationId);
+
+        foreach (var id in ids)
+        {
+            if (byId.TryGetValue(id, out var row))
+                ValidateTarget(claim.Build, row);
+            else if (IsRetained(claim.Build, id) || id != claim.Build.GenerationId)
+                throw new InvalidOperationException("A retained generation is missing its metadata.");
+        }
+    }
+
     internal async Task StageBatchAsync(BuildClaim claim, bool hasReconciliationPage,
         bool reconciliationExhausted, CancellationToken ct)
     {
@@ -35,7 +55,31 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
             (reconciliationExhausted && !hasReconciliationPage))
             throw new InvalidOperationException("The generation acknowledgement is invalid.");
 
-        var row = await ReadOrStageAsync(build, ct);
+        RequireTransaction();
+        var ids = claim.SynchronizationTargets().Select(x => x.Id).ToArray();
+        var rows = await db.Set<SearchIndexGeneration>().AsNoCaching()
+            .Where(x => x.IndexNamespace == build.IndexNamespace && ids.Contains(x.GenerationId))
+            .ToArrayAsync(ct);
+        var byId = rows.ToDictionary(x => x.GenerationId);
+
+        foreach (var id in ids)
+        {
+            if (!byId.TryGetValue(id, out var row))
+            {
+                if (IsRetained(build, id) || id != build.GenerationId)
+                    throw new InvalidOperationException("A retained generation is missing its metadata.");
+                row = CreateMetadata(build);
+                db.Set<SearchIndexGeneration>().Add(row);
+            }
+
+            ValidateTarget(build, row);
+            RecordBatch(build, row, hasReconciliationPage, reconciliationExhausted);
+        }
+    }
+
+    private static void RecordBatch(SearchIndexBuild build, SearchIndexGeneration row,
+        bool hasReconciliationPage, bool reconciliationExhausted)
+    {
         if (build.SourceVersion <= row.LastAcknowledgedBatchVersion)
             throw new InvalidOperationException("The generation acknowledgement version did not advance.");
 
@@ -61,6 +105,20 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
             row.LastSweepCompletedOnUtc = row.UpdatedOnUtc;
         }
         row.SweepStartVersion = null;
+    }
+
+    private static bool IsRetained(SearchIndexBuild build, Guid id) =>
+        id == build.ActiveGenerationId || id == build.PreviousGenerationId;
+
+    private static void ValidateTarget(SearchIndexBuild build, SearchIndexGeneration row)
+    {
+        // Until a schema/language migration protocol exists, all write targets
+        // must share the current mapping and exactly the same language snapshot.
+        if (row.SchemaVersion != ProductIndexSchema.Version ||
+            !string.Equals(row.LanguageIdsJson, build.LanguageIdsJson, StringComparison.Ordinal) ||
+            (IsRetained(build, row.GenerationId) && !row.BaselineComplete) ||
+            row.LastAcknowledgedBatchVersion >= build.SourceVersion)
+            throw new InvalidOperationException("The index synchronization target is incompatible.");
     }
 
     private async Task<SearchIndexGeneration> ReadOrStageAsync(SearchIndexBuild build, CancellationToken ct)

@@ -28,7 +28,7 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
         ArgumentOutOfRangeException.ThrowIfNegative(afterProductId);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(afterProductId, highWaterProductId);
 
-        var (documents, result) = await ExecuteAsync(generation, token =>
+        var (documents, result) = await ExecuteAsync(new[] { generation }, token =>
             projection.ReadPageAsync(languageId, afterProductId, highWaterProductId, batchSize, sourceVersion, token), claim, SearchIndexBuildState.Scanning, ct);
 
         if (documents.Count == 0)
@@ -47,23 +47,25 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
         IReadOnlyList<int> productIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(claim);
-        var (_, result) = await ExecuteAsync(claim.Generation, token =>
+        var (_, result) = await ExecuteAsync(claim.SynchronizationTargets(), token =>
             projection.ReadChangesAsync(languageId, productIds, claim.Build.SourceVersion, token),
             claim, SearchIndexBuildState.ScanComplete, ct);
         return result;
     }
 
     private async Task<(IReadOnlyList<ProductIndexDocument> Documents, BulkWriteResult Result)> ExecuteAsync(
-        ProductIndexGeneration generation,
+        IReadOnlyList<ProductIndexGeneration> generations,
         Func<CancellationToken, Task<IReadOnlyList<ProductIndexDocument>>> read, BuildClaim claim,
         SearchIndexBuildState state, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(generation);
+        ArgumentNullException.ThrowIfNull(generations);
+        if (generations.Count is < 1 or > 3)
+            throw new InvalidOperationException("The index write target count is invalid.");
         ct.ThrowIfCancellationRequested();
 
         // The native default lock is process-local, not a distributed fence.
         // The SQL build lease is the cross-instance fence for both indexing paths.
-        await using var handle = await locks.GetLock("BonakMarket:Search:Build:" + generation.IndexNamespace)
+        await using var handle = await locks.GetLock("BonakMarket:Search:Build:" + claim.Build.IndexNamespace)
             .AcquireAsync(TimeSpan.Zero, ct);
 
         if (db.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null ||
@@ -83,10 +85,18 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
             await transaction.CommitAsync(ct);
         }
 
-        ct.ThrowIfCancellationRequested();
-        if (!await store.IsOwnedAsync(claim, state, ct))
-            throw new InvalidOperationException("The index page lease was lost.");
-        var result = await writer.WriteAsync(generation, documents, ct);
+        // Reuse the exact same committed projection and external version for
+        // all independent indexes. Never acknowledge a partially written cohort.
+        BulkWriteResult result = null;
+        foreach (var generation in generations)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!await store.IsOwnedAsync(claim, state, ct))
+                throw new InvalidOperationException("The index page lease was lost.");
+            result = await writer.WriteAsync(generation, documents, ct);
+            if (!result.IsComplete(documents.Count))
+                return (documents, result);
+        }
         return (documents, result);
     }
 }

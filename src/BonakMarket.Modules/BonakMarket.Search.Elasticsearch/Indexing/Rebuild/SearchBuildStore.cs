@@ -257,7 +257,8 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
     internal IQueryable<SearchIndexBuild> Owned(BuildClaim claim, SearchIndexBuildState state) =>
         Builds.Where(x => x.GenerationId == claim.Build.GenerationId && x.SchemaVersion == ProductIndexSchema.Version &&
             x.State == state && x.PublicationOperationId == null && x.LeaseOwner == claim.Owner && x.LeaseUntilUtc > DateTime.UtcNow &&
-            x.SourceVersion == claim.Build.SourceVersion);
+            x.SourceVersion == claim.Build.SourceVersion && x.ActiveGenerationId == claim.Build.ActiveGenerationId &&
+            x.PreviousGenerationId == claim.Build.PreviousGenerationId);
 
     internal void EnsureClean()
     {

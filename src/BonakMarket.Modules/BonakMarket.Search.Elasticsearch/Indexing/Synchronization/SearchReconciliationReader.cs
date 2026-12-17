@@ -31,14 +31,21 @@ internal sealed class SearchReconciliationReader(SmartDbContext db, SearchBuildS
             .Select(x => x.Id).Take(BatchSize).ToArrayAsync(ct);
 
         // No SQL transaction is open during the external enumeration.
-        var indexIds = await indexed.ReadNextAsync(claim.Generation, cursor, BatchSize, ct);
+        // Include deleted-from-SQL identities from every retained generation.
+        var idsAcrossTargets = sqlIds;
+        foreach (var generation in claim.SynchronizationTargets())
+        {
+            var indexIds = await indexed.ReadNextAsync(generation, cursor, BatchSize, ct);
+            idsAcrossTargets = idsAcrossTargets.Concat(indexIds).Distinct().OrderBy(x => x)
+                .Take(BatchSize).ToArray();
+        }
         ct.ThrowIfCancellationRequested();
         if (!await builds.IsOwnedAsync(claim, SearchIndexBuildState.ScanComplete, ct))
             throw new InvalidOperationException("The reconciliation lease was lost.");
 
         // Each source returns its first N distinct ordered keys. The first N of
         // their union cannot skip a key visible in either source at read time.
-        var ids = sqlIds.Concat(indexIds).Distinct().OrderBy(x => x).Take(BatchSize).ToArray();
-        return new SearchReconciliationPage(ids, ids.Length == 0 ? 0 : ids[^1]);
+        return new SearchReconciliationPage(idsAcrossTargets,
+            idsAcrossTargets.Length == 0 ? 0 : idsAcrossTargets[^1]);
     }
 }

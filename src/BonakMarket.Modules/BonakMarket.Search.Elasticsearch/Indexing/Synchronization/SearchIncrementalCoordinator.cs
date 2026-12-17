@@ -6,10 +6,11 @@ using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
-// Only catch up an inactive, fully scanned generation. Capture and reconciliation
-// must be proven independently before any generation can become search-ready.
+// Catch up a fully scanned coordinator and every explicitly retained generation.
+// Capture and reconciliation must be proven before any generation is search-ready.
 internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
-    SearchIncrementalStore work, ProductIndexPageRunner runner, SearchReconciliationReader reconciliation)
+    SearchIncrementalStore work, ProductIndexPageRunner runner, SearchReconciliationReader reconciliation,
+    SearchGenerationStore generations)
 {
     internal async Task<bool> RunNextBatchAsync(bool reconcile, CancellationToken ct)
     {
@@ -25,6 +26,8 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
             var languages = SearchBuildStore.ReadLanguageSnapshot(claim.Build);
             if (claim.Build.LanguageOffset != languages.Length)
                 throw new InvalidOperationException("The baseline scan is not complete.");
+
+            await generations.ValidateTargetsAsync(claim, budget.Token);
 
             // Process dirty and sweep IDs together so an overlap is written only once
             // per language with this strict external version. Both use the same lease.
@@ -54,7 +57,7 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
         catch
         {
             await builds.FailChangesAsync(claim, ct);
-            throw new InvalidOperationException("The inactive index change batch failed.");
+            throw new InvalidOperationException("The index change batch failed.");
         }
     }
 }

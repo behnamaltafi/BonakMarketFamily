@@ -6,7 +6,7 @@ using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
-// Catch up a fully scanned coordinator and every explicitly retained generation.
+// Catch up retained generations independently of an unfinished baseline.
 // Capture and reconciliation must be proven before any generation is search-ready.
 internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
     SearchIncrementalStore work, ProductIndexPageRunner runner, SearchReconciliationReader reconciliation,
@@ -24,7 +24,7 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
         {
             var captured = await work.ReadPendingAsync(claim, budget.Token);
             var languages = SearchBuildStore.ReadLanguageSnapshot(claim.Build);
-            if (claim.Build.LanguageOffset != languages.Length)
+            if (!claim.RetainedOnly && claim.Build.LanguageOffset != languages.Length)
                 throw new InvalidOperationException("The baseline scan is not complete.");
 
             await generations.ValidateTargetsAsync(claim, budget.Token);

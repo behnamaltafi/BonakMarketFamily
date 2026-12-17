@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Data;
 using BonakMarket.Data.Caching;
-using BonakMarket.Search.Elasticsearch.Domain;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
@@ -21,10 +20,10 @@ internal sealed class SearchReconciliationReader(SmartDbContext db, SearchBuildS
     internal async Task<SearchReconciliationPage> ReadNextAsync(BuildClaim claim, CancellationToken ct)
     {
         builds.EnsureClean();
-        if (!await builds.IsOwnedAsync(claim, SearchIndexBuildState.ScanComplete, ct))
+        if (!await builds.IsOwnedAsync(claim, claim.Build.State, ct))
             throw new InvalidOperationException("The reconciliation lease was lost.");
 
-        int cursor = claim.Build.LastProductId;
+        int cursor = claim.ReconciliationCursor;
         ArgumentOutOfRangeException.ThrowIfNegative(cursor);
         var sqlIds = await db.Set<Product>().AsNoTracking().AsNoCaching().ApplyStandardFilter()
             .Where(x => !x.Deleted && x.Id > cursor).OrderBy(x => x.Id)
@@ -40,7 +39,7 @@ internal sealed class SearchReconciliationReader(SmartDbContext db, SearchBuildS
                 .Take(BatchSize).ToArray();
         }
         ct.ThrowIfCancellationRequested();
-        if (!await builds.IsOwnedAsync(claim, SearchIndexBuildState.ScanComplete, ct))
+        if (!await builds.IsOwnedAsync(claim, claim.Build.State, ct))
             throw new InvalidOperationException("The reconciliation lease was lost.");
 
         // Each source returns its first N distinct ordered keys. The first N of

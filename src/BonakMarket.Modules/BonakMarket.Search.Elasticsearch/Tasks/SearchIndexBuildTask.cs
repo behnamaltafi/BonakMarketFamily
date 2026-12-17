@@ -20,13 +20,19 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
             return;
         // The scheduler virtualizes a request customer/store and may track entities.
         // Use a separate native lifetime scope for the clean indexing unit of work.
-        await using var scope = scopeAccessor.CreateLifetimeScope();
-        if (policy.BuildProcessingEnabled &&
-            await scope.Resolve<SearchBuildCoordinator>().RunNextPageAsync(cancelToken))
-            return;
-
+        // Give retained updates the first bounded slot on every tick; a
+        // successful baseline page must not starve the incremental worker.
         if (policy.IncrementalProcessingEnabled)
+        {
+            await using var scope = scopeAccessor.CreateLifetimeScope();
             await scope.Resolve<SearchIncrementalCoordinator>().RunNextBatchAsync(policy.ReconciliationEnabled, cancelToken);
+        }
+
+        if (policy.BuildProcessingEnabled)
+        {
+            await using var scope = scopeAccessor.CreateLifetimeScope();
+            await scope.Resolve<SearchBuildCoordinator>().RunNextPageAsync(cancelToken);
+        }
     }
 
     internal static async Task EnsureRegisteredAsync(ITaskStore store)

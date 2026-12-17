@@ -85,8 +85,42 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
     internal Task<BuildClaim> TryClaimPageAsync(CancellationToken ct) =>
         TryClaimAsync(SearchIndexBuildState.Scanning, false, ct);
 
-    internal Task<BuildClaim> TryClaimChangesAsync(bool reconcile, CancellationToken ct) =>
-        TryClaimAsync(SearchIndexBuildState.ScanComplete, reconcile, ct);
+    internal async Task<BuildClaim> TryClaimChangesAsync(bool reconcile, CancellationToken ct)
+    {
+        var claim = await TryClaimAsync(SearchIndexBuildState.ScanComplete, reconcile, ct);
+        return claim ?? await TryClaimRetainedAsync(reconcile, ct);
+    }
+
+    private async Task<BuildClaim> TryClaimRetainedAsync(bool reconcile, CancellationToken ct)
+    {
+        EnsureClean();
+        var owner = Guid.NewGuid();
+        var eligible = Builds.Where(x => x.State != SearchIndexBuildState.ScanComplete &&
+            x.ActiveGenerationId != null && x.PublicationOperationId == null);
+        if (!reconcile)
+        {
+            eligible = eligible.Where(x => db.Set<SearchIndexWork>().Any(w =>
+                w.IndexNamespace == x.IndexNamespace && w.Revision > w.ProcessedRevision));
+        }
+
+        // Retained synchronization must not inherit candidate pause or failures.
+        // Retry with a capped backoff rather than permanently stopping active updates.
+        int changed = await eligible.Where(x => x.SchemaVersion == ProductIndexSchema.Version &&
+                x.SourceVersion < long.MaxValue &&
+                (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow) &&
+                (x.RetainedNextRetryUtc == null || x.RetainedNextRetryUtc <= DateTime.UtcNow))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.LeaseOwner, (Guid?)owner)
+                .SetProperty(x => x.LeaseUntilUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(LeaseSeconds))
+                .SetProperty(x => x.SourceVersion, x => x.SourceVersion + 1)
+                .SetProperty(x => x.RetainedAttempt, x => x.RetainedAttempt < MaxAttempts ? x.RetainedAttempt + 1 : MaxAttempts)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        if (changed != 1)
+            return null;
+
+        var build = await Builds.AsNoTracking().AsNoCaching().SingleOrDefaultAsync(x => x.LeaseOwner == owner, ct);
+        return build == null ? null : new BuildClaim(build, owner);
+    }
 
     private async Task<BuildClaim> TryClaimAsync(SearchIndexBuildState state, bool reconcile, CancellationToken ct)
     {
@@ -187,7 +221,21 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         FailAsync(claim, SearchIndexBuildState.Scanning, "index_page_failed", ct);
 
     internal Task<bool> FailChangesAsync(BuildClaim claim, CancellationToken ct) =>
-        FailAsync(claim, SearchIndexBuildState.ScanComplete, "index_changes_failed", ct);
+        claim.RetainedOnly ? FailRetainedAsync(claim, ct) :
+            FailAsync(claim, SearchIndexBuildState.ScanComplete, "index_changes_failed", ct);
+
+    private async Task<bool> FailRetainedAsync(BuildClaim claim, CancellationToken ct)
+    {
+        EnsureClean();
+        int delay = Math.Min(300, 15 * (1 << Math.Clamp(claim.Build.RetainedAttempt - 1, 0, 4)));
+        int changed = await Owned(claim, claim.Build.State)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.RetainedNextRetryUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(delay))
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
 
     private async Task<bool> FailAsync(BuildClaim claim, SearchIndexBuildState state, string failureCode, CancellationToken ct)
     {

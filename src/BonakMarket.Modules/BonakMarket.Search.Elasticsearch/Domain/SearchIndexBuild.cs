@@ -54,6 +54,15 @@ public sealed class SearchIndexBuild : BaseEntity
     /// <summary>Last acknowledged baseline product ID; after ScanComplete, the reconciliation keyset cursor.</summary>
     public int LastProductId { get; set; }
 
+    /// <summary>Independent reconciliation cursor for retained generations during replacement.</summary>
+    public int RetainedCursor { get; set; }
+
+    /// <summary>Saturating retry counter for retained-generation synchronization.</summary>
+    public int RetainedAttempt { get; set; }
+
+    /// <summary>Database-clock backoff for retained synchronization, independent of baseline pause.</summary>
+    public DateTime? RetainedNextRetryUtc { get; set; }
+
     /// <summary>Number of acknowledged baseline documents.</summary>
     public long AcknowledgedDocuments { get; set; }
 

@@ -22,7 +22,7 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
     internal async Task<DirtyProductRevision[]> ReadPendingAsync(BuildClaim claim, CancellationToken ct)
     {
         builds.EnsureClean();
-        if (!await builds.IsOwnedAsync(claim, SearchIndexBuildState.ScanComplete, ct))
+        if (!await builds.IsOwnedAsync(claim, claim.Build.State, ct))
             throw new InvalidOperationException("The index change lease was lost.");
 
         return await db.Set<SearchIndexWork>().AsNoTracking().AsNoCaching()
@@ -41,7 +41,7 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
             captured.Select(x => x.ProductId).Distinct().Count() != captured.Count)
             throw new ArgumentException("Invalid dirty product batch.", nameof(captured));
         if (page != null && (page.ProductIds.Length > SearchReconciliationReader.BatchSize ||
-            page.ProductIds.Any(x => x <= claim.Build.LastProductId) ||
+            page.ProductIds.Any(x => x <= claim.ReconciliationCursor) ||
             !page.ProductIds.SequenceEqual(page.ProductIds.Distinct().OrderBy(x => x)) ||
             page.NextCursor != (page.ProductIds.Length == 0 ? 0 : page.ProductIds[^1])))
             throw new ArgumentException("Invalid reconciliation page.", nameof(page));
@@ -51,7 +51,7 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
-            if (!await builds.IsOwnedAsync(claim, SearchIndexBuildState.ScanComplete, ct))
+            if (!await builds.IsOwnedAsync(claim, claim.Build.State, ct))
                 return false;
 
             var languages = SearchBuildStore.ReadLanguageSnapshot(claim.Build);
@@ -76,7 +76,6 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
 
                     row.ProcessedRevision = item.Revision;
                 }
-
             }
 
             await generations.StageBatchAsync(claim, page != null, page?.ProductIds.Length == 0, ct);
@@ -84,9 +83,17 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
 
             // Recheck the database-clock lease after the revision writes; a lost lease
             // rolls back all acknowledgements, including the previous SaveChanges.
-            int nextCursor = page?.NextCursor ?? claim.Build.LastProductId;
-            int changed = await builds.Owned(claim, SearchIndexBuildState.ScanComplete)
-                .ExecuteUpdateAsync(s => s
+            int nextCursor = page?.NextCursor ?? claim.ReconciliationCursor;
+            var owned = builds.Owned(claim, claim.Build.State);
+            int changed = claim.RetainedOnly
+                ? await owned.ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.RetainedCursor, nextCursor)
+                    .SetProperty(x => x.RetainedAttempt, 0)
+                    .SetProperty(x => x.RetainedNextRetryUtc, (DateTime?)null)
+                    .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                    .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                    .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct)
+                : await owned.ExecuteUpdateAsync(s => s
                     .SetProperty(x => x.LastProductId, nextCursor)
                     .SetProperty(x => x.Attempt, 0)
                     .SetProperty(x => x.NextRetryUtc, (DateTime?)null)

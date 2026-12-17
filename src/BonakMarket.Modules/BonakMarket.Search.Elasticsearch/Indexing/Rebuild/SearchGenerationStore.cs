@@ -50,8 +50,8 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
         bool reconciliationExhausted, CancellationToken ct)
     {
         var build = claim.Build;
-        if (build.State != SearchIndexBuildState.ScanComplete ||
-            build.LanguageOffset != SearchBuildStore.ReadLanguageSnapshot(build).Length ||
+        if ((!claim.RetainedOnly && build.LanguageOffset != SearchBuildStore.ReadLanguageSnapshot(build).Length) ||
+            (claim.RetainedOnly && !build.ActiveGenerationId.HasValue) ||
             (reconciliationExhausted && !hasReconciliationPage))
             throw new InvalidOperationException("The generation acknowledgement is invalid.");
 
@@ -73,13 +73,14 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
             }
 
             ValidateTarget(build, row);
-            RecordBatch(build, row, hasReconciliationPage, reconciliationExhausted);
+            RecordBatch(claim, row, hasReconciliationPage, reconciliationExhausted);
         }
     }
 
-    private static void RecordBatch(SearchIndexBuild build, SearchIndexGeneration row,
+    private static void RecordBatch(BuildClaim claim, SearchIndexGeneration row,
         bool hasReconciliationPage, bool reconciliationExhausted)
     {
+        var build = claim.Build;
         if (build.SourceVersion <= row.LastAcknowledgedBatchVersion)
             throw new InvalidOperationException("The generation acknowledgement version did not advance.");
 
@@ -92,7 +93,7 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
         if (!hasReconciliationPage)
             return;
 
-        if (build.LastProductId == 0)
+        if (claim.ReconciliationCursor == 0)
             row.SweepStartVersion = build.SourceVersion;
 
         if (!reconciliationExhausted)

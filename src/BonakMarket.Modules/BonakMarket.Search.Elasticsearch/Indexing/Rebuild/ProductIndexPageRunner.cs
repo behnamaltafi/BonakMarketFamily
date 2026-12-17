@@ -49,7 +49,7 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
         ArgumentNullException.ThrowIfNull(claim);
         var (_, result) = await ExecuteAsync(claim.SynchronizationTargets(), token =>
             projection.ReadChangesAsync(languageId, productIds, claim.Build.SourceVersion, token),
-            claim, SearchIndexBuildState.ScanComplete, ct);
+            claim, claim.Build.State, ct);
         return result;
     }
 

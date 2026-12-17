@@ -4,11 +4,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
 using BonakMarket.Data.Caching;
 using BonakMarket.Search.Elasticsearch.Domain;
 using BonakMarket.Search.Elasticsearch.Configuration;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
@@ -16,7 +18,7 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 // SQL owns the non-expiring operation intent. No ES calls in this store.
 // Once dispatched, an operation can only be confirmed, never blindly replayed.
-internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore builds)
+internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore builds, IConfiguration configuration)
 {
     internal static bool CanTarget(SearchIndexBuild build, Guid target)
     {
@@ -154,7 +156,8 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
             rows.Select(x => x.LastCompletedSweepVersion).Distinct().Count() != 1 ||
             rows.Select(x => x.LastCompletedSweepStartVersion).Distinct().Count() != 1)
             return false;
-        return true;
+        var capture = await CaptureCoverageGate.ReadAsync(db, configuration, build.IndexNamespace, ct);
+        return capture != null && rows.All(x => CaptureCoverageGate.CoversSweep(capture, x.LastCompletedSweepStartVersion));
     }
 
     private IQueryable<SearchIndexBuild> Current(SearchIndexBuild build) =>

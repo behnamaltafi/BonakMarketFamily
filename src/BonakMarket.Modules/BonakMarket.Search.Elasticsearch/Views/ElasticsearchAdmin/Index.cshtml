@@ -75,6 +75,16 @@
                     <div class="col-md-4">@T(r + "RetainedRetry"): <span dir="ltr">@(Model.RetainedNextRetryUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</span></div>
                 }
             </div>
+            <div class="row mt-3">
+                <div class="col-md-4">@T(r + "Fields.SourceCaptureConfigured"): @T(r + (Model.SourceCaptureConfigured ? "Yes" : "No"))</div>
+                <div class="col-md-4">@T(r + "Fields.SourceCaptureInitialized"): @T(r + (Model.SourceCaptureInitialized ? "Yes" : "No"))</div>
+                <div class="col-md-4">@T(r + "Fields.SourceCapturedVersion"): <span dir="ltr">@(Model.SourceCapturedVersion?.ToString() ?? "—")</span></div>
+            </div>
+            <p class="text-muted">@T(r + "Fields.SourceCaptureInitialized.Hint")</p>
+            @if (Model.SourceCaptureFailure != null)
+            {
+                <div class="alert alert-warning mt-2">@T(r + "CaptureFailure." + Model.SourceCaptureFailure)</div>
+            }
             @if (Model.PublicationPending)
             {
                 <div class="alert alert-warning mt-3">

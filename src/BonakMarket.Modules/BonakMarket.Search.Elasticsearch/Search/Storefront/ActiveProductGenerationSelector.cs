@@ -80,6 +80,8 @@ internal sealed class ActiveProductGenerationSelector(ActiveGenerationReadiness 
             current.Generation.Id == evidence.Generation.Id &&
             string.Equals(current.Generation.IndexNamespace, evidence.Generation.IndexNamespace, StringComparison.Ordinal) &&
             current.PublicationEpoch == evidence.PublicationEpoch &&
-            current.AcknowledgedBatchVersion == evidence.AcknowledgedBatchVersion;
+            current.AcknowledgedBatchVersion == evidence.AcknowledgedBatchVersion &&
+            current.CoverageEpoch == evidence.CoverageEpoch &&
+            current.CapturedThroughVersion == evidence.CapturedThroughVersion;
     }
 }

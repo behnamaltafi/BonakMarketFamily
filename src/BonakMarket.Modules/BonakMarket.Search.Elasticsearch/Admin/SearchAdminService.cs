@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using BonakMarket.Core.Catalog.Search;
 using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Data;
@@ -13,6 +14,7 @@ using BonakMarket.Core.Stores;
 using BonakMarket.Data.Caching;
 using BonakMarket.Scheduling;
 using BonakMarket.Search.Elasticsearch.Configuration;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 using BonakMarket.Search.Elasticsearch.Diagnostics;
 using BonakMarket.Search.Elasticsearch.Domain;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
@@ -27,7 +29,7 @@ namespace BonakMarket.Search.Elasticsearch.Admin;
 // A small adapter over the existing provider stores and native scheduler/settings.
 internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory settings, ITaskStore tasks,
     SearchBuildStore builds, ElasticsearchConnectivityProbe probe, SynonymStore synonyms, ProductCandidateReader reader,
-    SearchAnalytics analytics)
+    SearchAnalytics analytics, IConfiguration configuration)
 {
     internal static SearchAdminSettingsModel Map(ElasticsearchSearchSettings value) => new()
     {
@@ -82,7 +84,23 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
         model.LastCompletedSweepUtc = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
             .Where(x => x.IndexNamespace == build.IndexNamespace && x.GenerationId == build.GenerationId)
             .Select(x => x.LastSweepCompletedOnUtc).SingleOrDefaultAsync(ct);
-        bool configuredForPublication = model.Settings.IncrementalProcessingEnabled &&
+        model.SourceCaptureConfigured = CaptureConfiguration.TryGetEpoch(configuration, out var epoch);
+        if (model.SourceCaptureConfigured)
+        {
+            var capture = await db.Set<SearchCaptureCheckpoint>().AsNoTracking().AsNoCaching()
+                .SingleOrDefaultAsync(x => x.IndexNamespace == build.IndexNamespace && x.CoverageEpoch == epoch, ct);
+            model.SourceCaptureInitialized = capture?.BootstrapComplete == true && capture.FailureCode == null;
+            model.SourceCapturedVersion = capture?.CapturedThroughVersion;
+            model.SourceCaptureFailure = capture?.FailureCode switch
+            {
+                "source_capability_unavailable" or "source_boundary_invalid" or "bootstrap_source_changed" or
+                "bootstrap_cursor_invalid" or "bootstrap_reference_invalid" or "source_window_overflow" => capture.FailureCode,
+                null or "" => null,
+                _ => "unknown"
+            };
+        }
+
+        bool configuredForPublication = model.SourceCaptureInitialized && model.Settings.IncrementalProcessingEnabled &&
             model.Settings.ChangeCaptureEnabled && model.Settings.ReconciliationEnabled &&
             model.PendingProducts == 0 && model.LastCompletedSweepUtc.HasValue;
         model.CanPublishGeneration = configuredForPublication &&

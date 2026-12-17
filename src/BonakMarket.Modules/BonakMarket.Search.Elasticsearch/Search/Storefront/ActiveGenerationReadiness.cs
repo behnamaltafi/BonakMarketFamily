@@ -8,6 +8,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
 using BonakMarket.Data.Caching;
 using BonakMarket.Search.Elasticsearch.Domain;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
@@ -77,8 +78,13 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
         if (await SearchBacklogGate.HasUnresolvedAsync(db, indexNamespace, ct))
             return null;
 
+        var capture = await CaptureCoverageGate.ReadAsync(db, configuration, indexNamespace, ct);
+        if (!CaptureCoverageGate.CoversSweep(capture, active.LastCompletedSweepStartVersion))
+            return null;
+
         await transaction.CommitAsync(ct);
         return new ActiveGenerationEvidence(ProductIndexGeneration.FromId(indexNamespace, active.GenerationId),
-            build.PublicationEpochVersion, active.LastAcknowledgedBatchVersion, languageId.GetValueOrDefault());
+            build.PublicationEpochVersion, active.LastAcknowledgedBatchVersion, languageId.GetValueOrDefault(),
+            capture.CoverageEpoch, capture.CapturedThroughVersion);
     }
 }

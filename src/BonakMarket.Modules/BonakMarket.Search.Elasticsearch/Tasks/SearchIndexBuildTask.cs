@@ -1,12 +1,17 @@
 using Autofac;
 using System;
 using System.Diagnostics;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Threading;
 using System.Threading.Tasks;
 using BonakMarket.Core.Configuration;
 using BonakMarket.Engine;
 using BonakMarket.Scheduling;
 using BonakMarket.Search.Elasticsearch.Configuration;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
@@ -18,6 +23,8 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
     private const int MaxIncrementalBatchesPerTick = 3;
     private static readonly TimeSpan IncrementalSlot = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan MinimumAdditionalBatchBudget = TimeSpan.FromSeconds(40);
+
+    public ILogger Logger { get; set; } = NullLogger.Instance;
 
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
@@ -33,6 +40,8 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
             // Keep the original incremental time slot. Fast batches can make
             // additional progress, but never parallelize external version claims.
             long started = Stopwatch.GetTimestamp();
+            if (policy.ChangeCaptureEnabled)
+                await CaptureAsync(cancelToken);
             for (int batch = 0; batch < MaxIncrementalBatchesPerTick; batch++)
             {
                 cancelToken.ThrowIfCancellationRequested();
@@ -52,6 +61,28 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
         {
             await using var scope = scopeAccessor.CreateLifetimeScope();
             await scope.Resolve<SearchBuildCoordinator>().RunNextPageAsync(cancelToken);
+        }
+    }
+
+    private async Task CaptureAsync(CancellationToken ct)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            await using var scope = scopeAccessor.CreateLifetimeScope();
+            await scope.Resolve<CaptureCoordinator>().RunAsync(budget.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            Logger.LogWarning("Source capture exceeded its processing budget.");
+        }
+        catch (Exception ex) when (ex is DbException or DbUpdateException or InvalidOperationException or ArgumentException)
+        {
+            ct.ThrowIfCancellationRequested();
+            // Keep native reconciliation available. The source coverage gate
+            // independently blocks publication and customer routing.
+            Logger.LogWarning("Source capture did not commit; verify the source coverage prerequisites.");
         }
     }
 

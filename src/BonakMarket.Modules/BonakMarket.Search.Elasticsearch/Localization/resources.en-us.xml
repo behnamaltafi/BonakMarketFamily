@@ -236,4 +236,19 @@
     <LocaleResource Name="Fields.Total.Hint"><Value>Count returned by the candidate reader.</Value></LocaleResource>
     <LocaleResource Name="Fields.UpdatedUtc"><Value>Updated (UTC)</Value></LocaleResource>
     <LocaleResource Name="Fields.UpdatedUtc.Hint"><Value>Last coordinator update time in UTC.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureConfigured"><Value>Source capture configured</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureConfigured.Hint"><Value>Explicit CT configuration and epoch exist; this does not verify SQL capability.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureInitialized"><Value>Source capture initialized</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureInitialized.Hint"><Value>Recorded owner map is initialized; this is not live coverage evidence.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCapturedVersion"><Value>Captured SQL version</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCapturedVersion.Hint"><Value>Last committed capture checkpoint, not an Elasticsearch external version.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureFailure"><Value>Source capture failure</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureFailure.Hint"><Value>A terminal coverage fault requires operator review and a new epoch.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_capability_unavailable"><Value>SQL source change tracking prerequisites are unavailable.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_boundary_invalid"><Value>Source identity or retained tracking boundary changed.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.bootstrap_source_changed"><Value>Source changed during initialization; start a new epoch in a quiet window.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.bootstrap_cursor_invalid"><Value>Source initialization cursor is invalid.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.bootstrap_reference_invalid"><Value>Source reference owner is invalid.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_window_overflow"><Value>Too many changes in one capture window; coverage is blocked.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.unknown"><Value>Source capture requires operator review.</Value></LocaleResource>
 </Language>

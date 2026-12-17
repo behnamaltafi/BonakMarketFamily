@@ -236,4 +236,19 @@
     <LocaleResource Name="Fields.Total.Hint"><Value>تعداد کاندیداهای بازگردانده‌شده.</Value></LocaleResource>
     <LocaleResource Name="Fields.UpdatedUtc"><Value>آخرین تغییر (UTC)</Value></LocaleResource>
     <LocaleResource Name="Fields.UpdatedUtc.Hint"><Value>زمان آخرین تغییر هماهنگ‌کننده به وقت UTC.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureConfigured"><Value>ثبت تغییرات پیکربندی شده</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureConfigured.Hint"><Value>تنظیمات و دوره ثبت تغییرات مشخص است؛ پیش‌نیازهای SQL هنوز باید بررسی شوند.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureInitialized"><Value>ثبت تغییرات مقداردهی شده</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureInitialized.Hint"><Value>نگاشت مالکان آماده است؛ این وضعیت به معنای تأیید تازگی نیست.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCapturedVersion"><Value>نسخه ثبت‌شده SQL</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCapturedVersion.Hint"><Value>آخرین نسخه ثبت تغییرات؛ مستقل از نسخه Elasticsearch است.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureFailure"><Value>خطای ثبت تغییرات</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureFailure.Hint"><Value>خطای نهایی نیازمند بررسی و شروع دوره جدید است.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_capability_unavailable"><Value>پیش‌نیازهای ثبت تغییرات SQL در دسترس نیست.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_boundary_invalid"><Value>هویت منبع یا محدوده معتبر تاریخچه تغییر کرده است.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.bootstrap_source_changed"><Value>منبع هنگام مقداردهی تغییر کرده است؛ دوره جدید را در زمان بدون تغییر شروع کنید.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.bootstrap_cursor_invalid"><Value>نشانگر مقداردهی ثبت تغییرات نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.bootstrap_reference_invalid"><Value>مالک رابطه منبع نامعتبر است.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_window_overflow"><Value>تعداد تغییرات از ظرفیت پنجره بیشتر است؛ پوشش ثبت تغییرات متوقف شده است.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.unknown"><Value>ثبت تغییرات نیازمند بررسی مدیر است.</Value></LocaleResource>
 </Language>

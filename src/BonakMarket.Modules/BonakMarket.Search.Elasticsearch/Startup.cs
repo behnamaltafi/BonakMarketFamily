@@ -5,6 +5,7 @@ using BonakMarket.Data;
 using BonakMarket.Search.Elasticsearch.Data;
 using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 using BonakMarket.Search.Elasticsearch.Indexing.Capture;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 using BonakMarket.Messaging.Contracts;
 using BonakMarket.Search.Elasticsearch.Search;
 using BonakMarket.Search.Elasticsearch.Search.Synonyms;
@@ -51,6 +52,9 @@ internal sealed class Startup : StarterBase
         services.AddScoped<SynonymStore>();
         services.AddScoped<SearchAdminService>();
         services.AddScoped<SearchChangePublisher>();
+        services.AddScoped<CaptureSourceReader>();
+        services.AddScoped<CaptureReferenceReader>();
+        services.AddScoped<CaptureCoordinator>();
         services.AddMessageHandler<SearchProductsChangedMessage, SearchProductsChangedHandler>(
             SearchProductsChangedMessage.MessageType, SearchProductsChangedMessage.Version,
             SearchProductsChangedHandler.ConsumerName);

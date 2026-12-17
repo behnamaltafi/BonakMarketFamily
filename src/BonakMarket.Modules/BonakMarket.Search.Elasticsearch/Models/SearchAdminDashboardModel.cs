@@ -149,6 +149,22 @@ public sealed class SearchAdminDashboardModel
     [LocalizedDisplay("*Analytics")]
     public SearchAnalyticsSummary[] Analytics { get; set; } = Array.Empty<SearchAnalyticsSummary>();
 
+    /// <summary>Whether the explicit source capture epoch is configured.</summary>
+    [LocalizedDisplay("*SourceCaptureConfigured")]
+    public bool SourceCaptureConfigured { get; set; }
+
+    /// <summary>Whether the recorded owner map is initialized without a persisted fault.</summary>
+    [LocalizedDisplay("*SourceCaptureInitialized")]
+    public bool SourceCaptureInitialized { get; set; }
+
+    /// <summary>Last recorded SQL change tracking version.</summary>
+    [LocalizedDisplay("*SourceCapturedVersion")]
+    public long? SourceCapturedVersion { get; set; }
+
+    /// <summary>Sanitized persisted source capture failure code.</summary>
+    [LocalizedDisplay("*SourceCaptureFailure")]
+    public string SourceCaptureFailure { get; set; }
+
     /// <summary>Whether the current administrator may configure the provider.</summary>
     [LocalizedDisplay("*CanConfigure")]
     public bool CanConfigure { get; set; }

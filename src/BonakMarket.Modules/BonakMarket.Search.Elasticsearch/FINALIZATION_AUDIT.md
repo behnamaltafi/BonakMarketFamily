@@ -37,3 +37,28 @@ No build, test, migration, SQL or ES operations executed. No production
 approval. Real-provider verification is essential for the projection fence,
 particularly CT metadata under the caller serializable transaction and
 owner-map/dirty work consistency across capture windows.
+
+## Product-only column-mask optimization
+
+Reuse ProductSearchChangeHook's existing indexed-field allowlist (now shared
+as ProductIndexFields), actual ProductIndexProjection and ApplyStandardFilter.
+No price/stock computation is copied. Read SQL's documented SYS_CHANGE_COLUMNS
+through CHANGE_TRACKING_IS_COLUMN_IN_MASK with model-derived parameterized
+column names; only a non-null update mask with all relevant physical columns
+verified noncomputed and absent can skip dirty work. Unknown mappings, masks,
+inserts/deletes and disabled tracking stay conservative. Product column
+tracking remains a DBA opt-in on the already-approved Product source table;
+no application DDL. Capture signature includes the enabled mode and field
+mapping; changing it requires a fresh epoch.
+
+A crucial carryover rule: a row coalesced above U can hide an earlier indexed
+change from the next window's mask relative to U. ProductColumnMaskSafe is
+false until a complete window reaches the live version; the following window
+stages all product keys while lagged. Existing rows default false. The source
+version observed by the final page is monotonic within a valid epoch, so
+if it equals U no earlier page could have deferred a row beyond U. The first
+bootstrap is a stable complete boundary. Optimization requires the projection
+fence too. A skipped product row still advances only the normal page cursor;
+no bypass of source coverage or publication. Verify same-key name update then
+later price-only update crossing U, null masks, inserts/deletes, column mode
+changes and real SQL Server query semantics. No runtime tests executed.

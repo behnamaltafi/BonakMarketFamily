@@ -102,7 +102,7 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
                 if (!checkpoint.WindowThroughVersion.HasValue)
                     CaptureWindow.Open(checkpoint, snapshot.CurrentVersion);
 
-                await CapturePageAsync(checkpoint, ct);
+                await CapturePageAsync(checkpoint, snapshot.CurrentVersion, ct);
             }
             else if (checkpoint.ProjectionFenceEstablished)
             {
@@ -161,6 +161,7 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
             {
                 checkpoint.BootstrapKind = 0;
                 checkpoint.BootstrapComplete = true;
+                checkpoint.ProductColumnMaskSafe = true;
                 // No prior index content is trusted until a later full sweep
                 // has observed the complete SQL and concrete-index key space.
                 checkpoint.RequiredSweepAfterVersion = sourceVersion;
@@ -178,12 +179,12 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
         checkpoint.UpdatedOnUtc = DateTime.UtcNow;
     }
 
-    private async Task CapturePageAsync(SearchCaptureCheckpoint checkpoint, CancellationToken ct)
+    private async Task CapturePageAsync(SearchCaptureCheckpoint checkpoint, long currentSourceVersion, CancellationToken ct)
     {
         var table = CaptureSourceModel.GetTables(db)[checkpoint.WindowSourceKind];
         var rows = await source.ReadChangesAsync(table, checkpoint.CapturedThroughVersion,
             checkpoint.WindowThroughVersion.Value, checkpoint.WindowCursorVersion,
-            checkpoint.WindowCursorRowId, ct);
+            checkpoint.WindowCursorRowId, checkpoint.ProjectionFenceEstablished && checkpoint.ProductColumnMaskSafe, ct);
         if (rows.Length > CaptureSourceReader.PageSize ||
             rows.Select(x => x.RowId).Distinct().Count() != rows.Length)
             throw new InvalidOperationException("The change tracking page is invalid.");
@@ -193,7 +194,7 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
             int[] ids = rows.Select(x => x.RowId).OrderBy(x => x).ToArray();
             var dirty = new HashSet<int>();
             if (table.Kind == CaptureSourceKind.Product)
-                dirty.UnionWith(ids);
+                dirty.UnionWith(rows.Where(x => x.AffectsProjection).Select(x => x.RowId));
             else
                 await StageReferencesAsync(checkpoint, table.Kind, ids, dirty, ct);
 
@@ -211,7 +212,8 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
             // Every projection now requires a closed, current captured boundary.
             // No intermediate owner or transient product can be published by an
             // index writer. Old/final owner revisions cover each stable boundary.
-            CaptureWindow.FinishSource(checkpoint);
+            if (CaptureWindow.FinishSource(checkpoint))
+                CaptureProductMaskPolicy.RecordCompletedWindow(checkpoint, currentSourceVersion);
         }
 
         checkpoint.UpdatedOnUtc = DateTime.UtcNow;

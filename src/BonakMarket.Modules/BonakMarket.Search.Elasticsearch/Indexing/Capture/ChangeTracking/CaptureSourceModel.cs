@@ -8,6 +8,7 @@ using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
 using BonakMarket.Core.Stores;
+using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 
@@ -21,6 +22,22 @@ internal static class CaptureSourceModel
         Resolve<LocalizedProperty>(db, CaptureSourceKind.Localization),
         Resolve<StoreMapping>(db, CaptureSourceKind.Store)
     ];
+
+    // Do not optimize unknown mappings, global query filters or discriminators.
+    // The SQL reader separately verifies physical column metadata and masks.
+    internal static string[] GetProductProjectionColumns(SmartDbContext db)
+    {
+        var entity = db.Model.FindEntityType(typeof(Product));
+        if (entity == null || entity.GetQueryFilter() != null || entity.FindDiscriminatorProperty() != null ||
+            string.IsNullOrEmpty(entity.GetTableName()))
+            return null;
+
+        var table = StoreObjectIdentifier.Table(entity.GetTableName(), entity.GetSchema());
+        var columns = ProductIndexFields.IndexedProperties
+            .Select(name => entity.FindProperty(name)?.GetColumnName(table)).ToArray();
+        return columns.All(x => !string.IsNullOrEmpty(x)) &&
+            columns.Distinct(StringComparer.OrdinalIgnoreCase).Count() == columns.Length ? columns : null;
+    }
 
     private static CaptureSourceTable Resolve<TEntity>(SmartDbContext db, CaptureSourceKind kind)
     {

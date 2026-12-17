@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Data;
 using BonakMarket.Data.Hooks;
+using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 using EfState = Microsoft.EntityFrameworkCore.EntityState;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Capture;
@@ -15,14 +16,6 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Capture;
 [Important]
 internal sealed class ProductSearchChangeHook(SearchChangePublisher publisher) : AsyncDbSaveHook<Product>
 {
-    private static readonly string[] IndexedProperties =
-    [
-        nameof(Product.Name), nameof(Product.ShortDescription), nameof(Product.MetaKeywords),
-        nameof(Product.Sku), nameof(Product.Gtin), nameof(Product.ManufacturerPartNumber),
-        nameof(Product.Published), nameof(Product.Deleted), nameof(Product.IsSystemProduct),
-        nameof(Product.Visibility), nameof(Product.LimitedToStores), nameof(Product.SubjectToAcl)
-    ];
-
     // Do not return Void based on settings or entity values: the native registry
     // permanently removes void hooks for the corresponding state and stage.
     public override Task<HookResult> OnBeforeSaveAsync(IHookedEntity entry, CancellationToken cancelToken) =>
@@ -45,6 +38,6 @@ internal sealed class ProductSearchChangeHook(SearchChangePublisher publisher) :
             return false;
 
         return entry.Entry.State is EfState.Added or EfState.Deleted ||
-            (entry.Entry.State == EfState.Modified && IndexedProperties.Any(name => entry.Entry.Property(name).IsModified));
+            (entry.Entry.State == EfState.Modified && ProductIndexFields.IndexedProperties.Any(name => entry.Entry.Property(name).IsModified));
     }
 }

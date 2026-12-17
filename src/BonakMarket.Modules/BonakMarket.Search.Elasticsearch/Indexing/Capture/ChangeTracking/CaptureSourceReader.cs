@@ -35,7 +35,7 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
                    CHANGE_TRACKING_CURRENT_VERSION(),
                    d.snapshot_isolation_state,
                    HAS_PERMS_BY_NAME(s.QualifiedName, 'OBJECT', 'VIEW CHANGE TRACKING'),
-                   HAS_PERMS_BY_NAME(s.QualifiedName, 'OBJECT', 'SELECT')
+                   HAS_PERMS_BY_NAME(s.QualifiedName, 'OBJECT', 'SELECT'), t.is_track_columns_updated_on
             FROM (VALUES {values}) s(Kind, QualifiedName, EfName)
             LEFT JOIN sys.objects o ON o.object_id = OBJECT_ID(s.QualifiedName, 'U')
                 AND o.object_id = OBJECT_ID(s.EfName, 'U')
@@ -52,7 +52,7 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
         while (await reader.ReadAsync(ct))
         {
             if (index >= tables.Length || reader.GetInt32(0) != index ||
-                Enumerable.Range(1, 7).Any(reader.IsDBNull) ||
+                Enumerable.Range(1, 8).Any(reader.IsDBNull) ||
                 reader.GetByte(5) != 1 || reader.GetInt32(6) != 1 || reader.GetInt32(7) != 1)
                 return null;
 
@@ -68,6 +68,16 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
             signature.Append('|').Append(tables[index].QualifiedName).Append('|')
                 .Append(tables[index].KeyColumn).Append('|').Append(reader.GetInt32(1))
                 .Append('|').Append(begin);
+            // Preserve legacy signatures when Product column tracking is off.
+            // A change to its tracking mode/field mapping requires a fresh epoch.
+            if (index == (int)CaptureSourceKind.Product && reader.GetBoolean(8))
+            {
+                signature.Append("|product-columns-on");
+                var columns = CaptureSourceModel.GetProductProjectionColumns(db);
+                if (columns != null)
+                    foreach (var column in columns)
+                        signature.Append('|').Append(column.Length).Append(':').Append(column);
+            }
             index++;
         }
 
@@ -78,7 +88,7 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
     }
 
     internal async Task<CaptureSourceChange[]> ReadChangesAsync(CaptureSourceTable table,
-        long afterVersion, long throughVersion, long cursorVersion, int cursorRowId, CancellationToken ct)
+        long afterVersion, long throughVersion, long cursorVersion, int cursorRowId, bool allowProductColumnMask, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(afterVersion);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(throughVersion, afterVersion);
@@ -91,10 +101,31 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
         AddParameter(command, "@through", throughVersion);
         AddParameter(command, "@cursorVersion", cursorVersion);
         AddParameter(command, "@cursorId", cursorRowId);
+        string projectionFlag = "CAST(1 AS bit)";
+        if (allowProductColumnMask && table.Kind == CaptureSourceKind.Product &&
+            CaptureSourceModel.GetProductProjectionColumns(db) is { Length: > 0 } columns)
+        {
+            AddParameter(command, "@table", table.QualifiedName);
+            var predicates = columns.Select((column, i) =>
+            {
+                string parameter = "@column" + i;
+                AddParameter(command, parameter, column);
+                string columnId = $"COLUMNPROPERTY(OBJECT_ID(@table, 'U'), {parameter}, 'ColumnId')";
+                return $"({columnId} > 0 AND COLUMNPROPERTY(OBJECT_ID(@table, 'U'), {parameter}, 'IsComputed') = 0 AND " +
+                    $"CHANGE_TRACKING_IS_COLUMN_IN_MASK({columnId}, c.SYS_CHANGE_COLUMNS) = 0)";
+            });
+            // No null masks, inserts, deletes, computed/unmapped fields or unknown
+            // metadata qualify. SQL evaluates the native mask, not C# bit offsets.
+            projectionFlag = "CASE WHEN c.SYS_CHANGE_OPERATION = 'U' AND c.SYS_CHANGE_COLUMNS IS NOT NULL " +
+                "AND EXISTS (SELECT 1 FROM sys.change_tracking_tables WHERE object_id = OBJECT_ID(@table, 'U') " +
+                "AND is_track_columns_updated_on = 1) AND " + string.Join(" AND ", predicates) +
+                " THEN CAST(0 AS bit) ELSE CAST(1 AS bit) END";
+        }
+
         // CHANGETABLE coalesces by key. A row whose latest change moves above
         // the fixed upper boundary is deferred to the next complete window.
         command.CommandText = $"""
-            SELECT TOP (@limit) c.{table.KeyColumn}, c.SYS_CHANGE_VERSION, c.SYS_CHANGE_OPERATION
+            SELECT TOP (@limit) c.{table.KeyColumn}, c.SYS_CHANGE_VERSION, c.SYS_CHANGE_OPERATION, {projectionFlag}
             FROM CHANGETABLE(CHANGES {table.QualifiedName}, @after) AS c
             WHERE c.SYS_CHANGE_VERSION <= @through
                 AND (c.SYS_CHANGE_VERSION > @cursorVersion OR
@@ -114,7 +145,7 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
                 version < previousVersion || (version == previousVersion && id <= previousId) ||
                 operation is not ("I" or "U" or "D"))
                 throw new InvalidOperationException("The change tracking page is invalid.");
-            rows.Add(new(id, version, operation));
+            rows.Add(new(id, version, operation, reader.GetBoolean(3)));
             previousVersion = version;
             previousId = id;
         }

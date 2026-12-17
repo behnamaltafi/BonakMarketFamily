@@ -42,6 +42,9 @@ public sealed class SearchCaptureCheckpoint : BaseEntity
     /// <summary>Whether all index projections are fenced to a completely captured source boundary.</summary>
     public bool ProjectionFenceEstablished { get; set; }
 
+    /// <summary>Whether the lower boundary permits column-mask filtering without deferred earlier changes.</summary>
+    public bool ProductColumnMaskSafe { get; set; }
+
     /// <summary>Fixed upper source version while a multi-page capture window is open.</summary>
     public long? WindowThroughVersion { get; set; }
 

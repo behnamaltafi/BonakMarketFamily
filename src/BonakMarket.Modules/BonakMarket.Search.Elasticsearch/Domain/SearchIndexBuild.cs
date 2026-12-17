@@ -20,6 +20,21 @@ public sealed class SearchIndexBuild : BaseEntity
     /// <summary>Identity of the inactive concrete index.</summary>
     public Guid GenerationId { get; set; }
 
+    /// <summary>Last confirmed active alias generation, if published by the lifecycle.</summary>
+    public Guid? ActiveGenerationId { get; set; }
+
+    /// <summary>Last confirmed previous alias generation retained for rollback.</summary>
+    public Guid? PreviousGenerationId { get; set; }
+
+    /// <summary>Durable unresolved publication identity; never cleared by lease expiry.</summary>
+    public Guid? PublicationOperationId { get; set; }
+
+    /// <summary>Target of the unresolved publication, if one exists.</summary>
+    public Guid? PublicationTargetGenerationId { get; set; }
+
+    /// <summary>Time the unresolved publication intent was recorded.</summary>
+    public DateTime? PublicationStartedOnUtc { get; set; }
+
     /// <summary>Mapping version of the generation.</summary>
     public int SchemaVersion { get; set; }
 

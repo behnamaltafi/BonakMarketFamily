@@ -29,6 +29,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ProductIndexProvisioner>();
         services.AddScoped<ProductIndexBulkWriter>();
         services.AddScoped<ProductIndexPageRunner>();
+        services.AddScoped<SearchGenerationStore>();
         services.AddScoped<SearchBuildStore>();
         services.AddScoped<SearchBuildCoordinator>();
         services.AddScoped<SearchWorkStore>();

@@ -13,7 +13,8 @@ using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
-internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore builds)
+internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore builds,
+    SearchGenerationStore generations)
 {
     // Bound fan-out across the maximum 32 languages and preserve the lease budget.
     internal const int BatchSize = 25;
@@ -76,8 +77,10 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
                     row.ProcessedRevision = item.Revision;
                 }
 
-                await db.SaveChangesAsync(ct);
             }
+
+            await generations.StageBatchAsync(claim, page != null, page?.ProductIds.Length == 0, ct);
+            await db.SaveChangesAsync(ct);
 
             // Recheck the database-clock lease after the revision writes; a lost lease
             // rolls back all acknowledgements, including the previous SaveChanges.

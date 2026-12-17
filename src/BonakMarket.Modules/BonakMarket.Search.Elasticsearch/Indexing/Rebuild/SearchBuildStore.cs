@@ -17,7 +17,7 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 // One SQL-owned lease across baseline pages. State changes are conditional updates,
 // not cached settings or in-process locks. No external request runs in this store.
-internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configuration)
+internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configuration, SearchGenerationStore generations)
 {
     internal const int LeaseSeconds = 300;
     internal const int MaxAttempts = 5;
@@ -56,8 +56,9 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
             LeaseOwner = owner, CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow
         };
         db.Set<SearchIndexBuild>().Add(build);
+        generations.StageReservation(build);
         await db.SaveChangesAsync(ct);
-        db.Entry(build).State = EntityState.Detached;
+        db.ChangeTracker.Clear();
         int changed = await Builds.Where(x => x.GenerationId == generation.Id && x.LeaseOwner == owner)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseUntilUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(LeaseSeconds)), ct);
         if (changed != 1)
@@ -91,7 +92,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
     {
         EnsureClean();
         // A crashed final attempt is paused instead of being silently retried forever.
-        await Builds.Where(x => x.State == state && !x.Paused &&
+        await Builds.Where(x => x.State == state && x.PublicationOperationId == null && !x.Paused &&
                 x.Attempt >= MaxAttempts && (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Paused, true)
                 .SetProperty(x => x.FailureCode, "attempts_exhausted")
@@ -100,7 +101,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
                 .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
 
         var owner = Guid.NewGuid();
-        var eligible = Builds.Where(x => x.State == state);
+        var eligible = Builds.Where(x => x.State == state && x.PublicationOperationId == null);
         if (state == SearchIndexBuildState.ScanComplete && !reconcile)
         {
             eligible = eligible.Where(x => db.Set<SearchIndexWork>().Any(w =>
@@ -139,6 +140,34 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         int nextOffset = claim.Build.LanguageOffset + (page.ScanExhausted ? 1 : 0);
         var nextState = nextOffset == languages.Length ? SearchIndexBuildState.ScanComplete : SearchIndexBuildState.Scanning;
         int nextCursor = page.ScanExhausted ? 0 : page.LastAcknowledgedProductId;
+        // The final baseline acknowledgement and metadata are one transaction.
+        // Earlier pages retain the existing lightweight conditional update.
+        if (nextState != SearchIndexBuildState.ScanComplete)
+            return await AdvancePageAsync(claim, page, nextState, nextOffset, nextCursor, ct);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            if (!await IsOwnedAsync(claim, SearchIndexBuildState.Scanning, ct))
+                return false;
+
+            await generations.StageBaselineCompleteAsync(claim, ct);
+            await db.SaveChangesAsync(ct);
+            if (!await AdvancePageAsync(claim, page, nextState, nextOffset, nextCursor, ct))
+                return false;
+
+            await transaction.CommitAsync(ct);
+            return true;
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private async Task<bool> AdvancePageAsync(BuildClaim claim, ProductIndexPageResult page,
+        SearchIndexBuildState nextState, int nextOffset, int nextCursor, CancellationToken ct)
+    {
         int changed = await Owned(claim, SearchIndexBuildState.Scanning)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.State, nextState)
@@ -180,7 +209,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
     {
         EnsureClean();
         // Pause/resume only at a safe boundary, never revoke an in-flight lease.
-        int changed = await Builds.Where(x => x.GenerationId == generationId &&
+        int changed = await Builds.Where(x => x.GenerationId == generationId && x.PublicationOperationId == null &&
                 (x.State == SearchIndexBuildState.Scanning || x.State == SearchIndexBuildState.ScanComplete) &&
                 (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Paused, paused)
@@ -196,7 +225,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
     {
         EnsureClean();
         // Cancel does not delete the index or reset the version counter.
-        int changed = await Builds.Where(x => x.GenerationId == generationId &&
+        int changed = await Builds.Where(x => x.GenerationId == generationId && x.PublicationOperationId == null &&
                 (x.State == SearchIndexBuildState.Scanning || x.State == SearchIndexBuildState.Provisioning ||
                  x.State == SearchIndexBuildState.ProvisioningFailed || x.State == SearchIndexBuildState.ScanComplete) &&
                 (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
@@ -227,7 +256,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
 
     internal IQueryable<SearchIndexBuild> Owned(BuildClaim claim, SearchIndexBuildState state) =>
         Builds.Where(x => x.GenerationId == claim.Build.GenerationId && x.SchemaVersion == ProductIndexSchema.Version &&
-            x.State == state && x.LeaseOwner == claim.Owner && x.LeaseUntilUtc > DateTime.UtcNow &&
+            x.State == state && x.PublicationOperationId == null && x.LeaseOwner == claim.Owner && x.LeaseUntilUtc > DateTime.UtcNow &&
             x.SourceVersion == claim.Build.SourceVersion);
 
     internal void EnsureClean()

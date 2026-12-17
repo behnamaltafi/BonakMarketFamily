@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 using BonakMarket.Core.Data;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 using BonakMarket.Search.Elasticsearch.Documents;
@@ -15,7 +17,8 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 // Baseline and affected-ID batches share admission, transactional reads and the writer.
 // Both paths are fenced by the same durable coordinator and version allocator.
 internal sealed class ProductIndexPageRunner(SmartDbContext db,
-    ProductIndexProjection projection, ProductIndexBulkWriter writer, IDistributedLockProvider locks, SearchBuildStore store)
+    ProductIndexProjection projection, ProductIndexBulkWriter writer, IDistributedLockProvider locks, SearchBuildStore store,
+    IConfiguration configuration)
 {
     internal async Task<ProductIndexPageResult> RunClaimedPageAsync(BuildClaim claim, int languageId, int batchSize, CancellationToken ct)
     {
@@ -81,7 +84,10 @@ internal sealed class ProductIndexPageRunner(SmartDbContext db,
             // A competing claim cannot increment the version until this transaction releases its read lock.
             if (!await store.IsOwnedAsync(claim, state, ct))
                 throw new InvalidOperationException("The index page lease was lost.");
+            var boundary = await CaptureProjectionFence.BeforeReadAsync(db, configuration,
+                claim.Build.IndexNamespace, claim.Build.SourceVersion, ct);
             documents = await read(ct);
+            await CaptureProjectionFence.VerifyAfterReadAsync(db, configuration, boundary, claim.Build.IndexNamespace, ct);
             await transaction.CommitAsync(ct);
         }
 

@@ -20,7 +20,7 @@ internal static class CaptureCoverageGate
 
         var checkpoint = await db.Set<SearchCaptureCheckpoint>().AsNoTracking().AsNoCaching()
             .SingleOrDefaultAsync(x => x.IndexNamespace == indexNamespace && x.CoverageEpoch == epoch, ct);
-        if (checkpoint == null || !checkpoint.BootstrapComplete || checkpoint.BootstrapKind != 0 ||
+        if (checkpoint == null || !checkpoint.ProjectionFenceEstablished || !checkpoint.BootstrapComplete || checkpoint.BootstrapKind != 0 ||
             checkpoint.BootstrapCursor != 0 || checkpoint.FailureCode != null || checkpoint.RequiredSweepAfterVersion < 0 ||
             !CaptureWindow.IsClosed(checkpoint))
             return null;

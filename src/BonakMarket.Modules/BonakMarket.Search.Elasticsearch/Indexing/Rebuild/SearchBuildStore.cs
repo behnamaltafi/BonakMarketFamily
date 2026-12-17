@@ -299,6 +299,27 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         return changed == 1;
     }
 
+    // Source lag is a normal scheduling deferral. Keep the consumed external
+    // version (a language may already have written) but refund the retry count.
+    // Never acknowledge work or advance a cursor in this path.
+    internal async Task<bool> DeferProjectionAsync(BuildClaim claim, CancellationToken ct)
+    {
+        EnsureClean();
+        var owned = Owned(claim, claim.Build.State);
+        int changed = claim.RetainedOnly
+            ? await owned.ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.RetainedAttempt, x => x.RetainedAttempt > 0 ? x.RetainedAttempt - 1 : 0)
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct)
+            : await owned.ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Attempt, x => x.Attempt > 0 ? x.Attempt - 1 : 0)
+                .SetProperty(x => x.LeaseOwner, (Guid?)null)
+                .SetProperty(x => x.LeaseUntilUtc, (DateTime?)null)
+                .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+        return changed == 1;
+    }
+
     internal Task<bool> FailPageAsync(BuildClaim claim, CancellationToken ct) =>
         FailAsync(claim, SearchIndexBuildState.Scanning, "index_page_failed", ct);
 

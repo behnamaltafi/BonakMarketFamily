@@ -102,13 +102,19 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
                 if (!checkpoint.WindowThroughVersion.HasValue)
                     CaptureWindow.Open(checkpoint, snapshot.CurrentVersion);
 
-                await CapturePageAsync(checkpoint, build.SourceVersion, ct);
+                await CapturePageAsync(checkpoint, ct);
             }
-            else
+            else if (checkpoint.ProjectionFenceEstablished)
             {
                 // Idle source is already covered; no unnecessary writes.
                 return false;
             }
+
+            // Existing epochs and maintenance projections require one new full
+            // sweep before the first fenced read can become customer-visible.
+            if (checkpoint.BootstrapComplete && CaptureWindow.IsClosed(checkpoint) &&
+                checkpoint.FailureCode == null && checkpoint.CapturedThroughVersion == snapshot.CurrentVersion)
+                CaptureProjectionFence.Establish(checkpoint, build.SourceVersion);
 
             await SaveAsync();
             return checkpoint.FailureCode == null &&
@@ -172,7 +178,7 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
         checkpoint.UpdatedOnUtc = DateTime.UtcNow;
     }
 
-    private async Task CapturePageAsync(SearchCaptureCheckpoint checkpoint, long sourceVersion, CancellationToken ct)
+    private async Task CapturePageAsync(SearchCaptureCheckpoint checkpoint, CancellationToken ct)
     {
         var table = CaptureSourceModel.GetTables(db)[checkpoint.WindowSourceKind];
         var rows = await source.ReadChangesAsync(table, checkpoint.CapturedThroughVersion,
@@ -200,13 +206,12 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
         {
             CaptureWindow.Advance(checkpoint, rows[^1]);
         }
-        else if (CaptureWindow.FinishSource(checkpoint))
+        else
         {
-            // A paged CT window is not a historical snapshot. A transient
-            // insert/delete can disappear from CHANGETABLE, even in an empty
-            // window. The ES worker may have observed it between pages.
-            // Require a later complete sweep for every closed window.
-            checkpoint.RequiredSweepAfterVersion = Math.Max(checkpoint.RequiredSweepAfterVersion, sourceVersion);
+            // Every projection now requires a closed, current captured boundary.
+            // No intermediate owner or transient product can be published by an
+            // index writer. Old/final owner revisions cover each stable boundary.
+            CaptureWindow.FinishSource(checkpoint);
         }
 
         checkpoint.UpdatedOnUtc = DateTime.UtcNow;

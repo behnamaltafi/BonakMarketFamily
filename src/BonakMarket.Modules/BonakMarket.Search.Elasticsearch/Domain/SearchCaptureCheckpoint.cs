@@ -39,6 +39,9 @@ public sealed class SearchCaptureCheckpoint : BaseEntity
     /// <summary>Existing external version boundary after which a full reconciliation must start.</summary>
     public long RequiredSweepAfterVersion { get; set; }
 
+    /// <summary>Whether all index projections are fenced to a completely captured source boundary.</summary>
+    public bool ProjectionFenceEstablished { get; set; }
+
     /// <summary>Fixed upper source version while a multi-page capture window is open.</summary>
     public long? WindowThroughVersion { get; set; }
 

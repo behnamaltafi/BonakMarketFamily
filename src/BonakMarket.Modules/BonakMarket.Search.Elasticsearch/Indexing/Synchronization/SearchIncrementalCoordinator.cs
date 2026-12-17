@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
@@ -77,6 +78,12 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
         {
             // The next claim after expiration reserves a higher external version.
             throw;
+        }
+        catch (ProjectionDeferredException)
+        {
+            ct.ThrowIfCancellationRequested();
+            await builds.DeferProjectionAsync(claim, ct);
+            return false;
         }
         catch
         {

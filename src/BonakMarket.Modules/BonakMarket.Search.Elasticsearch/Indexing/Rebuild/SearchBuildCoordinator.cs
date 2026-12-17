@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
@@ -56,6 +57,12 @@ internal sealed class SearchBuildCoordinator(SearchBuildStore store, ProductInde
         {
             // Recovery claims a higher version after lease expiry.
             throw;
+        }
+        catch (ProjectionDeferredException)
+        {
+            ct.ThrowIfCancellationRequested();
+            await store.DeferProjectionAsync(claim, ct);
+            return false;
         }
         catch
         {

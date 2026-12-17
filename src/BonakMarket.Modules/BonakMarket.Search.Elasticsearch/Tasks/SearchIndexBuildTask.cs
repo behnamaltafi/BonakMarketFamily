@@ -21,7 +21,7 @@ namespace BonakMarket.Search.Elasticsearch.Tasks;
 internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeScopeAccessor scopeAccessor) : ITask
 {
     private const int MaxIncrementalBatchesPerTick = 3;
-    private const int MaxCapturePagesPerTick = 4;
+    private const int MaxCapturePagesPerTick = 8;
     private static readonly TimeSpan CaptureSlot = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan MinimumCapturePageBudget = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan IncrementalSlot = TimeSpan.FromSeconds(120);

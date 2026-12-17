@@ -28,7 +28,7 @@ internal sealed class ElasticsearchStorefrontCandidateSource(SearchRoutingPolicy
 
         var request = new ProductCandidateRequest(term, languageId, mode, includeSku, includeDescription,
             IncludeOtherIdentifiers: false, Autocomplete: false, StoreId: storeId);
-        if (storeId <= 0 || ProductCandidateQuery.TryCreate(request) == null)
+        if (storeId <= 0 || languageId <= 0 || ProductCandidateQuery.TryCreate(request) == null)
             return null;
 
         using var admission = circuit.TryEnter();

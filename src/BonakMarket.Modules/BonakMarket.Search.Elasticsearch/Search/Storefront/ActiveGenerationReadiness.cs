@@ -52,7 +52,8 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
                 x.LastAcknowledgedBatchVersion <= build.SourceVersion &&
                 x.UpdatedOnUtc >= DateTime.UtcNow.AddMinutes(-MaxBatchAgeMinutes) &&
                 x.UpdatedOnUtc <= DateTime.UtcNow &&
-                x.LastSweepCompletedOnUtc >= DateTime.UtcNow.AddHours(-MaxCompletedSweepAgeHours) &&
+                x.LastCompletedSweepStartedOnUtc >= DateTime.UtcNow.AddHours(-MaxCompletedSweepAgeHours) &&
+                x.LastSweepCompletedOnUtc >= x.LastCompletedSweepStartedOnUtc &&
                 x.LastSweepCompletedOnUtc <= DateTime.UtcNow &&
                 x.LastCompletedSweepStartVersion > build.PublicationEpochVersion &&
                 x.LastCompletedSweepVersion >= x.LastCompletedSweepStartVersion &&

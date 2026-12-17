@@ -36,6 +36,12 @@ public sealed class SearchIndexGeneration : BaseEntity
     /// <summary>Starting version of an observed reconciliation pass, if one is in progress.</summary>
     public long? SweepStartVersion { get; set; }
 
+    /// <summary>Database-clock claim time at the start of an observed sweep.</summary>
+    public DateTime? SweepStartedOnUtc { get; set; }
+
+    /// <summary>Conservative earliest read boundary of the last fully observed sweep.</summary>
+    public DateTime? LastCompletedSweepStartedOnUtc { get; set; }
+
     /// <summary>Starting version of the latest fully observed reconciliation pass.</summary>
     public long? LastCompletedSweepStartVersion { get; set; }
 

@@ -115,6 +115,39 @@ internal sealed class ProductIndexBulkWriter(ElasticsearchConnection connection,
         }
     }
 
+    // Refresh once per bounded generation batch, not once per document/language.
+    // Indexing key needs namespace-scoped maintenance, never alias/manage rights.
+    internal async Task RefreshAsync(ProductIndexGeneration generation, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(generation);
+        if (!string.Equals(generation.IndexNamespace, configuration["BonakMarket:Search:Elasticsearch:IndexNamespace"], StringComparison.Ordinal) ||
+            System.Transactions.Transaction.Current != null)
+            throw new InvalidOperationException("The index refresh scope is invalid.");
+
+        var client = connection.IndexingClient ??
+            throw new InvalidOperationException("The index writer connection is not configured.");
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(RequestBudget);
+        var response = await client.Transport.RequestAsync<StringResponse>(
+            new EndpointPath(Elastic.Transport.HttpMethod.POST, $"/{generation.Name}/_refresh?filter_path=_shards"),
+            null, null, new RequestConfiguration
+            {
+                Accept = "application/json",
+                RequestTimeout = RequestBudget,
+                MaxRetryTimeout = RequestBudget,
+                MaxRetries = 0,
+                DisableDirectStreaming = false
+            }, budget.Token);
+
+        ct.ThrowIfCancellationRequested();
+        budget.Token.ThrowIfCancellationRequested();
+        if (response.ApiCallDetails?.HasSuccessfulStatusCode != true ||
+            response.ApiCallDetails.HasExpectedContentType != true || string.IsNullOrEmpty(response.Body))
+            throw new InvalidOperationException("The index refresh was not acknowledged.");
+
+        ProductIndexAliasTransport.ValidateRefreshResponse(response.Body);
+    }
+
     internal static BulkWriteResult ParseResponse(string expectedIndex,
         IReadOnlyList<ProductIndexDocument> documents, string body)
     {

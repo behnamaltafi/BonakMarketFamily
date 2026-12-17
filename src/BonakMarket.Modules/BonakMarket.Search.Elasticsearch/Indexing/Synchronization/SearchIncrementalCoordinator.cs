@@ -10,7 +10,7 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 // Capture and reconciliation must be proven before any generation is search-ready.
 internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
     SearchIncrementalStore work, ProductIndexPageRunner runner, SearchReconciliationReader reconciliation,
-    SearchGenerationStore generations)
+    SearchGenerationStore generations, ProductIndexBulkWriter writer)
 {
     internal async Task<bool> RunNextBatchAsync(bool reconcile, CancellationToken ct)
     {
@@ -31,6 +31,11 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
 
             // Process dirty and sweep IDs together so an overlap is written only once
             // per language with this strict external version. Both use the same lease.
+            // Before a new sweep, make prior acknowledged baseline writes visible,
+            // including tombstones and index-only identities.
+            if (reconcile && claim.ReconciliationCursor == 0)
+                await RefreshTargetsAsync();
+
             var page = reconcile
                 ? await reconciliation.ReadNextAsync(claim, budget.Token)
                 : null;
@@ -44,6 +49,11 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
                     if (!result.IsComplete(ids.Length))
                         throw new InvalidOperationException("An index change bulk item failed.");
                 }
+
+                // A successful bulk response alone is not search visibility.
+                // Do not commit dirty acknowledgements or freshness evidence
+                // until every required concrete index refresh succeeds.
+                await RefreshTargetsAsync();
             }
 
             budget.Token.ThrowIfCancellationRequested();
@@ -58,6 +68,18 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
         {
             await builds.FailChangesAsync(claim, ct);
             throw new InvalidOperationException("The index change batch failed.");
+        }
+
+        async Task RefreshTargetsAsync()
+        {
+            foreach (var generation in claim.SynchronizationTargets())
+            {
+                budget.Token.ThrowIfCancellationRequested();
+                builds.EnsureClean();
+                if (!await builds.IsOwnedAsync(claim, claim.Build.State, budget.Token))
+                    throw new InvalidOperationException("The index change lease was lost.");
+                await writer.RefreshAsync(generation, budget.Token);
+            }
         }
     }
 }

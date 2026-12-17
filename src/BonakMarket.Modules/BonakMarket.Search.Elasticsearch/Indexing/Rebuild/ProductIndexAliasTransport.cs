@@ -80,9 +80,14 @@ internal sealed class ProductIndexAliasTransport(ElasticsearchConnection connect
         if (response.ApiCallDetails?.HasSuccessfulStatusCode != true)
             throw new InvalidOperationException("The generation refresh could not be verified.");
 
+        ValidateRefreshResponse(response.Body);
+    }
+
+    internal static void ValidateRefreshResponse(string body)
+    {
         try
         {
-            using var json = JsonDocument.Parse(response.Body);
+            using var json = JsonDocument.Parse(body);
             var shards = json.RootElement.GetProperty("_shards");
             int total = shards.GetProperty("total").GetInt32();
             if (total <= 0 || shards.GetProperty("failed").GetInt32() != 0 ||

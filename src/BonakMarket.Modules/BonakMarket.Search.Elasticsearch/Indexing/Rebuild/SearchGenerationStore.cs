@@ -94,18 +94,24 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
             return;
 
         if (claim.ReconciliationCursor == 0)
+        {
             row.SweepStartVersion = build.SourceVersion;
+            // Claim time was assigned by SQL before reading or writing the page.
+            row.SweepStartedOnUtc = build.UpdatedOnUtc;
+        }
 
         if (!reconciliationExhausted)
             return;
 
-        if (row.SweepStartVersion.HasValue)
+        if (row.SweepStartVersion.HasValue && row.SweepStartedOnUtc.HasValue)
         {
+            row.LastCompletedSweepStartedOnUtc = row.SweepStartedOnUtc;
             row.LastCompletedSweepStartVersion = row.SweepStartVersion;
             row.LastCompletedSweepVersion = build.SourceVersion;
             row.LastSweepCompletedOnUtc = row.UpdatedOnUtc;
         }
         row.SweepStartVersion = null;
+        row.SweepStartedOnUtc = null;
     }
 
     private static bool IsRetained(SearchIndexBuild build, Guid id) =>

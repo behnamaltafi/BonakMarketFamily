@@ -66,7 +66,11 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
             !x.LastCompletedSweepStartVersion.HasValue || !x.LastCompletedSweepVersion.HasValue ||
             x.LastCompletedSweepStartVersion <= build.PublicationEpochVersion ||
             x.LastCompletedSweepVersion < x.LastCompletedSweepStartVersion ||
-            x.LastCompletedSweepVersion > build.SourceVersion || !x.LastSweepCompletedOnUtc.HasValue) ||
+            x.LastCompletedSweepVersion > build.SourceVersion ||
+            !x.LastCompletedSweepStartedOnUtc.HasValue || !x.LastSweepCompletedOnUtc.HasValue ||
+            x.LastCompletedSweepStartedOnUtc < DateTime.UtcNow.AddHours(-3) ||
+            x.LastSweepCompletedOnUtc < x.LastCompletedSweepStartedOnUtc ||
+            x.LastSweepCompletedOnUtc > DateTime.UtcNow) ||
             rows.Select(x => x.LastCompletedSweepVersion).Distinct().Count() != 1 ||
             rows.Select(x => x.LastCompletedSweepStartVersion).Distinct().Count() != 1)
             throw new InvalidOperationException("A complete common reconciliation pass is required.");

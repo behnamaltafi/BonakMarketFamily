@@ -27,7 +27,8 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
         {
             AddParameter(command, "@name" + i, table.QualifiedName);
             AddParameter(command, "@ef" + i, table.EfName);
-            return $"({i}, @name{i}, @ef{i})";
+            AddParameter(command, "@key" + i, table.KeyColumn);
+            return $"({i}, @name{i}, @ef{i}, @key{i})";
         }));
         command.CommandText = $"""
             SELECT s.Kind, o.object_id, t.begin_version,
@@ -35,11 +36,24 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
                    CHANGE_TRACKING_CURRENT_VERSION(),
                    d.snapshot_isolation_state,
                    HAS_PERMS_BY_NAME(s.QualifiedName, 'OBJECT', 'VIEW CHANGE TRACKING'),
-                   HAS_PERMS_BY_NAME(s.QualifiedName, 'OBJECT', 'SELECT'), t.is_track_columns_updated_on
-            FROM (VALUES {values}) s(Kind, QualifiedName, EfName)
+                   HAS_PERMS_BY_NAME(s.QualifiedName, 'OBJECT', 'SELECT'), t.is_track_columns_updated_on,
+                   k.KeyCount,
+                   CASE WHEN k.KeyName = s.KeyColumn AND k.KeyType = 56 AND k.KeyNullable = 0
+                        THEN 1 ELSE 0 END
+            FROM (VALUES {values}) s(Kind, QualifiedName, EfName, KeyColumn)
             LEFT JOIN sys.objects o ON o.object_id = OBJECT_ID(s.QualifiedName, 'U')
                 AND o.object_id = OBJECT_ID(s.EfName, 'U')
             LEFT JOIN sys.change_tracking_tables t ON t.object_id = o.object_id
+            OUTER APPLY (
+                SELECT COUNT(*) AS KeyCount, MAX(QUOTENAME(c.name)) AS KeyName,
+                       MAX(CONVERT(int, c.system_type_id)) AS KeyType,
+                       MAX(CONVERT(int, c.is_nullable)) AS KeyNullable
+                FROM sys.indexes i
+                JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+                    AND ic.key_ordinal > 0
+                JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+                WHERE i.object_id = o.object_id AND i.is_primary_key = 1
+            ) k
             CROSS JOIN sys.databases d
             WHERE d.database_id = DB_ID()
             ORDER BY s.Kind
@@ -52,8 +66,9 @@ internal sealed class CaptureSourceReader(SmartDbContext db)
         while (await reader.ReadAsync(ct))
         {
             if (index >= tables.Length || reader.GetInt32(0) != index ||
-                Enumerable.Range(1, 8).Any(reader.IsDBNull) ||
-                reader.GetByte(5) != 1 || reader.GetInt32(6) != 1 || reader.GetInt32(7) != 1)
+                Enumerable.Range(1, 10).Any(reader.IsDBNull) ||
+                reader.GetByte(5) != 1 || reader.GetInt32(6) != 1 || reader.GetInt32(7) != 1 ||
+                reader.GetInt32(9) != 1 || reader.GetInt32(10) != 1)
                 return null;
 
             long version = reader.GetInt64(4);

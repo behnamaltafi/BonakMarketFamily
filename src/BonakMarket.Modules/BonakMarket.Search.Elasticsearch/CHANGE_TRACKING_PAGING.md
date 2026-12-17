@@ -1,5 +1,10 @@
 # Resumable CT window — implementation audit
 
+**Current handoff:** [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) and
+[FINALIZATION_AUDIT.md](FINALIZATION_AUDIT.md) supersede earlier checkpoint status,
+page limits, every-window sweep and unregistered-selector statements below.
+The following historical design/checkpoint notes are retained for context.
+
 Approved continuation of the provider-owned capture metadata. No changes to
 the five native tables, Core, ERP, Messaging, Storefront or existing contracts.
 No build, tests, migration or database operation executed.

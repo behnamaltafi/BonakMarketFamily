@@ -1,7 +1,8 @@
-# Phase 14 — release review (draft, not approved for production)
+# Final source review (draft, not approved for production)
 
 Baseline: develop merge base 6efef3c77dd4de2c39792479c40c10c66c1e01ce.
-Reviewed source-capture checkpoint: 1d45851a4c3d961326a6d5689a2d3996f9bd912f.
+Reviewed final implementation checkpoint: 5b55f33bf2f452a5efa7b4078cc13649c56b86ce.
+Current operational instructions: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 Source inspection only. No build, restore, tests, SQL, migrations, deployment or Elasticsearch operations executed. Customer routing remains disabled.
 
 ## AGENTS.md review
@@ -30,11 +31,11 @@ Source inspection only. No build, restore, tests, SQL, migrations, deployment or
 
 | Priority | Finding | Required resolution and scope |
 |---|---|---|
-| P0 | Startup intentionally does not register IActiveProductGenerationSelector; SearchAdminService forces Enabled=false. Existing native SQL remains authoritative. | Do not bypass this gate. Activate only after all readiness, authorization, runtime and performance gates pass. |
+| P0 — runtime verification | The selector is registered and activation requires the default-off deployment gate, both admin permissions, explicit confirmation and readiness. Native SQL remains authoritative. | Verify real authorization, anti-forgery, disable, settings disarm and fallback. Keep deployment gate closed until all release checks pass. |
 | P0 — runtime verification | Deferred SQL fallback implemented in the approved ProductCatalogQueries and CatalogFacade scope; classified EF translation and SQL syntax/complexity/parameter errors retry the native read once. | Verify real SQL Server translation/error categories, native paging, all three API paths, security and cancellation. A native retry failure propagates. No timeout/permission/general SQL retry. Repeated classified query failures can still increase SQL load; benchmark and evaluate circuit feedback before activation. |
-| P0 | Outbox hooks cannot capture all catalog writes (identity-generated products, suppressed hooks, direct SQL); repeated reconciliation is not a global source watermark. | Verify import, ERP, related/localized changes and source freshness with actual write paths. Prefer existing tracked native hooks; See [CHANGE_TRACKING_DESIGN.md](CHANGE_TRACKING_DESIGN.md) and [CHANGE_TRACKING_SETUP.md](CHANGE_TRACKING_SETUP.md). Reader, checkpoint/owner migration source, coordinator, scheduler and coverage gates implemented; CT is not enabled on the database. Verify actual ERP/import paths, stable initialization, source enablement and integration. A durable 500-row keyset page replaces the total-window cap; verify large same-version imports, coalescing between pages, retained history and crash/retry. Every closed window requires a later full sweep and may reduce readiness under load. See [CHANGE_TRACKING_PAGING.md](CHANGE_TRACKING_PAGING.md). Do not assume the database supports it. No claim of ten-second direct-SQL lag. |
+| P0 | Outbox hooks cannot capture all catalog writes (identity-generated products, suppressed hooks, direct SQL); repeated reconciliation is not a global source watermark. | Verify import, ERP, related/localized changes and source freshness with actual write paths. Prefer existing tracked native hooks; See [CHANGE_TRACKING_DESIGN.md](CHANGE_TRACKING_DESIGN.md) and [CHANGE_TRACKING_SETUP.md](CHANGE_TRACKING_SETUP.md). Reader, checkpoint/owner migration source, coordinator, scheduler and coverage gates implemented; CT is not enabled on the database. Verify actual ERP/import paths, stable initialization, source enablement and integration. A durable 500-row keyset page replaces the total-window cap; verify large same-version imports, coalescing between pages, retained history and crash/retry. A new or invalidated projection fence requires a later full sweep; ordinary windows reuse established coverage. Strict current CT equality can still reduce readiness under sustained writes. See [CHANGE_TRACKING_PAGING.md](CHANGE_TRACKING_PAGING.md). Do not assume the database supports it. No claim of ten-second direct-SQL lag. |
 | P0 | Ambiguous dispatched publication with unchanged/unexpected aliases remains blocked; request could execute late. | Follow [PUBLICATION_RECOVERY.md](PUBLICATION_RECOVERY.md) in an isolated maintenance window. Real cluster/operator validation remains required. Never clear intent blindly or replay mutation. |
-| P1 | Same schema and language snapshot required across retained roles; changing published languages or mapping may block rebuild. | Define compatible projection/migration policy before cross-schema/language rollout; preserve fail-closed behavior. |
+| P1 | Same schema and language snapshot required across retained roles; changing published languages or mapping may block rebuild. | Use the documented offline namespace rotation in RELEASE_CHECKLIST.md; online cross-schema rollback is not supported. Verify the maintenance procedure before rollout. |
 | P1 | Serializability and refresh can be expensive: source projection, queue checks and readiness before/after candidate query; one-minute native scheduler and up to three sequential bounded batches per cooperative incremental slot. | Measure SQL plans, lock waits, ES refresh cost, sweep duration, admission/fallback under load, and complete-candidate SQL P95. No production performance guarantee. |
 | P1 | SQL-only rowversion migrations, native module install/reinstall and private assembly load order unverified. Retained records and no-op Down must not be treated as a safe reinstall proof. | Test clean/upgrade install, module disable/enable, uninstall/reinstall, dependency packaging and migration history on disposable environment. |
 | P1 | No actual SQL/ES or customer API integration tests executed. | Run release build, regression suites and real ES 8.19/SQL Server checks before enabling. Verify app uses native localized error contract and has no ACL/store leakage. |
@@ -59,9 +60,10 @@ Source inspection only. No build, restore, tests, SQL, migrations, deployment or
 ## Release decision
 
 DRAFT / NO-GO for production. Static corrections do not certify runtime behavior.
-Keep customer selector unregistered and Enabled=false. No PR merge or deployment
-is implied. Obtain required approval for Storefront/native scope, finish verification
-and record actual evidence before enabling customer traffic.
+Keep CustomerRoutingAllowed=false and Enabled=false until recorded release
+verification passes. No PR merge, deployment or customer activation is implied.
+See FINALIZATION_AUDIT.md for final source changes and RELEASE_CHECKLIST.md for
+the handoff, fixture execution and operator-controlled release.
 
 Source paging follow-up: source checkpoint 63433d47 adds four provider-only columns and a bounded sequential capture loop. Admin progress and both locale catalogs updated. No native or shared project change. Runtime provider verification and availability benchmark remain open; no customer activation.
 

@@ -1,5 +1,10 @@
 # Elasticsearch product search — implementation checkpoint
 
+**Current handoff:** [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) and
+[FINALIZATION_AUDIT.md](FINALIZATION_AUDIT.md) supersede earlier checkpoint status,
+page limits, every-window sweep and unregistered-selector statements below.
+The following historical design/checkpoint notes are retained for context.
+
 Target: develop at 6efef3c77dd4de2c39792479c40c10c66c1e01ce.
 Status: phases 0–5 checkpoints plus approved durable baseline coordination and dirty-product persistence; **not release-ready**.
 No search requests are routed to Elasticsearch, no actual index has been created by this implementation session, and no existing module, native project or public contract is changed. Approved module migration source is present but has not been executed.

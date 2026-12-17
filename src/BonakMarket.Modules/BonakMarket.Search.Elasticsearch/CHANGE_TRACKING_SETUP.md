@@ -51,10 +51,12 @@ tracking. SQL Server must support snapshot isolation.
 
 The application migration `20261217150000_SourceCapture.cs` creates the two
 provider-owned tables. `20261217160000_CaptureWindowPaging.cs` adds four
-resumable-window columns to SearchCaptureCheckpoint. Fence old instances and
+resumable-window columns to SearchCaptureCheckpoint. `20261217170000_ProjectionFence.cs`
+and `20261217171000_ProductColumnMask.cs` add the durable fence and mask carryover
+flags. Fence old instances and
 upgrade all hosts before enabling capture; an older binary cannot interpret
-open windows. Use the existing module FluentMigrator lifecycle. Neither
-migration enables CT, changes native source tables, or executes the following DDL.
+open windows. Use the existing module FluentMigrator lifecycle. None of these
+migrations enables CT, changes native source tables, or executes the following DDL.
 
 For DBA review only: replace the database, schemas and principal below with
 the actual verified identifiers. These are examples, not a copy-paste
@@ -71,7 +73,8 @@ ALTER DATABASE [VerifiedDatabase]
 
 -- Run in the verified database; dbo below is an example only.
 USE [VerifiedDatabase];
-ALTER TABLE [dbo].[Product] ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = OFF);
+-- Optional indexed-column optimization for a newly enabled Product table.
+ALTER TABLE [dbo].[Product] ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = ON);
 ALTER TABLE [dbo].[Product_Category_Mapping] ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = OFF);
 ALTER TABLE [dbo].[Product_Manufacturer_Mapping] ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = OFF);
 ALTER TABLE [dbo].[LocalizedProperty] ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = OFF);
@@ -85,6 +88,12 @@ GRANT VIEW CHANGE TRACKING ON OBJECT::[dbo].[Product_Manufacturer_Mapping] TO [V
 GRANT VIEW CHANGE TRACKING ON OBJECT::[dbo].[LocalizedProperty] TO [VerifiedAppPrincipal];
 GRANT VIEW CHANGE TRACKING ON OBJECT::[dbo].[StoreMapping] TO [VerifiedAppPrincipal];
 ```
+
+If Product is already tracked with column tracking OFF, keep it OFF until a
+reviewed DBA change and a fresh coverage epoch; correctness does not depend on
+column masks. Unknown, null or unsafe masks stage work conservatively. Do not
+assume unsupported source operations (including legacy UPDATETEXT) are covered;
+verify actual writer behavior. TRUNCATE, reset and retention loss require recovery.
 
 Seven days is provisional. Confirm retention against downtime, backup,
 cleanup and workload; monitor version store, transaction log and CT overhead.
@@ -106,6 +115,7 @@ or reset the Elasticsearch external version counter.
 Environment configuration (example values, generate a fresh GUID locally):
 
 ```text
+BonakMarket__Search__Elasticsearch__CustomerRoutingAllowed=false
 BonakMarket__Search__Elasticsearch__ChangeTrackingEnabled=true
 BonakMarket__Search__Elasticsearch__CoverageEpoch=<fresh nonempty GUID>
 ```
@@ -114,11 +124,12 @@ Set the existing global ChangeCaptureEnabled, IncrementalProcessingEnabled
 and ReconciliationEnabled policies and enable the native Elasticsearch index
 build task only after prerequisites and the module migration pass. The
 existing admin Start operation reserves a generation; capture requires a
-coordinator row. Baseline and native reconciliation remain available when
-capture is unavailable. Capture runs first in the existing incremental slot
+coordinator row. When configured CT is unavailable or lagging, projection
+work defers without spending its retry count. Deliberate CT-disabled maintenance
+is supported with routing off; it invalidates the existing projection fence. Capture runs first in the existing incremental slot
 with a cooperative 30-second budget. It never changes native CT settings.
 
-Bootstrap enumerates up to four pages of 500 eligible related rows per scheduler
+Bootstrap enumerates up to eight pages of 500 eligible related rows per scheduler
 tick, within the same cooperative 30-second capture slot. Maintain a quiet source until initialization is recorded; a CT version
 change between bootstrap pages causes a terminal fault. This can require a
 long maintenance window on large catalogs; measure on staging. Bootstrap
@@ -130,7 +141,7 @@ and localized persisted failure. Initialization is not live readiness.
 ## 4. Validate capture and publication
 
 The current implementation accepts 500 changed source rows per page, across
-an arbitrarily large number of resumable pages, up to four per tick within
+an arbitrarily large number of resumable pages, up to eight per tick within
 the existing 30-second cooperative slot. Empty tables consume page slots.
 Each window has a fixed upper source version; the lower committed version
 does not advance until all five sources finish. Changes coalesced to newer
@@ -140,13 +151,14 @@ fault may be retried from its unchanged checkpoint only if the original
 source signature and retained history are still valid. No manual cursor
 changes are needed. Real throughput is not yet measured.
 
-For EVERY completed window, including product-only or empty windows, require
-a later full sweep started after the final capture page's observed external
-version. CT can coalesce transient inserted/deleted keys and intermediate
-related owners that an independent worker may have observed. Continuous
-source changes can keep native fallback active until a later sweep and all
-queues complete. This conservative policy is not a production availability
-guarantee; see CHANGE_TRACKING_PAGING.md for the design and verification.
+A new or invalidated projection fence requires a later full sweep. Once
+established, every actual source projection verifies the current closed CT
+boundary in the same serializable transaction before and after the read.
+Ordinary subsequent windows do not restart that sweep requirement. Product
+column masks are used only when the previous window reached the live boundary;
+a lagged window disables mask filtering in the following window to avoid
+missing coalesced indexed changes. Continuous writes can still defer projection
+and keep native fallback active. See FINALIZATION_AUDIT.md for current rules.
 
 CT enumeration uses a short SQL snapshot; the serializable existing readiness
 and publication transactions only probe the checkpoint and live CT metadata,
@@ -154,8 +166,9 @@ not CHANGETABLE. Checkpoint, owner updates and dirty revisions commit
 atomically. Capture faults, missing prerequisites, invalid min-valid version,
 changed table signature, checkpoint lag and incomplete later sweeps block
 publication. Candidate before/after checks additionally pin epoch and captured
-version. The native customer selector is still unregistered and Enabled is
-still forced false.
+version. The selector is registered, but customer routing requires the
+separate deployment release gate and explicit authorized admin activation.
+Keep both off until RELEASE_CHECKLIST.md passes.
 
 Use the existing admin readiness inspection, generation lifecycle and staged
 integration tests. Verify real provider behavior and query plans, then compare

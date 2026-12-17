@@ -1,5 +1,10 @@
 # Source change coverage — SQL Server Change Tracking proposal
 
+**Current handoff:** [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) and
+[FINALIZATION_AUDIT.md](FINALIZATION_AUDIT.md) supersede earlier checkpoint status,
+page limits, every-window sweep and unregistered-selector statements below.
+The following historical design/checkpoint notes are retained for context.
+
 Status: initial design retained for rationale. Explicit user approval was given for source implementation and DBA preparation, not execution. See the implementation delta below and CHANGE_TRACKING_SETUP.md.
 Source checkpoint: 626c601e84cde6ef93102e1f12178c4cbaa3447e.
 The customer selector remains unregistered; Enabled remains false.

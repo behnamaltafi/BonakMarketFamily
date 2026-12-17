@@ -94,8 +94,17 @@ circuit admission. Tests are not executed. No shared test project modified.
 Real-provider opt-in test sources added in the provider-owned test project:
 the SQL fixture calls the actual extracted CT page reader against a uniquely
 created table in a dedicated preconfigured BonakSearchTest_ database,
-including 1,200 same-version rows, later coalescing, null/irrelevant masks
+including 1,200 same-version rows, later coalescing, irrelevant mask carryover
 and delete; the ES fixture uses the actual provisioner, mapping, bulk writer,
 refresh and candidate reader against an isolated generated fixture namespace.
 Both require explicit environment opt-in; no production DB or index is a
 fixture. Existing tests and solution/CI unchanged. No execution performed.
+
+## Final metadata and operational review
+
+Probe now validates the physical single non-null int primary key against the
+quoted model key using SQL Server catalog metadata; composite or mismatched
+keys fail closed. Epoch invalidation constructs its optional exclusion predicate
+only when the epoch exists. RELEASE_CHECKLIST.md is the current release handoff,
+including offline namespace rotation for incompatible schema/language changes.
+No runtime results or production authorization are asserted.

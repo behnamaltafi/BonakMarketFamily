@@ -49,10 +49,15 @@ internal static class CaptureProjectionFence
         if (db.Database.CurrentTransaction == null || System.Transactions.Transaction.Current != null)
             throw new InvalidOperationException("Projection invalidation requires the caller transaction.");
 
-        return db.Set<SearchCaptureCheckpoint>()
-            .Where(x => x.IndexNamespace == indexNamespace && x.ProjectionFenceEstablished &&
-                (!exceptEpoch.HasValue || x.CoverageEpoch != exceptEpoch.Value))
-            .ExecuteUpdateAsync(s => s
+        var query = db.Set<SearchCaptureCheckpoint>()
+            .Where(x => x.IndexNamespace == indexNamespace && x.ProjectionFenceEstablished);
+        if (exceptEpoch.HasValue)
+        {
+            Guid epoch = exceptEpoch.Value;
+            query = query.Where(x => x.CoverageEpoch != epoch);
+        }
+
+        return query.ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.ProjectionFenceEstablished, false)
                 .SetProperty(x => x.ProductColumnMaskSafe, false)
                 .SetProperty(x => x.RequiredSweepAfterVersion, x =>

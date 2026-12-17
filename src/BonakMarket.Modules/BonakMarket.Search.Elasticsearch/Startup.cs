@@ -43,6 +43,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<ProductCandidateReader>();
         services.AddScoped<IStorefrontProductCandidateSource, ElasticsearchStorefrontCandidateSource>();
         services.AddSingleton<SearchCircuitBreaker>();
+        services.AddSingleton<SearchAnalytics>();
         services.AddScoped<SearchRoutingPolicyReader>();
         services.AddScoped<ActiveGenerationReadiness>();
         services.AddScoped<ActiveProductGenerationSelector>();

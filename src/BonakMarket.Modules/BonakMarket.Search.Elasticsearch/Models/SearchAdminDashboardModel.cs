@@ -1,4 +1,5 @@
 using System;
+using BonakMarket.Search.Elasticsearch.Diagnostics;
 using BonakMarket.Search.Elasticsearch.Domain;
 
 namespace BonakMarket.Search.Elasticsearch.Models;
@@ -39,6 +40,8 @@ public sealed class SearchAdminDashboardModel
     public bool LeaseActive { get; set; }
     public string FailureCode { get; set; }
     public DateTime? UpdatedUtc { get; set; }
+    public bool AnalyticsEnabled { get; set; }
+    public SearchAnalyticsSummary[] Analytics { get; set; } = Array.Empty<SearchAnalyticsSummary>();
     public bool CanConfigure { get; set; }
     public bool CanOperate { get; set; }
 }

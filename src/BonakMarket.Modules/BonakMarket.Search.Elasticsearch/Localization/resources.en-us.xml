@@ -103,4 +103,27 @@
     <LocaleResource Name="CheckReadiness"><Value>Check index readiness</Value></LocaleResource>
     <LocaleResource Name="ReadinessBlocked"><Value>Synchronization or alias evidence is insufficient, or the check exceeded its budget.</Value></LocaleResource>
     <LocaleResource Name="ReadinessEvidenceFound"><Value>Preliminary synchronization and alias evidence is valid. This does not authorize customer search activation.</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Title"><Value>Search engine operational analytics</Value></LocaleResource>
+    <LocaleResource Name="Analytics.DisabledHint"><Value>Collection is disabled. Opt in through deployment configuration.</Value></LocaleResource>
+    <LocaleResource Name="Analytics.ScopeHint"><Value>Sampled aggregates from this process for at most the last 24 hours, reset on restart. These are candidate-path observations, not final authorized customer results or total API latency.</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Channel.Storefront"><Value>Customer candidate path</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Channel.Diagnostic"><Value>Admin diagnostic</Value></LocaleResource>
+    <LocaleResource Name="Analytics.SampleRate"><Value>Sample rate</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Samples"><Value>Samples</Value></LocaleResource>
+    <LocaleResource Name="Analytics.P95"><Value>Approximate P95 upper bound</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Milliseconds"><Value>milliseconds</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome"><Value>Outcome</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Count"><Value>Count</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Disabled"><Value>Disabled</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Unsupported"><Value>Unsupported</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.AdmissionRejected"><Value>Circuit or concurrency limit</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.NotReady"><Value>Index not ready</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Candidates"><Value>Candidates returned</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.EmptyCandidates"><Value>Empty candidates</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Overflow"><Value>Candidate limit exceeded</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Unavailable"><Value>Service unavailable</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Timeout"><Value>Time budget exceeded</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Cancelled"><Value>Request cancelled</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.StaleEvidence"><Value>Index state changed during request</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Unexpected"><Value>Ended without classified outcome</Value></LocaleResource>
 </Language>

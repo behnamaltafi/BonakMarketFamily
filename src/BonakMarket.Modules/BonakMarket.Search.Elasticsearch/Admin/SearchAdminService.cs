@@ -26,7 +26,8 @@ namespace BonakMarket.Search.Elasticsearch.Admin;
 
 // A small adapter over the existing provider stores and native scheduler/settings.
 internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory settings, ITaskStore tasks,
-    SearchBuildStore builds, ElasticsearchConnectivityProbe probe, SynonymStore synonyms, ProductCandidateReader reader)
+    SearchBuildStore builds, ElasticsearchConnectivityProbe probe, SynonymStore synonyms, ProductCandidateReader reader,
+    SearchAnalytics analytics)
 {
     internal static SearchAdminSettingsModel Map(ElasticsearchSearchSettings value) => new()
     {
@@ -40,7 +41,9 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
     {
         var model = new SearchAdminDashboardModel
         {
-            Settings = Map(await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0))
+            Settings = Map(await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0)),
+            AnalyticsEnabled = analytics.Enabled,
+            Analytics = analytics.Snapshot()
         };
         var task = await tasks.GetTaskByTypeAsync<SearchIndexBuildTask>();
         model.TaskEnabled = task?.Enabled == true;
@@ -131,10 +134,38 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
 
     internal async Task RunDiagnosticAsync(SearchDiagnosticModel model, CancellationToken ct)
     {
+        using var observation = analytics.TryStart(SearchAnalyticsChannel.Diagnostic);
+        try
+        {
+            await RunDiagnosticCoreAsync(model, observation, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            observation?.Complete(SearchAnalyticsOutcome.Cancelled);
+            throw;
+        }
+        catch (TimeoutException)
+        {
+            observation?.Complete(SearchAnalyticsOutcome.Timeout);
+            throw;
+        }
+        catch
+        {
+            observation?.Complete(SearchAnalyticsOutcome.Unavailable);
+            throw;
+        }
+    }
+
+    private async Task RunDiagnosticCoreAsync(SearchDiagnosticModel model, SearchAnalytics.Observation observation,
+        CancellationToken ct)
+    {
         model.Status = "Unsupported";
         if (!await synonyms.IsScopeValidAsync(model.StoreId, model.LanguageId, ct) ||
             string.IsNullOrWhiteSpace(model.Term) || model.Term.Length > ProductCandidateQuery.MaxTermLength)
+        {
+            observation?.Complete(SearchAnalyticsOutcome.Unsupported);
             return;
+        }
 
         var build = await builds.ReadAsync(ct);
         if (build == null || build.State != SearchIndexBuildState.ScanComplete ||
@@ -142,6 +173,7 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
             !SearchBuildStore.ReadLanguageSnapshot(build).Contains(model.LanguageId))
         {
             model.Status = "Unavailable";
+            observation?.Complete(SearchAnalyticsOutcome.NotReady);
             return;
         }
 
@@ -156,5 +188,13 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
         var page = result.Hits.Take(20).ToArray();
         model.ProductIds = page.Select(x => x.ProductId).ToArray();
         model.Scores = page.Select(x => x.Score).ToArray();
+        observation?.Complete(result.Status switch
+        {
+            ProductCandidateStatus.Complete => result.Hits.Count == 0 ?
+                SearchAnalyticsOutcome.EmptyCandidates : SearchAnalyticsOutcome.Candidates,
+            ProductCandidateStatus.Overflow => SearchAnalyticsOutcome.Overflow,
+            ProductCandidateStatus.Unsupported => SearchAnalyticsOutcome.Unsupported,
+            _ => SearchAnalyticsOutcome.Unavailable
+        });
     }
 }

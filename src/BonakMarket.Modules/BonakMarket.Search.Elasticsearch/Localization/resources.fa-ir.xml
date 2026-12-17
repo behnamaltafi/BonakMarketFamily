@@ -103,4 +103,27 @@
     <LocaleResource Name="CheckReadiness"><Value>بررسی آمادگی ایندکس</Value></LocaleResource>
     <LocaleResource Name="ReadinessBlocked"><Value>شواهد همگام‌سازی یا وضعیت Alias کافی نیست، یا بررسی در زمان مجاز تکمیل نشد.</Value></LocaleResource>
     <LocaleResource Name="ReadinessEvidenceFound"><Value>شواهد اولیه همگام‌سازی و Alias معتبر است. این بررسی مجوز فعال‌سازی جست‌وجوی مشتریان نیست.</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Title"><Value>آمار عملکرد موتور جست‌وجو</Value></LocaleResource>
+    <LocaleResource Name="Analytics.DisabledHint"><Value>جمع‌آوری آمار غیرفعال است. فعال‌سازی اختیاری از تنظیمات استقرار انجام می‌شود.</Value></LocaleResource>
+    <LocaleResource Name="Analytics.ScopeHint"><Value>نمونه‌های حداکثر ۲۴ ساعت اخیر همین پردازه؛ با راه‌اندازی مجدد پاک می‌شوند. این آمار مربوط به کاندیداهاست، نه نتایج نهایی مجاز مشتری یا زمان کل API.</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Channel.Storefront"><Value>مسیر کاندیداهای مشتریان</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Channel.Diagnostic"><Value>آزمایش ادمین</Value></LocaleResource>
+    <LocaleResource Name="Analytics.SampleRate"><Value>نرخ نمونه‌برداری</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Samples"><Value>نمونه‌ها</Value></LocaleResource>
+    <LocaleResource Name="Analytics.P95"><Value>حد بالای تقریبی صدک ۹۵</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Milliseconds"><Value>میلی‌ثانیه</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome"><Value>نتیجه پردازش</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Count"><Value>تعداد</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Disabled"><Value>غیرفعال</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Unsupported"><Value>جست‌وجوی پشتیبانی‌نشده</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.AdmissionRejected"><Value>رد توسط محدودیت بار یا Circuit Breaker</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.NotReady"><Value>ایندکس آماده نیست</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Candidates"><Value>کاندیدا دریافت شد</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.EmptyCandidates"><Value>کاندیدای خالی</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Overflow"><Value>بیش از سقف مجاز</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Unavailable"><Value>خطای سرویس</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Timeout"><Value>پایان بودجه زمانی</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Cancelled"><Value>لغو درخواست</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.StaleEvidence"><Value>تغییر وضعیت ایندکس حین درخواست</Value></LocaleResource>
+    <LocaleResource Name="Analytics.Outcome.Unexpected"><Value>پایان بدون وضعیت مشخص</Value></LocaleResource>
 </Language>

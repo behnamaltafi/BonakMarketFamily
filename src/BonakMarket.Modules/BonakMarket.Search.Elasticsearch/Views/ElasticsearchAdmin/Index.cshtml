@@ -153,6 +153,43 @@
         }
     </div>
 </div>
+<div class="card mb-3">
+    <div class="card-header">@T(r + "Analytics.Title")</div>
+    <div class="card-body">
+        @if (!Model.AnalyticsEnabled)
+        {
+            <p>@T(r + "Analytics.DisabledHint")</p>
+        }
+        else
+        {
+            <p class="text-muted">@T(r + "Analytics.ScopeHint")</p>
+            <div class="row">
+                @foreach (var summary in Model.Analytics)
+                {
+                    <div class="col-md-6 mb-3">
+                        <h5>@T(r + "Analytics.Channel." + summary.Channel)</h5>
+                        <p>@T(r + "Analytics.SampleRate"): @summary.SamplePercent% — @T(r + "Analytics.Samples"): @summary.Samples</p>
+                        <p>@T(r + "Analytics.P95"):
+                            <span dir="ltr">@(summary.P95AboveRange ? "> 2000" : summary.P95UpperMilliseconds.HasValue ? "≤ " + summary.P95UpperMilliseconds.Value : "—")</span>
+                            @T(r + "Analytics.Milliseconds")
+                        </p>
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead><tr><th>@T(r + "Analytics.Outcome")</th><th>@T(r + "Analytics.Count")</th></tr></thead>
+                                <tbody>
+                                    @foreach (var outcome in summary.Outcomes)
+                                    {
+                                        <tr><td>@T(r + "Analytics.Outcome." + outcome.Code)</td><td>@outcome.Count</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
 @if (Model.CanOperate)
 {
     <form asp-action="Probe" method="post">

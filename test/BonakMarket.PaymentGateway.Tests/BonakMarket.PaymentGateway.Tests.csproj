@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\ModuleTests.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.PaymentGateway\BonakMarket.PaymentGateway.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.Messaging\BonakMarket.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.StorefrontApi\BonakMarket.StorefrontApi.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.Identity\BonakMarket.Identity.csproj" />
+  </ItemGroup>
+</Project>

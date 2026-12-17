@@ -113,6 +113,43 @@ public sealed class ElasticsearchAdminController(ILifetimeScopeAccessor scopeAcc
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>Publish or reverse an explicitly selected, validated generation.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Operate)]
+    public async Task<IActionResult> PublishGeneration(Guid generationId, long sourceVersion,
+        Guid targetGenerationId, bool confirm, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || !confirm || generationId == Guid.Empty ||
+            targetGenerationId == Guid.Empty || sourceVersion <= 0)
+            return BadRequest();
+
+        await using var scope = scopeAccessor.CreateLifetimeScope();
+        try
+        {
+            await scope.Resolve<SearchPublicationCoordinator>()
+                .PublishAsync(generationId, sourceVersion, targetGenerationId, ct);
+            NotifySuccess(T(Root + "OperationSucceeded").Value);
+        }
+        catch (Exception ex) when (IsExpected(ex)) { NotifyError(T(Root + "OperationFailed").Value); }
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Resolve an undispatched or positively confirmed publication without resending it.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Operate)]
+    public async Task<IActionResult> RecoverPublication(Guid operationId, bool confirm, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || !confirm || operationId == Guid.Empty)
+            return BadRequest();
+
+        await using var scope = scopeAccessor.CreateLifetimeScope();
+        try
+        {
+            await scope.Resolve<SearchPublicationCoordinator>().RecoverAsync(operationId, ct);
+            NotifySuccess(T(Root + "OperationSucceeded").Value);
+        }
+        catch (Exception ex) when (IsExpected(ex)) { NotifyError(T(Root + "OperationFailed").Value); }
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Operate)]
     public async Task<IActionResult> ChangeBuild(Guid generationId, string command, bool confirm, CancellationToken ct)
     {

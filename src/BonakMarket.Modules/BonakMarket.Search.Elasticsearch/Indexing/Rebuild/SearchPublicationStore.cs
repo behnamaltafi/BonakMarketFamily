@@ -94,6 +94,12 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
         if (await HasPendingAsync(operation.IndexNamespace, ct))
             return false;
 
+        var languages = SearchBuildStore.ReadLanguageSnapshot(operation);
+        var published = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(languages.Length + 1).ToArrayAsync(ct);
+        if (!published.SequenceEqual(languages))
+            return false;
+
         int changed = await Pending(operation).Where(x => x.PublicationDispatchedOnUtc == null)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.PublicationDispatchedOnUtc, x => (DateTime?)DateTime.UtcNow)

@@ -14,6 +14,14 @@ public sealed class SearchAdminDashboardModel
     public Guid? ActiveGenerationId { get; set; }
     public Guid? PreviousGenerationId { get; set; }
     public bool PublicationPending { get; set; }
+    public Guid? PublicationOperationId { get; set; }
+    public Guid? PublicationTargetGenerationId { get; set; }
+    public bool PublicationDispatched { get; set; }
+    public long SourceVersion { get; set; }
+    public bool CanPublishGeneration { get; set; }
+    public bool CanRollbackGeneration { get; set; }
+    public bool CanResumeRetained { get; set; }
+    public DateTime? LastCompletedSweepUtc { get; set; }
     public bool CanReplaceGeneration { get; set; }
     public bool CanChangeBuild { get; set; }
     public int RetainedCursor { get; set; }

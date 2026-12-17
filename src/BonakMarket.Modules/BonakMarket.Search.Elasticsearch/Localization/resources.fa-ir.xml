@@ -88,4 +88,16 @@
     <LocaleResource Name="PublicationPending"><Value>عملیات انتشار تعیین تکلیف نشده است. تا بازیابی وضعیت، عملیات دیگر مجاز نیست.</Value></LocaleResource>
     <LocaleResource Name="Rebuild"><Value>ساخت نسخه جایگزین</Value></LocaleResource>
     <LocaleResource Name="RebuildHint"><Value>ساخت نسخه جدید را تأیید کنید؛ ایندکس‌های قبلی حذف نمی‌شوند.</Value></LocaleResource>
+    <LocaleResource Name="SourceVersion"><Value>نسخه سراسری داده</Value></LocaleResource>
+    <LocaleResource Name="LastCompletedSweep"><Value>آخرین تطبیق کامل (UTC)</Value></LocaleResource>
+    <LocaleResource Name="PublicationOperation"><Value>شناسه عملیات انتشار</Value></LocaleResource>
+    <LocaleResource Name="PublicationTarget"><Value>نسخه مقصد</Value></LocaleResource>
+    <LocaleResource Name="PublicationDispatched"><Value>ارسال عملیات ثبت شده</Value></LocaleResource>
+    <LocaleResource Name="RecoverPublication"><Value>بررسی و بازیابی وضعیت انتشار</Value></LocaleResource>
+    <LocaleResource Name="RecoverPublicationHint"><Value>فقط وضعیت واقعی بررسی می‌شود؛ درخواست تغییر Alias دوباره ارسال نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="PublicationHint"><Value>انتشار فقط Alias را تغییر می‌دهد. شرایط همگام‌سازی مجدداً بررسی می‌شوند و جست‌وجوی مشتریان فعال نمی‌شود.</Value></LocaleResource>
+    <LocaleResource Name="ConfirmPublication"><Value>انتشار نسخه انتخابی را تأیید می‌کنم.</Value></LocaleResource>
+    <LocaleResource Name="ConfirmRollback"><Value>بازگشت به نسخه قبلی را تأیید می‌کنم.</Value></LocaleResource>
+    <LocaleResource Name="PublishGeneration"><Value>انتشار نسخه ایندکس</Value></LocaleResource>
+    <LocaleResource Name="RollbackGeneration"><Value>بازگشت به نسخه قبلی</Value></LocaleResource>
 </Language>

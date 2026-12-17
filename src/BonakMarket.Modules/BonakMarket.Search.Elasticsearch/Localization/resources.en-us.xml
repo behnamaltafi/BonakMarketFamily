@@ -88,4 +88,16 @@
     <LocaleResource Name="PublicationPending"><Value>Publication is unresolved. Other operations are blocked until recovery.</Value></LocaleResource>
     <LocaleResource Name="Rebuild"><Value>Build replacement generation</Value></LocaleResource>
     <LocaleResource Name="RebuildHint"><Value>Confirm a new concrete generation; existing indexes are not deleted.</Value></LocaleResource>
+    <LocaleResource Name="SourceVersion"><Value>Global data version</Value></LocaleResource>
+    <LocaleResource Name="LastCompletedSweep"><Value>Last complete reconciliation (UTC)</Value></LocaleResource>
+    <LocaleResource Name="PublicationOperation"><Value>Publication operation ID</Value></LocaleResource>
+    <LocaleResource Name="PublicationTarget"><Value>Target generation</Value></LocaleResource>
+    <LocaleResource Name="PublicationDispatched"><Value>Dispatch recorded</Value></LocaleResource>
+    <LocaleResource Name="RecoverPublication"><Value>Inspect and recover publication</Value></LocaleResource>
+    <LocaleResource Name="RecoverPublicationHint"><Value>Only the actual state is checked; no alias mutation is resent.</Value></LocaleResource>
+    <LocaleResource Name="PublicationHint"><Value>Publication changes aliases only. Synchronization prerequisites are rechecked; customer search remains disabled.</Value></LocaleResource>
+    <LocaleResource Name="ConfirmPublication"><Value>Confirm publication of the selected generation.</Value></LocaleResource>
+    <LocaleResource Name="ConfirmRollback"><Value>Confirm reversal to the previous generation.</Value></LocaleResource>
+    <LocaleResource Name="PublishGeneration"><Value>Publish index generation</Value></LocaleResource>
+    <LocaleResource Name="RollbackGeneration"><Value>Rollback to previous generation</Value></LocaleResource>
 </Language>

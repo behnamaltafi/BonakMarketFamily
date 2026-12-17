@@ -69,6 +69,25 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
         model.ActiveGenerationId = build.ActiveGenerationId;
         model.PreviousGenerationId = build.PreviousGenerationId;
         model.PublicationPending = build.PublicationOperationId.HasValue;
+        model.PublicationOperationId = build.PublicationOperationId;
+        model.PublicationTargetGenerationId = build.PublicationTargetGenerationId;
+        model.PublicationDispatched = build.PublicationDispatchedOnUtc.HasValue;
+        model.SourceVersion = build.SourceVersion;
+        model.CanResumeRetained = !model.LeaseActive && !model.PublicationPending && build.Paused &&
+            build.State == SearchIndexBuildState.ScanComplete &&
+            (build.GenerationId == build.ActiveGenerationId || build.GenerationId == build.PreviousGenerationId);
+        model.LastCompletedSweepUtc = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
+            .Where(x => x.IndexNamespace == build.IndexNamespace && x.GenerationId == build.GenerationId)
+            .Select(x => x.LastSweepCompletedOnUtc).SingleOrDefaultAsync(ct);
+        bool configuredForPublication = model.Settings.IncrementalProcessingEnabled &&
+            model.Settings.ChangeCaptureEnabled && model.Settings.ReconciliationEnabled &&
+            model.PendingProducts == 0 && model.LastCompletedSweepUtc.HasValue;
+        model.CanPublishGeneration = configuredForPublication &&
+            build.GenerationId != build.PreviousGenerationId &&
+            SearchPublicationStore.CanTarget(build, build.GenerationId);
+        model.CanRollbackGeneration = configuredForPublication &&
+            build.PreviousGenerationId.HasValue &&
+            SearchPublicationStore.CanTarget(build, build.PreviousGenerationId.Value);
         model.CanReplaceGeneration = !model.LeaseActive && SearchBuildStore.CanReplace(build);
         model.CanChangeBuild = !model.LeaseActive && !model.PublicationPending &&
             build.GenerationId != build.ActiveGenerationId && build.GenerationId != build.PreviousGenerationId;

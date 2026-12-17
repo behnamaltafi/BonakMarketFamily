@@ -230,3 +230,14 @@ checkpoint rowversion plus unique key fence concurrent capture, no ES calls
 during snapshot. Existing SearchWorkStore and acknowledged revision protocol
 reused. Admin fields and failure labels have en-US/fa-IR keys and hints.
 Build, migration and all CT/ES integration tests remain unexecuted.
+
+## Resumable capture continuation
+
+The initial 500-row whole-window limitation above is superseded by
+[CHANGE_TRACKING_PAGING.md](CHANGE_TRACKING_PAGING.md). Four additive
+checkpoint columns, 500-row keyset pages, fixed upper bound, per-source
+cursor and atomic staged dirty work allow larger windows without advancing
+the committed version prematurely. The prior overflow fault can resume only
+with valid retention/signature. Every finished window now requires a later
+full sweep, even if product-only or empty, due to possible coalesced transient
+keys. No native DDL, activation or runtime test executed.

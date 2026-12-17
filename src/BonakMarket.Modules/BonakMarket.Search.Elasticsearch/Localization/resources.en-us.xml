@@ -249,6 +249,22 @@
     <LocaleResource Name="CaptureFailure.bootstrap_source_changed"><Value>Source changed during initialization; start a new epoch in a quiet window.</Value></LocaleResource>
     <LocaleResource Name="CaptureFailure.bootstrap_cursor_invalid"><Value>Source initialization cursor is invalid.</Value></LocaleResource>
     <LocaleResource Name="CaptureFailure.bootstrap_reference_invalid"><Value>Source reference owner is invalid.</Value></LocaleResource>
-    <LocaleResource Name="CaptureFailure.source_window_overflow"><Value>Too many changes in one capture window; coverage is blocked.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_window_overflow"><Value>Legacy capture window limit reached. The paged worker can resume only with valid retention and source identity.</Value></LocaleResource>
     <LocaleResource Name="CaptureFailure.unknown"><Value>Source capture requires operator review.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowThroughVersion"><Value>Capture window end version</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowThroughVersion.Hint"><Value>The committed source checkpoint remains unchanged until all five sources finish.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowKind"><Value>Current source</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowKind.Hint"><Value>Zero-based source kind in the fixed allowlist.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowCursorVersion"><Value>Page cursor version</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowCursorVersion.Hint"><Value>Version of the last durably staged source change in this table.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowCursorRowId"><Value>Page cursor key</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowCursorRowId.Hint"><Value>Primary key at the cursor version; not a processed row count.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowClosed"><Value>Capture window closed</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowClosed.Hint"><Value>A closed window is necessary but does not establish live readiness.</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.0"><Value>Product</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.1"><Value>Category mapping</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.2"><Value>Manufacturer mapping</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.3"><Value>Localized property</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.4"><Value>Store mapping</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_window_invalid"><Value>Capture window cursor is invalid; a new epoch requires operator review.</Value></LocaleResource>
 </Language>

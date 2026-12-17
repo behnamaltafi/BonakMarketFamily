@@ -81,6 +81,16 @@
                 <div class="col-md-4">@T(r + "Fields.SourceCapturedVersion"): <span dir="ltr">@(Model.SourceCapturedVersion?.ToString() ?? "—")</span></div>
             </div>
             <p class="text-muted">@T(r + "Fields.SourceCaptureInitialized.Hint")</p>
+            @if (Model.SourceCaptureWindowThroughVersion.HasValue)
+            {
+                <div class="alert alert-info mt-2">
+                    <div>@T(r + "Fields.SourceCaptureWindowThroughVersion"): <span dir="ltr">@Model.SourceCaptureWindowThroughVersion</span></div>
+                    <div>@T(r + "Fields.SourceCaptureWindowKind"): @T(r + "CaptureSource." + Model.SourceCaptureWindowKind)</div>
+                    <div>@T(r + "Fields.SourceCaptureWindowCursorVersion"): <span dir="ltr">@Model.SourceCaptureWindowCursorVersion</span></div>
+                    <div>@T(r + "Fields.SourceCaptureWindowCursorRowId"): <span dir="ltr">@Model.SourceCaptureWindowCursorRowId</span></div>
+                    <p class="mb-0">@T(r + "Fields.SourceCaptureWindowThroughVersion.Hint")</p>
+                </div>
+            }
             @if (Model.SourceCaptureFailure != null)
             {
                 <div class="alert alert-warning mt-2">@T(r + "CaptureFailure." + Model.SourceCaptureFailure)</div>

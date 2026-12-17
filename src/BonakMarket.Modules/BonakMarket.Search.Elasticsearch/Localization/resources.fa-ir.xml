@@ -249,6 +249,22 @@
     <LocaleResource Name="CaptureFailure.bootstrap_source_changed"><Value>منبع هنگام مقداردهی تغییر کرده است؛ دوره جدید را در زمان بدون تغییر شروع کنید.</Value></LocaleResource>
     <LocaleResource Name="CaptureFailure.bootstrap_cursor_invalid"><Value>نشانگر مقداردهی ثبت تغییرات نامعتبر است.</Value></LocaleResource>
     <LocaleResource Name="CaptureFailure.bootstrap_reference_invalid"><Value>مالک رابطه منبع نامعتبر است.</Value></LocaleResource>
-    <LocaleResource Name="CaptureFailure.source_window_overflow"><Value>تعداد تغییرات از ظرفیت پنجره بیشتر است؛ پوشش ثبت تغییرات متوقف شده است.</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_window_overflow"><Value>محدودیت نسخه قبلی ثبت تغییرات؛ ادامه پردازش صفحه‌ای فقط با تاریخچه و هویت معتبر منبع ممکن است.</Value></LocaleResource>
     <LocaleResource Name="CaptureFailure.unknown"><Value>ثبت تغییرات نیازمند بررسی مدیر است.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowThroughVersion"><Value>نسخه پایان پنجره ثبت تغییرات</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowThroughVersion.Hint"><Value>نسخه ثبت‌شده تا پایان بررسی هر پنج منبع تغییر نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowKind"><Value>منبع جاری</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowKind.Hint"><Value>منبع جاری در فهرست ثابت پنج منبع.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowCursorVersion"><Value>نسخه نشانگر صفحه</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowCursorVersion.Hint"><Value>نسخه آخرین تغییر ثبت‌شده در جدول جاری.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowCursorRowId"><Value>شناسه نشانگر صفحه</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowCursorRowId.Hint"><Value>کلید آخرین رکورد در نسخه نشانگر؛ تعداد رکورد پردازش‌شده نیست.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowClosed"><Value>پنجره ثبت تغییرات بسته است</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceCaptureWindowClosed.Hint"><Value>بسته بودن پنجره شرط لازم است ولی تازگی زنده داده را تأیید نمی‌کند.</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.0"><Value>محصول</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.1"><Value>ارتباط دسته‌بندی</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.2"><Value>ارتباط برند</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.3"><Value>ترجمه</Value></LocaleResource>
+    <LocaleResource Name="CaptureSource.4"><Value>ارتباط فروشگاه</Value></LocaleResource>
+    <LocaleResource Name="CaptureFailure.source_window_invalid"><Value>نشانگر پنجره ثبت تغییرات نامعتبر است؛ شروع دوره جدید نیازمند بررسی مدیر است.</Value></LocaleResource>
 </Language>

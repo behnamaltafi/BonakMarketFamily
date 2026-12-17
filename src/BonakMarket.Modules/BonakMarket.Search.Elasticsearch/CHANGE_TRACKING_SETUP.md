@@ -50,8 +50,11 @@ tracking. SQL Server must support snapshot isolation.
 ## 2. Apply only reviewed database changes
 
 The application migration `20261217150000_SourceCapture.cs` creates the two
-provider-owned tables. Use the existing module FluentMigrator lifecycle. It
-does not enable CT, change any source table, or execute the following DDL.
+provider-owned tables. `20261217160000_CaptureWindowPaging.cs` adds four
+resumable-window columns to SearchCaptureCheckpoint. Fence old instances and
+upgrade all hosts before enabling capture; an older binary cannot interpret
+open windows. Use the existing module FluentMigrator lifecycle. Neither
+migration enables CT, changes native source tables, or executes the following DDL.
 
 For DBA review only: replace the database, schemas and principal below with
 the actual verified identifiers. These are examples, not a copy-paste
@@ -115,8 +118,8 @@ coordinator row. Baseline and native reconciliation remain available when
 capture is unavailable. Capture runs first in the existing incremental slot
 with a cooperative 30-second budget. It never changes native CT settings.
 
-Bootstrap enumerates one page of up to 500 eligible related rows per scheduler
-tick. Maintain a quiet source until initialization is recorded; a CT version
+Bootstrap enumerates up to four pages of 500 eligible related rows per scheduler
+tick, within the same cooperative 30-second capture slot. Maintain a quiet source until initialization is recorded; a CT version
 change between bootstrap pages causes a terminal fault. This can require a
 long maintenance window on large catalogs; measure on staging. Bootstrap
 does not store unrelated row owners or catalog text. A full later sweep of
@@ -126,22 +129,24 @@ and localized persisted failure. Initialization is not live readiness.
 
 ## 4. Validate capture and publication
 
-The current implementation accepts at most 500 changed source rows across
-all five tables in one complete snapshot window, including irrelevant
-localization/store references. The limit is conservative, not a production
-throughput claim. If 501 or more rows accumulate, the checkpoint does not
-advance and an explicit new epoch is required. A bulk import, ERP stock churn,
-or long outage may trigger this; a durable bounded paging protocol or
-operational alternative is required before approving workloads that exceed
-the cap. Do not retry a fault by changing the version manually.
+The current implementation accepts 500 changed source rows per page, across
+an arbitrarily large number of resumable pages, up to four per tick within
+the existing 30-second cooperative slot. Empty tables consume page slots.
+Each window has a fixed upper source version; the lower committed version
+does not advance until all five sources finish. Changes coalesced to newer
+versions are deferred to a later window. Retention is rechecked against
+the original lower version on every page. A prior source_window_overflow
+fault may be retried from its unchanged checkpoint only if the original
+source signature and retained history are still valid. No manual cursor
+changes are needed. Real throughput is not yet measured.
 
-For every related-table change window, even if old/final owners are not
-eligible, require a new complete sweep started after the capture's observed
-external-version boundary: CT coalescing may conceal transient owners
-observed by another index writer. This may cause prolonged SQL fallback under
-continuous changes; it is intentional until performance/correctness are
-verified. Product-only windows stage current affected product IDs and need
-the existing queue acknowledgement, without imposing another sweep boundary.
+For EVERY completed window, including product-only or empty windows, require
+a later full sweep started after the final capture page's observed external
+version. CT can coalesce transient inserted/deleted keys and intermediate
+related owners that an independent worker may have observed. Continuous
+source changes can keep native fallback active until a later sweep and all
+queues complete. This conservative policy is not a production availability
+guarantee; see CHANGE_TRACKING_PAGING.md for the design and verification.
 
 CT enumeration uses a short SQL snapshot; the serializable existing readiness
 and publication transactions only probe the checkpoint and live CT metadata,
@@ -175,7 +180,7 @@ Disable database CT only if no remaining tracked tables/consumers need it.
 Snapshot isolation may be used by other applications and must not be turned
 off casually. No automatic rollback script is supplied.
 
-For retention loss, source reset, overflow, failed bootstrap, restore or
+For retention loss, source reset, invalid paging cursor, failed bootstrap, restore or
 incompatible configuration, diagnose the cause and use a fresh epoch under
 a quiet source after the necessary DBA changes. Never resume from a guessed
 version, reset a rowversion or reuse an old epoch. Old owner rows are retained;

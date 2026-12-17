@@ -161,6 +161,26 @@ public sealed class SearchAdminDashboardModel
     [LocalizedDisplay("*SourceCapturedVersion")]
     public long? SourceCapturedVersion { get; set; }
 
+    /// <summary>Fixed upper SQL source version for the open window.</summary>
+    [LocalizedDisplay("*SourceCaptureWindowThroughVersion")]
+    public long? SourceCaptureWindowThroughVersion { get; set; }
+
+    /// <summary>Current source kind in the open window.</summary>
+    [LocalizedDisplay("*SourceCaptureWindowKind")]
+    public int? SourceCaptureWindowKind { get; set; }
+
+    /// <summary>Last committed change version in the current source.</summary>
+    [LocalizedDisplay("*SourceCaptureWindowCursorVersion")]
+    public long? SourceCaptureWindowCursorVersion { get; set; }
+
+    /// <summary>Last committed source key at the cursor version.</summary>
+    [LocalizedDisplay("*SourceCaptureWindowCursorRowId")]
+    public int? SourceCaptureWindowCursorRowId { get; set; }
+
+    /// <summary>Whether no open or inconsistent capture cursor is recorded.</summary>
+    [LocalizedDisplay("*SourceCaptureWindowClosed")]
+    public bool SourceCaptureWindowClosed { get; set; }
+
     /// <summary>Sanitized persisted source capture failure code.</summary>
     [LocalizedDisplay("*SourceCaptureFailure")]
     public string SourceCaptureFailure { get; set; }

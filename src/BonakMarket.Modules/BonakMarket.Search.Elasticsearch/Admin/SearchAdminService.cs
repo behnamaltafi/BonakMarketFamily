@@ -91,16 +91,26 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
                 .SingleOrDefaultAsync(x => x.IndexNamespace == build.IndexNamespace && x.CoverageEpoch == epoch, ct);
             model.SourceCaptureInitialized = capture?.BootstrapComplete == true && capture.FailureCode == null;
             model.SourceCapturedVersion = capture?.CapturedThroughVersion;
+            model.SourceCaptureWindowThroughVersion = capture?.WindowThroughVersion;
+            model.SourceCaptureWindowKind = capture?.WindowThroughVersion.HasValue == true
+                ? (int?)capture.WindowSourceKind : null;
+            model.SourceCaptureWindowCursorVersion = capture?.WindowThroughVersion.HasValue == true
+                ? (long?)capture.WindowCursorVersion : null;
+            model.SourceCaptureWindowCursorRowId = capture?.WindowThroughVersion.HasValue == true
+                ? (int?)capture.WindowCursorRowId : null;
+            model.SourceCaptureWindowClosed = capture != null && CaptureWindow.IsClosed(capture);
             model.SourceCaptureFailure = capture?.FailureCode switch
             {
                 "source_capability_unavailable" or "source_boundary_invalid" or "bootstrap_source_changed" or
-                "bootstrap_cursor_invalid" or "bootstrap_reference_invalid" or "source_window_overflow" => capture.FailureCode,
+                "bootstrap_cursor_invalid" or "bootstrap_reference_invalid" or "source_window_overflow" or
+                "source_window_invalid" => capture.FailureCode,
                 null or "" => null,
                 _ => "unknown"
             };
         }
 
-        bool configuredForPublication = model.SourceCaptureInitialized && model.Settings.IncrementalProcessingEnabled &&
+        bool configuredForPublication = model.SourceCaptureInitialized && model.SourceCaptureWindowClosed &&
+            model.Settings.IncrementalProcessingEnabled &&
             model.Settings.ChangeCaptureEnabled && model.Settings.ReconciliationEnabled &&
             model.PendingProducts == 0 && model.LastCompletedSweepUtc.HasValue;
         model.CanPublishGeneration = configuredForPublication &&

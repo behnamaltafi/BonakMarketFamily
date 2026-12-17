@@ -23,7 +23,7 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
     private const int MaxBatchAgeMinutes = 2;
     private const int MaxCompletedSweepAgeHours = 3;
 
-    internal async Task<ProductIndexGeneration> ReadAsync(int? languageId, CancellationToken ct)
+    internal async Task<ActiveGenerationEvidence> ReadAsync(int? languageId, CancellationToken ct)
     {
         var indexNamespace = configuration["BonakMarket:Search:Elasticsearch:IndexNamespace"];
         ProductIndexGeneration.ValidateNamespace(indexNamespace);
@@ -77,6 +77,7 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
             return null;
 
         await transaction.CommitAsync(ct);
-        return ProductIndexGeneration.FromId(indexNamespace, active.GenerationId);
+        return new ActiveGenerationEvidence(ProductIndexGeneration.FromId(indexNamespace, active.GenerationId),
+            build.PublicationEpochVersion, active.LastAcknowledgedBatchVersion, languageId.GetValueOrDefault());
     }
 }

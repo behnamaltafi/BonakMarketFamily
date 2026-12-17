@@ -6,28 +6,6 @@ using Microsoft.Extensions.Configuration;
 
 namespace BonakMarket.Search.Elasticsearch.Diagnostics;
 
-internal enum SearchAnalyticsChannel
-{
-    Storefront,
-    Diagnostic
-}
-
-internal enum SearchAnalyticsOutcome
-{
-    Disabled,
-    Unsupported,
-    AdmissionRejected,
-    NotReady,
-    Candidates,
-    EmptyCandidates,
-    Overflow,
-    Unavailable,
-    Timeout,
-    Cancelled,
-    StaleEvidence,
-    Unexpected
-}
-
 // Fixed dimensions and a fixed 24-hour ring. No query string, product/customer/
 // store IDs, request headers, hashes, payloads, exceptions, SQL or external I/O.
 // Recording is best-effort and never waits for a lock on the request path.

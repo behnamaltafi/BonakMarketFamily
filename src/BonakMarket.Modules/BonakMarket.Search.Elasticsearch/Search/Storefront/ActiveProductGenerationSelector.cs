@@ -13,7 +13,7 @@ internal sealed class ActiveProductGenerationSelector(ActiveGenerationReadiness 
 {
     private static readonly TimeSpan AliasBudget = TimeSpan.FromMilliseconds(200);
 
-    public async Task<ProductIndexGeneration> TrySelectAsync(int languageId, CancellationToken ct)
+    public async Task<ActiveGenerationEvidence> TrySelectAsync(int languageId, CancellationToken ct)
     {
         if (languageId <= 0)
             return null;
@@ -22,11 +22,13 @@ internal sealed class ActiveProductGenerationSelector(ActiveGenerationReadiness 
 
     // Explicit admin diagnostic may inspect index evidence with customer routing
     // disabled. It does not write settings or certify production readiness.
-    internal async Task<ProductIndexGeneration> InspectAsync(int? languageId, CancellationToken ct)
+    internal async Task<ActiveGenerationEvidence> InspectAsync(int? languageId, CancellationToken ct)
     {
-        var generation = await readiness.ReadAsync(languageId, ct);
-        if (generation == null)
+        var evidence = await readiness.ReadAsync(languageId, ct);
+        if (evidence == null)
             return null;
+
+        var generation = evidence.Generation;
 
         var client = connection.Client;
         if (client == null)
@@ -57,7 +59,7 @@ internal sealed class ActiveProductGenerationSelector(ActiveGenerationReadiness 
             if (observed.Id != generation.Id)
                 throw new InvalidOperationException("The active alias does not match its confirmed role.");
 
-            return generation;
+            return evidence;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -65,12 +67,19 @@ internal sealed class ActiveProductGenerationSelector(ActiveGenerationReadiness 
         }
     }
 
-    public async Task<bool> IsCurrentAsync(ProductIndexGeneration generation, CancellationToken ct)
+    public async Task<bool> IsCurrentAsync(ActiveGenerationEvidence evidence, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(evidence);
         if (!await policy.IsEnabledAsync(ct))
             return false;
-        var current = await readiness.ReadAsync(null, ct);
-        return current?.Id == generation.Id &&
-            string.Equals(current.IndexNamespace, generation.IndexNamespace, StringComparison.Ordinal);
+
+        // Recheck the exact requested language and the committed version fence.
+        // Do not accept a response read before a new batch or an ABA role change.
+        var current = await readiness.ReadAsync(evidence.LanguageId, ct);
+        return current != null &&
+            current.Generation.Id == evidence.Generation.Id &&
+            string.Equals(current.Generation.IndexNamespace, evidence.Generation.IndexNamespace, StringComparison.Ordinal) &&
+            current.PublicationEpoch == evidence.PublicationEpoch &&
+            current.AcknowledgedBatchVersion == evidence.AcknowledgedBatchVersion;
     }
 }

@@ -1,6 +1,7 @@
+#nullable enable
+
 using System.Threading;
 using System.Threading.Tasks;
-using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 namespace BonakMarket.Search.Elasticsearch.Search;
 
@@ -8,7 +9,7 @@ namespace BonakMarket.Search.Elasticsearch.Search;
 // Return null on schema/language/freshness/alias/health uncertainty.
 internal interface IActiveProductGenerationSelector
 {
-    Task<ProductIndexGeneration> TrySelectAsync(int languageId, CancellationToken ct);
+    Task<ActiveGenerationEvidence?> TrySelectAsync(int languageId, CancellationToken ct);
 
-    Task<bool> IsCurrentAsync(ProductIndexGeneration generation, CancellationToken ct);
+    Task<bool> IsCurrentAsync(ActiveGenerationEvidence evidence, CancellationToken ct);
 }

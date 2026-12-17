@@ -50,13 +50,13 @@ internal sealed class ElasticsearchStorefrontCandidateSource(SearchRoutingPolicy
             if (!await policy.IsEnabledAsync(budget.Token))
                 return Fallback(SearchAnalyticsOutcome.Disabled);
 
-            var generation = await available[0].TrySelectAsync(languageId, budget.Token);
+            var evidence = await available[0].TrySelectAsync(languageId, budget.Token);
             ct.ThrowIfCancellationRequested();
             budget.Token.ThrowIfCancellationRequested();
-            if (generation == null)
+            if (evidence == null)
                 return Fallback(SearchAnalyticsOutcome.NotReady);
 
-            var result = await reader.ReadAsync(generation, request, budget.Token);
+            var result = await reader.ReadAsync(evidence.Generation, request, budget.Token);
             ct.ThrowIfCancellationRequested();
             budget.Token.ThrowIfCancellationRequested();
 
@@ -73,7 +73,7 @@ internal sealed class ElasticsearchStorefrontCandidateSource(SearchRoutingPolicy
 
             if (result.Status == ProductCandidateStatus.Complete && result.Hits.Count != 0)
             {
-                if (!await available[0].IsCurrentAsync(generation, budget.Token))
+                if (!await available[0].IsCurrentAsync(evidence, budget.Token))
                     return Fallback(SearchAnalyticsOutcome.StaleEvidence);
                 ct.ThrowIfCancellationRequested();
                 budget.Token.ThrowIfCancellationRequested();

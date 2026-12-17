@@ -21,6 +21,22 @@
 </div>
 <div class="alert alert-warning">@T(r + "InactiveHint")</div>
 <div class="card mb-3">
+    <div class="card-header">@T(r + "CustomerRouting.Title")</div>
+    <div class="card-body">
+        <p>@T(r + "Fields.CustomerRoutingAllowed"): @T(r + (Model.CustomerRoutingAllowed ? "Yes" : "No"))</p>
+        <p>@T(r + "Fields.CustomerRoutingEnabled"): @T(r + (Model.CustomerRoutingEnabled ? "Yes" : "No"))</p>
+        <p class="text-muted">@T(r + "Fields.CustomerRoutingEnabled.Hint")</p>
+        @if (Model.CanConfigure && Model.CanOperate && (Model.CustomerRoutingAllowed || Model.CustomerRoutingEnabled))
+        {
+            <form asp-action="SetCustomerRouting" method="post">
+                <input type="hidden" name="enabled" value="@(Model.CustomerRoutingEnabled ? "false" : "true")" />
+                <label><input type="checkbox" name="confirm" value="true" required /> @T(r + "CustomerRouting.Confirm")</label>
+                <button class="btn @(Model.CustomerRoutingEnabled ? "btn-warning" : "btn-primary")" type="submit">@T(r + (Model.CustomerRoutingEnabled ? "CustomerRouting.Disable" : "CustomerRouting.Enable"))</button>
+            </form>
+        }
+    </div>
+</div>
+<div class="card mb-3">
     <div class="card-header">@T(r + "Scheduler")</div>
     <div class="card-body row">
         <div class="col-md-4">@T(r + "TaskEnabled"): @T(r + (Model.TaskEnabled ? "Yes" : "No"))</div>

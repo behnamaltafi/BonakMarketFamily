@@ -71,6 +71,33 @@ public sealed class ElasticsearchAdminController(ILifetimeScopeAccessor scopeAcc
         }
     }
 
+    /// <summary>Explicitly enable or disable optional customer search after deployment approval.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Configure)]
+    public async Task<IActionResult> SetCustomerRouting(bool enabled, bool confirm, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || !confirm)
+            return BadRequest();
+        if (!await permissions.AuthorizeAsync(ElasticsearchPermissions.Operate))
+            return Forbid();
+
+        await using var scope = scopeAccessor.CreateLifetimeScope();
+        try
+        {
+            bool changed = await scope.Resolve<SearchAdminService>().SetCustomerRoutingAsync(enabled, ct);
+            if (changed)
+                NotifySuccess(T(Root + (enabled ? "CustomerRoutingArmed" : "CustomerRoutingDisarmed")).Value);
+            else
+                NotifyWarning(T(Root + "ReadinessBlocked").Value);
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            ct.ThrowIfCancellationRequested();
+            NotifyError(T(Root + "OperationFailed").Value);
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
     /// <summary>Inspect the confirmed alias and synchronization evidence without enabling customer search.</summary>
     [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Operate)]
     public async Task<IActionResult> CheckReadiness(CancellationToken ct)

@@ -5,7 +5,7 @@
     ViewBag.Title = T(r + "Configure").Value;
 }
 <div class="section-header"><div class="title">@ViewBag.Title</div><div class="options"><a asp-action="Index" class="btn btn-secondary">@T(r + "Back")</a></div></div>
-<p class="alert alert-warning">@T(r + "InactiveHint")</p>
+<p class="alert alert-warning">@T(r + "CustomerRouting.SettingsDisarm")</p>
 <form asp-action="Configure" method="post">
     <div asp-validation-summary="All" class="text-danger"></div>
     <div class="card mb-3">

@@ -19,7 +19,7 @@
     <LocaleResource Name="IncrementalProcessingEnabled"><Value>همگام‌سازی افزایشی</Value></LocaleResource>
     <LocaleResource Name="ChangeCaptureEnabled"><Value>ثبت تغییرات محصولات</Value></LocaleResource>
     <LocaleResource Name="ReconciliationEnabled"><Value>تطبیق دوره‌ای داده‌ها</Value></LocaleResource>
-    <LocaleResource Name="InactiveHint"><Value>مدیریت نسخه‌های ایندکس؛ جست‌وجوی مشتریان هنوز فعال نیست.</Value></LocaleResource>
+    <LocaleResource Name="InactiveHint"><Value>جست‌وجوی مشتریان اختیاری و پیش‌فرض غیرفعال است؛ فقط پس از تکمیل چک‌لیست انتشار و بررسی آمادگی فعال کنید.</Value></LocaleResource>
     <LocaleResource Name="SchedulerHint"><Value>وظیفه ثبت‌شده را جداگانه در پنل وظایف زمان‌بندی فعال کنید. این تنظیمات به‌تنهایی وظیفه را اجرا نمی‌کنند.</Value></LocaleResource>
     <LocaleResource Name="SecretsHint"><Value>نشانی اتصال و کلیدهای دسترسی در تنظیمات امن استقرار باقی می‌مانند.</Value></LocaleResource>
     <LocaleResource Name="Generation"><Value>نسخه ایندکس</Value></LocaleResource>
@@ -267,4 +267,15 @@
     <LocaleResource Name="CaptureSource.3"><Value>ترجمه</Value></LocaleResource>
     <LocaleResource Name="CaptureSource.4"><Value>ارتباط فروشگاه</Value></LocaleResource>
     <LocaleResource Name="CaptureFailure.source_window_invalid"><Value>نشانگر پنجره ثبت تغییرات نامعتبر است؛ شروع دوره جدید نیازمند بررسی مدیر است.</Value></LocaleResource>
+    <LocaleResource Name="Fields.CustomerRoutingAllowed"><Value>مجوز فعال‌سازی محیط</Value></LocaleResource>
+    <LocaleResource Name="Fields.CustomerRoutingAllowed.Hint"><Value>مجوز انتشار باید در تنظیمات محیط صریحاً فعال شود.</Value></LocaleResource>
+    <LocaleResource Name="Fields.CustomerRoutingEnabled"><Value>جست‌وجوی کاندیدای مشتری فعال است</Value></LocaleResource>
+    <LocaleResource Name="Fields.CustomerRoutingEnabled.Hint"><Value>این وضعیت سیاست ذخیره‌شده است؛ آمادگی تضمین نمی‌شود و هر درخواست می‌تواند به SQL بازگردد.</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.Title"><Value>فعال‌سازی جست‌وجوی مشتریان</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.Confirm"><Value>پس از بررسی چک‌لیست انتشار، این تغییر را تأیید می‌کنم.</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.Enable"><Value>فعال‌سازی جست‌وجوی اختیاری</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.Disable"><Value>غیرفعال‌سازی جست‌وجوی اختیاری</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.SettingsDisarm"><Value>ذخیره تنظیمات پردازش، جست‌وجوی مشتریان را غیرفعال می‌کند. پس از بررسی آمادگی، از داشبورد مجدداً فعال کنید.</Value></LocaleResource>
+    <LocaleResource Name="CustomerRoutingArmed"><Value>سیاست جست‌وجوی کاندیدا فعال شد؛ کنترل آمادگی و بازگشت به SQL همچنان برقرار است.</Value></LocaleResource>
+    <LocaleResource Name="CustomerRoutingDisarmed"><Value>سیاست جست‌وجوی کاندیدا غیرفعال شد.</Value></LocaleResource>
 </Language>

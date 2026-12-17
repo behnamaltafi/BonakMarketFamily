@@ -22,6 +22,7 @@ using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 using BonakMarket.Search.Elasticsearch.Models;
 using BonakMarket.Search.Elasticsearch.Search;
 using BonakMarket.Search.Elasticsearch.Search.Synonyms;
+using BonakMarket.Search.Elasticsearch.Search.Storefront;
 using BonakMarket.Search.Elasticsearch.Tasks;
 
 namespace BonakMarket.Search.Elasticsearch.Admin;
@@ -29,7 +30,7 @@ namespace BonakMarket.Search.Elasticsearch.Admin;
 // A small adapter over the existing provider stores and native scheduler/settings.
 internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory settings, ITaskStore tasks,
     SearchBuildStore builds, ElasticsearchConnectivityProbe probe, SynonymStore synonyms, ProductCandidateReader reader,
-    SearchAnalytics analytics, IConfiguration configuration)
+    SearchAnalytics analytics, IConfiguration configuration, ActiveProductGenerationSelector selector)
 {
     internal static SearchAdminSettingsModel Map(ElasticsearchSearchSettings value) => new()
     {
@@ -41,9 +42,12 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
 
     internal async Task<SearchAdminDashboardModel> ReadDashboardAsync(CancellationToken ct)
     {
+        var current = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
         var model = new SearchAdminDashboardModel
         {
-            Settings = Map(await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0)),
+            Settings = Map(current),
+            CustomerRoutingAllowed = CustomerRoutingReleaseGate.IsAllowed(configuration),
+            CustomerRoutingEnabled = current.Enabled,
             AnalyticsEnabled = analytics.Enabled,
             Analytics = analytics.Snapshot()
         };
@@ -139,13 +143,51 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
     {
         var current = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
         var updated = (ElasticsearchSearchSettings)((ISettings)current).Clone();
-        // No activation at this phase, including accidental settings publication.
+        // Changing processing settings disarms live routing. Re-enable only
+        // through the explicitly confirmed operation with both permissions.
         updated.Enabled = false;
         updated.BuildProcessingEnabled = model.BuildProcessingEnabled;
         updated.IncrementalProcessingEnabled = model.IncrementalProcessingEnabled;
         updated.ChangeCaptureEnabled = model.ChangeCaptureEnabled;
         updated.ReconciliationEnabled = model.ReconciliationEnabled;
         await settings.SaveSettingsAsync(updated, 0);
+    }
+
+    internal async Task<bool> SetCustomerRoutingAsync(bool enabled, CancellationToken ct)
+    {
+        if (enabled)
+        {
+            if (!CustomerRoutingReleaseGate.IsAllowed(configuration) ||
+                !await SearchProcessingPolicy.IsEnabledAsync(db, requireLive: false, ct) ||
+                (await tasks.GetTaskByTypeAsync<SearchIndexBuildTask>())?.Enabled != true)
+                return false;
+
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            budget.CancelAfter(TimeSpan.FromSeconds(2));
+            try
+            {
+                if (await selector.InspectAsync(null, budget.Token) == null)
+                    return false;
+                budget.Token.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
+        ct.ThrowIfCancellationRequested();
+        var current = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
+        // Recheck the deployment flag and the three processing settings just
+        // before persisting. Request-time policy/readiness are independent.
+        if (enabled && (!CustomerRoutingReleaseGate.IsAllowed(configuration) ||
+            !current.IncrementalProcessingEnabled || !current.ChangeCaptureEnabled || !current.ReconciliationEnabled))
+            return false;
+
+        var updated = (ElasticsearchSearchSettings)((ISettings)current).Clone();
+        updated.Enabled = enabled;
+        await settings.SaveSettingsAsync(updated, 0);
+        return true;
     }
 
     internal Task<ConnectivityState> CheckAsync(CancellationToken ct) => probe.CheckAsync(ct, explicitDiagnostic: true);

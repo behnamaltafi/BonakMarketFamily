@@ -62,3 +62,22 @@ fence too. A skipped product row still advances only the normal page cursor;
 no bypass of source coverage or publication. Verify same-key name update then
 later price-only update crossing U, null masks, inserts/deletes, column mode
 changes and real SQL Server query semantics. No runtime tests executed.
+
+## Explicit release activation
+
+Reuse the existing global Enabled setting, native setting factory, existing
+Configure/Operate permissions, anti-forgery POST and ActiveProductGenerationSelector.
+Register the actual selector through DI, but check a separate trusted
+deployment gate (CustomerRoutingAllowed, absent/false by default) on every
+customer policy read. No activation performed. The new dashboard action
+requires both permissions, explicit confirmation, enabled native task and
+processing settings, current coverage/sweep and confirmed active alias.
+Saving processing settings disarms routing. Disabling remains allowed with
+the release gate closed. Saved enabled state is not a readiness result; every
+request still rechecks evidence, cancellation, circuit and native fallback.
+Only an administrator following passed staging verification may open the
+deployment gate. No Core/API contract or external settings change.
+Tests: absent/invalid/false gate, enabled/disabled policy, permissions,
+antiforgery, incomplete readiness, stale alias, settings disarm and native
+fallback. No tests run. The new EF10 query-filter check uses the declared
+filter collection and rejects inherited entity mappings for mask optimization.

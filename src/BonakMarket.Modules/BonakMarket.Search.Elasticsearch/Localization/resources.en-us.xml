@@ -19,7 +19,7 @@
     <LocaleResource Name="IncrementalProcessingEnabled"><Value>Incremental processing</Value></LocaleResource>
     <LocaleResource Name="ChangeCaptureEnabled"><Value>Capture changes</Value></LocaleResource>
     <LocaleResource Name="ReconciliationEnabled"><Value>Reconciliation</Value></LocaleResource>
-    <LocaleResource Name="InactiveHint"><Value>Manage index generations; customer search remains disabled.</Value></LocaleResource>
+    <LocaleResource Name="InactiveHint"><Value>Customer search is optional and disabled by default. Enable only after the release checklist and readiness checks pass.</Value></LocaleResource>
     <LocaleResource Name="SchedulerHint"><Value>Enable the registered task separately in the native scheduled tasks panel. These flags do not start a task.</Value></LocaleResource>
     <LocaleResource Name="SecretsHint"><Value>Endpoint and API keys remain in protected deployment configuration.</Value></LocaleResource>
     <LocaleResource Name="Generation"><Value>Index generation</Value></LocaleResource>
@@ -267,4 +267,15 @@
     <LocaleResource Name="CaptureSource.3"><Value>Localized property</Value></LocaleResource>
     <LocaleResource Name="CaptureSource.4"><Value>Store mapping</Value></LocaleResource>
     <LocaleResource Name="CaptureFailure.source_window_invalid"><Value>Capture window cursor is invalid; a new epoch requires operator review.</Value></LocaleResource>
+    <LocaleResource Name="Fields.CustomerRoutingAllowed"><Value>Deployment approval</Value></LocaleResource>
+    <LocaleResource Name="Fields.CustomerRoutingAllowed.Hint"><Value>The deployment release gate must be explicitly enabled.</Value></LocaleResource>
+    <LocaleResource Name="Fields.CustomerRoutingEnabled"><Value>Customer candidate search enabled</Value></LocaleResource>
+    <LocaleResource Name="Fields.CustomerRoutingEnabled.Hint"><Value>This is the saved policy, not a guarantee of readiness; every request can fall back to SQL.</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.Title"><Value>Customer search activation</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.Confirm"><Value>Confirm this change after reviewing the deployment release checklist.</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.Enable"><Value>Enable optional search</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.Disable"><Value>Disable optional search</Value></LocaleResource>
+    <LocaleResource Name="CustomerRouting.SettingsDisarm"><Value>Saving processing settings disables customer routing. Re-enable explicitly from the dashboard after readiness checks.</Value></LocaleResource>
+    <LocaleResource Name="CustomerRoutingArmed"><Value>Customer candidate policy enabled; runtime readiness and native fallback still apply.</Value></LocaleResource>
+    <LocaleResource Name="CustomerRoutingDisarmed"><Value>Customer candidate policy disabled.</Value></LocaleResource>
 </Language>

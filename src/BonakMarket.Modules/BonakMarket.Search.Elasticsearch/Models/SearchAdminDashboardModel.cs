@@ -13,6 +13,14 @@ public sealed class SearchAdminDashboardModel
     [LocalizedDisplay("*Settings")]
     public SearchAdminSettingsModel Settings { get; set; }
 
+    /// <summary>Whether deployment explicitly allows customer routing.</summary>
+    [LocalizedDisplay("*CustomerRoutingAllowed")]
+    public bool CustomerRoutingAllowed { get; set; }
+
+    /// <summary>Whether the administrator enabled the optional customer candidate path.</summary>
+    [LocalizedDisplay("*CustomerRoutingEnabled")]
+    public bool CustomerRoutingEnabled { get; set; }
+
     /// <summary>Whether the native scheduled task is enabled.</summary>
     [LocalizedDisplay("*TaskEnabled")]
     public bool TaskEnabled { get; set; }

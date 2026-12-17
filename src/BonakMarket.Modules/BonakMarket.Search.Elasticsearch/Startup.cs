@@ -48,7 +48,7 @@ internal sealed class Startup : StarterBase
         services.AddScoped<SearchRoutingPolicyReader>();
         services.AddScoped<ActiveGenerationReadiness>();
         services.AddScoped<ActiveProductGenerationSelector>();
-        // Keep the interface unregistered until real-provider and freshness gates pass.
+        services.AddScoped<IActiveProductGenerationSelector>(sp => sp.GetRequiredService<ActiveProductGenerationSelector>());
         services.AddScoped<SynonymStore>();
         services.AddScoped<SearchAdminService>();
         services.AddScoped<SearchChangePublisher>();

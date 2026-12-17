@@ -28,7 +28,7 @@ internal static class CaptureSourceModel
     internal static string[] GetProductProjectionColumns(SmartDbContext db)
     {
         var entity = db.Model.FindEntityType(typeof(Product));
-        if (entity == null || entity.GetQueryFilter() != null || entity.FindDiscriminatorProperty() != null ||
+        if (entity == null || entity.BaseType != null || entity.GetDeclaredQueryFilters().Count != 0 || entity.FindDiscriminatorProperty() != null ||
             string.IsNullOrEmpty(entity.GetTableName()))
             return null;
 

@@ -26,17 +26,17 @@ internal sealed class CaptureReferenceReader(SmartDbContext db)
     private IQueryable<CaptureReference> Source(CaptureSourceKind kind) => kind switch
     {
         CaptureSourceKind.Category => db.Set<ProductCategory>().AsNoTracking().AsNoCaching()
-            .Where(x => !x.IsSystemMapping).Select(x => new CaptureReference(x.Id, x.ProductId)),
+            .Where(x => !x.IsSystemMapping).Select(x => new CaptureReference { RowId = x.Id, ProductId = x.ProductId }),
         CaptureSourceKind.Manufacturer => db.Set<ProductManufacturer>().AsNoTracking().AsNoCaching()
-            .Select(x => new CaptureReference(x.Id, x.ProductId)),
+            .Select(x => new CaptureReference { RowId = x.Id, ProductId = x.ProductId }),
         CaptureSourceKind.Localization => db.Set<LocalizedProperty>().AsNoTracking().AsNoCaching()
             .Where(x => x.LocaleKeyGroup == nameof(Product) && !x.IsHidden &&
                 (x.LocaleKey == nameof(Product.Name) || x.LocaleKey == nameof(Product.ShortDescription) ||
                     x.LocaleKey == nameof(Product.MetaKeywords)))
-            .Select(x => new CaptureReference(x.Id, x.EntityId)),
+            .Select(x => new CaptureReference { RowId = x.Id, ProductId = x.EntityId }),
         CaptureSourceKind.Store => db.Set<StoreMapping>().AsNoTracking().AsNoCaching()
             .Where(x => x.EntityName == NamedEntity.GetEntityName<Product>())
-            .Select(x => new CaptureReference(x.Id, x.EntityId)),
+            .Select(x => new CaptureReference { RowId = x.Id, ProductId = x.EntityId }),
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 }

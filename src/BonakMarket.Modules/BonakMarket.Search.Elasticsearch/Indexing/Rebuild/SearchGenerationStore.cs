@@ -50,8 +50,10 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
         bool reconciliationExhausted, CancellationToken ct)
     {
         var build = claim.Build;
-        if ((!claim.RetainedOnly && build.LanguageOffset != SearchBuildStore.ReadLanguageSnapshot(build).Length) ||
-            (claim.RetainedOnly && !build.ActiveGenerationId.HasValue) ||
+        if ((!claim.RetainedOnly && (build.State != SearchIndexBuildState.ScanComplete ||
+                build.LanguageOffset != SearchBuildStore.ReadLanguageSnapshot(build).Length)) ||
+            (claim.RetainedOnly && (!build.ActiveGenerationId.HasValue ||
+                (build.State == SearchIndexBuildState.ScanComplete && !build.Paused))) ||
             (reconciliationExhausted && !hasReconciliationPage))
             throw new InvalidOperationException("The generation acknowledgement is invalid.");
 

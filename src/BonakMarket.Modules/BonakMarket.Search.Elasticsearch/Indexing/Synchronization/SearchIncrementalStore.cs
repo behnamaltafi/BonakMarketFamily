@@ -95,6 +95,8 @@ internal sealed class SearchIncrementalStore(SmartDbContext db, SearchBuildStore
                     .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct)
                 : await owned.ExecuteUpdateAsync(s => s
                     .SetProperty(x => x.LastProductId, nextCursor)
+                    .SetProperty(x => x.RetainedAttempt, 0)
+                    .SetProperty(x => x.RetainedNextRetryUtc, (DateTime?)null)
                     .SetProperty(x => x.Attempt, 0)
                     .SetProperty(x => x.NextRetryUtc, (DateTime?)null)
                     .SetProperty(x => x.FailureCode, (string)null)

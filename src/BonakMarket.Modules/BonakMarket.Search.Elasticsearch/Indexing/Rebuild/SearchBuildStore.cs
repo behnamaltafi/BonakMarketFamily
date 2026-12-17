@@ -169,7 +169,9 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
     {
         EnsureClean();
         var owner = Guid.NewGuid();
-        var eligible = Builds.Where(x => x.State != SearchIndexBuildState.ScanComplete &&
+        // A fully scanned candidate can also fail/pause during common catch-up.
+        // Retained generations must keep receiving changes independently.
+        var eligible = Builds.Where(x => (x.State != SearchIndexBuildState.ScanComplete || x.Paused) &&
             x.ActiveGenerationId != null && x.PublicationOperationId == null);
         if (!reconcile)
         {
@@ -188,12 +190,15 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
                 .SetProperty(x => x.LeaseUntilUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(LeaseSeconds))
                 .SetProperty(x => x.SourceVersion, x => x.SourceVersion + 1)
                 .SetProperty(x => x.RetainedAttempt, x => x.RetainedAttempt < MaxAttempts ? x.RetainedAttempt + 1 : MaxAttempts)
+                // Retained-only acknowledgements can omit the candidate. Invalidate
+                // its partial common sweep; the next common claim starts from zero.
+                .SetProperty(x => x.LastProductId, x => x.State == SearchIndexBuildState.ScanComplete ? 0 : x.LastProductId)
                 .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
         if (changed != 1)
             return null;
 
         var build = await Builds.AsNoTracking().AsNoCaching().SingleOrDefaultAsync(x => x.LeaseOwner == owner, ct);
-        return build == null ? null : new BuildClaim(build, owner);
+        return build == null ? null : new BuildClaim(build, owner, RetainedOnly: true);
     }
 
     private async Task<BuildClaim> TryClaimAsync(SearchIndexBuildState state, bool reconcile, CancellationToken ct)
@@ -226,6 +231,9 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
                 .SetProperty(x => x.LeaseUntilUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(LeaseSeconds))
                 .SetProperty(x => x.SourceVersion, x => x.SourceVersion + 1)
                 .SetProperty(x => x.Attempt, x => x.Attempt + 1)
+                // Switching back to the common cohort invalidates the retained
+                // partial cursor. Baseline claims must not change that cursor.
+                .SetProperty(x => x.RetainedCursor, x => state == SearchIndexBuildState.ScanComplete ? 0 : x.RetainedCursor)
                 .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
         if (changed != 1)
             return null;

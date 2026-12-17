@@ -4,11 +4,10 @@ using BonakMarket.Search.Elasticsearch.Domain;
 
 namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
-internal sealed record BuildClaim(SearchIndexBuild Build, Guid Owner)
+internal sealed record BuildClaim(SearchIndexBuild Build, Guid Owner, bool RetainedOnly = false)
 {
     internal ProductIndexGeneration Generation => ProductIndexGeneration.FromId(Build.IndexNamespace, Build.GenerationId);
 
-    internal bool RetainedOnly => Build.State != SearchIndexBuildState.ScanComplete;
     internal int ReconciliationCursor => RetainedOnly ? Build.RetainedCursor : Build.LastProductId;
 
     // The role pointers are captured by the same SQL claim as the source version.

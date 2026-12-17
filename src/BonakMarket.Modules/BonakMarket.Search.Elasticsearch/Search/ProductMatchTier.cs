@@ -1,5 +1,3 @@
-using System;
-
 namespace BonakMarket.Search.Elasticsearch.Search;
 
 // Provider-owned relevance policy v1. Larger scores are stronger matches.
@@ -17,16 +15,4 @@ internal enum ProductMatchTier
     NamePhrase = 80,
     ExactName = 90,
     ExactIdentifier = 100
-}
-
-internal static class ProductMatchRanking
-{
-    internal static bool IsValidScore(double score) =>
-        double.IsFinite(score) && score >= (int)ProductMatchTier.Description &&
-        score <= (int)ProductMatchTier.ExactIdentifier &&
-        score == (int)score && Enum.IsDefined((ProductMatchTier)(int)score);
-
-    internal static bool IsStrictlyOrdered(ProductCandidateHit previous, ProductCandidateHit current) =>
-        previous.Score > current.Score ||
-        (previous.Score == current.Score && previous.ProductId < current.ProductId);
 }

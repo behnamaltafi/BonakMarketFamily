@@ -461,3 +461,9 @@ Review: checked reservation/claims, publication's synthetic BuildClaim use (only
 ## Phase 14 — release decision
 
 See [RELEASE_REVIEW.md](RELEASE_REVIEW.md) for the AGENTS.md compliance review, corrected findings, explicit unresolved release blockers and the unexecuted verification matrix. Customer activation remains disabled; this is a draft source checkpoint, not production approval. Public/native API contracts are unchanged in this review. No build/test, migration or external operation was performed.
+
+## Phase 14 follow-up — publication policy and evidence recheck
+
+Native Reuse Audit: reuse the existing exact global native Setting keys, SearchBacklogGate, SearchPublicationStore reservation transaction and durable dispatch CAS. Extract the shared processing-key reader into Configuration/SearchProcessingPolicy; customer routing still requires all four flags, publication requires only the three processing flags. Both reserve and dispatch validate the same current generation cohort, language snapshot, backlog, complete sweep and recent acknowledged batch (two-minute provisional limit). Recheck after refresh and before setting the non-expiring dispatch marker. No SQL transaction crosses external calls. This closes a pre-dispatch policy/time drift gap but does not make SQL and Elasticsearch one atomic transaction; changes after dispatch and bypassed writes still require conservative readiness and reconciliation. No new setting, migration, API or dependency.
+
+Pre-commit review: same SQL-only scope, cancellation, bounded cohort and native settings semantics; duplicated gate removed. Verify disabled processing flag during preflight, stale batch/sweep, retained retry, pending work and successful publication in actual SQL/ES. Build/tests not run. Customer selector remains unregistered. Ambiguous post-dispatch recovery still requires independent operational verification.

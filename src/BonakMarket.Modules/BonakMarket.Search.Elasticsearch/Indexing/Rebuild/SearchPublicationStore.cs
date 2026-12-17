@@ -8,6 +8,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
 using BonakMarket.Data.Caching;
 using BonakMarket.Search.Elasticsearch.Domain;
+using BonakMarket.Search.Elasticsearch.Configuration;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
 using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 
@@ -46,34 +47,8 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
             build.SourceVersion != expectedSourceVersion)
             throw new InvalidOperationException("The publication request is stale or ineligible.");
 
-        int[] languages = SearchBuildStore.ReadLanguageSnapshot(build);
-        if (build.LanguageOffset != languages.Length || build.FailureCode != null ||
-            build.Attempt != 0 || await SearchBacklogGate.HasUnresolvedAsync(db, build.IndexNamespace, ct))
-            throw new InvalidOperationException("Index catch-up is incomplete.");
-
-        var published = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
-            .OrderBy(x => x.Id).Select(x => x.Id).Take(languages.Length + 1).ToArrayAsync(ct);
-        if (!published.SequenceEqual(languages))
-            throw new InvalidOperationException("The published language set changed.");
-
-        var ids = new BuildClaim(build, Guid.Empty).SynchronizationTargets().Select(x => x.Id).ToArray();
-        var rows = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
-            .Where(x => x.IndexNamespace == build.IndexNamespace && ids.Contains(x.GenerationId))
-            .ToArrayAsync(ct);
-        if (rows.Length != ids.Length || rows.Any(x => !x.BaselineComplete ||
-            x.SchemaVersion != ProductIndexSchema.Version || x.LanguageIdsJson != build.LanguageIdsJson ||
-            x.LastAcknowledgedBatchVersion != build.SourceVersion ||
-            !x.LastCompletedSweepStartVersion.HasValue || !x.LastCompletedSweepVersion.HasValue ||
-            x.LastCompletedSweepStartVersion <= build.PublicationEpochVersion ||
-            x.LastCompletedSweepVersion < x.LastCompletedSweepStartVersion ||
-            x.LastCompletedSweepVersion > build.SourceVersion ||
-            !x.LastCompletedSweepStartedOnUtc.HasValue || !x.LastSweepCompletedOnUtc.HasValue ||
-            x.LastCompletedSweepStartedOnUtc < DateTime.UtcNow.AddHours(-3) ||
-            x.LastSweepCompletedOnUtc < x.LastCompletedSweepStartedOnUtc ||
-            x.LastSweepCompletedOnUtc > DateTime.UtcNow) ||
-            rows.Select(x => x.LastCompletedSweepVersion).Distinct().Count() != 1 ||
-            rows.Select(x => x.LastCompletedSweepStartVersion).Distinct().Count() != 1)
-            throw new InvalidOperationException("A complete common reconciliation pass is required.");
+        if (!await HasPublicationEvidenceAsync(build, ct))
+            throw new InvalidOperationException("A current common reconciliation pass and processing policy are required.");
 
         var id = Guid.NewGuid();
         int changed = await Current(build).Where(x => x.PublicationOperationId == null &&
@@ -96,13 +71,10 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
     {
         builds.EnsureClean();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        if (await SearchBacklogGate.HasUnresolvedAsync(db, operation.IndexNamespace, ct))
-            return false;
-
-        var languages = SearchBuildStore.ReadLanguageSnapshot(operation);
-        var published = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
-            .OrderBy(x => x.Id).Select(x => x.Id).Take(languages.Length + 1).ToArrayAsync(ct);
-        if (!published.SequenceEqual(languages))
+        var current = await Pending(operation).AsNoTracking().AsNoCaching()
+            .SingleOrDefaultAsync(ct);
+        if (current == null || current.PublicationDispatchedOnUtc.HasValue ||
+            !await HasPublicationEvidenceAsync(current, ct))
             return false;
 
         int changed = await Pending(operation).Where(x => x.PublicationDispatchedOnUtc == null)
@@ -147,6 +119,42 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
                 .SetProperty(x => x.RetainedCursor, 0)
                 .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
         return changed == 1;
+    }
+
+    private async Task<bool> HasPublicationEvidenceAsync(SearchIndexBuild build, CancellationToken ct)
+    {
+        int[] languages = SearchBuildStore.ReadLanguageSnapshot(build);
+        if (build.LanguageOffset != languages.Length || build.FailureCode != null ||
+            build.Attempt != 0 || build.RetainedAttempt != 0 ||
+            !await SearchProcessingPolicy.IsEnabledAsync(db, requireLive: false, ct) ||
+            await SearchBacklogGate.HasUnresolvedAsync(db, build.IndexNamespace, ct))
+            return false;
+
+        var published = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(languages.Length + 1).ToArrayAsync(ct);
+        if (!published.SequenceEqual(languages))
+            return false;
+
+        var ids = new BuildClaim(build, Guid.Empty).SynchronizationTargets().Select(x => x.Id).ToArray();
+        var rows = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
+            .Where(x => x.IndexNamespace == build.IndexNamespace && ids.Contains(x.GenerationId))
+            .ToArrayAsync(ct);
+        if (rows.Length != ids.Length || rows.Any(x => !x.BaselineComplete ||
+            x.SchemaVersion != ProductIndexSchema.Version || x.LanguageIdsJson != build.LanguageIdsJson ||
+            x.LastAcknowledgedBatchVersion != build.SourceVersion ||
+            x.UpdatedOnUtc < DateTime.UtcNow.AddMinutes(-2) || x.UpdatedOnUtc > DateTime.UtcNow ||
+            !x.LastCompletedSweepStartVersion.HasValue || !x.LastCompletedSweepVersion.HasValue ||
+            x.LastCompletedSweepStartVersion <= build.PublicationEpochVersion ||
+            x.LastCompletedSweepVersion < x.LastCompletedSweepStartVersion ||
+            x.LastCompletedSweepVersion > build.SourceVersion ||
+            !x.LastCompletedSweepStartedOnUtc.HasValue || !x.LastSweepCompletedOnUtc.HasValue ||
+            x.LastCompletedSweepStartedOnUtc < DateTime.UtcNow.AddHours(-3) ||
+            x.LastSweepCompletedOnUtc < x.LastCompletedSweepStartedOnUtc ||
+            x.LastSweepCompletedOnUtc > DateTime.UtcNow) ||
+            rows.Select(x => x.LastCompletedSweepVersion).Distinct().Count() != 1 ||
+            rows.Select(x => x.LastCompletedSweepStartVersion).Distinct().Count() != 1)
+            return false;
+        return true;
     }
 
     private IQueryable<SearchIndexBuild> Current(SearchIndexBuild build) =>

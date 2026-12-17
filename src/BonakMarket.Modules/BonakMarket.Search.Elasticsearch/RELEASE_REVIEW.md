@@ -1,7 +1,7 @@
 # Phase 14 — release review (draft, not approved for production)
 
 Baseline: develop merge base 6efef3c77dd4de2c39792479c40c10c66c1e01ce.
-Reviewed feature checkpoint: ac12c62020bc3b2d74b0f9855142577211da97ef.
+Reviewed source-capture checkpoint: 1d45851a4c3d961326a6d5689a2d3996f9bd912f.
 Source inspection only. No build, restore, tests, SQL, migrations, deployment or Elasticsearch operations executed. Customer routing remains disabled.
 
 ## AGENTS.md review
@@ -13,7 +13,7 @@ Source inspection only. No build, restore, tests, SQL, migrations, deployment or
 | API compatibility | No HTTP DTO or endpoint changed in phase 14. Existing Storefront candidate integration uses trusted scope, native SQL filters and null fallback. Actual serialization, authorization, filtering, facets and ranking parity have not been run. |
 | Localization | Four admin models now have LocalizedDisplay plus label/hint keys in both module catalogs; posted names and BindNever preserved. Validate runtime resources and Razor rendering. |
 | OOP, naming and formatting | Independent analytics/ranking types split; internal selector nullable contract and version fence added; existing documentation retained. CRLF written for edited files; repository connector cannot execute git ls-files --eol, so whole-branch working-tree EOL compliance is not certified. Review remaining implementation types for nullable/format conventions during local build. |
-| Database | Provider-only FluentMigrator source, no EF migration or schema edit during review. No destructive downgrade; migration/install/uninstall/reinstall behavior must be verified on an isolated SQL Server. |
+| Database | Approved provider-only FluentMigrator source adds SearchCaptureCheckpoint and SearchReferenceOwner; no EF migration or native source DDL executed. No destructive downgrade; migration/install/uninstall/reinstall behavior must be verified on an isolated SQL Server. |
 | Tests and release | Seven executable fallback unit-test cases were added in the approved follow-up; the scenario matrix below remains a verification specification, not a passing test result. User runs build/tests. Do not activate or merge as production-ready before release gates pass. |
 
 ## Findings corrected in phase 14
@@ -24,6 +24,7 @@ Source inspection only. No build, restore, tests, SQL, migrations, deployment or
 - Approved follow-up: classified optional-query execution failure falls back once across list, price ranking, suggestions and facets. Existing native scope, paging, filters and API contract retained; mapper stays outside retry. Seven unit-test cases added, not executed.
 - Publication reservation and dispatch now share fresh native processing policy and full cohort evidence checks after refresh.
 - Bounded sequential reconciliation can process up to three fast batches in the existing incremental time slot; active readiness explicitly rejects an outstanding lease. The cap and freshness throughput remain unbenchmarked.
+- Approved CT capture source: two additive module tables, snapshot CT reader, old/final owner work, stable epoch bootstrap, later-sweep boundary, scheduler integration, publication/readiness gate and localized admin status. No activation, DDL execution or CT integration validation.
 
 ## Open release blockers
 
@@ -31,7 +32,7 @@ Source inspection only. No build, restore, tests, SQL, migrations, deployment or
 |---|---|---|
 | P0 | Startup intentionally does not register IActiveProductGenerationSelector; SearchAdminService forces Enabled=false. Existing native SQL remains authoritative. | Do not bypass this gate. Activate only after all readiness, authorization, runtime and performance gates pass. |
 | P0 — runtime verification | Deferred SQL fallback implemented in the approved ProductCatalogQueries and CatalogFacade scope; classified EF translation and SQL syntax/complexity/parameter errors retry the native read once. | Verify real SQL Server translation/error categories, native paging, all three API paths, security and cancellation. A native retry failure propagates. No timeout/permission/general SQL retry. Repeated classified query failures can still increase SQL load; benchmark and evaluate circuit feedback before activation. |
-| P0 | Outbox hooks cannot capture all catalog writes (identity-generated products, suppressed hooks, direct SQL); repeated reconciliation is not a global source watermark. | Verify import, ERP, related/localized changes and source freshness with actual write paths. Prefer existing tracked native hooks; See [CHANGE_TRACKING_DESIGN.md](CHANGE_TRACKING_DESIGN.md) for the source-backed five-table proposal, old/new owner resolution, coverage fault, initialization, bounded-window and explicit approval plan. No CT reader, metadata migration or DDL implemented yet. Do not assume the database supports it. No claim of ten-second direct-SQL lag. |
+| P0 | Outbox hooks cannot capture all catalog writes (identity-generated products, suppressed hooks, direct SQL); repeated reconciliation is not a global source watermark. | Verify import, ERP, related/localized changes and source freshness with actual write paths. Prefer existing tracked native hooks; See [CHANGE_TRACKING_DESIGN.md](CHANGE_TRACKING_DESIGN.md) and [CHANGE_TRACKING_SETUP.md](CHANGE_TRACKING_SETUP.md). Reader, checkpoint/owner migration source, coordinator, scheduler and coverage gates implemented; CT is not enabled on the database. Verify actual ERP/import paths, stable initialization, source enablement and integration. A 500-row total window overflow blocks coverage; large imports require a reviewed paging or recovery strategy. Related changes require a later full sweep and may reduce readiness under load. Do not assume the database supports it. No claim of ten-second direct-SQL lag. |
 | P0 | Ambiguous dispatched publication with unchanged/unexpected aliases remains blocked; request could execute late. | Follow [PUBLICATION_RECOVERY.md](PUBLICATION_RECOVERY.md) in an isolated maintenance window. Real cluster/operator validation remains required. Never clear intent blindly or replay mutation. |
 | P1 | Same schema and language snapshot required across retained roles; changing published languages or mapping may block rebuild. | Define compatible projection/migration policy before cross-schema/language rollout; preserve fail-closed behavior. |
 | P1 | Serializability and refresh can be expensive: source projection, queue checks and readiness before/after candidate query; one-minute native scheduler and up to three sequential bounded batches per cooperative incremental slot. | Measure SQL plans, lock waits, ES refresh cost, sweep duration, admission/fallback under load, and complete-candidate SQL P95. No production performance guarantee. |

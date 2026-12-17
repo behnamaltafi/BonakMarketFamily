@@ -1,6 +1,6 @@
 # Source change coverage — SQL Server Change Tracking proposal
 
-Status: design and explicit approval request, not implemented or authorized DDL.
+Status: initial design retained for rationale. Explicit user approval was given for source implementation and DBA preparation, not execution. See the implementation delta below and CHANGE_TRACKING_SETUP.md.
 Source checkpoint: 626c601e84cde6ef93102e1f12178c4cbaa3447e.
 The customer selector remains unregistered; Enabled remains false.
 No database access, migration, restore, deployment, build or test performed.
@@ -182,7 +182,7 @@ produce CT Product events; do not silently suppress them until verified.
   release gates on a disposable environment. Existing scheduler remains
   opt-in and customer search stays native during rollout.
 
-## Approval requested (not granted by a general continuation request)
+## Original approval scope (approved for source implementation)
 
 Approve only the following: (a) module-only read-only capability probe and
 CT capture coordinator; (b) additive provider-owned checkpoint and reference
@@ -204,3 +204,29 @@ build and tests. A failure to verify prerequisites leaves feature non-releasable
 - https://learn.microsoft.com/en-us/sql/relational-databases/system-functions/changetable-transact-sql
 - https://learn.microsoft.com/en-us/sql/relational-databases/track-changes/manage-change-tracking-sql-server
 - https://learn.microsoft.com/en-us/sql/relational-databases/track-changes/work-with-change-data-sql-server
+
+## Implemented source checkpoint
+
+Commits 41eb7698, c32356a8 and 1d45851a4 implement the approved provider-only
+metadata, fixed EF source allowlist, read-only CT reader, snapshot coordinator,
+scheduler and fail-closed readiness/publication gates. DBA DDL templates and
+recovery procedure are in CHANGE_TRACKING_SETUP.md. No CT enablement or
+migration ran. Design delta: a stable paged bootstrap proves the complete
+eligible owner map at the captured CT version, so a missing prior eligible
+owner can mean an unrelated/new row; any related-table change (even if both
+owners are absent) imposes a mandatory later full sweep to cover intermediate
+owners from coalesced changes. Initial cap is 500 changed source rows total;
+overflow is terminal, not paged. Each bootstrap page is 500 owners. Explicit
+environment configuration with a fresh epoch is required; no new admin
+mutation or public API. Existing serializable lifecycle/readiness transactions
+only read CT metadata (enumeration uses Snapshot). The database identity
+signature is an enablement/shape fingerprint, not proof of restore lineage.
+Conservative fallback and maintenance-window costs remain unmeasured.
+
+Pre-commit review: no source-table DDL in FluentMigrator, no native module
+changes or dependency additions. Fixed identifiers are escaped from EF
+metadata, CT versions and limits are parameters, no source text copied,
+checkpoint rowversion plus unique key fence concurrent capture, no ES calls
+during snapshot. Existing SearchWorkStore and acknowledged revision protocol
+reused. Admin fields and failure labels have en-US/fa-IR keys and hints.
+Build, migration and all CT/ES integration tests remain unexecuted.

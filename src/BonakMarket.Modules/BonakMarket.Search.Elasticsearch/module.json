@@ -1,0 +1,21 @@
+{
+  "$schema": "../module.schema.json",
+  "Author": "BonakMarket",
+  "Group": "Performance",
+  "SystemName": "BonakMarket.Search.Elasticsearch",
+  "FriendlyName": "Elasticsearch product search",
+  "Description": "Optional product search index and diagnostics.",
+  "Version": "6.4.0",
+  "MinAppVersion": "6.4.0",
+  "Order": 1,
+  "ResourceRootKey": "Plugins.Search.Elasticsearch",
+  "DependsOn": [
+    "BonakMarket.Messaging",
+    "BonakMarket.StorefrontApi"
+  ],
+  "PrivateReferences": [
+    "Elastic.Clients.Elasticsearch",
+    "Elastic.Transport",
+    "Elastic.Esql"
+  ]
+}

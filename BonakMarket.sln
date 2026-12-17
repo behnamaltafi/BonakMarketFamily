@@ -81,6 +81,10 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "BonakMarket.WebApi", "src\B
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "BonakMarket.Data.Sqlite", "src\BonakMarket.Data\BonakMarket.Data.Sqlite\BonakMarket.Data.Sqlite.csproj", "{32683DB7-C20D-4ABD-BE90-569168B2A68F}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "BonakMarket.Search.Elasticsearch", "src\BonakMarket.Modules\BonakMarket.Search.Elasticsearch\BonakMarket.Search.Elasticsearch.csproj", "{76C884E0-BF32-43D6-9F24-25D4C5ED3F03}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "BonakMarket.Search.Elasticsearch.Tests", "test\BonakMarket.Search.Elasticsearch.Tests\BonakMarket.Search.Elasticsearch.Tests.csproj", "{438120C9-2E09-40DA-85E0-48B1E9078AC6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -262,6 +266,18 @@ Global
 		{32683DB7-C20D-4ABD-BE90-569168B2A68F}.DebugNoRazorCompile|Any CPU.Build.0 = DebugNoRazorCompile|Any CPU
 		{32683DB7-C20D-4ABD-BE90-569168B2A68F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{32683DB7-C20D-4ABD-BE90-569168B2A68F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{76C884E0-BF32-43D6-9F24-25D4C5ED3F03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{76C884E0-BF32-43D6-9F24-25D4C5ED3F03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{76C884E0-BF32-43D6-9F24-25D4C5ED3F03}.DebugNoRazorCompile|Any CPU.ActiveCfg = DebugNoRazorCompile|Any CPU
+		{76C884E0-BF32-43D6-9F24-25D4C5ED3F03}.DebugNoRazorCompile|Any CPU.Build.0 = DebugNoRazorCompile|Any CPU
+		{76C884E0-BF32-43D6-9F24-25D4C5ED3F03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{76C884E0-BF32-43D6-9F24-25D4C5ED3F03}.Release|Any CPU.Build.0 = Release|Any CPU
+		{438120C9-2E09-40DA-85E0-48B1E9078AC6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{438120C9-2E09-40DA-85E0-48B1E9078AC6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{438120C9-2E09-40DA-85E0-48B1E9078AC6}.DebugNoRazorCompile|Any CPU.ActiveCfg = DebugNoRazorCompile|Any CPU
+		{438120C9-2E09-40DA-85E0-48B1E9078AC6}.DebugNoRazorCompile|Any CPU.Build.0 = DebugNoRazorCompile|Any CPU
+		{438120C9-2E09-40DA-85E0-48B1E9078AC6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{438120C9-2E09-40DA-85E0-48B1E9078AC6}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -292,6 +308,8 @@ Global
 		{48F4799B-9824-469C-B1A4-7050F85163CA} = {5135A2B0-95B5-46AD-906A-70A2364B892B}
 		{D6A3CB44-4C7A-4637-8465-515D4D70324F} = {E5C1AA43-6B44-4EFA-8DE9-6070EE007CE3}
 		{32683DB7-C20D-4ABD-BE90-569168B2A68F} = {82A38DDA-C944-4C15-AF43-86732F8ED15A}
+		{76C884E0-BF32-43D6-9F24-25D4C5ED3F03} = {E5C1AA43-6B44-4EFA-8DE9-6070EE007CE3}
+		{438120C9-2E09-40DA-85E0-48B1E9078AC6} = {B3391994-AE0F-4C8C-AE8E-968F6013B4B6}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {A0A0B995-5D0B-458E-BCC0-1071B76949D1}

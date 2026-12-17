@@ -13,6 +13,7 @@ deleted, duplicated as a runnable case, or rewritten.
 | BonakMarket.MultiSms.Tests | 9 | SMS providers, routing, templates, history and diagnostics |
 | BonakMarket.PaymentGateway.Tests | 10 | Gateway clients, credentials, attempts, policies and refunds |
 | BonakMarket.StorefrontApi.Tests | 21 | Storefront catalog, cart, checkout and customer-facing API contracts |
+| BonakMarket.Search.Elasticsearch.Tests | Existing dedicated project | Search provider, capture windows, release gate and opt-in SQL/ES fixtures |
 
 ## Run from repository root
 
@@ -23,6 +24,7 @@ dotnet test test/BonakMarket.Identity.Tests -c Release
 dotnet test test/BonakMarket.MultiSms.Tests -c Release
 dotnet test test/BonakMarket.PaymentGateway.Tests -c Release
 dotnet test test/BonakMarket.StorefrontApi.Tests -c Release
+dotnet test test/BonakMarket.Search.Elasticsearch.Tests -c Release --filter "TestCategory!=Integration"
 dotnet test test/BonakMarket.Core.Tests -c Release
 ```
 
@@ -64,6 +66,8 @@ module-local friend-assembly metadata. No business logic, HTTP contracts,
 native schemas, CI/CD or generated output modified. Build/test execution
 and full runtime discovery remain unverified by the author.
 
-This branch originates from develop independently of the Elasticsearch
-feature PR. Elasticsearch.Tests is registered in that feature PR; do not
-copy its source or merge the search feature just for this organization change.
+This branch originally started independently from develop. The Elasticsearch
+feature branch is now merged into it, including BonakMarket.Search.Elasticsearch
+and BonakMarket.Search.Elasticsearch.Tests. The combined PR retains the search
+release gates, opt-in integration fixtures and default-off customer routing.
+See the Elasticsearch module RELEASE_CHECKLIST.md for its separate verification.

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <Product>BonakMarket Elasticsearch Search</Product>
+    <OutputPath>..\..\BonakMarket.Web\Modules\BonakMarket.Search.Elasticsearch</OutputPath>
+    <OutDir>$(OutputPath)</OutDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Elastic.Clients.Elasticsearch" Version="8.19.29" />
+    <ProjectReference Include="..\BonakMarket.Messaging\BonakMarket.Messaging.csproj" Private="false" />
+    <ProjectReference Include="..\BonakMarket.StorefrontApi\BonakMarket.StorefrontApi.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>BonakMarket.Search.Elasticsearch.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

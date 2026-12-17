@@ -22,12 +22,7 @@ internal static class CaptureProjectionFence
             // Preserve offline maintenance without CT. Invalidate every prior
             // established epoch for this namespace before an unfenced projection.
             // Re-establishment always requires a new complete sweep.
-            await db.Set<SearchCaptureCheckpoint>()
-                .Where(x => x.IndexNamespace == indexNamespace && x.ProjectionFenceEstablished)
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(x => x.ProjectionFenceEstablished, false)
-                    .SetProperty(x => x.RequiredSweepAfterVersion, x =>
-                        x.RequiredSweepAfterVersion > sourceVersion ? x.RequiredSweepAfterVersion : sourceVersion), ct);
+            await InvalidateOtherEpochsAsync(db, indexNamespace, null, sourceVersion, ct);
             return null;
         }
 
@@ -46,6 +41,22 @@ internal static class CaptureProjectionFence
             before.CapturedThroughVersion != after.CapturedThroughVersion ||
             before.SourceSignature != after.SourceSignature)
             throw new ProjectionDeferredException();
+    }
+
+    internal static Task<int> InvalidateOtherEpochsAsync(SmartDbContext db, string indexNamespace,
+        Guid? exceptEpoch, long sourceVersion, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction == null || System.Transactions.Transaction.Current != null)
+            throw new InvalidOperationException("Projection invalidation requires the caller transaction.");
+
+        return db.Set<SearchCaptureCheckpoint>()
+            .Where(x => x.IndexNamespace == indexNamespace && x.ProjectionFenceEstablished &&
+                (!exceptEpoch.HasValue || x.CoverageEpoch != exceptEpoch.Value))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.ProjectionFenceEstablished, false)
+                .SetProperty(x => x.ProductColumnMaskSafe, false)
+                .SetProperty(x => x.RequiredSweepAfterVersion, x =>
+                    x.RequiredSweepAfterVersion > sourceVersion ? x.RequiredSweepAfterVersion : sourceVersion), ct);
     }
 
     internal static void Establish(SearchCaptureCheckpoint checkpoint, long sourceVersion)

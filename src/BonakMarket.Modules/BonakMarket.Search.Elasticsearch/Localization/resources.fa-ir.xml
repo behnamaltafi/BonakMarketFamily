@@ -278,4 +278,6 @@
     <LocaleResource Name="CustomerRouting.SettingsDisarm"><Value>ذخیره تنظیمات پردازش، جست‌وجوی مشتریان را غیرفعال می‌کند. پس از بررسی آمادگی، از داشبورد مجدداً فعال کنید.</Value></LocaleResource>
     <LocaleResource Name="CustomerRoutingArmed"><Value>سیاست جست‌وجوی کاندیدا فعال شد؛ کنترل آمادگی و بازگشت به SQL همچنان برقرار است.</Value></LocaleResource>
     <LocaleResource Name="CustomerRoutingDisarmed"><Value>سیاست جست‌وجوی کاندیدا غیرفعال شد.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceProjectionFenced"><Value>مرز امن ساخت ایندکس برقرار است</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceProjectionFenced.Hint"><Value>مرز ثبت‌شده منبع معتبر است؛ بررسی آمادگی همچنان نسخه جاری SQL، صف‌ها و تطبیق را کنترل می‌کند.</Value></LocaleResource>
 </Language>

@@ -81,3 +81,12 @@ Tests: absent/invalid/false gate, enabled/disabled policy, permissions,
 antiforgery, incomplete readiness, stale alias, settings disarm and native
 fallback. No tests run. The new EF10 query-filter check uses the declared
 filter collection and rejects inherited entity mappings for mask optimization.
+
+Additional review fixes: only one established capture epoch per namespace;
+establishing a new epoch invalidates others in the same SQL transaction, and
+maintenance invalidates mask carryover evidence too. A still-lagged closed
+window may use the remaining bounded scheduler slot to catch up. Admin
+publication hint now includes recorded projection fencing. Added provider
+regression test sources for fence/mask state, deployment gate, literal/numeric
+query policy, scoped synonyms, candidate/alias/bulk response validation and
+circuit admission. Tests are not executed. No shared test project modified.

@@ -165,6 +165,10 @@ public sealed class SearchAdminDashboardModel
     [LocalizedDisplay("*SourceCaptureInitialized")]
     public bool SourceCaptureInitialized { get; set; }
 
+    /// <summary>Whether the recorded capture epoch established its projection fence.</summary>
+    [LocalizedDisplay("*SourceProjectionFenced")]
+    public bool SourceProjectionFenced { get; set; }
+
     /// <summary>Last recorded SQL change tracking version.</summary>
     [LocalizedDisplay("*SourceCapturedVersion")]
     public long? SourceCapturedVersion { get; set; }

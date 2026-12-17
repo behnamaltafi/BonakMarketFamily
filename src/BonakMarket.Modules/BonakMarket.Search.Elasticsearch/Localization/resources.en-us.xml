@@ -278,4 +278,6 @@
     <LocaleResource Name="CustomerRouting.SettingsDisarm"><Value>Saving processing settings disables customer routing. Re-enable explicitly from the dashboard after readiness checks.</Value></LocaleResource>
     <LocaleResource Name="CustomerRoutingArmed"><Value>Customer candidate policy enabled; runtime readiness and native fallback still apply.</Value></LocaleResource>
     <LocaleResource Name="CustomerRoutingDisarmed"><Value>Customer candidate policy disabled.</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceProjectionFenced"><Value>Projection fence established</Value></LocaleResource>
+    <LocaleResource Name="Fields.SourceProjectionFenced.Hint"><Value>Recorded source boundary is fenced; live readiness also checks current SQL version, queues and sweep.</Value></LocaleResource>
 </Language>

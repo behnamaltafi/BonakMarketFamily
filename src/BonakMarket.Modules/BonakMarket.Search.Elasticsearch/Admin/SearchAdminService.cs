@@ -94,6 +94,7 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
             var capture = await db.Set<SearchCaptureCheckpoint>().AsNoTracking().AsNoCaching()
                 .SingleOrDefaultAsync(x => x.IndexNamespace == build.IndexNamespace && x.CoverageEpoch == epoch, ct);
             model.SourceCaptureInitialized = capture?.BootstrapComplete == true && capture.FailureCode == null;
+            model.SourceProjectionFenced = capture?.ProjectionFenceEstablished == true;
             model.SourceCapturedVersion = capture?.CapturedThroughVersion;
             model.SourceCaptureWindowThroughVersion = capture?.WindowThroughVersion;
             model.SourceCaptureWindowKind = capture?.WindowThroughVersion.HasValue == true
@@ -113,7 +114,7 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
             };
         }
 
-        bool configuredForPublication = model.SourceCaptureInitialized && model.SourceCaptureWindowClosed &&
+        bool configuredForPublication = model.SourceCaptureInitialized && model.SourceProjectionFenced && model.SourceCaptureWindowClosed &&
             model.Settings.IncrementalProcessingEnabled &&
             model.Settings.ChangeCaptureEnabled && model.Settings.ReconciliationEnabled &&
             model.PendingProducts == 0 && model.LastCompletedSweepUtc.HasValue;

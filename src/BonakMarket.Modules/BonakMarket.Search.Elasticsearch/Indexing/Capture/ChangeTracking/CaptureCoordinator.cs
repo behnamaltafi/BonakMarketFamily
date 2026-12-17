@@ -113,12 +113,19 @@ internal sealed class CaptureCoordinator(SmartDbContext db, IConfiguration confi
             // Existing epochs and maintenance projections require one new full
             // sweep before the first fenced read can become customer-visible.
             if (checkpoint.BootstrapComplete && CaptureWindow.IsClosed(checkpoint) &&
-                checkpoint.FailureCode == null && checkpoint.CapturedThroughVersion == snapshot.CurrentVersion)
+                checkpoint.FailureCode == null && checkpoint.CapturedThroughVersion == snapshot.CurrentVersion &&
+                !checkpoint.ProjectionFenceEstablished)
+            {
+                // A different epoch may have observed source states not present
+                // in an older owner map. Never keep two established epochs.
+                await CaptureProjectionFence.InvalidateOtherEpochsAsync(db, indexNamespace, epoch, build.SourceVersion, ct);
                 CaptureProjectionFence.Establish(checkpoint, build.SourceVersion);
+            }
 
             await SaveAsync();
             return checkpoint.FailureCode == null &&
-                (!checkpoint.BootstrapComplete || checkpoint.WindowThroughVersion.HasValue);
+                (!checkpoint.BootstrapComplete || checkpoint.WindowThroughVersion.HasValue ||
+                    checkpoint.CapturedThroughVersion < snapshot.CurrentVersion);
         }
         finally
         {

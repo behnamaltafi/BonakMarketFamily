@@ -1,4 +1,6 @@
 using Autofac;
+using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using BonakMarket.Core.Configuration;
@@ -13,6 +15,10 @@ namespace BonakMarket.Search.Elasticsearch.Tasks;
 // Native scheduling is opt-in; it never creates or publishes a generation.
 internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeScopeAccessor scopeAccessor) : ITask
 {
+    private const int MaxIncrementalBatchesPerTick = 3;
+    private static readonly TimeSpan IncrementalSlot = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan MinimumAdditionalBatchBudget = TimeSpan.FromSeconds(40);
+
     public async Task Run(TaskExecutionContext ctx, CancellationToken cancelToken = default)
     {
         var policy = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
@@ -24,8 +30,22 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
         // successful baseline page must not starve the incremental worker.
         if (policy.IncrementalProcessingEnabled)
         {
-            await using var scope = scopeAccessor.CreateLifetimeScope();
-            await scope.Resolve<SearchIncrementalCoordinator>().RunNextBatchAsync(policy.ReconciliationEnabled, cancelToken);
+            // Keep the original incremental time slot. Fast batches can make
+            // additional progress, but never parallelize external version claims.
+            long started = Stopwatch.GetTimestamp();
+            for (int batch = 0; batch < MaxIncrementalBatchesPerTick; batch++)
+            {
+                cancelToken.ThrowIfCancellationRequested();
+                var remaining = IncrementalSlot - Stopwatch.GetElapsedTime(started);
+                if (remaining < MinimumAdditionalBatchBudget)
+                    break;
+
+                await using var scope = scopeAccessor.CreateLifetimeScope();
+                bool more = await scope.Resolve<SearchIncrementalCoordinator>()
+                    .RunNextBatchAsync(policy.ReconciliationEnabled, remaining, cancelToken);
+                if (!more)
+                    break;
+            }
         }
 
         if (policy.BuildProcessingEnabled)

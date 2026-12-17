@@ -38,7 +38,8 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
         var build = await db.Set<SearchIndexBuild>().AsNoTracking().AsNoCaching()
             .SingleOrDefaultAsync(x => x.IndexNamespace == indexNamespace, ct);
         if (build == null || !build.ActiveGenerationId.HasValue ||
-            build.PublicationOperationId.HasValue || build.SchemaVersion != ProductIndexSchema.Version ||
+            build.PublicationOperationId.HasValue || build.LeaseOwner.HasValue || build.LeaseUntilUtc.HasValue ||
+            build.SchemaVersion != ProductIndexSchema.Version ||
             build.PublicationEpochVersion <= 0 ||
             (build.State == SearchIndexBuildState.ScanComplete && (build.Paused || build.Attempt != 0)) ||
             (build.State != SearchIndexBuildState.ScanComplete && build.RetainedAttempt != 0))

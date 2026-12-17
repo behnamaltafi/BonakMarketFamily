@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,16 +13,26 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
     SearchIncrementalStore work, ProductIndexPageRunner runner, SearchReconciliationReader reconciliation,
     SearchGenerationStore generations, ProductIndexBulkWriter writer)
 {
-    internal async Task<bool> RunNextBatchAsync(bool reconcile, CancellationToken ct)
+    // True means a non-terminal successful page; the native task may take
+    // another bounded slot. False stops this tick (no claim, no progress or EOF).
+    internal async Task<bool> RunNextBatchAsync(bool reconcile, TimeSpan processingBudget, CancellationToken ct)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(processingBudget, TimeSpan.Zero);
+        long started = Stopwatch.GetTimestamp();
         var claim = await builds.TryClaimChangesAsync(reconcile, ct);
         if (claim == null)
             return false;
 
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        budget.CancelAfter(TimeSpan.FromSeconds(120));
         try
         {
+            // Claim time consumes the slot as well. The claim uses the caller
+            // token: cancelling its SQL update locally can strand a lease.
+            var remaining = processingBudget - Stopwatch.GetElapsedTime(started);
+            if (remaining <= TimeSpan.Zero)
+                throw new TimeoutException("The index change slot was exhausted.");
+            budget.CancelAfter(remaining);
+
             var captured = await work.ReadPendingAsync(claim, budget.Token);
             var languages = SearchBuildStore.ReadLanguageSnapshot(claim.Build);
             if (!claim.RetainedOnly && claim.Build.LanguageOffset != languages.Length)
@@ -57,7 +68,10 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
             }
 
             budget.Token.ThrowIfCancellationRequested();
-            return await work.CompleteAsync(claim, captured, page, budget.Token);
+            bool completed = await work.CompleteAsync(claim, captured, page, budget.Token);
+            // End a sweep at its empty page rather than start a new one on the
+            // same scheduler tick; for dirty-only mode stop on an empty batch.
+            return completed && (reconcile ? page.ProductIds.Length != 0 : captured.Length != 0);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

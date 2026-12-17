@@ -45,3 +45,24 @@ Limits: 500 changed rows per page, four pages per tick (up to 2,000 rows,
 not necessarily unique products), same 30-second cooperative slot. Empty
 source pages consume a slot. The database still may scan/sort CT history;
 benchmark plans, retention, backlog and availability. No runtime tests run.
+
+## Executable state regression tests
+
+The separate provider-owned test project
+`test/BonakMarket.Search.Elasticsearch.Tests` references the actual module,
+uses the repository's existing NUnit versions/common props and tests the
+real internal CaptureWindow state transitions (friend assembly only). It
+does not change existing native test projects, solution, CI or production
+HTTP contracts. Run locally:
+
+```bash
+dotnet test test/BonakMarket.Search.Elasticsearch.Tests/BonakMarket.Search.Elasticsearch.Tests.csproj
+```
+
+State tests cover additive upgrade, fixed bounds, same-version continuation,
+all five table transitions, invalid cursor, monotonicity and next window.
+They do not prove SQL CT semantics, snapshot consistency, rowversion conflict
+handling, owner mapping, dirty acknowledgement, or provider integration.
+No build or tests executed by the author. Full sweep remains mandatory for
+every closed window; the owner map records last observed eligible owners,
+not a historical row image at the upper version.

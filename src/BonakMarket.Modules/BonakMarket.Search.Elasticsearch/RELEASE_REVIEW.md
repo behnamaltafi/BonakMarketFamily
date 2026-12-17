@@ -64,3 +64,5 @@ is implied. Obtain required approval for Storefront/native scope, finish verific
 and record actual evidence before enabling customer traffic.
 
 Source paging follow-up: source checkpoint 63433d47 adds four provider-only columns and a bounded sequential capture loop. Admin progress and both locale catalogs updated. No native or shared project change. Runtime provider verification and availability benchmark remain open; no customer activation.
+
+Provider-owned isolated NUnit test project now covers CaptureWindow state transitions; existing native test projects and CI are unchanged. Test source added, not run. SQL/ES provider integration remains a release gate.

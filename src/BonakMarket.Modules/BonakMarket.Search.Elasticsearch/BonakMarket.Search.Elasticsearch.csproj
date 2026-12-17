@@ -9,4 +9,9 @@
     <ProjectReference Include="..\BonakMarket.Messaging\BonakMarket.Messaging.csproj" Private="false" />
     <ProjectReference Include="..\BonakMarket.StorefrontApi\BonakMarket.StorefrontApi.csproj" Private="false" />
   </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>BonakMarket.Search.Elasticsearch.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

@@ -66,6 +66,15 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
         model.Attempt = build.Attempt;
         model.Paused = build.Paused;
         model.LeaseActive = build.LeaseUntilUtc > DateTime.UtcNow;
+        model.ActiveGenerationId = build.ActiveGenerationId;
+        model.PreviousGenerationId = build.PreviousGenerationId;
+        model.PublicationPending = build.PublicationOperationId.HasValue;
+        model.CanReplaceGeneration = !model.LeaseActive && SearchBuildStore.CanReplace(build);
+        model.CanChangeBuild = !model.LeaseActive && !model.PublicationPending &&
+            build.GenerationId != build.ActiveGenerationId && build.GenerationId != build.PreviousGenerationId;
+        model.RetainedCursor = build.RetainedCursor;
+        model.RetainedAttempt = build.RetainedAttempt;
+        model.RetainedNextRetryUtc = build.RetainedNextRetryUtc;
         model.UpdatedUtc = build.UpdatedOnUtc;
         model.FailureCode = build.FailureCode switch
         {

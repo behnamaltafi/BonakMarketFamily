@@ -19,13 +19,13 @@
     <LocaleResource Name="IncrementalProcessingEnabled"><Value>همگام‌سازی افزایشی</Value></LocaleResource>
     <LocaleResource Name="ChangeCaptureEnabled"><Value>ثبت تغییرات محصولات</Value></LocaleResource>
     <LocaleResource Name="ReconciliationEnabled"><Value>تطبیق دوره‌ای داده‌ها</Value></LocaleResource>
-    <LocaleResource Name="InactiveHint"><Value>فقط ایندکس غیرفعال مدیریت می‌شود. جست‌وجوی عملیاتی هنوز فعال نیست.</Value></LocaleResource>
+    <LocaleResource Name="InactiveHint"><Value>مدیریت نسخه‌های ایندکس؛ جست‌وجوی مشتریان هنوز فعال نیست.</Value></LocaleResource>
     <LocaleResource Name="SchedulerHint"><Value>وظیفه ثبت‌شده را جداگانه در پنل وظایف زمان‌بندی فعال کنید. این تنظیمات به‌تنهایی وظیفه را اجرا نمی‌کنند.</Value></LocaleResource>
     <LocaleResource Name="SecretsHint"><Value>نشانی اتصال و کلیدهای دسترسی در تنظیمات امن استقرار باقی می‌مانند.</Value></LocaleResource>
     <LocaleResource Name="Generation"><Value>نسخه ایندکس</Value></LocaleResource>
     <LocaleResource Name="NoGeneration"><Value>هنوز ایندکسی ایجاد نشده است.</Value></LocaleResource>
     <LocaleResource Name="Start"><Value>ایجاد ایندکس غیرفعال</Value></LocaleResource>
-    <LocaleResource Name="StartHint"><Value>نسخه اولیه با یک شارد و بدون Replica ساخته می‌شود. جایگزینی و انتشار هنوز در دسترس نیست.</Value></LocaleResource>
+    <LocaleResource Name="StartHint"><Value>نسخه اولیه با یک شارد و بدون Replica ساخته می‌شود. انتشار عملیاتی هنوز در دسترس نیست.</Value></LocaleResource>
     <LocaleResource Name="Languages"><Value>پیشرفت زبان‌ها</Value></LocaleResource>
     <LocaleResource Name="Cursor"><Value>نشانگر / سقف شناسه اولیه</Value></LocaleResource>
     <LocaleResource Name="Documents"><Value>اسناد تأییدشده ایندکس اولیه</Value></LocaleResource>
@@ -37,7 +37,7 @@
     <LocaleResource Name="Pause"><Value>توقف</Value></LocaleResource>
     <LocaleResource Name="Resume"><Value>ادامه</Value></LocaleResource>
     <LocaleResource Name="Cancel"><Value>لغو نسخه</Value></LocaleResource>
-    <LocaleResource Name="CancelHint"><Value>لغو را تأیید کنید. ایندکس حذف نمی‌شود و جایگزینی به فاز بعد وابسته است.</Value></LocaleResource>
+    <LocaleResource Name="CancelHint"><Value>لغو نسخه غیرفعال را تأیید کنید. ایندکس حذف نمی‌شود.</Value></LocaleResource>
     <LocaleResource Name="Probe"><Value>آزمایش اتصال</Value></LocaleResource>
     <LocaleResource Name="OperationFailed"><Value>عملیات انجام نشد. تنظیمات، وضعیت فعلی و ثبت فعالیت را بررسی و قبل از تلاش مجدد صفحه را تازه‌سازی کنید.</Value></LocaleResource>
     <LocaleResource Name="OperationSucceeded"><Value>عملیات انجام شد.</Value></LocaleResource>
@@ -80,4 +80,12 @@
     <LocaleResource Name="Modules.Permissions.DisplayName.Elasticsearch.operate" AppendRootKey="false"><Value>عملیات ایندکس غیرفعال</Value></LocaleResource>
     <LocaleResource Name="NamespaceMissing"><Value>فضای نام ایندکس تنظیم نشده یا خواندن وضعیت ناموفق بوده است.</Value></LocaleResource>
     <LocaleResource Name="ReconcileCursor"><Value>نشانگر تطبیق دوره‌ای</Value></LocaleResource>
+    <LocaleResource Name="ActiveGeneration"><Value>نسخه فعال Alias</Value></LocaleResource>
+    <LocaleResource Name="PreviousGeneration"><Value>نسخه قبلی برای بازگشت</Value></LocaleResource>
+    <LocaleResource Name="RetainedCursor"><Value>نشانگر تطبیق نسخه‌های حفظ‌شده</Value></LocaleResource>
+    <LocaleResource Name="RetainedAttempt"><Value>تلاش همگام‌سازی نسخه‌های حفظ‌شده</Value></LocaleResource>
+    <LocaleResource Name="RetainedRetry"><Value>تلاش مجدد (UTC)</Value></LocaleResource>
+    <LocaleResource Name="PublicationPending"><Value>عملیات انتشار تعیین تکلیف نشده است. تا بازیابی وضعیت، عملیات دیگر مجاز نیست.</Value></LocaleResource>
+    <LocaleResource Name="Rebuild"><Value>ساخت نسخه جایگزین</Value></LocaleResource>
+    <LocaleResource Name="RebuildHint"><Value>ساخت نسخه جدید را تأیید کنید؛ ایندکس‌های قبلی حذف نمی‌شوند.</Value></LocaleResource>
 </Language>

@@ -96,6 +96,23 @@ public sealed class ElasticsearchAdminController(ILifetimeScopeAccessor scopeAcc
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>Reserve a fresh concrete generation without removing the old index.</summary>
+    [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Operate)]
+    public async Task<IActionResult> Rebuild(Guid generationId, bool confirm, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || generationId == Guid.Empty || !confirm)
+            return BadRequest();
+
+        await using var scope = scopeAccessor.CreateLifetimeScope();
+        try
+        {
+            await scope.Resolve<SearchBuildCoordinator>().StartAsync(1, 0, ct, generationId);
+            NotifySuccess(T(Root + "OperationSucceeded").Value);
+        }
+        catch (Exception ex) when (IsExpected(ex)) { NotifyError(T(Root + "OperationFailed").Value); }
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpPost, ValidateAntiForgeryToken, Permission(ElasticsearchPermissions.Operate)]
     public async Task<IActionResult> ChangeBuild(Guid generationId, string command, bool confirm, CancellationToken ct)
     {

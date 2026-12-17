@@ -31,7 +31,22 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         return Builds.AsNoTracking().AsNoCaching().SingleOrDefaultAsync(ct);
     }
 
-    internal async Task<BuildClaim> ReserveAsync(CancellationToken ct)
+    // Replacement is explicit and bound to the generation observed by the operator.
+    // A failed/abandoned candidate can be replaced, but never a third live candidate.
+    internal static bool CanReplace(SearchIndexBuild build)
+    {
+        if (build == null || build.PublicationOperationId.HasValue ||
+            (build.PreviousGenerationId.HasValue &&
+                (!build.ActiveGenerationId.HasValue || build.ActiveGenerationId == build.PreviousGenerationId)))
+            return false;
+
+        bool retained = build.GenerationId == build.ActiveGenerationId ||
+            build.GenerationId == build.PreviousGenerationId;
+        return retained ? build.State == SearchIndexBuildState.ScanComplete :
+            build.State is SearchIndexBuildState.Cancelled or SearchIndexBuildState.ProvisioningFailed;
+    }
+
+    internal async Task<BuildClaim> ReserveAsync(CancellationToken ct, Guid? expectedGenerationId = null)
     {
         EnsureClean();
         var generation = ProductIndexGeneration.New(IndexNamespace);
@@ -39,23 +54,82 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var current = await Builds.AsNoTracking().AsNoCaching().SingleOrDefaultAsync(ct);
-        if (current != null)
-            throw new InvalidOperationException("An index generation already exists. Explicit generation retirement is required.");
+        if (expectedGenerationId.HasValue)
+        {
+            if (expectedGenerationId == Guid.Empty || current?.GenerationId != expectedGenerationId || !CanReplace(current))
+                throw new InvalidOperationException("The requested generation is not eligible for replacement.");
+        }
+        else if (current != null)
+        {
+            throw new InvalidOperationException("An index generation already exists. Explicit replacement is required.");
+        }
 
         var languages = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
             .OrderBy(x => x.Id).Select(x => x.Id).Take(MaxLanguages + 1).ToArrayAsync(ct);
         if (languages.Length == 0 || languages.Length > MaxLanguages)
             throw new InvalidOperationException("The published language set is outside the index build limits.");
 
+        string languageSnapshot = JsonSerializer.Serialize(languages);
+        if (current?.ActiveGenerationId != null)
+        {
+            // A replacement cannot change the mapping or language contract of
+            // retained generations until a compatible projection policy exists.
+            if (current.SchemaVersion != ProductIndexSchema.Version ||
+                !string.Equals(current.LanguageIdsJson, languageSnapshot, StringComparison.Ordinal))
+                throw new InvalidOperationException("The retained generation contract changed.");
+
+            var retainedIds = new Guid?[] { current.ActiveGenerationId, current.PreviousGenerationId }
+                .Where(x => x.HasValue).Select(x => x.Value).ToArray();
+            var retained = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
+                .Where(x => x.IndexNamespace == IndexNamespace && retainedIds.Contains(x.GenerationId))
+                .ToArrayAsync(ct);
+            if (retained.Length != retainedIds.Length || retained.Any(x => !x.BaselineComplete ||
+                x.SchemaVersion != ProductIndexSchema.Version ||
+                !string.Equals(x.LanguageIdsJson, languageSnapshot, StringComparison.Ordinal) ||
+                x.LastAcknowledgedBatchVersion > current.SourceVersion))
+                throw new InvalidOperationException("The retained generation metadata is incompatible.");
+        }
+
         var highWater = await db.Set<Product>().AsNoTracking().AsNoCaching().MaxAsync(x => (int?)x.Id, ct) ?? 0;
         var build = new SearchIndexBuild
         {
             IndexNamespace = generation.IndexNamespace, GenerationId = generation.Id,
             SchemaVersion = ProductIndexSchema.Version, State = SearchIndexBuildState.Provisioning,
-            LanguageIdsJson = JsonSerializer.Serialize(languages), HighWaterProductId = highWater,
+            LanguageIdsJson = languageSnapshot, HighWaterProductId = highWater,
             LeaseOwner = owner, CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow
         };
-        db.Set<SearchIndexBuild>().Add(build);
+        if (current == null)
+        {
+            db.Set<SearchIndexBuild>().Add(build);
+        }
+        else
+        {
+            // One coordinator row survives every rebuild. The old concrete
+            // index and its registry entry remain untouched; versions never reset.
+            int replaced = await Builds.Where(x => x.GenerationId == current.GenerationId &&
+                    x.SourceVersion == current.SourceVersion && x.PublicationOperationId == null &&
+                    (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.GenerationId, generation.Id)
+                    .SetProperty(x => x.SchemaVersion, ProductIndexSchema.Version)
+                    .SetProperty(x => x.State, SearchIndexBuildState.Provisioning)
+                    .SetProperty(x => x.LanguageIdsJson, languageSnapshot)
+                    .SetProperty(x => x.HighWaterProductId, highWater)
+                    .SetProperty(x => x.LanguageOffset, 0)
+                    .SetProperty(x => x.LastProductId, 0)
+                    .SetProperty(x => x.AcknowledgedDocuments, 0L)
+                    .SetProperty(x => x.Attempt, 0)
+                    .SetProperty(x => x.NextRetryUtc, (DateTime?)null)
+                    .SetProperty(x => x.Paused, false)
+                    .SetProperty(x => x.FailureCode, (string)null)
+                    .SetProperty(x => x.RetainedCursor, 0)
+                    .SetProperty(x => x.LeaseOwner, (Guid?)owner)
+                    .SetProperty(x => x.LeaseUntilUtc, x => (DateTime?)DateTime.UtcNow.AddSeconds(LeaseSeconds))
+                    .SetProperty(x => x.CreatedOnUtc, x => DateTime.UtcNow)
+                    .SetProperty(x => x.UpdatedOnUtc, x => DateTime.UtcNow), ct);
+            if (replaced != 1)
+                throw new InvalidOperationException("The generation replacement reservation was lost.");
+        }
         generations.StageReservation(build);
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
@@ -258,6 +332,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         EnsureClean();
         // Pause/resume only at a safe boundary, never revoke an in-flight lease.
         int changed = await Builds.Where(x => x.GenerationId == generationId && x.PublicationOperationId == null &&
+                x.ActiveGenerationId != generationId && x.PreviousGenerationId != generationId &&
                 (x.State == SearchIndexBuildState.Scanning || x.State == SearchIndexBuildState.ScanComplete) &&
                 (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.Paused, paused)
@@ -274,6 +349,7 @@ internal sealed class SearchBuildStore(SmartDbContext db, IConfiguration configu
         EnsureClean();
         // Cancel does not delete the index or reset the version counter.
         int changed = await Builds.Where(x => x.GenerationId == generationId && x.PublicationOperationId == null &&
+                x.ActiveGenerationId != generationId && x.PreviousGenerationId != generationId &&
                 (x.State == SearchIndexBuildState.Scanning || x.State == SearchIndexBuildState.Provisioning ||
                  x.State == SearchIndexBuildState.ProvisioningFailed || x.State == SearchIndexBuildState.ScanComplete) &&
                 (x.LeaseUntilUtc == null || x.LeaseUntilUtc <= DateTime.UtcNow))

@@ -63,11 +63,33 @@
                 <div class="col-md-4">@T(r + "Paused"): @T(r + (Model.Paused ? "Yes" : "No"))</div>
                 <div class="col-md-4">@T(r + "Lease"): @T(r + (Model.LeaseActive ? "Yes" : "No"))</div>
             </div>
+            <div class="row mt-3">
+                <div class="col-md-6">@T(r + "ActiveGeneration"): <span dir="ltr">@(Model.ActiveGenerationId?.ToString() ?? "—")</span></div>
+                <div class="col-md-6">@T(r + "PreviousGeneration"): <span dir="ltr">@(Model.PreviousGenerationId?.ToString() ?? "—")</span></div>
+                @if (Model.ActiveGenerationId.HasValue && Model.State != SearchIndexBuildState.ScanComplete)
+                {
+                    <div class="col-md-4">@T(r + "RetainedCursor"): @Model.RetainedCursor</div>
+                    <div class="col-md-4">@T(r + "RetainedAttempt"): @Model.RetainedAttempt</div>
+                    <div class="col-md-4">@T(r + "RetainedRetry"): <span dir="ltr">@(Model.RetainedNextRetryUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</span></div>
+                }
+            </div>
+            @if (Model.PublicationPending)
+            {
+                <div class="alert alert-warning mt-3">@T(r + "PublicationPending")</div>
+            }
+            @if (Model.CanOperate && Model.CanReplaceGeneration)
+            {
+                <form asp-action="Rebuild" method="post" class="mt-3">
+                    <input type="hidden" name="generationId" value="@Model.GenerationId" />
+                    <label><input type="checkbox" name="confirm" value="true" required /> @T(r + "RebuildHint")</label>
+                    <button class="btn btn-primary" type="submit">@T(r + "Rebuild")</button>
+                </form>
+            }
             @if (Model.FailureCode != null)
             {
                 <div class="alert alert-warning mt-3">@T(r + "Failure." + Model.FailureCode)</div>
             }
-            @if (Model.CanOperate && !Model.LeaseActive && Model.State != SearchIndexBuildState.Cancelled)
+            @if (Model.CanOperate && Model.CanChangeBuild && Model.State != SearchIndexBuildState.Cancelled)
             {
                 @if (Model.State == SearchIndexBuildState.Scanning || Model.State == SearchIndexBuildState.ScanComplete)
                 {

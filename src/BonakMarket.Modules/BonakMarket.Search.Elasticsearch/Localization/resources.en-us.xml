@@ -19,13 +19,13 @@
     <LocaleResource Name="IncrementalProcessingEnabled"><Value>Incremental processing</Value></LocaleResource>
     <LocaleResource Name="ChangeCaptureEnabled"><Value>Capture changes</Value></LocaleResource>
     <LocaleResource Name="ReconciliationEnabled"><Value>Reconciliation</Value></LocaleResource>
-    <LocaleResource Name="InactiveHint"><Value>Only inactive generations are managed here. Live search is not available yet.</Value></LocaleResource>
+    <LocaleResource Name="InactiveHint"><Value>Manage index generations; customer search remains disabled.</Value></LocaleResource>
     <LocaleResource Name="SchedulerHint"><Value>Enable the registered task separately in the native scheduled tasks panel. These flags do not start a task.</Value></LocaleResource>
     <LocaleResource Name="SecretsHint"><Value>Endpoint and API keys remain in protected deployment configuration.</Value></LocaleResource>
     <LocaleResource Name="Generation"><Value>Index generation</Value></LocaleResource>
     <LocaleResource Name="NoGeneration"><Value>No generation reserved.</Value></LocaleResource>
     <LocaleResource Name="Start"><Value>Create inactive index</Value></LocaleResource>
-    <LocaleResource Name="StartHint"><Value>Creates the initial generation with one shard and zero replicas. Replacement and publication are not available yet.</Value></LocaleResource>
+    <LocaleResource Name="StartHint"><Value>Creates the initial generation with one shard and zero replicas. Live publication is not available yet.</Value></LocaleResource>
     <LocaleResource Name="Languages"><Value>Language progress</Value></LocaleResource>
     <LocaleResource Name="Cursor"><Value>Cursor / baseline upper ID</Value></LocaleResource>
     <LocaleResource Name="Documents"><Value>Acknowledged baseline documents</Value></LocaleResource>
@@ -37,7 +37,7 @@
     <LocaleResource Name="Pause"><Value>Pause</Value></LocaleResource>
     <LocaleResource Name="Resume"><Value>Resume</Value></LocaleResource>
     <LocaleResource Name="Cancel"><Value>Cancel generation</Value></LocaleResource>
-    <LocaleResource Name="CancelHint"><Value>Confirm cancellation. The index is retained; a replacement requires the next lifecycle phase.</Value></LocaleResource>
+    <LocaleResource Name="CancelHint"><Value>Confirm cancellation of the inactive generation. The index is retained.</Value></LocaleResource>
     <LocaleResource Name="Probe"><Value>Test connectivity</Value></LocaleResource>
     <LocaleResource Name="OperationFailed"><Value>The operation could not be completed. Check configuration, current state and audit settings; refresh before retrying.</Value></LocaleResource>
     <LocaleResource Name="OperationSucceeded"><Value>Operation completed.</Value></LocaleResource>
@@ -80,4 +80,12 @@
     <LocaleResource Name="Modules.Permissions.DisplayName.Elasticsearch.operate" AppendRootKey="false"><Value>Operate inactive index</Value></LocaleResource>
     <LocaleResource Name="NamespaceMissing"><Value>The index namespace is not configured or status could not be read.</Value></LocaleResource>
     <LocaleResource Name="ReconcileCursor"><Value>Reconciliation cursor</Value></LocaleResource>
+    <LocaleResource Name="ActiveGeneration"><Value>Active alias generation</Value></LocaleResource>
+    <LocaleResource Name="PreviousGeneration"><Value>Previous generation for rollback</Value></LocaleResource>
+    <LocaleResource Name="RetainedCursor"><Value>Retained reconciliation cursor</Value></LocaleResource>
+    <LocaleResource Name="RetainedAttempt"><Value>Retained synchronization attempts</Value></LocaleResource>
+    <LocaleResource Name="RetainedRetry"><Value>Next retry (UTC)</Value></LocaleResource>
+    <LocaleResource Name="PublicationPending"><Value>Publication is unresolved. Other operations are blocked until recovery.</Value></LocaleResource>
+    <LocaleResource Name="Rebuild"><Value>Build replacement generation</Value></LocaleResource>
+    <LocaleResource Name="RebuildHint"><Value>Confirm a new concrete generation; existing indexes are not deleted.</Value></LocaleResource>
 </Language>

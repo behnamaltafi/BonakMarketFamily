@@ -8,11 +8,11 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 internal sealed class SearchBuildCoordinator(SearchBuildStore store, ProductIndexProvisioner provisioner,
     ProductIndexPageRunner runner)
 {
-    internal async Task<Guid> StartAsync(int shards, int replicas, CancellationToken ct)
+    internal async Task<Guid> StartAsync(int shards, int replicas, CancellationToken ct, Guid? expectedGenerationId = null)
     {
         // Validate configuration before reserving a durable generation.
         ProductIndexSchema.CreateJson(shards, replicas);
-        var claim = await store.ReserveAsync(ct);
+        var claim = await store.ReserveAsync(ct, expectedGenerationId);
         try
         {
             await provisioner.CreateAsync(claim.Generation, shards, replicas, ct);

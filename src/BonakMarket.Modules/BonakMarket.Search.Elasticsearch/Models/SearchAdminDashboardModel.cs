@@ -11,6 +11,14 @@ public sealed class SearchAdminDashboardModel
     public DateTime? NextRunUtc { get; set; }
     public bool Configured { get; set; }
     public Guid? GenerationId { get; set; }
+    public Guid? ActiveGenerationId { get; set; }
+    public Guid? PreviousGenerationId { get; set; }
+    public bool PublicationPending { get; set; }
+    public bool CanReplaceGeneration { get; set; }
+    public bool CanChangeBuild { get; set; }
+    public int RetainedCursor { get; set; }
+    public int RetainedAttempt { get; set; }
+    public DateTime? RetainedNextRetryUtc { get; set; }
     public SearchIndexBuildState? State { get; set; }
     public int LanguageCount { get; set; }
     public int LanguageOffset { get; set; }

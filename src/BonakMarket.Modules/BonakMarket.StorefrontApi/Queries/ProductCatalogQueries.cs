@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Autofac;
 using BonakMarket.Core;
@@ -90,23 +93,101 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
     internal static int[] ActiveRoleIds(Customer customer) => customer.CustomerRoleMappings
         .Where(x => x.CustomerRole != null && x.CustomerRole.Active).Select(x => x.CustomerRoleId).ToArray();
 
-    internal async Task<IQueryable<Product>> SearchSourceAsync(ProductFilterRequest filter, CancellationToken ct, SearchSettings settings,
-        bool allowSmartCandidates = false)
+    /// <summary>Native logger for sanitized optional-query fallback diagnostics.</summary>
+    public ILogger Logger { get; set; } = NullLogger.Instance;
+
+    // All callers that return deferred queries remain native. Only the three
+    // bounded read operations use the optional candidate execution boundary.
+    internal Task<IQueryable<Product>> SearchSourceAsync(ProductFilterRequest filter, CancellationToken ct, SearchSettings settings)
+        => ComposeSearchSourceAsync(filter, ct, settings ?? new SearchSettings(), null);
+
+    internal async Task<T> ExecuteSearchAsync<T>(ProductFilterRequest filter, CancellationToken ct, SearchSettings settings,
+        Func<IQueryable<Product>, Task<T>> read)
     {
+        ArgumentNullException.ThrowIfNull(read);
+        ct.ThrowIfCancellationRequested();
         settings ??= new SearchSettings();
+        var term = filter.Search?.Trim();
+        var candidates = !string.IsNullOrEmpty(term) && CanUseOptionalSearch()
+            ? await StorefrontCandidateQuery.TryReadAsync(candidateSources, term, request.StoreId,
+                work.WorkingLanguage.Id, settings.SearchMode, SearchFields(settings), ct)
+            : null;
+
+        async Task<T> ReadAsync(StorefrontSearchCandidate[] hits)
+        {
+            ct.ThrowIfCancellationRequested();
+            var source = await ComposeSearchSourceAsync(filter, ct, settings, hits);
+            return await read(source);
+        }
+
+        if (candidates == null)
+            return await ReadAsync(null);
+
+        return await ExecuteCandidateReadAsync(
+            () => ReadAsync(candidates), () => ReadAsync(null), CanUseOptionalSearch,
+            () => Logger.LogWarning("Optional catalog query failed; retrying the native scoped read once."), ct);
+    }
+
+    private bool CanUseOptionalSearch() =>
+        db.Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer" &&
+        db.Database.CurrentTransaction == null && System.Transactions.Transaction.Current == null;
+
+    // Retry only the complete read, never a partially produced response or a
+    // customer mutation. The native retry is outside the catch, so it cannot loop.
+    internal static async Task<T> ExecuteCandidateReadAsync<T>(Func<Task<T>> candidateRead,
+        Func<Task<T>> nativeRead, Func<bool> canRetry, Action onFallback, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            return await candidateRead();
+        }
+        catch (Exception ex) when (IsOptionalCompositionFailure(ex))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!canRetry())
+                throw;
+
+            onFallback();
+        }
+
+        ct.ThrowIfCancellationRequested();
+        return await nativeRead();
+    }
+
+    internal static bool IsOptionalCompositionFailure(Exception exception)
+    {
+        // SQL Server parser/translation, expression-complexity and parameter
+        // limits. Do not retry connection, lock, timeout, permission or data errors.
+        if (exception is SqlException sql)
+        {
+            return sql.Errors.Count > 0 && sql.Errors.Cast<SqlError>().All(x =>
+                x.Number is 102 or 156 or 195 or 8623 or 8632 or 8003 or 8180 or 3621) &&
+                sql.Errors.Cast<SqlError>().Any(x => x.Number is 102 or 156 or 195 or 8623 or 8632 or 8003);
+        }
+
+        // EF translation failures are InvalidOperationException, not DbException.
+        // Match the native diagnostic resource rather than a localized message literal.
+        if (exception is InvalidOperationException invalid &&
+            invalid.Source is "Microsoft.EntityFrameworkCore" or "Microsoft.EntityFrameworkCore.Relational" or
+                "Microsoft.EntityFrameworkCore.SqlServer")
+        {
+            const string marker = "__bonak_expression__";
+            string template = Microsoft.EntityFrameworkCore.Diagnostics.CoreStrings.TranslationFailed(marker);
+            int index = template.IndexOf(marker, StringComparison.Ordinal);
+            return index > 0 && invalid.Message.StartsWith(template[..index], StringComparison.Ordinal);
+        }
+
+        return false;
+    }
+
+    private async Task<IQueryable<Product>> ComposeSearchSourceAsync(ProductFilterRequest filter, CancellationToken ct,
+        SearchSettings settings, StorefrontSearchCandidate[] candidates)
+    {
         var term = filter.Search?.Trim();
         var hasTerm = !string.IsNullOrEmpty(term);
         var normalized = CatalogText.UseNormalizedSearch(term);
         var fields = SearchFields(settings);
-        // Only the three existing catalog search endpoints opt in. Other callers
-        // (e.g. personal purchase frequency) retain the original native path.
-        var candidates = allowSmartCandidates && hasTerm &&
-            db.Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer" &&
-            db.Database.CurrentTransaction == null && System.Transactions.Transaction.Current == null
-            ? await StorefrontCandidateQuery.TryReadAsync(candidateSources, term, request.StoreId,
-                work.WorkingLanguage.Id, settings.SearchMode, fields, ct)
-            : null;
-
         var query = candidates == null && hasTerm && !normalized
             ? new CatalogSearchQuery(fields, term, settings.SearchMode)
             : new CatalogSearchQuery();
@@ -263,11 +344,14 @@ public sealed class ProductCatalogQueries(SmartDbContext db, ICatalogSearchServi
 
     // Conjunctive facets: same visible result set and filters as the list, independent of page.
     // Counts are direct product mappings, not a recursive sum of descendants.
-    public async Task<CatalogFacetsDto> FacetsAsync(ProductFacetsRequest filter, CancellationToken ct, SearchSettings settings = null,
+    public Task<CatalogFacetsDto> FacetsAsync(ProductFacetsRequest filter, CancellationToken ct, SearchSettings settings = null,
         string priceCurrencyCode = null)
+        => ExecuteSearchAsync(filter.ToSearchRequest(), ct, settings, source => ReadFacetsAsync(source, priceCurrencyCode, ct));
+
+    private async Task<CatalogFacetsDto> ReadFacetsAsync(IQueryable<Product> source, string priceCurrencyCode, CancellationToken ct)
     {
         const int limit = 50;
-        var products = (await SearchSourceAsync(filter.ToSearchRequest(), ct, settings, allowSmartCandidates: true)).Select(x => x.Id).Distinct();
+        var products = source.Select(x => x.Id).Distinct();
         var (categoryItems, brandItems, categoriesTruncated, brandsTruncated, languageId) = await CategoryAndBrandFacetsAsync(products, limit, ct);
         var (specifications, specificationsTruncated) = await SpecificationFacetsAsync(products, limit, languageId, ct);
         var matched = db.Set<Product>().AsNoTracking().Where(x => products.Contains(x.Id));

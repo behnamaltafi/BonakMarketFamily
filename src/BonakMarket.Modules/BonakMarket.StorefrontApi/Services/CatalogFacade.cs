@@ -31,24 +31,33 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
 
     public async Task<PageDto<ProductDto>> SearchAsync(ProductSearchRequest filter, CancellationToken ct, SearchSettings settings = null)
     {
-        var source = await queries.SearchSourceAsync(filter, ct, settings, allowSmartCandidates: true);
         if (filter.Sort is CatalogSort.DiscountDesc or CatalogSort.ProfitMarginDesc)
-            return await RankByNativePriceAsync(source, filter, ct);
-
-        if (filter.Sort == CatalogSort.BestSellers)
         {
-            var orders = CatalogPurchaseRanking.EligibleOrders(db.Set<Order>().AsNoTracking(), request.StoreId,
-                DateTime.UtcNow.AddDays(-90));
-            source = CatalogPurchaseRanking.BestSellers(source, CatalogPurchaseRanking.Items(db.Set<OrderItem>().AsNoTracking(), orders));
+            var candidates = await queries.ExecuteSearchAsync(filter, ct, settings,
+                source => source.OrderBy(x => x.Id).Take(StorefrontLimits.MaxPriceRankCandidates + 1).ToListAsync(ct));
+            return await RankByNativePriceAsync(candidates, filter, ct);
         }
-        return await source.PageAsync(filter, items => mapper.MapAsync(items, filter.IncludePrice, ct: ct), ct);
+
+        var page = await queries.ExecuteSearchAsync(filter, ct, settings, async source =>
+        {
+            if (filter.Sort == CatalogSort.BestSellers)
+            {
+                var orders = CatalogPurchaseRanking.EligibleOrders(db.Set<Order>().AsNoTracking(), request.StoreId,
+                    DateTime.UtcNow.AddDays(-90));
+                source = CatalogPurchaseRanking.BestSellers(source, CatalogPurchaseRanking.Items(db.Set<OrderItem>().AsNoTracking(), orders));
+            }
+
+            return await source.ToPagedList(filter.Page - 1, filter.PageSize).LoadAsync(cancelToken: ct);
+        });
+
+        // Price, media and business mapping are not part of the retry boundary.
+        return NativePaging.Map(page, await mapper.MapAsync(page.ToList(), filter.IncludePrice, ct: ct));
     }
 
     // Native price calculations can depend on the customer, discounts, tiers, currency and tax.
     // Rank the entire bounded result set before paging, never a single database page.
-    private async Task<PageDto<ProductDto>> RankByNativePriceAsync(IQueryable<Product> source, ProductSearchRequest filter, CancellationToken ct)
+    private async Task<PageDto<ProductDto>> RankByNativePriceAsync(List<Product> candidates, ProductSearchRequest filter, CancellationToken ct)
     {
-        var candidates = await source.OrderBy(x => x.Id).Take(StorefrontLimits.MaxPriceRankCandidates + 1).ToListAsync(ct);
         if (candidates.Count > StorefrontLimits.MaxPriceRankCandidates)
             return null;
 
@@ -104,8 +113,8 @@ public sealed class CatalogFacade(SmartDbContext db, IPriceCalculationService pr
             return new(term, enabled, minimum, limit, false, Array.Empty<InstantSearchProductDto>());
 
         // Use exactly the same term, search settings, visibility and availability as the full results.
-        var source = await queries.SearchSourceAsync(new ProductSearchRequest { Search = term }, ct, settings, allowSmartCandidates: true);
-        var products = await source.Take(limit + 1).ToListAsync(ct);
+        var products = await queries.ExecuteSearchAsync(new ProductSearchRequest { Search = term }, ct, settings,
+            source => source.Take(limit + 1).ToListAsync(ct));
         var hasMore = products.Count > limit;
         if (hasMore) products.RemoveAt(limit);
 

@@ -15,6 +15,18 @@
             <div class="form-group"><label title="@T(r + "Fields.BuildProcessingEnabled.Hint")"><input asp-for="BuildProcessingEnabled" /> @T(r + "Fields.BuildProcessingEnabled")</label></div>
             <div class="form-group"><label title="@T(r + "Fields.IncrementalProcessingEnabled.Hint")"><input asp-for="IncrementalProcessingEnabled" /> @T(r + "Fields.IncrementalProcessingEnabled")</label></div>
             <div class="form-group"><label title="@T(r + "Fields.ReconciliationEnabled.Hint")"><input asp-for="ReconciliationEnabled" /> @T(r + "Fields.ReconciliationEnabled")</label></div>
+            <div class="form-group">
+                <label asp-for="ReconciliationIntervalHours"></label>
+                <input asp-for="ReconciliationIntervalHours" type="number" min="1" max="168" class="form-control" required />
+                <span asp-validation-for="ReconciliationIntervalHours" class="text-danger"></span>
+                <small class="form-text text-muted">@T(r + "Fields.ReconciliationIntervalHours.Hint")</small>
+            </div>
+            <div class="form-group">
+                <label asp-for="ReconciliationMaxEvidenceAgeHours"></label>
+                <input asp-for="ReconciliationMaxEvidenceAgeHours" type="number" min="3" max="720" class="form-control" required />
+                <span asp-validation-for="ReconciliationMaxEvidenceAgeHours" class="text-danger"></span>
+                <small class="form-text text-muted">@T(r + "Fields.ReconciliationMaxEvidenceAgeHours.Hint")</small>
+            </div>
             <p class="text-muted">@T(r + "SchedulerHint")</p>
             <p class="text-muted">@T(r + "SecretsHint")</p>
         </div>

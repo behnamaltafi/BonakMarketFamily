@@ -1,6 +1,7 @@
 using System;
 using BonakMarket.Search.Elasticsearch.Diagnostics;
 using BonakMarket.Search.Elasticsearch.Domain;
+using BonakMarket.Search.Elasticsearch.Configuration;
 using BonakMarket.Web.Modelling;
 
 namespace BonakMarket.Search.Elasticsearch.Models;
@@ -120,6 +121,114 @@ public sealed class SearchAdminDashboardModel
     /// <summary>Upper product ID captured at baseline reservation.</summary>
     [LocalizedDisplay("*HighWater")]
     public int HighWater { get; set; }
+
+    /// <summary>Estimated baseline key-space progress across the fixed language snapshot.</summary>
+    public int? BaselineProgressPercent => State == SearchIndexBuildState.ScanComplete ? 100 :
+        State == SearchIndexBuildState.Scanning && LanguageCount > 0
+            ? Math.Clamp((int)(100d * (LanguageOffset + (HighWater > 0
+                ? Math.Clamp((double)Cursor / HighWater, 0, 1) : 0)) / LanguageCount), 0, 99)
+            : null;
+
+    /// <summary>Whether synchronization addresses retained generations rather than the candidate.</summary>
+    public bool IsRetainedSweep => ActiveGenerationId.HasValue &&
+        (State != SearchIndexBuildState.ScanComplete || Paused);
+
+    /// <summary>Acknowledged key for the current reconciliation cohort, never a product count.</summary>
+    public int ReconciliationCursor => IsRetainedSweep ? RetainedCursor :
+        State == SearchIndexBuildState.ScanComplete ? Cursor : 0;
+
+    /// <summary>Highest current SQL product key for an approximate reconciliation range.</summary>
+    public int? ReconciliationHighWater { get; set; }
+
+    /// <summary>Estimated SQL key-space coverage; only durable EOF proves completion.</summary>
+    public int? ReconciliationProgressPercent => ReconciliationCursor > 0
+        ? ReconciliationHighWater > 0
+            ? Math.Clamp((int)(100d * ReconciliationCursor / ReconciliationHighWater.Value), 0, 99)
+            : null
+        : CurrentCohortSweepCompleted ? 100 : null;
+
+    /// <summary>Whether the current cohort has a matching acknowledged complete sweep.</summary>
+    public bool CurrentCohortSweepCompleted { get; set; }
+
+    /// <summary>Expiry of the last matching completed sweep's time evidence.</summary>
+    public DateTime? SweepEvidenceExpiresUtc { get; set; }
+
+    /// <summary>Whether measured duration cannot fit a renewal into the configured evidence window.</summary>
+    public bool SweepRenewalWindowTooShort { get; set; }
+
+    /// <summary>Whether the next due time was advanced to allow evidence renewal.</summary>
+    public bool SweepScheduleAdvanced { get; set; }
+
+    /// <summary>Resource suffix describing advisory SQL publication evidence, not an ES alias probe.</summary>
+    public string PublicationEvidenceStatus { get; set; } = "PublicationNotApplicable";
+
+    /// <summary>UTC observation time for consistent display decisions within one dashboard response.</summary>
+    public DateTime ObservedUtc { get; set; }
+
+    /// <summary>Whether common or retained reconciliation can run for the recorded lifecycle state.</summary>
+    public bool HasSweepCohort => IsRetainedSweep || State == SearchIndexBuildState.ScanComplete;
+
+    /// <summary>Earliest retry for the displayed synchronization cohort.</summary>
+    public DateTime? SweepRetryUtc => IsRetainedSweep ? RetainedNextRetryUtc : NextRetryUtc;
+
+    /// <summary>Resource suffix for committed reconciliation state; a lease alone does not prove active sweep work.</summary>
+    public string ReconciliationStatus
+    {
+        get
+        {
+            if (Settings == null || !TaskEnabled || !Settings.IncrementalProcessingEnabled || !Settings.ReconciliationEnabled)
+                return "Disabled";
+            if (!SearchReconciliationSchedule.IsValid(Settings.ReconciliationIntervalHours, Settings.ReconciliationMaxEvidenceAgeHours))
+                return "InvalidSchedule";
+            if (PublicationPending)
+                return "PublicationPending";
+            if (!IsRetainedSweep && Paused)
+                return "Paused";
+            if (!HasSweepCohort)
+                return "WaitingForBaseline";
+            if (SweepRetryUtc > ObservedUtc)
+                return "RetryWaiting";
+            if (ReconciliationCursor > 0)
+                return "SweepInProgress";
+            if (NextReconciliationUtc <= ObservedUtc)
+                return "SweepDue";
+            return CurrentCohortSweepCompleted ? "SweepComplete" : "NoActiveCheckpoint";
+        }
+    }
+
+    /// <summary>Resource suffix for the worker's recorded lease, pause and retry state.</summary>
+    public string WorkerStatus
+    {
+        get
+        {
+            if (PublicationPending)
+                return "PublicationPending";
+            if (LeaseActive)
+                return "WorkerBusy";
+            if (!TaskEnabled || Settings == null ||
+                (!Settings.BuildProcessingEnabled && !Settings.IncrementalProcessingEnabled))
+                return "Disabled";
+            bool canBuild = Settings.BuildProcessingEnabled && State == SearchIndexBuildState.Scanning && !Paused;
+            bool canSync = Settings.IncrementalProcessingEnabled && HasSweepCohort && (!Paused || IsRetainedSweep);
+            if (!canBuild && !canSync)
+                return Paused ? "Paused" : "NoEligibleWork";
+            if ((!canBuild || NextRetryUtc > ObservedUtc) && (!canSync || SweepRetryUtc > ObservedUtc))
+                return "RetryWaiting";
+            return "WorkerWaiting";
+        }
+    }
+
+    /// <summary>Start of the observed reconciliation for the displayed cohort.</summary>
+    public DateTime? CurrentSweepStartedUtc { get; set; }
+
+    /// <summary>Last acknowledged completed reconciliation for the displayed cohort.</summary>
+    public DateTime? CurrentSweepCompletedUtc { get; set; }
+
+    /// <summary>Advisory next sweep due time, based on committed evidence and the current policy.</summary>
+    public DateTime? NextReconciliationUtc { get; set; }
+
+    /// <summary>Earliest retry for the common coordinator.</summary>
+    public DateTime? NextRetryUtc { get; set; }
 
     /// <summary>Number of acknowledged baseline documents.</summary>
     [LocalizedDisplay("*AcknowledgedDocuments")]

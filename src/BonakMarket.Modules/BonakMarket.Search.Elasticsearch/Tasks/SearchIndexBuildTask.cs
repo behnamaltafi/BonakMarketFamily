@@ -45,6 +45,11 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
             long started = Stopwatch.GetTimestamp();
             if (policy.ChangeCaptureEnabled)
                 await CaptureAsync(cancelToken);
+            bool reconcile = policy.ReconciliationEnabled && SearchReconciliationSchedule.IsValid(
+                policy.ReconciliationIntervalHours, policy.ReconciliationMaxEvidenceAgeHours);
+            if (policy.ReconciliationEnabled && !reconcile)
+                Logger.LogWarning("Reconciliation scheduling settings are invalid; processing dirty identities only.");
+
             for (int batch = 0; batch < MaxIncrementalBatchesPerTick; batch++)
             {
                 cancelToken.ThrowIfCancellationRequested();
@@ -54,7 +59,8 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
 
                 await using var scope = scopeAccessor.CreateLifetimeScope();
                 bool more = await scope.Resolve<SearchIncrementalCoordinator>()
-                    .RunNextBatchAsync(policy.ReconciliationEnabled, remaining, cancelToken);
+                    .RunNextBatchAsync(reconcile, policy.ReconciliationIntervalHours,
+                        policy.ReconciliationMaxEvidenceAgeHours, remaining, cancelToken);
                 if (!more)
                     break;
             }

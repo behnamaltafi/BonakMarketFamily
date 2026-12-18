@@ -3,6 +3,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using BonakMarket.Search.Elasticsearch.Configuration;
+using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 using BonakMarket.Core.Data;
 using BonakMarket.Data.Caching;
 using BonakMarket.Search.Elasticsearch.Domain;
@@ -12,7 +15,7 @@ namespace BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 
 // Metadata belongs to the provider. Callers stage it in the same SQL transaction
 // as the owned reservation or acknowledgement; this store never commits independently.
-internal sealed class SearchGenerationStore(SmartDbContext db)
+internal sealed class SearchGenerationStore(SmartDbContext db, IConfiguration configuration)
 {
     internal void StageReservation(SearchIndexBuild build)
     {
@@ -44,6 +47,29 @@ internal sealed class SearchGenerationStore(SmartDbContext db)
             else if (IsRetained(claim.Build, id) || id != claim.Build.GenerationId)
                 throw new InvalidOperationException("A retained generation is missing its metadata.");
         }
+    }
+
+    // Called under the worker's existing durable lease (or read-only by the admin).
+    // The worker resumes partial checkpoints before consulting the next due time.
+    internal async Task<SearchReconciliationStatus> ReadSweepStatusAsync(BuildClaim claim, int intervalHours,
+        int maxAgeHours, DateTime nowUtc, CancellationToken ct)
+    {
+        var ids = claim.SynchronizationTargets().Select(x => x.Id).ToArray();
+        var rows = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
+            .Where(x => x.IndexNamespace == claim.Build.IndexNamespace && ids.Contains(x.GenerationId))
+            .ToArrayAsync(ct);
+
+        long requiredVersion = claim.Build.PublicationEpochVersion;
+        if (CaptureConfiguration.TryGetEpoch(configuration, out var epoch))
+        {
+            long? captureRequiredVersion = await db.Set<SearchCaptureCheckpoint>().AsNoTracking().AsNoCaching()
+                .Where(x => x.IndexNamespace == claim.Build.IndexNamespace && x.CoverageEpoch == epoch)
+                .Select(x => (long?)x.RequiredSweepAfterVersion).SingleOrDefaultAsync(ct);
+            requiredVersion = Math.Max(requiredVersion, captureRequiredVersion.GetValueOrDefault());
+        }
+
+        return SearchReconciliationSchedule.Evaluate(nowUtc, intervalHours, maxAgeHours,
+            requiredVersion, ids.Length, rows);
     }
 
     internal async Task StageBatchAsync(BuildClaim claim, bool hasReconciliationPage,

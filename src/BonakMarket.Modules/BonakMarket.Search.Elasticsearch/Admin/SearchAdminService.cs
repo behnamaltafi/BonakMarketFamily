@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,7 +33,7 @@ namespace BonakMarket.Search.Elasticsearch.Admin;
 internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory settings, ITaskStore tasks,
     SearchBuildStore builds, ElasticsearchConnectivityProbe probe, SynonymStore synonyms, ProductCandidateReader reader,
     SearchAnalytics analytics, IConfiguration configuration, ActiveProductGenerationSelector selector,
-    SearchGenerationStore generations)
+    SearchGenerationStore generations, SearchPublicationStore publication)
 {
     internal static SearchAdminSettingsModel Map(ElasticsearchSearchSettings value) => new()
     {
@@ -50,6 +51,7 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
         var model = new SearchAdminDashboardModel
         {
             Settings = Map(current),
+            ObservedUtc = DateTime.UtcNow,
             CustomerRoutingAllowed = CustomerRoutingReleaseGate.IsAllowed(configuration),
             CustomerRoutingEnabled = current.Enabled,
             AnalyticsEnabled = analytics.Enabled,
@@ -78,7 +80,7 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
             .LongCountAsync(x => x.IndexNamespace == build.IndexNamespace && x.Revision > x.ProcessedRevision, ct);
         model.Attempt = build.Attempt;
         model.Paused = build.Paused;
-        model.LeaseActive = build.LeaseUntilUtc > DateTime.UtcNow;
+        model.LeaseActive = build.LeaseUntilUtc > model.ObservedUtc;
         model.ActiveGenerationId = build.ActiveGenerationId;
         model.PreviousGenerationId = build.PreviousGenerationId;
         model.PublicationPending = build.PublicationOperationId.HasValue;
@@ -118,16 +120,33 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
             };
         }
 
-        bool configuredForPublication = model.SourceCaptureInitialized && model.SourceProjectionFenced && model.SourceCaptureWindowClosed &&
-            model.Settings.IncrementalProcessingEnabled &&
-            model.Settings.ChangeCaptureEnabled && model.Settings.ReconciliationEnabled &&
-            model.PendingProducts == 0 && model.LastCompletedSweepUtc.HasValue;
-        model.CanPublishGeneration = configuredForPublication &&
-            build.GenerationId != build.PreviousGenerationId &&
+        bool canPublish = build.GenerationId != build.PreviousGenerationId &&
             SearchPublicationStore.CanTarget(build, build.GenerationId);
-        model.CanRollbackGeneration = configuredForPublication &&
-            build.PreviousGenerationId.HasValue &&
+        bool canRollback = build.PreviousGenerationId.HasValue &&
             SearchPublicationStore.CanTarget(build, build.PreviousGenerationId.Value);
+        if (canPublish || canRollback)
+        {
+            model.PublicationEvidenceStatus = "PublicationBlocked";
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            budget.CancelAfter(TimeSpan.FromSeconds(2));
+            try
+            {
+                bool valid = await publication.InspectEvidenceAsync(build, budget.Token);
+                budget.Token.ThrowIfCancellationRequested();
+                model.PublicationEvidenceStatus = valid ? "PublicationReady" : "PublicationBlocked";
+                model.CanPublishGeneration = valid && canPublish;
+                model.CanRollbackGeneration = valid && canRollback;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                model.PublicationEvidenceStatus = "PublicationUnknown";
+            }
+            catch (Exception ex) when (ex is DbException or InvalidOperationException or ArgumentException or TimeoutException)
+            {
+                ct.ThrowIfCancellationRequested();
+                model.PublicationEvidenceStatus = "PublicationUnknown";
+            }
+        }
         model.CanReplaceGeneration = !model.LeaseActive && SearchBuildStore.CanReplace(build);
         model.CanChangeBuild = !model.LeaseActive && !model.PublicationPending &&
             build.GenerationId != build.ActiveGenerationId && build.GenerationId != build.PreviousGenerationId;
@@ -142,14 +161,19 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
             .SingleOrDefaultAsync(ct);
         model.CurrentSweepStartedUtc = model.ReconciliationCursor > 0 ? sweep?.SweepStartedOnUtc : null;
         model.CurrentSweepCompletedUtc = sweep?.LastSweepCompletedOnUtc;
-        if (model.ReconciliationCursor == 0 && model.TaskEnabled && current.IncrementalProcessingEnabled &&
-            current.ReconciliationEnabled && SearchReconciliationSchedule.IsValid(current.ReconciliationIntervalHours,
-                current.ReconciliationMaxEvidenceAgeHours) &&
-            ((build.State == SearchIndexBuildState.ScanComplete && !build.Paused) || model.IsRetainedSweep))
+        if (model.HasSweepCohort && SearchReconciliationSchedule.IsValid(current.ReconciliationIntervalHours,
+            current.ReconciliationMaxEvidenceAgeHours))
         {
-            model.NextReconciliationUtc = await generations.ReadNextSweepDueUtcAsync(
-                new BuildClaim(build, Guid.Empty, model.IsRetainedSweep), current.ReconciliationIntervalHours,
-                DateTime.UtcNow, ct);
+            var status = await generations.ReadSweepStatusAsync(new BuildClaim(build, Guid.Empty, model.IsRetainedSweep),
+                current.ReconciliationIntervalHours, current.ReconciliationMaxEvidenceAgeHours, model.ObservedUtc, ct);
+            model.CurrentCohortSweepCompleted = status.CompletedUtc.HasValue;
+            model.CurrentSweepCompletedUtc = status.CompletedUtc;
+            model.SweepEvidenceExpiresUtc = status.EvidenceExpiresUtc;
+            model.SweepRenewalWindowTooShort = status.RenewalWindowTooShort;
+            model.SweepScheduleAdvanced = status.AdvancedForRenewal;
+            if (model.ReconciliationCursor == 0 && model.TaskEnabled && current.IncrementalProcessingEnabled &&
+                current.ReconciliationEnabled && !model.PublicationPending && (!build.Paused || model.IsRetainedSweep))
+                model.NextReconciliationUtc = status.NextDueUtc;
         }
         // A key range is cheap to obtain and does not require counting or querying Elasticsearch.
         // Index-only identities and deleted keys make this an estimate, not a product count.

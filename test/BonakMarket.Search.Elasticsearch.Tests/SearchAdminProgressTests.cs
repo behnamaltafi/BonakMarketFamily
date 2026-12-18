@@ -37,6 +37,63 @@ public sealed class SearchAdminProgressTests
     }
 
     [Test]
+    public void CompletedSweepStaysAt100UntilNextCheckpoint()
+    {
+        var model = NewSweepModel();
+        model.CurrentCohortSweepCompleted = true;
+        model.NextReconciliationUtc = model.ObservedUtc.AddHours(1);
+        Assert.That(model.ReconciliationProgressPercent, Is.EqualTo(100));
+        Assert.That(model.ReconciliationStatus, Is.EqualTo("SweepComplete"));
+        model.Cursor = 20;
+        model.ReconciliationHighWater = 100;
+        Assert.That(model.ReconciliationProgressPercent, Is.EqualTo(20));
+        Assert.That(model.ReconciliationStatus, Is.EqualTo("SweepInProgress"));
+    }
+
+    [Test]
+    public void PauseAndRetryTakePrecedenceOverProgress()
+    {
+        var model = NewSweepModel();
+        model.Cursor = 20;
+        model.Paused = true;
+        Assert.That(model.ReconciliationStatus, Is.EqualTo("Paused"));
+        Assert.That(model.WorkerStatus, Is.EqualTo("Paused"));
+        model.Paused = false;
+        model.NextRetryUtc = model.ObservedUtc.AddMinutes(1);
+        Assert.That(model.ReconciliationStatus, Is.EqualTo("RetryWaiting"));
+        Assert.That(model.WorkerStatus, Is.EqualTo("RetryWaiting"));
+    }
+
+    [Test]
+    public void RetainedRetryDoesNotInheritCandidatePause()
+    {
+        var model = NewSweepModel();
+        model.Paused = true;
+        model.ActiveGenerationId = Guid.NewGuid();
+        model.RetainedCursor = 20;
+        model.RetainedNextRetryUtc = model.ObservedUtc.AddMinutes(1);
+        Assert.That(model.ReconciliationStatus, Is.EqualTo("RetryWaiting"));
+        Assert.That(model.WorkerStatus, Is.EqualTo("RetryWaiting"));
+    }
+
+    [Test]
+    public void PublicationIntentBlocksWorkStatus()
+    {
+        var model = NewSweepModel();
+        model.PublicationPending = true;
+        Assert.That(model.WorkerStatus, Is.EqualTo("PublicationPending"));
+        Assert.That(model.ReconciliationStatus, Is.EqualTo("PublicationPending"));
+    }
+
+    private static SearchAdminDashboardModel NewSweepModel() => new()
+    {
+        State = SearchIndexBuildState.ScanComplete,
+        TaskEnabled = true,
+        Settings = new SearchAdminSettingsModel { IncrementalProcessingEnabled = true, ReconciliationEnabled = true },
+        ObservedUtc = new DateTime(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc)
+    };
+
+    [Test]
     public void RetainedSweepIsIndependentOfCandidateScan()
     {
         var model = new SearchAdminDashboardModel { State = SearchIndexBuildState.Scanning,

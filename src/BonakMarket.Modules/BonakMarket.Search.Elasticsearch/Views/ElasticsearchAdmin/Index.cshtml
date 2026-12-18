@@ -28,7 +28,12 @@
                 <div class="col-md-6 mb-3">
                     <div class="border rounded p-3 h-100">
                         <h5>@T(r + "Overview.Baseline")</h5>
-                        <p class="mb-2"><strong>@T(r + "State." + Model.State)</strong></p>
+                        <p class="mb-2"><strong>@T(r + "State." + Model.State)</strong>
+                            @if (Model.Paused && Model.State == SearchIndexBuildState.Scanning)
+                            {
+                                <span class="text-muted">— @T(r + "Overview.Paused")</span>
+                            }
+                        </p>
                         @if (Model.BaselineProgressPercent is int baselinePercent)
                         {
                             <div class="d-flex justify-content-between">
@@ -44,14 +49,11 @@
                 <div class="col-md-6 mb-3">
                     <div class="border rounded p-3 h-100">
                         <h5>@T(r + "Overview.Reconciliation")</h5>
-                        <p class="mb-2"><strong>@T(r + (!Model.Settings.ReconciliationEnabled || !Model.Settings.IncrementalProcessingEnabled || !Model.TaskEnabled
-                            ? "Overview.Disabled" : Model.ReconciliationCursor > 0
-                                ? (!Model.IsRetainedSweep && Model.Paused ? "Overview.Paused" : "Overview.SweepInProgress")
-                                : "Overview.NoActiveCheckpoint"))</strong></p>
+                        <p class="mb-2"><strong>@T(r + "Overview." + Model.ReconciliationStatus)</strong></p>
                         @if (Model.ReconciliationProgressPercent is int sweepPercent)
                         {
                             <div class="d-flex justify-content-between">
-                                <span>@T(r + "Overview.EstimatedProgress")</span>
+                                <span>@T(r + (sweepPercent == 100 ? "Overview.SweepComplete" : "Overview.EstimatedProgress"))</span>
                                 <strong dir="ltr">@sweepPercent%</strong>
                             </div>
                             <progress class="w-100" max="100" value="@sweepPercent" aria-label="@T(r + "Overview.Reconciliation")"></progress>
@@ -66,6 +68,22 @@
                         @if (Model.NextReconciliationUtc.HasValue)
                         {
                             <div class="small">@T(r + "Overview.NextSweep"): <span dir="ltr">@Model.NextReconciliationUtc.Value.ToString("yyyy-MM-dd HH:mm:ss")</span></div>
+                        }
+                        @if (Model.SweepEvidenceExpiresUtc.HasValue)
+                        {
+                            <div class="small">@T(r + "Overview.EvidenceExpires"): <span dir="ltr">@Model.SweepEvidenceExpiresUtc.Value.ToString("yyyy-MM-dd HH:mm:ss")</span></div>
+                            @if (Model.SweepEvidenceExpiresUtc <= Model.ObservedUtc)
+                            {
+                                <p class="small text-warning mb-1">@T(r + "Overview.EvidenceExpired")</p>
+                            }
+                        }
+                        @if (Model.SweepRenewalWindowTooShort)
+                        {
+                            <p class="small text-warning mb-1">@T(r + "Overview.RenewalWindowTooShort")</p>
+                        }
+                        else if (Model.SweepScheduleAdvanced && Model.NextReconciliationUtc.HasValue)
+                        {
+                            <p class="small text-muted mb-1">@T(r + "Overview.AdvancedForRenewal")</p>
                         }
                         <div class="small text-muted">@T(r + "Fields.ReconciliationIntervalHours"): @Model.Settings.ReconciliationIntervalHours</div>
                         <div class="small text-muted">@T(r + "Fields.ReconciliationMaxEvidenceAgeHours"): @Model.Settings.ReconciliationMaxEvidenceAgeHours</div>
@@ -88,13 +106,18 @@
                 <div class="col-md-6 mb-3">
                     <div class="border rounded p-3 h-100">
                         <h5>@T(r + "Overview.Worker")</h5>
-                        <p class="mb-2"><strong>@T(r + (Model.LeaseActive ? "Overview.WorkerBusy" : Model.TaskEnabled ? "Overview.WorkerWaiting" : "Overview.Disabled"))</strong></p>
+                        <p class="mb-2"><strong>@T(r + "Overview." + Model.WorkerStatus)</strong></p>
                         <div class="small">@T(r + "NextRun"): <span dir="ltr">@(Model.NextRunUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</span></div>
                         <div class="small">@T(r + "Updated"): <span dir="ltr">@(Model.UpdatedUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</span></div>
                         <div class="small">@T(r + "Attempts"): @(Model.IsRetainedSweep ? Model.RetainedAttempt : Model.Attempt)</div>
                         <div class="small">@T(r + "RetainedRetry"): <span dir="ltr">@((Model.IsRetainedSweep ? Model.RetainedNextRetryUtc : Model.NextRetryUtc)?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</span></div>
                     </div>
                 </div>
+            </div>
+            <div class="border rounded p-3 mb-3">
+                <h5>@T(r + "Overview.PublicationTitle")</h5>
+                <p class="mb-1"><strong>@T(r + "Overview." + Model.PublicationEvidenceStatus)</strong></p>
+                <p class="small text-muted mb-0">@T(r + "Overview.PublicationEvidenceHint")</p>
             </div>
             <p class="small text-muted mb-0">@T(r + "Overview.UtcHint")</p>
         </div>

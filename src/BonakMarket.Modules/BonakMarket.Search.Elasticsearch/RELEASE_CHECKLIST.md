@@ -19,6 +19,12 @@ dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj -c Release
 - [ ] Explicit module build/package is included in deployment; no shared solution
   or CI change was made. Verify ModuleBuilder output, module.json, private Elastic
   dependencies, resources and views. Never edit generated module files.
+- [ ] Upgrade an already installed module without reinstalling. Deploy both updated
+  Localization/resources.*.xml files and restart. Native ModulesInitializer
+  detects changed directory hashes and imports resources with updateTouchedResources
+  false; verify new dashboard/settings labels in Persian and English and preserve
+  user-customized translations. If the deployed files did not change, fix package
+  contents; do not reset the index or uninstall the module to refresh translations.
 - [ ] SQL-only module migrations apply on clean and upgraded disposable databases.
   Verify installation, restart, disable/enable and uninstall/reinstall; no-op
   Down methods and retained metadata are not a destructive downgrade procedure.

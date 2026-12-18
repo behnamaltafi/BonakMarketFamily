@@ -50,13 +50,10 @@ internal sealed class SearchGenerationStore(SmartDbContext db, IConfiguration co
     }
 
     // Called under the worker's existing durable lease (or read-only by the admin).
-    // A partial checkpoint always resumes; only the start of a new sweep is delayed.
-    internal async Task<DateTime> ReadNextSweepDueUtcAsync(BuildClaim claim, int intervalHours,
-        DateTime nowUtc, CancellationToken ct)
+    // The worker resumes partial checkpoints before consulting the next due time.
+    internal async Task<SearchReconciliationStatus> ReadSweepStatusAsync(BuildClaim claim, int intervalHours,
+        int maxAgeHours, DateTime nowUtc, CancellationToken ct)
     {
-        if (claim.ReconciliationCursor > 0)
-            return nowUtc;
-
         var ids = claim.SynchronizationTargets().Select(x => x.Id).ToArray();
         var rows = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
             .Where(x => x.IndexNamespace == claim.Build.IndexNamespace && ids.Contains(x.GenerationId))
@@ -71,7 +68,8 @@ internal sealed class SearchGenerationStore(SmartDbContext db, IConfiguration co
             requiredVersion = Math.Max(requiredVersion, captureRequiredVersion.GetValueOrDefault());
         }
 
-        return SearchReconciliationSchedule.NextDueUtc(nowUtc, intervalHours, requiredVersion, ids.Length, rows);
+        return SearchReconciliationSchedule.Evaluate(nowUtc, intervalHours, maxAgeHours,
+            requiredVersion, ids.Length, rows);
     }
 
     internal async Task StageBatchAsync(BuildClaim claim, bool hasReconciliationPage,

@@ -23,7 +23,7 @@ public sealed class SearchAdminSettingsModel
     [LocalizedDisplay("*ReconciliationEnabled")]
     public bool ReconciliationEnabled { get; set; }
 
-    /// <summary>Minimum idle time after a completed reconciliation.</summary>
+    /// <summary>Target idle time after a completed reconciliation; renewal may start earlier.</summary>
     [LocalizedDisplay("*ReconciliationIntervalHours")]
     public int ReconciliationIntervalHours { get; set; } = SearchReconciliationSchedule.DefaultIntervalHours;
 

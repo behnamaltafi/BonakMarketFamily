@@ -288,7 +288,7 @@
     <LocaleResource Name="Overview.EstimatedProgress"><Value>پیشرفت تخمینی</Value></LocaleResource>
     <LocaleResource Name="Overview.Disabled"><Value>غیرفعال</Value></LocaleResource>
     <LocaleResource Name="Overview.Paused"><Value>متوقف موقت</Value></LocaleResource>
-    <LocaleResource Name="Overview.SweepInProgress"><Value>تطبیق در جریان است (آخرین مرحله ثبت‌شده)</Value></LocaleResource>
+    <LocaleResource Name="Overview.SweepInProgress"><Value>تطبیق نیمه‌تمام؛ آخرین مرحله ثبت‌شده</Value></LocaleResource>
     <LocaleResource Name="Overview.NoActiveCheckpoint"><Value>تطبیق فعال ثبت نشده است</Value></LocaleResource>
     <LocaleResource Name="Overview.SweepStarted"><Value>زمان شروع تطبیق</Value></LocaleResource>
     <LocaleResource Name="Overview.EstimateHint"><Value>درصد بر اساس بازه شناسه‌های SQL است؛ شناسه‌های حذف‌شده و مختص ایندکس می‌توانند آن را تغییر دهند. تکمیل فقط پس از ثبت انتهای تطبیق تأیید می‌شود.</Value></LocaleResource>
@@ -298,9 +298,26 @@
     <LocaleResource Name="Overview.UtcHint"><Value>زمان‌ها بر اساس UTC هستند. برای دریافت آخرین وضعیت، صفحه را تازه‌سازی کنید. پیشرفت پردازش به‌تنهایی به معنی آمادگی جست‌وجوی مشتری نیست.</Value></LocaleResource>
     <LocaleResource Name="Overview.TechnicalDetails"><Value>جزئیات فنی ایندکس و شناسه‌ها</Value></LocaleResource>
     <LocaleResource Name="Fields.ReconciliationIntervalHours"><Value>فاصله بین تطبیق‌های کامل (ساعت)</Value></LocaleResource>
-    <LocaleResource Name="Fields.ReconciliationIntervalHours.Hint"><Value>از پایان موفق تطبیق قبلی محاسبه می‌شود. تطبیق نیمه‌تمام ادامه پیدا می‌کند و تغییر نسل یا مرز پوشش منبع ممکن است تطبیق فوری لازم داشته باشد.</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationIntervalHours.Hint"><Value>فاصله هدف از پایان موفق تطبیق قبلی است؛ اگر زمان اعتبار اجازه دهد، برای تمدید شواهد بر اساس مدت آخرین تطبیق زودتر آغاز می‌شود. تطبیق نیمه‌تمام ادامه می‌یابد و تغییر نسل یا مرز منبع ممکن است تطبیق فوری لازم داشته باشد.</Value></LocaleResource>
     <LocaleResource Name="Fields.ReconciliationMaxEvidenceAgeHours"><Value>حداکثر اعتبار شواهد تطبیق (ساعت)</Value></LocaleResource>
     <LocaleResource Name="Fields.ReconciliationMaxEvidenceAgeHours.Hint"><Value>از زمان شروع آخرین تطبیق کامل محاسبه می‌شود. این مقدار باید از فاصله اجرا بیشتر باشد و زمان لازم برای دو تطبیق را نیز پوشش دهد. پس از انقضا جست‌وجو به SQL بازمی‌گردد تا شواهد معتبر شود؛ افزایش اعتبار می‌تواند تشخیص مغایرت‌های پوشش‌داده‌نشده را به تأخیر اندازد.</Value></LocaleResource>
     <LocaleResource Name="InvalidReconciliationSchedule"><Value>فاصله تطبیق باید بین ۱ تا ۱۶۸ ساعت و اعتبار شواهد بین ۳ تا ۷۲۰ ساعت و بیشتر از فاصله اجرا باشد.</Value></LocaleResource>
     <LocaleResource Name="Overview.NextSweep"><Value>زمان سررسید تطبیق بعدی (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Overview.PublicationPending"><Value>در انتظار تعیین تکلیف انتشار Alias</Value></LocaleResource>
+    <LocaleResource Name="Overview.InvalidSchedule"><Value>زمان‌بندی نامعتبر است</Value></LocaleResource>
+    <LocaleResource Name="Overview.WaitingForBaseline"><Value>در انتظار تکمیل ساخت اولیه</Value></LocaleResource>
+    <LocaleResource Name="Overview.RetryWaiting"><Value>در انتظار تلاش مجدد</Value></LocaleResource>
+    <LocaleResource Name="Overview.SweepDue"><Value>سررسید تطبیق رسیده؛ در انتظار شروع یا ثبت اولین صفحه</Value></LocaleResource>
+    <LocaleResource Name="Overview.SweepComplete"><Value>تطبیق کامل ثبت شده</Value></LocaleResource>
+    <LocaleResource Name="Overview.NoEligibleWork"><Value>عملیات قابل اجرا ثبت نشده است</Value></LocaleResource>
+    <LocaleResource Name="Overview.EvidenceExpires"><Value>انقضای اعتبار تطبیق (UTC)</Value></LocaleResource>
+    <LocaleResource Name="Overview.EvidenceExpired"><Value>اعتبار زمانی تطبیق پایان یافته است؛ تا ثبت شواهد معتبر، جست‌وجوی اختیاری به SQL برمی‌گردد.</Value></LocaleResource>
+    <LocaleResource Name="Overview.RenewalWindowTooShort"><Value>با مدت آخرین تطبیق، اعتبار تنظیم‌شده برای تمدید پیوسته کافی نیست. فاصله تنظیم‌شده حفظ می‌شود؛ برای کاهش بازگشت به SQL، اعتبار یا زمان پردازش را بازبینی کنید.</Value></LocaleResource>
+    <LocaleResource Name="Overview.AdvancedForRenewal"><Value>زمان سررسید برای تمدید اعتبار، بر اساس مدت آخرین تطبیق جلوتر آمده است.</Value></LocaleResource>
+    <LocaleResource Name="Overview.PublicationTitle"><Value>آمادگی انتشار یا بازگشت نسخه</Value></LocaleResource>
+    <LocaleResource Name="Overview.PublicationNotApplicable"><Value>نسخه قابل انتشار یا بازگشت در وضعیت فعلی وجود ندارد.</Value></LocaleResource>
+    <LocaleResource Name="Overview.PublicationBlocked"><Value>شواهد SQL برای انتشار کافی نیست یا وضعیت تغییر کرده است.</Value></LocaleResource>
+    <LocaleResource Name="Overview.PublicationReady"><Value>شواهد SQL برای انتشار یا بازگشت در لحظه بررسی معتبر بود.</Value></LocaleResource>
+    <LocaleResource Name="Overview.PublicationUnknown"><Value>بررسی شواهد در زمان مجاز کامل نشد یا منبع در دسترس نبود.</Value></LocaleResource>
+    <LocaleResource Name="Overview.PublicationEvidenceHint"><Value>این بررسی فقط شواهد SQL است و وضعیت واقعی Alias را تأیید نمی‌کند. هنگام انتشار، تمام کنترل‌ها مجدداً انجام می‌شوند.</Value></LocaleResource>
 </Language>

@@ -17,7 +17,7 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
     // True means a non-terminal successful page; the native task may take
     // another bounded slot. False stops this tick (no claim, no progress or EOF).
     internal async Task<bool> RunNextBatchAsync(bool reconcile, int reconciliationIntervalHours,
-        TimeSpan processingBudget, CancellationToken ct)
+        int reconciliationMaxEvidenceAgeHours, TimeSpan processingBudget, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(processingBudget, TimeSpan.Zero);
         long started = Stopwatch.GetTimestamp();
@@ -47,8 +47,9 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
             // Before a new sweep, make prior acknowledged baseline writes visible,
             // including tombstones and index-only identities.
             bool runSweep = reconcile && (claim.ReconciliationCursor > 0 ||
-                await generations.ReadNextSweepDueUtcAsync(claim, reconciliationIntervalHours,
-                    claim.Build.UpdatedOnUtc, budget.Token) <= claim.Build.UpdatedOnUtc);
+                (await generations.ReadSweepStatusAsync(claim, reconciliationIntervalHours,
+                    reconciliationMaxEvidenceAgeHours, claim.Build.UpdatedOnUtc, budget.Token)).NextDueUtc <=
+                    claim.Build.UpdatedOnUtc);
 
             if (runSweep && claim.ReconciliationCursor == 0)
                 await RefreshTargetsAsync();

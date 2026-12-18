@@ -39,6 +39,29 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
             (build.GenerationId == build.ActiveGenerationId || build.GenerationId == build.PreviousGenerationId);
     }
 
+    // Read-only advisory inspection for the admin. Reuse the exact SQL evidence
+    // predicate used by reservation; the actual mutation still rechecks it.
+    internal async Task<bool> InspectEvidenceAsync(SearchIndexBuild expected, CancellationToken ct)
+    {
+        if (db.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer" ||
+            db.Database.CurrentTransaction != null || System.Transactions.Transaction.Current != null)
+            return false;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var current = await builds.ReadAsync(ct);
+        if (current == null || current.GenerationId != expected.GenerationId ||
+            current.SourceVersion != expected.SourceVersion ||
+            current.ActiveGenerationId != expected.ActiveGenerationId ||
+            current.PreviousGenerationId != expected.PreviousGenerationId ||
+            (!CanTarget(current, current.GenerationId) &&
+                !(current.PreviousGenerationId.HasValue && CanTarget(current, current.PreviousGenerationId.Value))))
+            return false;
+
+        bool valid = await HasPublicationEvidenceAsync(current, ct);
+        await transaction.CommitAsync(ct);
+        return valid;
+    }
+
     internal async Task<SearchIndexBuild> ReserveAsync(Guid expectedGenerationId, long expectedSourceVersion,
         Guid target, CancellationToken ct)
     {

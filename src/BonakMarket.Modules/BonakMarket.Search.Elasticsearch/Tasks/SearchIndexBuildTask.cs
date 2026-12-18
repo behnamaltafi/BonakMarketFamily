@@ -59,7 +59,8 @@ internal sealed class SearchIndexBuildTask(ISettingFactory settings, ILifetimeSc
 
                 await using var scope = scopeAccessor.CreateLifetimeScope();
                 bool more = await scope.Resolve<SearchIncrementalCoordinator>()
-                    .RunNextBatchAsync(reconcile, policy.ReconciliationIntervalHours, remaining, cancelToken);
+                    .RunNextBatchAsync(reconcile, policy.ReconciliationIntervalHours,
+                        policy.ReconciliationMaxEvidenceAgeHours, remaining, cancelToken);
                 if (!more)
                     break;
             }

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\ModuleTests.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.MultiSms\BonakMarket.MultiSms.csproj" />
+  </ItemGroup>
+</Project>

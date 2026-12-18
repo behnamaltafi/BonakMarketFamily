@@ -3,8 +3,10 @@
 This phase reuses the repository's existing NUnit, Moq, ServiceTestBase,
 SQL Server provider, FluentMigrator and ERP provider regression tests. No
 new test dependency or production module outside ERP is introduced.
-ERP-specific executable tests are under test/BonakMarket.Core.Tests/ERP;
-this is the sole exception to the module source boundary for this test phase.
+ERP provider and policy tests now reside in test/BonakMarket.ERP.Tests.
+ErpSqlWorkflowTests and its specification remain in Core.Tests/ERP because
+that fixture uses the existing native ServiceTestBase host. The shared
+ErpCustomerTestData source is linked into the ERP test project.
 
 ## Run
 
@@ -12,7 +14,7 @@ From the repository root with .NET 10:
 
 ```powershell
 dotnet build BonakMarket.sln -c Release
-dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj -c Release --filter "FullyQualifiedName~BonakMarket.Core.Tests.ERP&TestCategory!=ERP.SqlServer" --logger trx
+dotnet test test/BonakMarket.ERP.Tests/BonakMarket.ERP.Tests.csproj -c Release --logger trx
 ```
 
 For local relational integration tests, use a dedicated local SQL Server

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\ModuleTests.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.ERP\BonakMarket.ERP.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.Messaging\BonakMarket.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.PaymentGateway\BonakMarket.PaymentGateway.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.StorefrontApi\BonakMarket.StorefrontApi.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.Identity\BonakMarket.Identity.csproj" />
+    <!-- Shared fixture data is compiled in each test assembly; the SQL workflow remains with Core's test host. -->
+    <Compile Include="..\BonakMarket.Core.Tests\ERP\ErpCustomerTestData.cs" Link="Fixtures\ErpCustomerTestData.cs" />
+  </ItemGroup>
+</Project>

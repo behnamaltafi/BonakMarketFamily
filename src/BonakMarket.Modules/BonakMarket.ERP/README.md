@@ -66,7 +66,7 @@ Automatic live stock replenishment/replacement, contextual customer-group/region
 No new dependencies. Build and validate the migration on a disposable SQL Server database before deployment. Real endpoint fixtures, authentication parameters and currency/unit/warehouse policies are required before production rollout.
 
 ## Tests
-Provider contract tests are in BonakMarket.Core.Tests/ERP. Run `dotnet test test/BonakMarket.Core.Tests/BonakMarket.Core.Tests.csproj --filter "FullyQualifiedName~VaranegarProviderTests|FullyQualifiedName~VaranegarSalesProviderTests|FullyQualifiedName~VaranegarSalesWriteProviderTests|FullyQualifiedName~ErpCatalogApplicationPolicyTests"` before use. Tests use a fake HTTP handler, not live credentials.
+Provider contract tests are in BonakMarket.ERP.Tests. Run `dotnet test test/BonakMarket.ERP.Tests/BonakMarket.ERP.Tests.csproj --filter "FullyQualifiedName~VaranegarProviderTests|FullyQualifiedName~VaranegarSalesProviderTests|FullyQualifiedName~VaranegarSalesWriteProviderTests|FullyQualifiedName~ErpCatalogApplicationPolicyTests"` before use. Tests use a fake HTTP handler, not live credentials.
 
 Provider-specific non-secret settings and authentication options use validated JSON; credentials use separate write-only fields. Add an IErpAuthenticator for a new mechanism without editing the catalog transport. Auth UI for future credential types is not implemented. No new CI workflow; use the existing Jenkins pipeline.
 

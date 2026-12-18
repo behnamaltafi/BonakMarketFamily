@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\ModuleTests.props" />
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.Search.Elasticsearch\BonakMarket.Search.Elasticsearch.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.Messaging\BonakMarket.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\BonakMarket.Modules\BonakMarket.StorefrontApi\BonakMarket.StorefrontApi.csproj" />
+  </ItemGroup>
+</Project>

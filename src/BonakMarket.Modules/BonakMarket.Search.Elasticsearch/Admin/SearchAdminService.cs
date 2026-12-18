@@ -31,14 +31,17 @@ namespace BonakMarket.Search.Elasticsearch.Admin;
 // A small adapter over the existing provider stores and native scheduler/settings.
 internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory settings, ITaskStore tasks,
     SearchBuildStore builds, ElasticsearchConnectivityProbe probe, SynonymStore synonyms, ProductCandidateReader reader,
-    SearchAnalytics analytics, IConfiguration configuration, ActiveProductGenerationSelector selector)
+    SearchAnalytics analytics, IConfiguration configuration, ActiveProductGenerationSelector selector,
+    SearchGenerationStore generations)
 {
     internal static SearchAdminSettingsModel Map(ElasticsearchSearchSettings value) => new()
     {
         BuildProcessingEnabled = value.BuildProcessingEnabled,
         IncrementalProcessingEnabled = value.IncrementalProcessingEnabled,
         ChangeCaptureEnabled = value.ChangeCaptureEnabled,
-        ReconciliationEnabled = value.ReconciliationEnabled
+        ReconciliationEnabled = value.ReconciliationEnabled,
+        ReconciliationIntervalHours = value.ReconciliationIntervalHours,
+        ReconciliationMaxEvidenceAgeHours = value.ReconciliationMaxEvidenceAgeHours
     };
 
     internal async Task<SearchAdminDashboardModel> ReadDashboardAsync(CancellationToken ct)
@@ -139,6 +142,15 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
             .SingleOrDefaultAsync(ct);
         model.CurrentSweepStartedUtc = model.ReconciliationCursor > 0 ? sweep?.SweepStartedOnUtc : null;
         model.CurrentSweepCompletedUtc = sweep?.LastSweepCompletedOnUtc;
+        if (model.ReconciliationCursor == 0 && model.TaskEnabled && current.IncrementalProcessingEnabled &&
+            current.ReconciliationEnabled && SearchReconciliationSchedule.IsValid(current.ReconciliationIntervalHours,
+                current.ReconciliationMaxEvidenceAgeHours) &&
+            ((build.State == SearchIndexBuildState.ScanComplete && !build.Paused) || model.IsRetainedSweep))
+        {
+            model.NextReconciliationUtc = await generations.ReadNextSweepDueUtcAsync(
+                new BuildClaim(build, Guid.Empty, model.IsRetainedSweep), current.ReconciliationIntervalHours,
+                DateTime.UtcNow, ct);
+        }
         // A key range is cheap to obtain and does not require counting or querying Elasticsearch.
         // Index-only identities and deleted keys make this an estimate, not a product count.
         if (model.ReconciliationCursor > 0)
@@ -157,6 +169,9 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
 
     internal async Task SaveSettingsAsync(SearchAdminSettingsModel model)
     {
+        if (!SearchReconciliationSchedule.IsValid(model.ReconciliationIntervalHours, model.ReconciliationMaxEvidenceAgeHours))
+            throw new ArgumentException("Invalid reconciliation schedule.", nameof(model));
+
         var current = await settings.LoadSettingsAsync<ElasticsearchSearchSettings>(0);
         var updated = (ElasticsearchSearchSettings)((ISettings)current).Clone();
         // Changing processing settings disarms live routing. Re-enable only
@@ -166,6 +181,8 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
         updated.IncrementalProcessingEnabled = model.IncrementalProcessingEnabled;
         updated.ChangeCaptureEnabled = model.ChangeCaptureEnabled;
         updated.ReconciliationEnabled = model.ReconciliationEnabled;
+        updated.ReconciliationIntervalHours = model.ReconciliationIntervalHours;
+        updated.ReconciliationMaxEvidenceAgeHours = model.ReconciliationMaxEvidenceAgeHours;
         await settings.SaveSettingsAsync(updated, 0);
     }
 

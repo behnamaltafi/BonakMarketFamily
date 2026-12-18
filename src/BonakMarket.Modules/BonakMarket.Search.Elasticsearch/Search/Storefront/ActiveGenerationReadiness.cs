@@ -8,6 +8,7 @@ using BonakMarket.Core.Data;
 using BonakMarket.Core.Localization;
 using BonakMarket.Data.Caching;
 using BonakMarket.Search.Elasticsearch.Domain;
+using BonakMarket.Search.Elasticsearch.Configuration;
 using BonakMarket.Search.Elasticsearch.Indexing.Capture.ChangeTracking;
 using BonakMarket.Search.Elasticsearch.Indexing.Synchronization;
 using BonakMarket.Search.Elasticsearch.Indexing.Mapping;
@@ -22,7 +23,6 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
 {
     // Provisional deployment bounds, not measured freshness guarantees.
     private const int MaxBatchAgeMinutes = 2;
-    private const int MaxCompletedSweepAgeHours = 3;
 
     internal async Task<ActiveGenerationEvidence> ReadAsync(int? languageId, CancellationToken ct)
     {
@@ -46,6 +46,11 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
             (build.State != SearchIndexBuildState.ScanComplete && build.RetainedAttempt != 0))
             return null;
 
+        int? maxSweepAgeHours = await SearchProcessingPolicy.ReadSweepMaxAgeHoursAsync(db, ct);
+        if (!maxSweepAgeHours.HasValue)
+            return null;
+
+        int maxAgeHours = maxSweepAgeHours.Value;
         var active = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
             .SingleOrDefaultAsync(x => x.IndexNamespace == indexNamespace &&
                 x.GenerationId == build.ActiveGenerationId &&
@@ -54,7 +59,7 @@ internal sealed class ActiveGenerationReadiness(IDbContextFactory<SmartDbContext
                 x.LastAcknowledgedBatchVersion <= build.SourceVersion &&
                 x.UpdatedOnUtc >= DateTime.UtcNow.AddMinutes(-MaxBatchAgeMinutes) &&
                 x.UpdatedOnUtc <= DateTime.UtcNow &&
-                x.LastCompletedSweepStartedOnUtc >= DateTime.UtcNow.AddHours(-MaxCompletedSweepAgeHours) &&
+                x.LastCompletedSweepStartedOnUtc >= DateTime.UtcNow.AddHours(-maxAgeHours) &&
                 x.LastSweepCompletedOnUtc >= x.LastCompletedSweepStartedOnUtc &&
                 x.LastSweepCompletedOnUtc <= DateTime.UtcNow &&
                 x.LastCompletedSweepStartVersion > build.PublicationEpochVersion &&

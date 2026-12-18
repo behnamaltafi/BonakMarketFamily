@@ -1,4 +1,5 @@
 using BonakMarket.Web.Modelling;
+using BonakMarket.Search.Elasticsearch.Configuration;
 
 namespace BonakMarket.Search.Elasticsearch.Models;
 
@@ -21,4 +22,12 @@ public sealed class SearchAdminSettingsModel
     /// <summary>Allow bounded reconciliation during incremental processing.</summary>
     [LocalizedDisplay("*ReconciliationEnabled")]
     public bool ReconciliationEnabled { get; set; }
+
+    /// <summary>Minimum idle time after a completed reconciliation.</summary>
+    [LocalizedDisplay("*ReconciliationIntervalHours")]
+    public int ReconciliationIntervalHours { get; set; } = SearchReconciliationSchedule.DefaultIntervalHours;
+
+    /// <summary>Maximum accepted age of a completed reconciliation's start boundary.</summary>
+    [LocalizedDisplay("*ReconciliationMaxEvidenceAgeHours")]
+    public int ReconciliationMaxEvidenceAgeHours { get; set; } = SearchReconciliationSchedule.DefaultMaxEvidenceAgeHours;
 }

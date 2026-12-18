@@ -63,6 +63,12 @@
                             <div class="small text-muted">@T(r + "Overview.EstimateHint")</div>
                         }
                         <div class="small text-muted">@T(r + "LastCompletedSweep"): <span dir="ltr">@(Model.CurrentSweepCompletedUtc?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</span></div>
+                        @if (Model.NextReconciliationUtc.HasValue)
+                        {
+                            <div class="small">@T(r + "Overview.NextSweep"): <span dir="ltr">@Model.NextReconciliationUtc.Value.ToString("yyyy-MM-dd HH:mm:ss")</span></div>
+                        }
+                        <div class="small text-muted">@T(r + "Fields.ReconciliationIntervalHours"): @Model.Settings.ReconciliationIntervalHours</div>
+                        <div class="small text-muted">@T(r + "Fields.ReconciliationMaxEvidenceAgeHours"): @Model.Settings.ReconciliationMaxEvidenceAgeHours</div>
                         @if (Model.IsRetainedSweep)
                         {
                             <div class="small text-muted">@T(r + "Overview.RetainedSweep")</div>

@@ -16,7 +16,8 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
 {
     // True means a non-terminal successful page; the native task may take
     // another bounded slot. False stops this tick (no claim, no progress or EOF).
-    internal async Task<bool> RunNextBatchAsync(bool reconcile, TimeSpan processingBudget, CancellationToken ct)
+    internal async Task<bool> RunNextBatchAsync(bool reconcile, int reconciliationIntervalHours,
+        TimeSpan processingBudget, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(processingBudget, TimeSpan.Zero);
         long started = Stopwatch.GetTimestamp();
@@ -45,10 +46,14 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
             // per language with this strict external version. Both use the same lease.
             // Before a new sweep, make prior acknowledged baseline writes visible,
             // including tombstones and index-only identities.
-            if (reconcile && claim.ReconciliationCursor == 0)
+            bool runSweep = reconcile && (claim.ReconciliationCursor > 0 ||
+                await generations.ReadNextSweepDueUtcAsync(claim, reconciliationIntervalHours,
+                    claim.Build.UpdatedOnUtc, budget.Token) <= claim.Build.UpdatedOnUtc);
+
+            if (runSweep && claim.ReconciliationCursor == 0)
                 await RefreshTargetsAsync();
 
-            var page = reconcile
+            var page = runSweep
                 ? await reconciliation.ReadNextAsync(claim, budget.Token)
                 : null;
             var ids = captured.Select(x => x.ProductId)
@@ -72,7 +77,9 @@ internal sealed class SearchIncrementalCoordinator(SearchBuildStore builds,
             bool completed = await work.CompleteAsync(claim, captured, page, budget.Token);
             // End a sweep at its empty page rather than start a new one on the
             // same scheduler tick; for dirty-only mode stop on an empty batch.
-            return completed && (reconcile ? page.ProductIds.Length != 0 : captured.Length != 0);
+            // An empty dirty-only acknowledgement still renews the existing batch
+            // evidence while the next periodic sweep is not due.
+            return completed && (runSweep ? page.ProductIds.Length != 0 : captured.Length != 0);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

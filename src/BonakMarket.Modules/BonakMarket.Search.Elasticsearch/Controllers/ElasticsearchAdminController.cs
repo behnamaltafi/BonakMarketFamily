@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using BonakMarket.Core.Security;
 using BonakMarket.Engine;
 using BonakMarket.Search.Elasticsearch.Admin;
+using BonakMarket.Search.Elasticsearch.Configuration;
 using BonakMarket.Search.Elasticsearch.Indexing.Rebuild;
 using BonakMarket.Search.Elasticsearch.Models;
 using BonakMarket.Search.Elasticsearch.Search.Synonyms;
@@ -52,6 +53,9 @@ public sealed class ElasticsearchAdminController(ILifetimeScopeAccessor scopeAcc
     {
         if (model == null)
             return BadRequest();
+        if (!SearchReconciliationSchedule.IsValid(model.ReconciliationIntervalHours, model.ReconciliationMaxEvidenceAgeHours))
+            ModelState.AddModelError("", T(Root + "InvalidReconciliationSchedule").Value);
+
         if (!ModelState.IsValid || (model.ReconciliationEnabled && !model.IncrementalProcessingEnabled))
         {
             ModelState.AddModelError("", T(Root + "InvalidSettings").Value);

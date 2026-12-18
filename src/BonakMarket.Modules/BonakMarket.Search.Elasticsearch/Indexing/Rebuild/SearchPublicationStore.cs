@@ -132,6 +132,10 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
             await SearchBacklogGate.HasUnresolvedAsync(db, build.IndexNamespace, ct))
             return false;
 
+        int? maxSweepAgeHours = await SearchProcessingPolicy.ReadSweepMaxAgeHoursAsync(db, ct);
+        if (!maxSweepAgeHours.HasValue)
+            return false;
+
         var published = await db.Set<Language>().AsNoTracking().AsNoCaching().Where(x => x.Published)
             .OrderBy(x => x.Id).Select(x => x.Id).Take(languages.Length + 1).ToArrayAsync(ct);
         if (!published.SequenceEqual(languages))
@@ -150,7 +154,7 @@ internal sealed class SearchPublicationStore(SmartDbContext db, SearchBuildStore
             x.LastCompletedSweepVersion < x.LastCompletedSweepStartVersion ||
             x.LastCompletedSweepVersion > build.SourceVersion ||
             !x.LastCompletedSweepStartedOnUtc.HasValue || !x.LastSweepCompletedOnUtc.HasValue ||
-            x.LastCompletedSweepStartedOnUtc < DateTime.UtcNow.AddHours(-3) ||
+            x.LastCompletedSweepStartedOnUtc < DateTime.UtcNow.AddHours(-maxSweepAgeHours.Value) ||
             x.LastSweepCompletedOnUtc < x.LastCompletedSweepStartedOnUtc ||
             x.LastSweepCompletedOnUtc > DateTime.UtcNow) ||
             rows.Select(x => x.LastCompletedSweepVersion).Distinct().Count() != 1 ||

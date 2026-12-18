@@ -150,6 +150,9 @@ public sealed class SearchAdminDashboardModel
     /// <summary>Last acknowledged completed reconciliation for the displayed cohort.</summary>
     public DateTime? CurrentSweepCompletedUtc { get; set; }
 
+    /// <summary>Advisory next sweep due time, based on committed evidence and the current policy.</summary>
+    public DateTime? NextReconciliationUtc { get; set; }
+
     /// <summary>Earliest retry for the common coordinator.</summary>
     public DateTime? NextRetryUtc { get; set; }
 

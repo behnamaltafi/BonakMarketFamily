@@ -297,4 +297,10 @@
     <LocaleResource Name="Overview.WorkerWaiting"><Value>Waiting for next tick</Value></LocaleResource>
     <LocaleResource Name="Overview.UtcHint"><Value>Times are UTC. Refresh for the latest status. Processing progress alone does not prove customer search readiness.</Value></LocaleResource>
     <LocaleResource Name="Overview.TechnicalDetails"><Value>Technical index and identifier details</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationIntervalHours"><Value>Interval between complete sweeps (hours)</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationIntervalHours.Hint"><Value>Measured from the previous successful completion. An incomplete sweep resumes; a changed generation or source coverage boundary may require an immediate sweep.</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationMaxEvidenceAgeHours"><Value>Maximum reconciliation evidence age (hours)</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationMaxEvidenceAgeHours.Hint"><Value>Measured from the start of the last completed sweep. Must exceed the interval and allow time for two sweeps. Expired evidence causes SQL fallback until valid evidence exists; increasing the limit can delay detection of uncovered drift.</Value></LocaleResource>
+    <LocaleResource Name="InvalidReconciliationSchedule"><Value>The interval must be 1–168 hours and evidence age must be 3–720 hours and greater than the interval.</Value></LocaleResource>
+    <LocaleResource Name="Overview.NextSweep"><Value>Next sweep due (UTC)</Value></LocaleResource>
 </Language>

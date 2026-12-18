@@ -19,4 +19,10 @@ public sealed class ElasticsearchSearchSettings : ISettings
 
     /// <summary>Allows bounded reconciliation sweeps within the opted-in incremental task.</summary>
     public bool ReconciliationEnabled { get; set; }
+
+    /// <summary>Minimum idle time after a completed reconciliation before the next periodic pass.</summary>
+    public int ReconciliationIntervalHours { get; set; } = SearchReconciliationSchedule.DefaultIntervalHours;
+
+    /// <summary>Maximum age of the earliest read boundary of the last completed reconciliation.</summary>
+    public int ReconciliationMaxEvidenceAgeHours { get; set; } = SearchReconciliationSchedule.DefaultMaxEvidenceAgeHours;
 }

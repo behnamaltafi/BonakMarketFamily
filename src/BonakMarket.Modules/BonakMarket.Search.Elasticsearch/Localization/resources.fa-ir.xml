@@ -297,4 +297,10 @@
     <LocaleResource Name="Overview.WorkerWaiting"><Value>در انتظار نوبت بعدی</Value></LocaleResource>
     <LocaleResource Name="Overview.UtcHint"><Value>زمان‌ها بر اساس UTC هستند. برای دریافت آخرین وضعیت، صفحه را تازه‌سازی کنید. پیشرفت پردازش به‌تنهایی به معنی آمادگی جست‌وجوی مشتری نیست.</Value></LocaleResource>
     <LocaleResource Name="Overview.TechnicalDetails"><Value>جزئیات فنی ایندکس و شناسه‌ها</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationIntervalHours"><Value>فاصله بین تطبیق‌های کامل (ساعت)</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationIntervalHours.Hint"><Value>از پایان موفق تطبیق قبلی محاسبه می‌شود. تطبیق نیمه‌تمام ادامه پیدا می‌کند و تغییر نسل یا مرز پوشش منبع ممکن است تطبیق فوری لازم داشته باشد.</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationMaxEvidenceAgeHours"><Value>حداکثر اعتبار شواهد تطبیق (ساعت)</Value></LocaleResource>
+    <LocaleResource Name="Fields.ReconciliationMaxEvidenceAgeHours.Hint"><Value>از زمان شروع آخرین تطبیق کامل محاسبه می‌شود. این مقدار باید از فاصله اجرا بیشتر باشد و زمان لازم برای دو تطبیق را نیز پوشش دهد. پس از انقضا جست‌وجو به SQL بازمی‌گردد تا شواهد معتبر شود؛ افزایش اعتبار می‌تواند تشخیص مغایرت‌های پوشش‌داده‌نشده را به تأخیر اندازد.</Value></LocaleResource>
+    <LocaleResource Name="InvalidReconciliationSchedule"><Value>فاصله تطبیق باید بین ۱ تا ۱۶۸ ساعت و اعتبار شواهد بین ۳ تا ۷۲۰ ساعت و بیشتر از فاصله اجرا باشد.</Value></LocaleResource>
+    <LocaleResource Name="Overview.NextSweep"><Value>زمان سررسید تطبیق بعدی (UTC)</Value></LocaleResource>
 </Language>

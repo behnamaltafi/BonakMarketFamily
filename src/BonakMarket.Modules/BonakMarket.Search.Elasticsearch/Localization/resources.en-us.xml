@@ -280,4 +280,21 @@
     <LocaleResource Name="CustomerRoutingDisarmed"><Value>Customer candidate policy disabled.</Value></LocaleResource>
     <LocaleResource Name="Fields.SourceProjectionFenced"><Value>Projection fence established</Value></LocaleResource>
     <LocaleResource Name="Fields.SourceProjectionFenced.Hint"><Value>Recorded source boundary is fenced; live readiness also checks current SQL version, queues and sweep.</Value></LocaleResource>
+    <LocaleResource Name="Overview.Title"><Value>Index operations overview</Value></LocaleResource>
+    <LocaleResource Name="Overview.Baseline"><Value>Initial indexing</Value></LocaleResource>
+    <LocaleResource Name="Overview.Reconciliation"><Value>Full reconciliation</Value></LocaleResource>
+    <LocaleResource Name="Overview.Incremental"><Value>Incremental synchronization</Value></LocaleResource>
+    <LocaleResource Name="Overview.Worker"><Value>Worker status</Value></LocaleResource>
+    <LocaleResource Name="Overview.EstimatedProgress"><Value>Estimated progress</Value></LocaleResource>
+    <LocaleResource Name="Overview.Disabled"><Value>Disabled</Value></LocaleResource>
+    <LocaleResource Name="Overview.Paused"><Value>Paused</Value></LocaleResource>
+    <LocaleResource Name="Overview.SweepInProgress"><Value>Sweep in progress (last committed checkpoint)</Value></LocaleResource>
+    <LocaleResource Name="Overview.NoActiveCheckpoint"><Value>No active sweep checkpoint recorded</Value></LocaleResource>
+    <LocaleResource Name="Overview.SweepStarted"><Value>Sweep start</Value></LocaleResource>
+    <LocaleResource Name="Overview.EstimateHint"><Value>Estimate uses the SQL key range; deleted and index-only identities may affect it. Only an acknowledged end-of-sweep proves completion.</Value></LocaleResource>
+    <LocaleResource Name="Overview.RetainedSweep"><Value>Sweep of active and rollback generations</Value></LocaleResource>
+    <LocaleResource Name="Overview.WorkerBusy"><Value>Worker holds an active lease</Value></LocaleResource>
+    <LocaleResource Name="Overview.WorkerWaiting"><Value>Waiting for next tick</Value></LocaleResource>
+    <LocaleResource Name="Overview.UtcHint"><Value>Times are UTC. Refresh for the latest status. Processing progress alone does not prove customer search readiness.</Value></LocaleResource>
+    <LocaleResource Name="Overview.TechnicalDetails"><Value>Technical index and identifier details</Value></LocaleResource>
 </Language>

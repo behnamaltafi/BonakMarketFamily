@@ -280,4 +280,21 @@
     <LocaleResource Name="CustomerRoutingDisarmed"><Value>سیاست جست‌وجوی کاندیدا غیرفعال شد.</Value></LocaleResource>
     <LocaleResource Name="Fields.SourceProjectionFenced"><Value>مرز امن ساخت ایندکس برقرار است</Value></LocaleResource>
     <LocaleResource Name="Fields.SourceProjectionFenced.Hint"><Value>مرز ثبت‌شده منبع معتبر است؛ بررسی آمادگی همچنان نسخه جاری SQL، صف‌ها و تطبیق را کنترل می‌کند.</Value></LocaleResource>
+    <LocaleResource Name="Overview.Title"><Value>نمای کلی عملیات ایندکس</Value></LocaleResource>
+    <LocaleResource Name="Overview.Baseline"><Value>ساخت اولیه ایندکس</Value></LocaleResource>
+    <LocaleResource Name="Overview.Reconciliation"><Value>تطبیق کامل</Value></LocaleResource>
+    <LocaleResource Name="Overview.Incremental"><Value>همگام‌سازی تغییرات</Value></LocaleResource>
+    <LocaleResource Name="Overview.Worker"><Value>وضعیت پردازشگر</Value></LocaleResource>
+    <LocaleResource Name="Overview.EstimatedProgress"><Value>پیشرفت تخمینی</Value></LocaleResource>
+    <LocaleResource Name="Overview.Disabled"><Value>غیرفعال</Value></LocaleResource>
+    <LocaleResource Name="Overview.Paused"><Value>متوقف موقت</Value></LocaleResource>
+    <LocaleResource Name="Overview.SweepInProgress"><Value>تطبیق در جریان است (آخرین مرحله ثبت‌شده)</Value></LocaleResource>
+    <LocaleResource Name="Overview.NoActiveCheckpoint"><Value>تطبیق فعال ثبت نشده است</Value></LocaleResource>
+    <LocaleResource Name="Overview.SweepStarted"><Value>زمان شروع تطبیق</Value></LocaleResource>
+    <LocaleResource Name="Overview.EstimateHint"><Value>درصد بر اساس بازه شناسه‌های SQL است؛ شناسه‌های حذف‌شده و مختص ایندکس می‌توانند آن را تغییر دهند. تکمیل فقط پس از ثبت انتهای تطبیق تأیید می‌شود.</Value></LocaleResource>
+    <LocaleResource Name="Overview.RetainedSweep"><Value>تطبیق نسخه‌های فعال و قابل بازگشت</Value></LocaleResource>
+    <LocaleResource Name="Overview.WorkerBusy"><Value>پردازشگر دارای قفل فعال است</Value></LocaleResource>
+    <LocaleResource Name="Overview.WorkerWaiting"><Value>در انتظار نوبت بعدی</Value></LocaleResource>
+    <LocaleResource Name="Overview.UtcHint"><Value>زمان‌ها بر اساس UTC هستند. برای دریافت آخرین وضعیت، صفحه را تازه‌سازی کنید. پیشرفت پردازش به‌تنهایی به معنی آمادگی جست‌وجوی مشتری نیست.</Value></LocaleResource>
+    <LocaleResource Name="Overview.TechnicalDetails"><Value>جزئیات فنی ایندکس و شناسه‌ها</Value></LocaleResource>
 </Language>

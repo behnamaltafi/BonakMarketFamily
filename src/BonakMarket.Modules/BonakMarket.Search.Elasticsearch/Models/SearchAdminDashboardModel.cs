@@ -121,6 +121,38 @@ public sealed class SearchAdminDashboardModel
     [LocalizedDisplay("*HighWater")]
     public int HighWater { get; set; }
 
+    /// <summary>Estimated baseline key-space progress across the fixed language snapshot.</summary>
+    public int? BaselineProgressPercent => State == SearchIndexBuildState.ScanComplete ? 100 :
+        State == SearchIndexBuildState.Scanning && LanguageCount > 0
+            ? Math.Clamp((int)(100d * (LanguageOffset + (HighWater > 0
+                ? Math.Clamp((double)Cursor / HighWater, 0, 1) : 0)) / LanguageCount), 0, 99)
+            : null;
+
+    /// <summary>Whether synchronization addresses retained generations rather than the candidate.</summary>
+    public bool IsRetainedSweep => ActiveGenerationId.HasValue &&
+        (State != SearchIndexBuildState.ScanComplete || Paused);
+
+    /// <summary>Acknowledged key for the current reconciliation cohort, never a product count.</summary>
+    public int ReconciliationCursor => IsRetainedSweep ? RetainedCursor :
+        State == SearchIndexBuildState.ScanComplete ? Cursor : 0;
+
+    /// <summary>Highest current SQL product key for an approximate reconciliation range.</summary>
+    public int? ReconciliationHighWater { get; set; }
+
+    /// <summary>Estimated SQL key-space coverage; only durable EOF proves completion.</summary>
+    public int? ReconciliationProgressPercent => ReconciliationCursor > 0 && ReconciliationHighWater > 0
+        ? Math.Clamp((int)(100d * ReconciliationCursor / ReconciliationHighWater.Value), 0, 99)
+        : null;
+
+    /// <summary>Start of the observed reconciliation for the displayed cohort.</summary>
+    public DateTime? CurrentSweepStartedUtc { get; set; }
+
+    /// <summary>Last acknowledged completed reconciliation for the displayed cohort.</summary>
+    public DateTime? CurrentSweepCompletedUtc { get; set; }
+
+    /// <summary>Earliest retry for the common coordinator.</summary>
+    public DateTime? NextRetryUtc { get; set; }
+
     /// <summary>Number of acknowledged baseline documents.</summary>
     [LocalizedDisplay("*AcknowledgedDocuments")]
     public long AcknowledgedDocuments { get; set; }

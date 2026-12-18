@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using BonakMarket.Core.Catalog.Products;
 using BonakMarket.Core.Catalog.Search;
 using BonakMarket.Core.Configuration;
 using BonakMarket.Core.Data;
@@ -130,6 +131,20 @@ internal sealed class SearchAdminService(SmartDbContext db, ISettingFactory sett
         model.RetainedCursor = build.RetainedCursor;
         model.RetainedAttempt = build.RetainedAttempt;
         model.RetainedNextRetryUtc = build.RetainedNextRetryUtc;
+        model.NextRetryUtc = build.NextRetryUtc;
+        var sweepGeneration = model.IsRetainedSweep ? build.ActiveGenerationId : build.GenerationId;
+        var sweep = await db.Set<SearchIndexGeneration>().AsNoTracking().AsNoCaching()
+            .Where(x => x.IndexNamespace == build.IndexNamespace && x.GenerationId == sweepGeneration)
+            .Select(x => new { x.SweepStartedOnUtc, x.LastSweepCompletedOnUtc })
+            .SingleOrDefaultAsync(ct);
+        model.CurrentSweepStartedUtc = model.ReconciliationCursor > 0 ? sweep?.SweepStartedOnUtc : null;
+        model.CurrentSweepCompletedUtc = sweep?.LastSweepCompletedOnUtc;
+        // A key range is cheap to obtain and does not require counting or querying Elasticsearch.
+        // Index-only identities and deleted keys make this an estimate, not a product count.
+        if (model.ReconciliationCursor > 0)
+            model.ReconciliationHighWater = await db.Set<Product>().AsNoTracking().AsNoCaching()
+                .ApplyStandardFilter().Where(x => !x.Deleted)
+                .Select(x => (int?)x.Id).MaxAsync(ct);
         model.UpdatedUtc = build.UpdatedOnUtc;
         model.FailureCode = build.FailureCode switch
         {
